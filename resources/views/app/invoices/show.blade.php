@@ -2,6 +2,7 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     <meta charset="utf-8">
+    <meta name="robots" content="noindex,nofollow">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, viewport-fit=cover">
     <title>Tax Invoice - {{ $payment->receipt_number ?? ('ARM-' . $payment->id) }} - {{ $tenant->name ?? 'GymDeskHub' }}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -58,6 +59,11 @@
                 page-break-before: avoid !important;
                 break-before: avoid !important;
             }
+        }
+    @media screen {
+            body {background:#F6F6F4}
+            .invoice-card {box-shadow:none;border-color:#E4E4DF}
+            .no-print button:focus-visible,.no-print a:focus-visible{outline:2px solid #9B6508;outline-offset:3px}
         }
     </style>
 </head>
@@ -270,7 +276,7 @@
     </div>
 
     <!-- ==================== INVOICE A4 SHEET ==================== -->
-    <div class="invoice-card relative w-full max-w-3xl bg-white text-slate-900 rounded-2xl shadow-xl p-3.5 sm:p-6 lg:p-7 border border-slate-200 flex flex-col justify-between min-h-0 sm:min-h-[1040px] print:min-h-0 mx-auto">
+    <div class="invoice-card relative w-full max-w-3xl bg-white text-slate-900 rounded-xl shadow-none p-3.5 sm:p-6 lg:p-7 border border-slate-200 flex flex-col justify-between min-h-0 sm:min-h-[1040px] print:min-h-0 mx-auto">
         
         <!-- Faded Center Background Watermark -->
         <div class="absolute inset-0 flex items-center justify-center pointer-events-none opacity-[0.035] select-none z-0">
@@ -295,7 +301,7 @@
                 <!-- Gym Brand (Left) -->
                 <div class="flex items-start gap-2.5 sm:gap-3.5 w-full sm:max-w-lg min-w-0">
                     @if(!empty($logoUrl))
-                        <div class="w-14 h-14 sm:w-20 sm:h-20 rounded-xl sm:rounded-2xl bg-gradient-to-br from-slate-900 to-slate-950 p-1 sm:p-1.5 border border-slate-800 shadow-md flex items-center justify-center shrink-0">
+                        <div class="w-14 h-14 sm:w-20 sm:h-20 rounded-xl sm:rounded-2xl bg-[#141518] p-1 sm:p-1.5 border border-slate-800 shadow-md flex items-center justify-center shrink-0">
                             <img src="{{ $logoUrl }}" alt="{{ $gymName }}" class="w-full h-full object-contain rounded-lg sm:rounded-xl">
                         </div>
                     @else

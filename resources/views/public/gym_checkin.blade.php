@@ -1,4 +1,4 @@
-<x-guest-layout :hide-nav="true" :hide-footer="true" :title="'Gym check-in — ' . ($tenant->name ?? 'GymDeskHub')">
+<x-guest-layout :hide-nav="true" :hide-footer="true" :noindex="true" :title="'Gym check-in — ' . ($tenant->name ?? 'GymDeskHub')">
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap');
         .gdh-checkin { background:#0d0e10; color:#ecedef; font-family:Inter,system-ui,sans-serif; font-size:14px; line-height:1.5; min-height:100dvh; color-scheme:dark; }
@@ -16,6 +16,7 @@
         .gdh-checkin .checkin-button:disabled { opacity:.65; cursor:wait; }
         .gdh-checkin :is(a,button,input):focus-visible { outline:2px solid #f5a524; outline-offset:3px; }
         @media(max-width:360px) { .gdh-checkin .checkin-card { padding:16px; } .gdh-checkin .checkin-button { padding-inline:8px; } }
+    .gdh-checkin .checkin-card{padding:clamp(20px,5vw,32px)} .gdh-checkin .checkin-input{width:100%} .gdh-checkin .checkin-button{min-height:48px} .gdh-checkin h1{overflow-wrap:anywhere}
     </style>
     <div class="gdh-checkin min-h-screen flex flex-col items-center px-5">
         
@@ -23,7 +24,7 @@
         <header class="w-full max-w-[920px] flex items-center justify-between gap-4 py-5 border-b border-[#26282d] text-sm">
             <a href="{{ route('home') }}" class="inline-flex items-center gap-1.5 text-[#a0a4ab] hover:text-white transition-colors font-medium">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-                <span>GymDeskHub</span>
+                <img src="{{ asset('images/gymdeskhub-official-dark.svg') }}" alt="GymDeskHub" style="height:26px;width:auto;max-width:150px;object-fit:contain">
             </a>
         </header>
 

@@ -1,146 +1,38 @@
-<x-guest-layout title="Verify Email - {{ $platformSettings['app_name'] ?? 'GymDeskHub' }}">
-    <div class="py-10 sm:py-16 max-w-lg mx-auto px-4 sm:px-6 relative" 
-         x-data="{
-             otp: '{{ old('otp', '') }}',
-             remainingSeconds: {{ $remainingSeconds ?? 0 }},
-             resending: false,
-             timerInterval: null,
-             init() {
-                 if (this.remainingSeconds > 0) {
-                     this.timerInterval = setInterval(() => {
-                         if (this.remainingSeconds > 0) {
-                             this.remainingSeconds--;
-                         } else {
-                             clearInterval(this.timerInterval);
-                         }
-                     }, 1000);
-                 }
-             }
-         }">
-        <!-- Ambient Background Glow -->
-        <div class="absolute inset-0 flex items-center justify-center pointer-events-none overflow-hidden">
-            <div class="w-[450px] sm:w-[500px] h-[450px] sm:h-[500px] bg-amber-500/10 rounded-full blur-3xl -top-24 left-1/2 -translate-x-1/2"></div>
-        </div>
-
-        <!-- Step Indicator -->
-        <div class="flex items-center justify-center gap-2 sm:gap-3 mb-8 relative z-10 text-xs font-bold">
-            <div class="flex items-center gap-1.5 text-emerald-400">
-                <span class="w-5 h-5 rounded-full bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 flex items-center justify-center text-[10px] font-black">✓</span>
-                <span class="hidden xs:inline">Details</span>
-            </div>
-            <div class="w-6 sm:w-10 h-0.5 bg-emerald-500/40"></div>
-            <div class="flex items-center gap-1.5 text-amber-400">
-                <span class="w-5 h-5 rounded-full bg-amber-500 text-slate-950 flex items-center justify-center text-[10px] font-black">2</span>
-                <span>Verify Email</span>
-            </div>
-            <div class="w-6 sm:w-10 h-0.5 bg-slate-800"></div>
-            <div class="flex items-center gap-1.5 text-slate-500">
-                <span class="w-5 h-5 rounded-full bg-slate-800 text-slate-400 flex items-center justify-center text-[10px] font-black">3</span>
-                <span class="hidden xs:inline">Activation</span>
-            </div>
-        </div>
-
-        <!-- Card Container -->
-        <div class="p-6 sm:p-9 rounded-3xl bg-[#0c1220]/95 border border-slate-800/90 shadow-2xl shadow-black/80 backdrop-blur-xl relative z-10 space-y-6">
-            
-            <!-- Header Icon & Title -->
-            <div class="text-center space-y-2">
-                <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center text-2xl shadow-lg shadow-amber-500/10">
-                    ✉️
-                </div>
-                <h1 class="text-2xl sm:text-3xl font-black text-white tracking-tight">Check Your Inbox</h1>
-                <p class="text-xs sm:text-sm text-slate-400 max-w-sm mx-auto leading-relaxed">
-                    We've sent a 6-digit verification code to:
-                    <span class="block font-bold text-amber-400 font-mono mt-1 text-sm sm:text-base break-all">{{ $email }}</span>
-                </p>
-            </div>
-
-            <!-- Flash & Error Alerts -->
-            @if (session('success'))
-                <div class="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-xs flex items-center gap-2">
-                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                    <span>{{ session('success') }}</span>
-                </div>
-            @endif
-
-            @if (session('warning'))
-                <div class="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 text-amber-400 text-xs flex items-center gap-2">
-                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
-                    <span>{{ session('warning') }}</span>
-                </div>
-            @endif
-
-            @if ($errors->has('otp'))
-                <div class="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/25 text-rose-400 text-xs flex items-center gap-2">
-                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                    <span>{{ $errors->first('otp') }}</span>
-                </div>
-            @endif
-
-            <!-- OTP Submission Form -->
-            <form action="{{ route('register.verify-otp.post') }}" method="POST" class="space-y-5">
-                @csrf
-                <div>
-                    <label for="otp_input" class="block text-center text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">
-                        Enter 6-Digit Verification Code
-                    </label>
-                    <input type="text" 
-                           id="otp_input"
-                           name="otp" 
-                           x-model="otp"
-                           maxlength="6" 
-                           inputmode="numeric" 
-                           pattern="[0-9]*" 
-                           autocomplete="one-time-code"
-                           autofocus
-                           required
-                           placeholder="••••••"
-                           class="w-full text-center text-3xl sm:text-4xl tracking-[0.5em] font-black font-mono py-3.5 px-4 rounded-2xl bg-slate-950 border border-slate-800 text-amber-400 placeholder-slate-700 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/30 focus:outline-none transition-all">
-                </div>
-
-                <button type="submit" 
-                        class="w-full py-3.5 sm:py-4 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 hover:brightness-110 text-slate-950 font-black text-sm shadow-xl shadow-orange-500/20 hover:shadow-orange-500/30 transition-all cursor-pointer flex items-center justify-center gap-2">
-                    <span>Verify &amp; Continue</span>
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
-                </button>
-            </form>
-
-            <!-- Resend Section & Actions -->
-            <div class="pt-4 border-t border-slate-800/80 flex flex-col items-center gap-3 text-xs">
-                <div class="text-slate-400 text-center">
-                    <span>Didn't receive the email? Check your spam folder or </span>
-                    <form action="{{ route('register.resend-otp') }}" method="POST" class="inline" @submit="resending = true">
-                        @csrf
-                        <template x-if="remainingSeconds > 0">
-                            <span class="text-slate-500 font-semibold">
-                                Resend available in <span x-text="remainingSeconds" class="text-amber-400 font-bold font-mono"></span>s
-                            </span>
-                        </template>
-                        <template x-if="remainingSeconds <= 0">
-                            <button type="submit" 
-                                    :disabled="resending"
-                                    class="text-amber-400 hover:text-amber-300 font-bold underline cursor-pointer disabled:opacity-50">
-                                <span x-show="!resending">Resend Code</span>
-                                <span x-show="resending">Sending...</span>
-                            </button>
-                        </template>
-                    </form>
-                </div>
-
-                <div class="mt-2">
-                    <a href="{{ route('register') }}" class="text-slate-400 hover:text-white transition-colors flex items-center gap-1.5 font-medium">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-                        <span>Change Email / Edit Details</span>
-                    </a>
-                </div>
-            </div>
-
-        </div>
-
-        <div class="mt-8 text-center text-xs text-slate-500 relative z-10">
-            <span>Need help? Contact our team at </span>
-            <a href="mailto:{{ $platformSettings['support_email'] ?? 'support@gymdeskhub.com' }}" class="text-slate-400 underline hover:text-amber-400">{{ $platformSettings['support_email'] ?? 'support@gymdeskhub.com' }}</a>
-        </div>
-    </div>
+<x-guest-layout :hide-nav="true" :hide-footer="true" :noindex="true" title="Verify email — GymDeskHub">
+<style>
+.gdh-otp{--canvas:#0D0E10;--surface:#141518;--line:#26282D;--strong:#373A41;--text:#ECEDEF;--muted:#A0A4AB;--accent:#F5A524;font-family:Inter,system-ui,sans-serif;background:var(--canvas);color:var(--text);min-height:100vh;min-height:100dvh;display:grid;grid-template-rows:auto 1fr auto;padding:0 clamp(20px,5vw,72px);font-size:14px;line-height:1.55;color-scheme:dark}
+.gdh-otp *{box-sizing:border-box}.gdh-otp a{color:var(--accent);text-decoration:none}.gdh-otp a:hover{text-decoration:underline}.gdh-otp :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.gdh-otp-header,.gdh-otp-footer{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:72px;border-bottom:1px solid var(--line);font-size:13px}.gdh-otp-header img{height:32px;width:auto;max-width:180px;object-fit:contain}.gdh-otp-footer{border-bottom:0;border-top:1px solid var(--line);color:var(--muted);flex-wrap:wrap;padding:16px 0}
+.gdh-otp-content{width:100%;max-width:960px;margin:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:64px;align-items:center;padding:56px 0}.gdh-otp-intro{border-right:1px solid var(--line);padding-right:48px}.gdh-otp-kicker{color:var(--accent);font-size:13px;font-weight:600}.gdh-otp-intro h2{font-size:clamp(30px,4vw,42px);line-height:1.15;letter-spacing:-.04em;font-weight:600;margin:16px 0}.gdh-otp p{color:var(--muted)}.gdh-otp-steps{margin-top:32px;display:grid;gap:20px;list-style:none;padding:0}.gdh-otp-steps li{display:flex;gap:12px;align-items:center;color:var(--muted)}.gdh-otp-steps .current{color:var(--text);font-weight:600}.gdh-otp-step{width:30px;height:30px;border:1px solid var(--strong);border-radius:50%;display:grid;place-items:center;flex:none;font-size:13px}.current .gdh-otp-step{background:var(--accent);border-color:var(--accent);color:#16130B}.gdh-otp-steps .completed .gdh-otp-step{color:#4ABE8C}
+.gdh-otp-card{width:100%;max-width:430px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:32px}.gdh-otp-icon{width:44px;height:44px;border:1px solid var(--strong);border-radius:10px;display:grid;place-items:center;color:var(--accent);margin-bottom:22px}.gdh-otp-card h1{font-size:28px;line-height:1.2;letter-spacing:-.035em;font-weight:600;margin:0 0 10px}.gdh-otp-email{display:block;overflow-wrap:anywhere;color:var(--text);font-weight:600;margin-top:6px}.gdh-otp-form{margin-top:24px}.gdh-otp-form label{display:block;font-weight:500;margin-bottom:9px}.gdh-otp-input{display:block;width:100%;height:62px;border:1px solid var(--strong);border-radius:8px;background:var(--canvas);color:var(--text);font-family:ui-monospace,monospace;font-size:29px;text-align:center;letter-spacing:.35em;padding:10px 0 10px .35em;caret-color:var(--accent)}.gdh-otp-input::placeholder{color:#70747C}.gdh-otp-input[aria-invalid=true]{border-color:#F06262}.gdh-otp-submit{width:100%;min-height:48px;background:var(--accent);color:#16130B;border:0;border-radius:8px;font-weight:600;margin-top:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}.gdh-otp-submit:hover{background:#E09414}.gdh-otp-submit:disabled,.gdh-otp-resend:disabled{opacity:.55;cursor:not-allowed}.gdh-otp-alert{margin-top:16px;padding:11px 12px;border:1px solid var(--strong);border-radius:8px;font-size:13px}.gdh-otp-alert.error{border-color:#F06262;color:#F9A3A3}.gdh-otp-alert.success{color:#4ABE8C}.gdh-otp-bottom{border-top:1px solid var(--line);margin-top:24px;padding-top:20px;font-size:13px}.gdh-otp-resend{color:var(--accent);border:0;background:none;padding:4px 0;font-weight:600;cursor:pointer}.gdh-otp-resend:hover:not(:disabled){text-decoration:underline}.gdh-otp-change{display:inline-block;margin-top:16px}.gdh-otp-hint{font-size:12px;margin-top:10px}.gdh-otp-mobile-step{display:none}
+@media(max-width:760px){.gdh-otp-content{grid-template-columns:1fr;gap:24px;max-width:430px;padding:32px 0}.gdh-otp-intro{display:none}.gdh-otp-card{padding:24px}.gdh-otp-mobile-step{display:block;color:var(--accent);font-size:12px;margin-bottom:12px}.gdh-otp-footer{justify-content:center;text-align:center}.gdh-otp-header img{max-width:145px;height:28px}.gdh-otp-header{min-height:64px}}
+@media(max-width:380px){.gdh-otp{padding:0 16px}.gdh-otp-card{padding:20px}.gdh-otp-input{font-size:25px}}
+</style>
+<div class="gdh-otp">
+<header class="gdh-otp-header"><a href="{{ route('home') }}"><img src="{{ asset('images/gymdeskhub-official-dark.svg') }}" alt="GymDeskHub"></a><a href="{{ route('contact') }}">Contact support</a></header>
+<div class="gdh-otp-content">
+<aside class="gdh-otp-intro"><span class="gdh-otp-kicker">Account setup</span><h2>One step closer to your gym workspace.</h2><p>Verify your email to keep your account secure and continue setting up GymDeskHub.</p><ol class="gdh-otp-steps"><li class="completed"><span class="gdh-otp-step" aria-hidden="true">✓</span>Account details completed</li><li class="current" aria-current="step"><span class="gdh-otp-step">2</span>Email verification</li><li><span class="gdh-otp-step">3</span>Activate workspace</li></ol></aside>
+<section class="gdh-otp-card" aria-labelledby="otp-title">
+<span class="gdh-otp-mobile-step">Step 2 of 3 · Email verification</span>
+<div class="gdh-otp-icon" aria-hidden="true"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></div>
+<h1 id="otp-title">Verify your email</h1><p>Enter the 6-digit code sent to<span class="gdh-otp-email">{{ $email }}</span></p>
+@if(session('success'))<div class="gdh-otp-alert success" role="status">{{ session('success') }}</div>@endif
+@if(session('warning'))<div class="gdh-otp-alert" role="alert">{{ session('warning') }}</div>@endif
+@if(session('error'))<div class="gdh-otp-alert error" role="alert">{{ session('error') }}</div>@endif
+<form class="gdh-otp-form" method="POST" action="{{ route('register.verify-otp.post') }}" id="gdh-otp-verify">
+@csrf
+<label for="otp_input">Verification code</label>
+<input class="gdh-otp-input" id="otp_input" name="otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="000000" required aria-describedby="otp-hint @error('otp') otp-error @enderror" @error('otp') aria-invalid="true" @enderror>
+@error('otp')<div id="otp-error" role="alert" class="gdh-otp-alert error">{{ $message }}</div>@enderror
+<p id="otp-hint" class="gdh-otp-hint">Enter all six digits. You can also paste the code.</p>
+<button type="submit" class="gdh-otp-submit">Verify and continue <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
+</form>
+<div class="gdh-otp-bottom"><p>Didn't receive the email? Check your spam folder.</p><form method="POST" action="{{ route('register.resend-otp') }}" id="gdh-otp-resend">@csrf<button class="gdh-otp-resend" type="submit" id="gdh-resend-button" @disabled(($remainingSeconds ?? 0)>0)>{{ ($remainingSeconds ?? 0)>0 ? 'Resend code in '.$remainingSeconds.'s' : 'Resend code' }}</button></form><a class="gdh-otp-change" href="{{ route('register') }}">← Change email or edit details</a></div>
+</section>
+</div>
+<footer class="gdh-otp-footer"><span>© {{ date('Y') }} GymDeskHub</span><span>Need help? <a href="mailto:{{ $platformSettings['support_email'] ?? 'support@gymdeskhub.in' }}">{{ $platformSettings['support_email'] ?? 'support@gymdeskhub.in' }}</a></span></footer>
+</div>
+<script>
+(()=>{const input=document.getElementById('otp_input');input.addEventListener('input',()=>{input.value=input.value.replace(/[^0-9]/g,'').slice(0,6)});const resend=document.getElementById('gdh-resend-button');const deadline=Date.now()+@json((int)($remainingSeconds ?? 0))*1000;let timer;const tick=()=>{const left=Math.max(0,Math.ceil((deadline-Date.now())/1000));resend.disabled=left>0;resend.textContent=left?'Resend code in '+left+'s':'Resend code';if(!left)clearInterval(timer)};timer=setInterval(tick,1000);tick();document.getElementById('gdh-otp-resend').addEventListener('submit',()=>{resend.disabled=true;resend.textContent='Sending…'});document.getElementById('gdh-otp-verify').addEventListener('submit',e=>{const b=e.currentTarget.querySelector('button');b.disabled=true;b.textContent='Verifying…'})})();
+</script>
 </x-guest-layout>
-
