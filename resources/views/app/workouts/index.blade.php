@@ -80,17 +80,14 @@
 
         <!-- Filter & Search Controls -->
         <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-2.5 rounded-xl bg-surface dark:bg-surface border border-line dark:border-line">
-            <div class="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-                <button type="button" onclick="filterWorkouts('all')" id="btnFilterAll"
-                        class="px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all bg-accent text-accent-on cursor-pointer shrink-0 ops-primary">
-                    All Routines ({{ $plans->total() }})
+            <div class="gdh-tabs" role="group" aria-label="Workout routine filters">
+                <button type="button" onclick="filterWorkouts('all')" id="btnFilterAll" class="gdh-tab" aria-pressed="true">
+                    All Routines <span class="gdh-tab-count">{{ $plans->total() }}</span>
                 </button>
-                <button type="button" onclick="filterWorkouts('member')" id="btnFilterMember"
-                        class="px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all text-fg-muted dark:text-fg-muted hover:text-fg dark:hover:text-white hover:bg-raised dark:hover:bg-raised cursor-pointer shrink-0">
+                <button type="button" onclick="filterWorkouts('member')" id="btnFilterMember" class="gdh-tab" aria-pressed="false">
                     Member Assigned
                 </button>
-                <button type="button" onclick="filterWorkouts('template')" id="btnFilterTemplate"
-                        class="px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all text-fg-muted dark:text-fg-muted hover:text-fg dark:hover:text-white hover:bg-raised dark:hover:bg-raised cursor-pointer shrink-0">
+                <button type="button" onclick="filterWorkouts('template')" id="btnFilterTemplate" class="gdh-tab" aria-pressed="false">
                     Templates Only
                 </button>
             </div>
@@ -762,12 +759,9 @@
         }
 
         function filterWorkouts(type) {
-            const activeClass = 'px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all bg-indigo-600 text-white shadow-sm cursor-pointer shrink-0';
-            const inactiveClass = 'px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0';
-
-            document.getElementById('btnFilterAll').className = type === 'all' ? activeClass : inactiveClass;
-            document.getElementById('btnFilterMember').className = type === 'member' ? activeClass : inactiveClass;
-            document.getElementById('btnFilterTemplate').className = type === 'template' ? activeClass : inactiveClass;
+            document.getElementById('btnFilterAll').setAttribute('aria-pressed', String(type === 'all'));
+            document.getElementById('btnFilterMember').setAttribute('aria-pressed', String(type === 'member'));
+            document.getElementById('btnFilterTemplate').setAttribute('aria-pressed', String(type === 'template'));
 
             const cards = document.querySelectorAll('.workout-card');
             cards.forEach(card => {
