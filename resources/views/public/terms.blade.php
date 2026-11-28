@@ -44,19 +44,19 @@
                         To use the Platform, you must register a workspace and provide accurate, current, and complete business information. You are solely responsible for maintaining the confidentiality of your account credentials (including passwords and API keys) and for all activities that occur under your account.
                     </p>
                     <p class="mt-2">
-                        You agree to notify us immediately at <a href="mailto:support@gymdeskhub.com" class="text-amber-400 hover:underline">support@gymdeskhub.com</a> of any unauthorized access or security breach. GymDeskHub shall not be liable for any loss or damage arising from your failure to safeguard your credentials.
+                        You agree to notify us immediately at <a href="mailto:support@gymdeskhub.in" class="text-amber-400 hover:underline">support@gymdeskhub.in</a> of any unauthorized access or security breach. GymDeskHub shall not be liable for any loss or damage arising from your failure to safeguard your credentials.
                     </p>
                 </div>
 
                 <div>
                     <h2 id="policy-4" class="text-lg font-bold text-white mb-2 scroll-mt-24">4. Subscriptions, Pricing & Payment Terms</h2>
                     <p>
-                        Access to paid tiers of GymDeskHub is billed in advance on a recurring monthly or annual basis as displayed on our <a href="{{ route('pricing') }}" class="text-amber-400 hover:underline">Pricing page</a>. All pricing is quoted in <strong>Indian Rupees (INR ₹)</strong> unless explicitly stated otherwise.
+                        Access to paid tiers of GymDeskHub is billed in advance on an annual basis as displayed on our <a href="{{ route('pricing') }}" class="text-amber-400 hover:underline">Pricing page</a>. All pricing is quoted in <strong>Indian Rupees (INR ₹)</strong> unless explicitly stated otherwise.
                     </p>
                     <ul class="list-disc pl-5 mt-2 space-y-1.5 text-slate-400">
-                        <li><strong>Billing Cycles:</strong> Subscription fees are charged on the date of activation and recur automatically at the end of each billing cycle unless cancelled prior to renewal.</li>
-                        <li><strong>Payment Gateways:</strong> Payments are processed securely via RBI-authorized payment aggregators (including Razorpay / Cashfree / Stripe). We do not store your raw credit/debit card numbers or net banking credentials on our servers.</li>
-                        <li><strong>Taxes:</strong> Fees are exclusive of applicable Goods and Services Tax (GST) unless specified as inclusive. Applicable taxes are displayed at checkout.</li>
+                        <li><strong>Billing Cycles:</strong> Subscription fees are payable for the selected annual term. Renewal charges require a new payment unless the subscriber has explicitly authorised a recurring payment arrangement.</li>
+                        <li><strong>Payment Gateways:</strong> Where online payment is available, payments are processed through the payment provider identified at checkout. Do not share card numbers, CVV, UPI PINs or banking passwords with GymDeskHub support.</li>
+                        <li><strong>Taxes:</strong> Fees are exclusive of applicable Goods and Services Tax (GST) unless specified as inclusive. Applicable taxes and the total payable are displayed at checkout. Cancellation and refund terms are available in our <a href="{{ route('refund-policy') }}" class="text-amber-400 hover:underline">Cancellation &amp; Refund Policy</a>.</li>
                     </ul>
                 </div>
 
@@ -70,7 +70,7 @@
                 <div>
                     <h2 id="policy-6" class="text-lg font-bold text-white mb-2 scroll-mt-24">6. Biometric Hardware & Third-Party Integrations</h2>
                     <p>
-                        GymDeskHub provides software integration interfaces for biometric hardware turnstiles and WhatsApp messaging APIs. While we strive for 99.9% platform availability, we do not warrant that third-party hardware devices, local network routers, or Meta WhatsApp cloud APIs will operate without interruptions or errors outside our direct control.
+                        GymDeskHub provides software integration interfaces for biometric hardware turnstiles and WhatsApp messaging APIs. We do not warrant that third-party hardware devices, local network routers, or Meta WhatsApp cloud APIs will operate without interruptions or errors outside our direct control.
                     </p>
                 </div>
 
@@ -102,7 +102,7 @@
                     </p>
                     <div class="mt-2 text-slate-400 text-xs space-y-1">
                         <p><strong class="text-slate-200">Legal Entity:</strong> GymDeskHub (Proprietor: Sailesh Singh)</p>
-                        <p><strong class="text-slate-200">Email:</strong> <a href="mailto:support@gymdeskhub.com" class="text-amber-400">support@gymdeskhub.com</a></p>
+                        <p><strong class="text-slate-200">Email:</strong> <a href="mailto:support@gymdeskhub.in" class="text-amber-400">support@gymdeskhub.in</a></p>
                         <p><strong class="text-slate-200">Phone:</strong> +91 99749 95179</p>
                         <p><strong class="text-slate-200">Operating Address:</strong> Ahmedabad, Gujarat, 380015, India</p>
                     </div>
