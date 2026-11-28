@@ -1000,6 +1000,9 @@ class AdminController extends Controller implements HasMiddleware
 
         $validated['razorpay_enabled'] = $request->boolean('razorpay_enabled');
         $validated['stripe_enabled'] = false;
+        foreach (['razorpay_key_secret','razorpay_webhook_secret'] as $secret) {
+            if (empty($validated[$secret])) unset($validated[$secret]);
+        }
 
         Setting::setManyGlobal($validated);
 
