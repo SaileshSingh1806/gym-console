@@ -193,4 +193,19 @@
     .ds-body .operations-workspace :is(.ops-primary,.agreement-button-primary) { background:rgb(var(--c-accent)); border-color:rgb(var(--c-accent)); color:rgb(var(--c-on-accent)); }
     .ds-body .operations-workspace :is(.ops-primary,.agreement-button-primary):hover { background:rgb(var(--c-accent-hover)); }
 
+
+    /* Shared workspace tabs: opt-in, independent of legacy utility styles. */
+    .gdh-tabs { display:flex; align-items:center; gap:6px; padding:4px; border:1px solid rgb(var(--c-line, 228 228 223)); border-radius:12px; background:rgb(var(--c-surface, 255 255 255)); overflow-x:auto; max-width:100%; min-width:0; scrollbar-width:thin; }
+    .gdh-tabs > .gdh-tab { display:inline-flex; align-items:center; justify-content:center; gap:8px; flex:0 0 auto; white-space:nowrap; min-height:38px; padding:8px 12px; border:1px solid transparent; border-radius:8px; background:transparent; color:rgb(var(--c-fg-muted, 102 106 113)); font-size:13px; line-height:20px; font-weight:600; text-decoration:none; box-shadow:none; cursor:pointer; }
+    .gdh-tabs > .gdh-tab:hover { background:rgb(var(--c-raised, 241 241 238)); color:rgb(var(--c-fg, 23 24 27)); }
+    .gdh-tabs > .gdh-tab:is([aria-pressed="true"],[aria-current="page"],[aria-selected="true"]) { background:#F5A524; color:#16130B; border-color:transparent; }
+    .gdh-tabs > .gdh-tab:focus-visible { outline:2px solid #F5A524; outline-offset:-2px; }
+    .gdh-tab > svg { width:16px; height:16px; flex:none; color:currentColor; }
+    .gdh-tab-count { display:inline-flex; align-items:center; justify-content:center; min-width:20px; height:20px; padding:0 5px; border-radius:6px; background:rgb(var(--c-raised, 241 241 238)); color:inherit; font-size:11px; font-weight:600; font-variant-numeric:tabular-nums; }
+    .gdh-tab[aria-pressed="true"] .gdh-tab-count,.gdh-tab[aria-current="page"] .gdh-tab-count { background:rgb(22 19 11 / .12); }
+    html.dark .gdh-tabs { background:rgb(var(--c-surface, 20 21 24)); border-color:rgb(var(--c-line, 38 40 45)); }
+    html.dark .gdh-tabs > .gdh-tab:not([aria-pressed="true"]):not([aria-current="page"]):not([aria-selected="true"]) { color:rgb(var(--c-fg-muted, 160 164 171)); }
+    html.dark .gdh-tab-count { background:rgb(var(--c-raised, 27 29 33)); }
+    html.dark .gdh-tab[aria-pressed="true"] .gdh-tab-count { background:rgb(22 19 11 / .12); }
+    @media(max-width:640px){.gdh-tabs > .gdh-tab{min-height:42px;padding-inline:11px}}
 </style>
