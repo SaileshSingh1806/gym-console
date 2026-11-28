@@ -375,15 +375,15 @@
                         <svg class="w-4 h-4 text-fg-muted absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
                     </div>
 
-                    <div class="flex items-center gap-1.5 overflow-x-auto pb-1">
-                        <button type="button" onclick="setFoodCategoryFilter('all')" class="food-cat-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 shrink-0" data-cat="all">All ({{ count($indianFoods ?? []) }})</button>
-                        <button type="button" onclick="setFoodCategoryFilter('non_veg_protein')" class="food-cat-btn px-3 py-1.5 rounded-lg text-xs font-medium text-fg-muted dark:text-fg-muted hover:bg-raised dark:hover:bg-raised shrink-0" data-cat="non_veg_protein">Non-Veg &amp; Eggs</button>
-                        <button type="button" onclick="setFoodCategoryFilter('veg_protein')" class="food-cat-btn px-3 py-1.5 rounded-lg text-xs font-medium text-fg-muted dark:text-fg-muted hover:bg-raised dark:hover:bg-raised shrink-0" data-cat="veg_protein">Veg Protein</button>
-                        <button type="button" onclick="setFoodCategoryFilter('carbs')" class="food-cat-btn px-3 py-1.5 rounded-lg text-xs font-medium text-fg-muted dark:text-fg-muted hover:bg-raised dark:hover:bg-raised shrink-0" data-cat="carbs">Carbs</button>
-                        <button type="button" onclick="setFoodCategoryFilter('fats')" class="food-cat-btn px-3 py-1.5 rounded-lg text-xs font-medium text-fg-muted dark:text-fg-muted hover:bg-raised dark:hover:bg-raised shrink-0" data-cat="fats">Fats</button>
-                        <button type="button" onclick="setFoodCategoryFilter('fruits')" class="food-cat-btn px-3 py-1.5 rounded-lg text-xs font-medium text-fg-muted dark:text-fg-muted hover:bg-raised dark:hover:bg-raised shrink-0" data-cat="fruits">Fruits</button>
-                        <button type="button" onclick="setFoodCategoryFilter('salads')" class="food-cat-btn px-3 py-1.5 rounded-lg text-xs font-medium text-fg-muted dark:text-fg-muted hover:bg-raised dark:hover:bg-raised shrink-0" data-cat="salads">Fiber &amp; Sabzi</button>
-                        <button type="button" onclick="setFoodCategoryFilter('gym_meals')" class="food-cat-btn px-3 py-1.5 rounded-lg text-xs font-medium text-fg-muted dark:text-fg-muted hover:bg-raised dark:hover:bg-raised shrink-0" data-cat="gym_meals">Meals &amp; Shakes</button>
+                    <div class="gdh-tabs" role="group" aria-label="Food categories">
+                        <button type="button" onclick="setFoodCategoryFilter('all')" class="food-cat-btn gdh-tab" data-cat="all" aria-pressed="true">All <span class="gdh-tab-count">{{ count($indianFoods ?? []) }}</span></button>
+                        <button type="button" onclick="setFoodCategoryFilter('non_veg_protein')" class="food-cat-btn gdh-tab" data-cat="non_veg_protein" aria-pressed="false">Non-Veg &amp; Eggs</button>
+                        <button type="button" onclick="setFoodCategoryFilter('veg_protein')" class="food-cat-btn gdh-tab" data-cat="veg_protein" aria-pressed="false">Veg Protein</button>
+                        <button type="button" onclick="setFoodCategoryFilter('carbs')" class="food-cat-btn gdh-tab" data-cat="carbs" aria-pressed="false">Carbs</button>
+                        <button type="button" onclick="setFoodCategoryFilter('fats')" class="food-cat-btn gdh-tab" data-cat="fats" aria-pressed="false">Fats</button>
+                        <button type="button" onclick="setFoodCategoryFilter('fruits')" class="food-cat-btn gdh-tab" data-cat="fruits" aria-pressed="false">Fruits</button>
+                        <button type="button" onclick="setFoodCategoryFilter('salads')" class="food-cat-btn gdh-tab" data-cat="salads" aria-pressed="false">Fiber &amp; Sabzi</button>
+                        <button type="button" onclick="setFoodCategoryFilter('gym_meals')" class="food-cat-btn gdh-tab" data-cat="gym_meals" aria-pressed="false">Meals &amp; Shakes</button>
                     </div>
                 </div>
             </div>
@@ -2019,9 +2019,9 @@
             foodLibCurrentCategory = cat;
             document.querySelectorAll('.food-cat-btn').forEach(btn => {
                 if (btn.getAttribute('data-cat') === cat) {
-                    btn.className = 'food-cat-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 shadow-sm';
+                    btn.setAttribute('aria-pressed', 'true');
                 } else {
-                    btn.className = 'food-cat-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800';
+                    btn.setAttribute('aria-pressed', 'false');
                 }
             });
             filterFoodLibrary();
