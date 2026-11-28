@@ -449,40 +449,32 @@
 
         <!-- Top Navigation Bar & Action Buttons -->
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-line dark:border-line pb-3">
-            <div class="flex items-center gap-1.5 overflow-x-auto">
-                <button @click="activeTab = 'packages'" 
-                        :class="activeTab === 'packages' ? 'bg-indigo-600 text-white shadow' : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800'"
-                        class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 shrink-0">
+            <div class="gdh-tabs" role="group" aria-label="Personal training sections">
+                <button @click="activeTab = 'packages'" type="button" class="gdh-tab" :aria-pressed="activeTab === 'packages' ? 'true' : 'false'">
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
                     <span>PT Packages</span>
-                    <span class="px-1 py-0.2 rounded-full text-xs bg-raised dark:bg-slate-950/60 text-fg-muted dark:text-fg-muted font-semibold">{{ $packages->total() }}</span>
+                    <span class="gdh-tab-count">{{ $packages->total() }}</span>
                 </button>
 
                 <!-- PT Sessions Tab -->
-                <button @click="activeTab = 'sessions'" 
-                        :class="activeTab === 'sessions' ? 'bg-indigo-600 text-white shadow' : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800'"
-                        class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 shrink-0">
+                <button @click="activeTab = 'sessions'" type="button" class="gdh-tab" :aria-pressed="activeTab === 'sessions' ? 'true' : 'false'">
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
                     <span>PT Sessions</span>
-                    <span class="px-1 py-0.2 rounded-full text-xs bg-raised dark:bg-slate-950/60 text-fg-muted dark:text-fg-muted font-semibold">{{ $todayScheduledCount + $todayCompletedCount }}</span>
+                    <span class="gdh-tab-count">{{ $todayScheduledCount + $todayCompletedCount }}</span>
                 </button>
 
                 <!-- Plan Catalog Tab -->
-                <button @click="activeTab = 'plans'" 
-                        :class="activeTab === 'plans' ? 'bg-indigo-600 text-white shadow' : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800'"
-                        class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 shrink-0">
+                <button @click="activeTab = 'plans'" type="button" class="gdh-tab" :aria-pressed="activeTab === 'plans' ? 'true' : 'false'">
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>
                     <span>Plan Catalog</span>
-                    <span class="px-1 py-0.2 rounded-full text-xs bg-raised dark:bg-slate-950/60 text-fg-muted dark:text-fg-muted font-semibold">{{ $plans->count() }}</span>
+                    <span class="gdh-tab-count">{{ $plans->count() }}</span>
                 </button>
 
                 <!-- Coaches & Trainers Tab -->
-                <button @click="activeTab = 'trainers'" 
-                        :class="activeTab === 'trainers' ? 'bg-indigo-600 text-white shadow' : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800'"
-                        class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 shrink-0">
+                <button @click="activeTab = 'trainers'" type="button" class="gdh-tab" :aria-pressed="activeTab === 'trainers' ? 'true' : 'false'">
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
                     <span>Coaches & Trainers</span>
-                    <span class="px-1 py-0.2 rounded-full text-xs bg-raised dark:bg-slate-950/60 text-fg-muted dark:text-fg-muted font-semibold">{{ $trainers->count() }}</span>
+                    <span class="gdh-tab-count">{{ $trainers->count() }}</span>
                 </button>
             </div>
 
@@ -914,17 +906,17 @@
                 </div>
 
                 <!-- Subtab Selector -->
-                <div class="flex items-center gap-1 p-0.5 rounded-lg bg-raised dark:bg-surface border border-line dark:border-line text-xs font-semibold overflow-x-auto max-w-full">
-                    <button @click="sessionsSubTab = 'dashboard'" :class="sessionsSubTab === 'dashboard' ? 'bg-indigo-600 text-white shadow' : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'" class="px-2.5 py-1 rounded transition-colors shrink-0">
+                <div class="gdh-tabs" role="group" aria-label="PT session views">
+                    <button @click="sessionsSubTab = 'dashboard'" type="button" class="gdh-tab" :aria-pressed="sessionsSubTab === 'dashboard' ? 'true' : 'false'">
                         Dashboard
                     </button>
-                    <button @click="sessionsSubTab = 'scheduled'" :class="sessionsSubTab === 'scheduled' ? 'bg-indigo-600 text-white shadow' : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'" class="px-2.5 py-1 rounded transition-colors shrink-0">
+                    <button @click="sessionsSubTab = 'scheduled'" type="button" class="gdh-tab" :aria-pressed="sessionsSubTab === 'scheduled' ? 'true' : 'false'">
                         Scheduled
                     </button>
-                    <button @click="sessionsSubTab = 'calendar'" :class="sessionsSubTab === 'calendar' ? 'bg-indigo-600 text-white shadow' : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'" class="px-2.5 py-1 rounded transition-colors shrink-0">
+                    <button @click="sessionsSubTab = 'calendar'" type="button" class="gdh-tab" :aria-pressed="sessionsSubTab === 'calendar' ? 'true' : 'false'">
                         Calendar
                     </button>
-                    <button @click="sessionsSubTab = 'logs'" :class="sessionsSubTab === 'logs' ? 'bg-indigo-600 text-white shadow' : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'" class="px-2.5 py-1 rounded transition-colors shrink-0">
+                    <button @click="sessionsSubTab = 'logs'" type="button" class="gdh-tab" :aria-pressed="sessionsSubTab === 'logs' ? 'true' : 'false'">
                         Session Log
                     </button>
                 </div>
