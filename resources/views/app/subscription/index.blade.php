@@ -1,4 +1,4 @@
-<x-app-layout header="Subscription & Billing Management">
+<x-app-layout header="Subscription & Billing">
     @php
         $currency = $tenant->currency_symbol ?? '₹';
         $isExpired = $tenant->isSubscriptionExpired();
@@ -9,7 +9,7 @@
     @endphp
 
     <div class="space-y-6 sm:space-y-8" x-data="{ 
-        billingCycle: 'monthly', 
+        billingCycle: '{{ $subscription?->billing_cycle === 'monthly' ? 'monthly' : 'yearly' }}', 
         couponCode: '',
         appliedCoupon: null,
         couponMessage: '',
@@ -67,7 +67,7 @@
             if(this.isProcessingPayment) return;
             this.isProcessingPayment=true; this.paymentError='';
             try {
-                const res=await fetch('{{ route('auth.checkout.order') }}',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify({plan_id:planId,billing_cycle:this.billingCycle,coupon_code:this.appliedCoupon ? this.appliedCoupon.code : null})});
+                const res=await fetch('{{ route('auth.checkout.order') }}',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify({plan_id:planId,billing_cycle:this.billingCycle,coupon_code:this.getPlanPricing(planId,priceMonthly,priceYearly).hasDiscount ? this.appliedCoupon.code : null})});
                 const data=await res.json();
                 if(!res.ok) throw new Error(data.message || 'Unable to start checkout.');
                 if(data.amount_paise===0){this.submitPayment(planId,'',data.order_id,'');return;}
@@ -147,376 +147,55 @@
         }
     }">
 
-        <!-- Expired Trial Alert Notice -->
-        @if($isExpired)
-            <div class="p-4 sm:p-6 rounded-xl sm:rounded-xl bg-rose-50 dark:bg-gradient-to-r dark:from-red-950/80 dark:via-slate-900 dark:to-red-950/80 border-2 border-red-500/50 relative overflow-hidden">
-                <div class="absolute -right-8 -top-8 w-40 h-40 bg-red-500/10 rounded-full blur-3xl pointer-events-none"></div>
-                <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 sm:gap-6 relative z-10">
-                    <div class="space-y-2">
-                        <div class="flex items-start sm:items-center gap-3">
-                            <span class="p-2.5 rounded-xl bg-rose-500/20 text-rose-600 dark:text-red-400 border border-rose-500/30 shrink-0 mt-0.5 sm:mt-0">
-                                <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
-                            </span>
-                            <div>
-                                <h2 class="text-base sm:text-xl font-semibold text-fg dark:text-white tracking-tight">Your Free Trial / Subscription Has Expired!</h2>
-                                <p class="text-xs text-rose-600 dark:text-red-300 mt-0.5">
-                                    Access to members enrollment, attendance, and gym operations is currently locked.
-                                </p>
-                            </div>
-                        </div>
-                        <p class="text-xs text-fg-muted dark:text-fg-muted pl-1">
-                            Trial ended on: <span class="font-semibold text-amber-600 dark:text-amber-400">{{ $subscription?->trial_ends_at ? $subscription->trial_ends_at->format('F d, Y (h:i A)') : 'Recently' }}</span>. Please select a plan below and click <strong>"Renew / Activate Plan"</strong> to instantly restore your dashboard.
-                        </p>
-                    </div>
 
-                    <a href="#available-plans" class="w-full md:w-auto px-6 py-3 rounded-xl text-slate-950 font-semibold text-xs flex items-center justify-center gap-2 whitespace-nowrap transition-all bg-surface border border-line">
-                        <span>⚡ Choose Plan &amp; Renew Now</span>
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
-                    </a>
-                </div>
-            </div>
-        @elseif($isTrial)
-            <!-- Active Trial Banner -->
-            <div class="p-4 sm:p-5 rounded-xl bg-amber-50 dark:bg-gradient-to-r dark:from-amber-500/10 dark:via-slate-900 dark:to-amber-500/10 border border-amber-500/30 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                <div class="flex items-start sm:items-center gap-3">
-                    <span class="p-2 rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5 sm:mt-0">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                    </span>
-                    <div>
-                        <h3 class="text-sm font-semibold text-fg dark:text-white">Free Trial Active ({{ $subscription?->plan->name ?? 'Starter' }} Tier)</h3>
-                        <p class="text-xs text-fg-muted dark:text-fg-muted mt-0.5">
-                            You have <span class="font-semibold text-amber-600 dark:text-amber-400">{{ $daysLeft }} days left</span> in your trial (Expires on {{ $subscription?->trial_ends_at ? $subscription->trial_ends_at->format('M d, Y') : 'N/A' }}). You can upgrade to a full paid plan anytime.
-                        </p>
-                    </div>
-                </div>
-                <a href="#available-plans" class="w-full md:w-auto px-4 py-2.5 rounded-xl bg-amber-500/20 text-amber-700 dark:text-amber-400 hover:bg-amber-500 hover:text-slate-950 text-xs font-semibold border border-amber-500/30 transition-all whitespace-nowrap text-center">
-                    Upgrade to Paid Plan &rarr;
-                </a>
-            </div>
-        @endif
-
-        <!-- Active Subscription Summary Card -->
-        <div class="p-5 sm:p-8 rounded-xl sm:rounded-xl bg-surface dark:bg-surface border border-line dark:border-line flex flex-col md:flex-row justify-between items-start md:items-center gap-4 sm:gap-6">
-            <div>
-                <div class="flex items-center gap-3 mb-2 flex-wrap">
-                    <h2 class="text-xl sm:text-2xl font-semibold text-fg dark:text-white">{{ $subscription?->plan->name ?? 'Free Trial' }} Plan</h2>
-                    @if($isExpired)
-                        <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-600 dark:text-red-400 border border-rose-500/20">
-                            🔴 EXPIRED
-                        </span>
-                    @elseif($isTrial)
-                        <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
-                            🟡 FREE TRIAL ({{ $daysLeft }}d left)
-                        </span>
-                    @else
-                        <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                            🟢 ACTIVE (Paid)
-                        </span>
-                    @endif
-                </div>
-                <p class="text-xs text-fg-muted dark:text-fg-muted leading-relaxed">
-                    Billing Cycle: <span class="capitalize font-semibold text-fg dark:text-fg">{{ $subscription?->billing_cycle ?? 'Monthly' }}</span> •
-                    @if($isExpired)
-                        <span class="text-rose-600 dark:text-red-400 font-semibold">Expired on: {{ $subscription?->trial_ends_at ? $subscription->trial_ends_at->format('F d, Y') : ($subscription?->ends_at ? $subscription->ends_at->format('F d, Y') : 'N/A') }}</span>
-                    @else
-                        Next Renewal Date: <span class="font-semibold text-amber-600 dark:text-amber-400">{{ $subscription?->ends_at ? $subscription->ends_at->format('F d, Y') : ($subscription?->trial_ends_at ? $subscription->trial_ends_at->format('F d, Y') : 'N/A') }}</span>
-                    @endif
-                </p>
-            </div>
-
-            <div class="flex items-center gap-3 w-full md:w-auto">
-                <a href="#available-plans" class="w-full md:w-auto text-center px-6 py-3 rounded-xl text-slate-950 font-semibold text-xs hover:brightness-110 transition-all bg-surface border border-line">
-                    {{ $isExpired ? '⚡ Renew / Choose Plan' : 'Change / Upgrade Plan' }}
-                </a>
-            </div>
-        </div>
-
-        <!-- Available Plans Section -->
-        <div id="available-plans" class="space-y-6 pt-2">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-line dark:border-line pb-4">
-                <div>
-                    <h3 class="text-lg font-semibold text-fg dark:text-white">Select Subscription Plan &amp; {{ $isExpired ? 'Renew Access' : 'Upgrade' }}</h3>
-                    <p class="text-xs text-fg-muted dark:text-fg-muted">Choose the right tier for your gym capacity. Upgrade or renew seamlessly.</p>
-                </div>
-
-                <!-- Monthly / Annual Toggle -->
-                <div class="inline-flex p-1 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-xs self-start sm:self-auto">
-                    <button type="button" @click="billingCycle = 'monthly'" :class="billingCycle === 'monthly' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'" class="px-4 py-1.5 rounded-lg transition-all cursor-pointer">
-                        Monthly Billing
-                    </button>
-                    <button type="button" @click="billingCycle = 'yearly'" :class="billingCycle === 'yearly' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'" class="px-4 py-1.5 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer">
-                        <span>Yearly Billing</span>
-                        <span class="px-1.5 py-0.2 rounded text-xs font-semibold bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">Save 20%</span>
-                    </button>
-                </div>
-            </div>
-
-            <!-- Global Promo Coupon Input Banner -->
-            <div class="p-4 sm:p-5 rounded-xl bg-surface dark:bg-surface border border-line dark:border-line flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-                <div class="flex items-center gap-3">
-                    <span class="p-2.5 rounded-xl bg-rose-500/10 text-rose-600 dark:text-red-400 border border-rose-500/20 shrink-0">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
-                    </span>
-                    <div>
-                        <h4 class="text-xs font-semibold text-fg dark:text-white">Have a Promo or Discount Coupon Code?</h4>
-                        <p class="text-xs text-fg-muted dark:text-fg-muted">Enter your code below to claim instant discounts on paid plans.</p>
-                    </div>
-                </div>
-
-                <div class="w-full md:w-auto">
-                    <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
-                        <input type="text" x-model="couponCode" @keydown.enter.prevent="applyCoupon()" placeholder="ENTER CODE" class="w-full sm:w-44 px-3 py-2 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white font-mono text-xs focus:border-amber-500 focus:outline-none">
-                        <div class="flex items-center gap-2 w-full sm:w-auto">
-                            <button type="button" @click="applyCoupon()" :disabled="isApplying" class="flex-1 sm:flex-initial px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs disabled:opacity-50 transition-colors cursor-pointer text-center">
-                                <span x-show="!isApplying">Apply</span>
-                                <span x-show="isApplying" x-cloak>Checking...</span>
-                            </button>
-                            <button type="button" x-show="appliedCoupon" @click="removeCoupon()" class="px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-raised text-fg-muted dark:text-fg-muted dark:hover:text-white text-xs cursor-pointer" title="Remove coupon" x-cloak>
-                                ✕
-                            </button>
-                        </div>
-                    </div>
-                    <div x-show="couponMessage" class="text-xs text-emerald-600 dark:text-emerald-400 font-semibold mt-1.5 flex items-center gap-1" x-cloak>
-                        <span>✓</span> <span x-text="couponMessage"></span>
-                    </div>
-                    <div x-show="couponError" class="text-xs text-rose-600 dark:text-rose-400 font-semibold mt-1.5" x-text="couponError" x-cloak></div>
-                </div>
-            </div>
-
-            <!-- Pricing Plan Cards Grid -->
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
-                @foreach($plans as $p)
-                    @php
-                        $isCurrentPlan = $subscription?->plan_id == $p->id;
-                    @endphp
-                    <div class="rounded-3xl bg-white dark:bg-slate-900 border {{ $isCurrentPlan ? 'border-amber-500 ring-2 ring-amber-500/30' : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700' }} p-5 sm:p-6 flex flex-col justify-between relative shadow-sm transition-all">
-                        @if($p->is_popular)
-                            <div class="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full text-slate-950 text-xs font-semibold whitespace-nowrap bg-surface border border-line">
-                                Most Popular
-                            </div>
-                        @endif
-
-                        <div>
-                            <div class="flex items-center justify-between mb-2 flex-wrap gap-2">
-                                <h4 class="text-base sm:text-lg font-semibold text-fg dark:text-white">{{ $p->name }}</h4>
-                                @if($isCurrentPlan)
-                                    <span class="px-2 py-0.5 rounded text-xs font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20">
-                                        Current Plan
-                                    </span>
-                                @endif
-                            </div>
-                            <p class="text-xs text-fg-muted dark:text-fg-muted mb-5 min-h-[32px] sm:min-h-[36px]">{{ $p->description ?? 'All the essential tools to manage your gym members & attendance.' }}</p>
-
-                            <!-- Dynamic Price Display with Live Coupon Strikethrough -->
-                            <div class="mb-5 p-4 rounded-xl bg-raised dark:bg-slate-950/60 border border-line dark:border-line transition-all">
-                                <!-- When Coupon Discount is Active for this plan -->
-                                <template x-if="getPlanPricing({{ $p->id }}, {{ (float)$p->price_monthly }}, {{ (float)$p->price_yearly }}).hasDiscount">
-                                    <div>
-                                        <div class="flex items-center gap-2 mb-1.5 flex-wrap">
-                                            <del class="text-xs sm:text-sm font-semibold text-fg-muted dark:text-fg-muted line-through" x-text="'{{ $currency }}' + Number(getPlanPricing({{ $p->id }}, {{ (float)$p->price_monthly }}, {{ (float)$p->price_yearly }}).basePrice).toLocaleString('en-IN')"></del>
-                                            <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30" x-text="getPlanPricing({{ $p->id }}, {{ (float)$p->price_monthly }}, {{ (float)$p->price_yearly }}).discountType === 'percentage' ? (getPlanPricing({{ $p->id }}, {{ (float)$p->price_monthly }}, {{ (float)$p->price_yearly }}).discountValue + '% OFF') : ('SAVE {{ $currency }}' + Number(getPlanPricing({{ $p->id }}, {{ (float)$p->price_monthly }}, {{ (float)$p->price_yearly }}).discountAmount).toLocaleString('en-IN'))"></span>
-                                        </div>
-                                        <div class="flex items-baseline gap-1">
-                                            <span class="text-2xl sm:text-3xl font-semibold text-emerald-600 dark:text-emerald-400" x-text="'{{ $currency }}' + Number(getPlanPricing({{ $p->id }}, {{ (float)$p->price_monthly }}, {{ (float)$p->price_yearly }}).finalPrice).toLocaleString('en-IN')"></span>
-                                            <span class="text-xs text-fg-muted dark:text-fg-muted" x-text="billingCycle === 'yearly' ? '/ year' : '/ month'"></span>
-                                        </div>
-                                        <span class="text-xs text-emerald-600 dark:text-emerald-400 font-semibold block mt-1.5 flex items-center gap-1">
-                                            <span>✨</span> You save <strong x-text="'{{ $currency }}' + Number(getPlanPricing({{ $p->id }}, {{ (float)$p->price_monthly }}, {{ (float)$p->price_yearly }}).discountAmount).toLocaleString('en-IN')"></strong> with coupon <span class="font-mono font-semibold" x-text="appliedCoupon ? appliedCoupon.code : ''"></span>
-                                        </span>
-                                    </div>
-                                </template>
-
-                                <!-- Normal Price when no coupon discount applies -->
-                                <template x-if="!getPlanPricing({{ $p->id }}, {{ (float)$p->price_monthly }}, {{ (float)$p->price_yearly }}).hasDiscount">
-                                    <div>
-                                        <div class="flex items-baseline gap-1">
-                                            <span class="text-2xl sm:text-3xl font-semibold" :class="billingCycle === 'yearly' ? 'text-amber-600 dark:text-amber-400' : 'text-slate-900 dark:text-white'" x-text="'{{ $currency }}' + Number(getPlanPricing({{ $p->id }}, {{ (float)$p->price_monthly }}, {{ (float)$p->price_yearly }}).basePrice).toLocaleString('en-IN')"></span>
-                                            <span class="text-xs text-fg-muted dark:text-fg-muted" x-text="billingCycle === 'yearly' ? '/ year' : '/ month'"></span>
-                                        </div>
-                                        <span class="text-xs block mt-0.5" :class="billingCycle === 'yearly' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500'" x-text="billingCycle === 'yearly' ? '{{ $currency }}' + Math.round(getPlanPricing({{ $p->id }}, {{ (float)$p->price_monthly }}, {{ (float)$p->price_yearly }}).basePrice/12).toLocaleString('en-IN') + '/mo billed annually' : 'Billed monthly'"></span>
-                                        
-                                        <!-- If coupon is entered but this plan is not eligible -->
-                                        <span x-show="appliedCoupon && getPlanPricing({{ $p->id }}, {{ (float)$p->price_monthly }}, {{ (float)$p->price_yearly }}).reason" class="text-xs text-amber-600 dark:text-amber-400/90 block mt-1 font-medium" x-text="'⚠️ ' + getPlanPricing({{ $p->id }}, {{ (float)$p->price_monthly }}, {{ (float)$p->price_yearly }}).reason" x-cloak></span>
-                                    </div>
-                                </template>
-                            </div>
-
-                            <!-- Plan Features Quotas -->
-                            <div class="space-y-2.5 text-xs text-fg-muted dark:text-fg-muted mb-6 border-t border-line dark:border-line pt-4">
-                                <div class="flex items-center gap-2">
-                                    <svg class="w-4 h-4 text-emerald-500 dark:text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
-                                    <span><strong>{{ $p->member_limit === -1 ? 'Unlimited' : number_format($p->member_limit) }}</strong> Active Members</span>
-                                </div>
-                                <div class="flex items-center gap-2">
-                                    <svg class="w-4 h-4 text-emerald-500 dark:text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
-                                    <span><strong>{{ $p->branch_limit }}</strong> Branch Location(s)</span>
-                                </div>
-                                <div class="flex items-center gap-2">
-                                    <svg class="w-4 h-4 text-emerald-500 dark:text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
-                                    <span><strong>{{ $p->staff_limit === -1 ? 'Unlimited' : $p->staff_limit }}</strong> Staff / Trainers</span>
-                                </div>
-                                @foreach($p->features as $f)
-                                    <div class="flex items-center gap-2">
-                                        <svg class="w-4 h-4 text-amber-500 dark:text-amber-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
-                                        <span>{{ $f->name }}</span>
-                                    </div>
-                                @endforeach
-                            </div>
-                        </div>
-
-                        <!-- Action Area -->
-                        <div class="pt-2">
-                            @if($isCurrentPlan && !$isExpired)
-                                <div class="w-full py-3.5 px-3 rounded-xl font-semibold text-xs bg-emerald-500/10 border border-emerald-500/25 text-emerald-600 dark:text-emerald-400 flex items-center justify-center gap-2">
-                                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
-                                    <span>Current Active Plan</span>
-                                </div>
-                            @else
-                                <button type="button" 
-                                        @click="initiateUpgrade({{ $p->id }}, '{{ addslashes($p->name) }}', {{ (float)$p->price_monthly }}, {{ (float)$p->price_yearly }})" 
-                                        :disabled="isProcessingPayment" 
-                                        class="w-full py-3.5 px-3 rounded-xl font-bold text-xs shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer {{ $isCurrentPlan && $isExpired ? 'bg-gradient-to-r from-red-500 via-amber-500 to-orange-500 text-slate-950 hover:brightness-110 shadow-red-500/20 animate-pulse' : 'bg-slate-100 hover:bg-amber-500 hover:text-slate-950 text-slate-800 dark:bg-slate-800 dark:text-white dark:hover:bg-amber-500 dark:hover:text-slate-950' }}">
-                                    <span x-show="isProcessingPayment" class="animate-spin text-sm" x-cloak>⏳</span>
-                                    <template x-if="getPlanPricing({{ $p->id }}, {{ (float)$p->price_monthly }}, {{ (float)$p->price_yearly }}).hasDiscount">
-                                        <span x-text="'💳 Pay ' + '{{ $currency }}' + Number(getPlanPricing({{ $p->id }}, {{ (float)$p->price_monthly }}, {{ (float)$p->price_yearly }}).finalPrice).toLocaleString('en-IN') + ' with Razorpay'"></span>
-                                    </template>
-                                    <template x-if="!getPlanPricing({{ $p->id }}, {{ (float)$p->price_monthly }}, {{ (float)$p->price_yearly }}).hasDiscount">
-                                        <span>
-                                            @if($isExpired && $isCurrentPlan)
-                                                ⚡ Pay &amp; Renew {{ $p->name }}
-                                            @elseif((float)$p->price_monthly == 0 && (float)$p->price_yearly == 0)
-                                                Upgrade to {{ $p->name }} &rarr;
-                                            @else
-                                                💳 Upgrade to {{ $p->name }} &rarr;
-                                            @endif
-                                        </span>
-                                    </template>
-                                </button>
-
-                                <!-- Sandbox / Key fallback notice if payment fails -->
-                                <template x-if="paymentError">
-                                    <div class="mt-2 p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-700 dark:text-amber-300 space-y-1">
-                                        <p x-text="paymentError"></p>
-                                        
-                                    </div>
-                                </template>
-                            @endif
-                        </div>
-                    </div>
+        <style>
+        .gdh-billing{font-size:14px}.gdh-billing .bill-card{border:1px solid var(--bill-line,#26282D);border-radius:12px;padding:22px;min-width:0}.gdh-billing .bill-number{font-size:28px;font-weight:600;letter-spacing:-.035em;font-variant-numeric:tabular-nums}.gdh-billing .bill-btn{min-height:42px;border-radius:8px;padding:10px 16px;font-weight:600;display:inline-flex;justify-content:center;align-items:center;cursor:pointer}.gdh-billing .bill-primary{background:#F5A524;color:#16130B}.gdh-billing .bill-primary:hover{background:#E09414}.gdh-billing button:disabled{opacity:.55;cursor:not-allowed}.gdh-billing :focus-visible{outline:2px solid #F5A524;outline-offset:3px}.gdh-billing .bill-plan{display:flex;flex-direction:column}.gdh-billing .bill-plan ul{list-style:none;padding:0;margin:0}.gdh-billing .bill-plan li{overflow-wrap:anywhere}.gdh-billing [x-cloak]{display:none!important}.gdh-billing .bill-card{border-color:var(--color-line,#E4E4DF)}.dark .gdh-billing .bill-card{border-color:#26282D}.gdh-billing .bill-card.bill-current{border-color:#F5A524}.gdh-billing input{min-height:42px;font-size:16px}@media(max-width:640px){.gdh-billing .bill-card{padding:16px}.gdh-billing .bill-number{font-size:24px}}
+        </style>
+        <div class="gdh-billing space-y-6">
+            <div class="flex flex-wrap items-center justify-between gap-3"><div><h1 class="text-2xl font-semibold text-fg tracking-tight">Subscription &amp; billing</h1><p class="text-sm text-fg-muted mt-1">Manage your GymDeskHub plan, usage and invoices.</p></div><a href="{{ route('contact') }}" class="bill-btn border border-line text-fg">Billing support</a></div>
+            @if(session('error'))<div class="bill-card bg-surface text-red-600 dark:text-red-400" role="alert">{{ session('error') }}</div>@endif
+            @if(session('success'))<div class="bill-card bg-surface text-emerald-600 dark:text-emerald-400" role="status">{{ session('success') }}</div>@endif
+            @if($errors->any())<div class="bill-card bg-surface text-red-600 dark:text-red-400" role="alert">{{ $errors->first() }}</div>@endif
+            @php($endDate = $isTrial ? $subscription?->trial_ends_at : $subscription?->ends_at)
+            @php($isFree = $subscription?->plan && (float)$subscription->plan->price_monthly <= 0 && (float)$subscription->plan->price_yearly <= 0)
+            <section class="bill-card bg-surface">
+                <div class="flex flex-wrap items-start justify-between gap-4"><div><p class="text-xs text-fg-muted">Current subscription</p><div class="flex flex-wrap items-center gap-3 mt-2"><h2 class="text-xl font-semibold text-fg">{{ $subscription?->plan?->name ?? 'No plan' }}</h2><span class="text-xs font-medium px-2 py-1 rounded-md {{ $isExpired ? 'text-red-600 dark:text-red-400 bg-red-500/10' : ($isTrial ? 'text-amber-700 dark:text-amber-400 bg-amber-500/10' : 'text-emerald-700 dark:text-emerald-400 bg-emerald-500/10') }}">{{ $isExpired ? 'Expired' : ($isTrial ? 'Trial' : ($subscription ? 'Active' : 'Not subscribed')) }}</span></div><p class="text-sm text-fg-muted mt-2">{{ $tenant->name }}</p></div><a href="#available-plans" class="bill-btn bill-primary">{{ $isExpired ? 'Renew subscription' : 'View plans' }}</a></div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 border-t border-line mt-5 pt-5"><div><p class="text-xs text-fg-muted">Billing cycle</p><p class="font-semibold text-fg mt-1">{{ $isFree ? 'Free' : ucfirst($subscription?->billing_cycle ?? 'Not set') }}</p></div><div><p class="text-xs text-fg-muted">{{ $isExpired ? 'Expired on' : ($isTrial ? 'Trial ends' : 'Current term ends') }}</p><p class="font-semibold text-fg mt-1">{{ $endDate?->format('d M Y') ?? '—' }}</p></div><div><p class="text-xs text-fg-muted">Payment provider</p><p class="font-semibold text-fg mt-1">Razorpay</p></div></div>
+                @if($isExpired)<p class="mt-4 text-sm text-red-600 dark:text-red-400" role="alert">Your subscription has expired. Select an available plan to restore access.</p>@elseif($isTrial)<p class="mt-4 text-sm text-amber-700 dark:text-amber-400">{{ $daysLeft }} days remaining in your trial.</p>@endif
+            </section>
+            <section class="space-y-3"><h2 class="text-base font-semibold text-fg">Workspace usage</h2><div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                @foreach(['members'=>'Members','branches'=>'Branches','staff'=>'Staff accounts'] as $key=>$label)
+                    @php($used = (int)($quotas[$key]['current'] ?? 0))
+                    @php($limit = (int)($quotas[$key]['limit'] ?? 0))
+                    <div class="bill-card bg-surface"><p class="text-sm text-fg-muted">{{ $label }}</p><p class="bill-number text-fg mt-1">{{ number_format($used) }} <span class="text-xs font-normal text-fg-muted">/ {{ $limit === -1 ? 'Unlimited' : number_format($limit) }}</span></p>@if($limit > 0)<div class="h-1.5 rounded-full bg-raised overflow-hidden mt-3" role="progressbar" aria-label="{{ $label }} used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ min(100,round($used/$limit*100)) }}"><div class="h-full {{ $used >= $limit ? 'bg-red-500' : 'bg-amber-500' }}" style="width:{{ min(100,round($used/$limit*100)) }}%"></div></div>@endif</div>
                 @endforeach
-            </div>
-        </div>
-
-        <!-- Hidden Verified Payment Submission Form -->
-        <form id="upgrade-submit-form" action="{{ route('app.subscription.upgrade') }}" method="POST" class="hidden">
-            @csrf
-            <input type="hidden" name="plan_id" id="hidden-plan-id">
-            <input type="hidden" name="billing_cycle" id="hidden-billing-cycle">
-            <input type="hidden" name="coupon_code" id="hidden-coupon-code">
-            <input type="hidden" name="razorpay_payment_id" id="hidden-razorpay-payment-id">
-            <input type="hidden" name="razorpay_order_id" id="hidden-razorpay-order-id">
-            <input type="hidden" name="razorpay_signature" id="hidden-razorpay-signature">
-        </form>
-
-        <!-- Plan Resource Quotas -->
-        <div class="p-4 sm:p-6 rounded-xl bg-surface dark:bg-surface border border-line dark:border-line">
-            <h3 class="text-xs font-semibold text-fg dark:text-white mb-3 sm:mb-4">Current Plan Resource Limits</h3>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-6">
-                <div class="p-4 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line">
-                    <span class="text-xs text-fg-muted dark:text-fg-muted block mb-1">Enrolled Gym Members</span>
-                    <span class="text-xl sm:text-2xl font-semibold text-fg dark:text-white">{{ $quotas['members']['current'] }} <span class="text-xs text-fg-muted dark:text-fg-muted font-normal">/ {{ $quotas['members']['limit'] === -1 ? 'Unlimited' : number_format($quotas['members']['limit']) }}</span></span>
+            </div></section>
+            <section id="available-plans" class="space-y-4 scroll-mt-24">
+                <div class="flex flex-wrap justify-between items-center gap-3"><div><h2 class="text-lg font-semibold text-fg">Available plans</h2><p class="text-sm text-fg-muted">Compare limits and features before changing your plan.</p></div><div class="flex rounded-lg border border-line bg-surface p-1"><button type="button" class="px-4 py-2 rounded-md text-sm" @click="billingCycle='monthly'" :class="billingCycle==='monthly'?'bg-raised text-fg font-semibold':'text-fg-muted'" :aria-pressed="billingCycle==='monthly'">Monthly</button><button type="button" class="px-4 py-2 rounded-md text-sm" @click="billingCycle='yearly'" :class="billingCycle==='yearly'?'bg-raised text-fg font-semibold':'text-fg-muted'" :aria-pressed="billingCycle==='yearly'">Yearly</button></div></div>
+                <div class="bill-card bg-surface flex flex-wrap items-center justify-between gap-4"><div><label for="billing-coupon" class="font-semibold text-fg">Promo code</label><p class="text-xs text-fg-muted mt-1">Apply a code to see eligible discounts.</p></div><div class="flex flex-wrap gap-2 items-center"><input id="billing-coupon" type="text" x-model="couponCode" @keydown.enter.prevent="applyCoupon()" placeholder="Enter code" class="rounded-lg border border-line bg-raised text-fg px-3 w-40 max-w-full"><button type="button" @click="applyCoupon()" :disabled="isApplying" class="bill-btn border border-line text-fg" x-text="isApplying?'Checking…':'Apply'"></button><button type="button" x-show="appliedCoupon" x-cloak @click="removeCoupon()" class="bill-btn text-fg-muted">Remove</button></div><p x-show="couponMessage" x-cloak x-text="couponMessage" class="w-full text-emerald-600 dark:text-emerald-400 text-sm" role="status"></p><p x-show="couponError" x-cloak x-text="couponError" class="w-full text-red-600 dark:text-red-400 text-sm" role="alert"></p></div>
+                <p x-show="paymentError" x-cloak x-text="paymentError" class="text-sm text-red-600 dark:text-red-400" role="alert"></p>
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                @foreach($plans as $p)
+                    @php($current = $subscription?->plan_id == $p->id)
+                    <article class="bill-card bill-plan bg-surface {{ $current ? 'bill-current' : '' }}" x-data="{ get pricing(){return getPlanPricing({{ $p->id }},{{ (float)$p->price_monthly }},{{ (float)$p->price_yearly }})} }">
+                        <div class="flex flex-wrap items-center justify-between gap-2"><h3 class="text-lg font-semibold text-fg">{{ $p->name }}</h3>@if($current)<span class="text-xs text-amber-700 dark:text-amber-400">Current plan</span>@elseif($p->is_popular)<span class="text-xs text-fg-muted">Popular</span>@endif</div>
+                        <p class="text-sm text-fg-muted mt-2">{{ $p->description }}</p>
+                        <div class="mt-5 mb-5"><del x-show="pricing.hasDiscount" x-cloak class="text-sm text-fg-muted" x-text="'{{ $currency }}'+pricing.basePrice.toLocaleString('en-IN')"></del><div class="flex flex-wrap items-baseline gap-1"><span class="bill-number text-fg" x-text="'{{ $currency }}'+pricing.finalPrice.toLocaleString('en-IN')"></span><span class="text-xs text-fg-muted" x-text="billingCycle==='yearly'?'/ year':'/ month'"></span></div><p class="text-xs text-emerald-600 dark:text-emerald-400" x-show="pricing.hasDiscount" x-cloak x-text="'You save {{ $currency }}'+pricing.discountAmount.toLocaleString('en-IN')"></p><p class="text-xs text-fg-muted" x-show="pricing.reason" x-cloak x-text="pricing.reason"></p></div>
+                        <ul class="space-y-2 text-sm text-fg border-t border-line pt-4 mb-5">
+                            @foreach(['member_limit'=>'Members','branch_limit'=>'Branches','staff_limit'=>'Staff accounts'] as $field=>$label)<li class="flex justify-between gap-2"><span class="text-fg-muted">{{ $label }}</span><strong class="font-medium">{{ (int)$p->$field === -1 ? 'Unlimited' : number_format($p->$field) }}</strong></li>@endforeach
+                        </ul>
+                        <div class="border-t border-line pt-4 mb-5 flex-1"><p class="text-xs font-medium text-fg-muted mb-3">Included features</p><ul class="space-y-2 text-sm text-fg">@foreach($p->features as $feature)<li class="flex gap-2"><span aria-hidden="true" class="text-emerald-600 dark:text-emerald-400">✓</span><span>{{ $feature->name }}</span></li>@endforeach</ul></div>
+                        @if($current && !$isExpired && !$isTrial)<div class="bill-btn border border-line text-fg-muted">Current active plan</div>@else<button type="button" @click="initiateUpgrade({{ $p->id }}, '', {{ (float)$p->price_monthly }}, {{ (float)$p->price_yearly }})" :disabled="isProcessingPayment" class="bill-btn bill-primary w-full" x-text="isProcessingPayment?'Processing…':(pricing.finalPrice===0?'Activate free plan': '{{ $current ? 'Renew plan' : 'Select plan' }}')"></button>@endif
+                    </article>
+                @endforeach
                 </div>
-                <div class="p-4 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line">
-                    <span class="text-xs text-fg-muted dark:text-fg-muted block mb-1">Gym Branch Locations</span>
-                    <span class="text-xl sm:text-2xl font-semibold text-fg dark:text-white">{{ $quotas['branches']['current'] }} <span class="text-xs text-fg-muted dark:text-fg-muted font-normal">/ {{ $quotas['branches']['limit'] }}</span></span>
-                </div>
-                <div class="p-4 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line">
-                    <span class="text-xs text-fg-muted dark:text-fg-muted block mb-1">Staff / Trainer Logins</span>
-                    <span class="text-xl sm:text-2xl font-semibold text-fg dark:text-white">{{ $quotas['staff']['current'] }} <span class="text-xs text-fg-muted dark:text-fg-muted font-normal">/ {{ $quotas['staff']['limit'] }}</span></span>
-                </div>
-            </div>
-        </div>
-
-        <!-- Invoices & Receipts -->
-        <div class="rounded-xl bg-surface dark:bg-surface border border-line dark:border-line overflow-hidden">
-            <div class="p-4 border-b border-line dark:border-line bg-raised dark:bg-slate-950/40 flex items-center justify-between">
-                <h3 class="text-xs font-semibold text-fg dark:text-white">Billing History &amp; Invoices</h3>
-                <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-200 dark:bg-raised text-fg-muted dark:text-fg-muted">
-                    {{ count($invoices) }} Receipts
-                </span>
-            </div>
-
-            <!-- Mobile View: Invoices Cards List (md:hidden) -->
-            <div class="md:hidden divide-y divide-line dark:divide-line p-2">
-                @forelse($invoices as $inv)
-                    <div class="p-3 bg-surface dark:bg-slate-900/60 rounded-xl space-y-2">
-                        <div class="flex items-center justify-between">
-                            <span class="font-mono font-semibold text-amber-600 dark:text-amber-400 text-xs">{{ $inv->invoice_number }}</span>
-                            <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                                {{ $inv->status }}
-                            </span>
-                        </div>
-                        <div class="flex items-center justify-between text-xs">
-                            <span class="text-fg-muted dark:text-fg-muted">{{ $inv->invoice_date->format('M d, Y') }}</span>
-                            <div class="text-right">
-                                <div class="font-semibold text-fg dark:text-white">{{ $currency }}{{ number_format($inv->total, 2) }}</div>
-                                @if($inv->discount > 0)
-                                    <span class="text-xs text-rose-600 dark:text-red-400">Discount: -{{ $currency }}{{ number_format($inv->discount, 2) }}</span>
-                                @endif
-                            </div>
-                        </div>
-                    </div>
-                @empty
-                    <div class="py-6 text-center text-xs text-fg-muted dark:text-fg-muted">
-                        No previous platform invoices.
-                    </div>
-                @endforelse
-            </div>
-
-            <!-- Desktop View: Invoices Table (hidden md:block) -->
-            <div class="hidden md:block overflow-x-auto">
-                <table class="w-full text-left text-xs">
-                    <thead class="bg-raised dark:bg-slate-950/60 border-b border-line dark:border-line text-fg-muted dark:text-fg-muted text-xs">
-                        <tr>
-                            <th class="py-3 px-4">Invoice #</th>
-                            <th class="py-3 px-4">Date</th>
-                            <th class="py-3 px-4">Subtotal</th>
-                            <th class="py-3 px-4">Discount</th>
-                            <th class="py-3 px-4">Paid Total</th>
-                            <th class="py-3 px-4">Status</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-line dark:divide-line text-fg-muted dark:text-fg-muted">
-                        @forelse($invoices as $inv)
-                            <tr class="hover:bg-raised dark:hover:bg-raised">
-                                <td class="py-3 px-4 font-mono font-semibold text-amber-600 dark:text-amber-400">{{ $inv->invoice_number }}</td>
-                                <td class="py-3 px-4 text-fg-muted dark:text-fg-muted">{{ $inv->invoice_date->format('M d, Y') }}</td>
-                                <td class="py-3 px-4 text-fg-muted dark:text-fg-muted">
-                                    {{ $currency }}{{ number_format($inv->subtotal, 2) }}
-                                </td>
-                                <td class="py-3 px-4 text-rose-600 dark:text-red-400 font-semibold">
-                                    {{ $inv->discount > 0 ? '-'.$currency.number_format($inv->discount, 2) : '—' }}
-                                </td>
-                                <td class="py-3 px-4 font-semibold text-fg dark:text-white">
-                                    {{ $currency }}{{ number_format($inv->total, 2) }}
-                                </td>
-                                <td class="py-3 px-4">
-                                    <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                                        {{ $inv->status }}
-                                    </span>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="6" class="py-6 text-center text-fg-muted dark:text-fg-muted">No previous platform invoices.</td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
+                <p class="text-xs text-fg-muted">Paid plans use Razorpay checkout. Review the <a href="{{ route('refund-policy') }}" class="underline">refund policy</a> before payment.</p>
+            </section>
+            <form id="upgrade-submit-form" action="{{ route('app.subscription.upgrade') }}" method="POST" class="hidden">@csrf
+            @foreach(['plan-id','billing-cycle','coupon-code','razorpay-payment-id','razorpay-order-id','razorpay-signature'] as $field)<input type="hidden" name="{{ str_replace('-','_',$field) }}" id="hidden-{{ $field }}">@endforeach
+            </form>
+            <section class="bill-card bg-surface"><div class="flex items-center justify-between gap-3 mb-4"><div><h2 class="text-lg font-semibold text-fg">Billing history</h2><p class="text-sm text-fg-muted">Platform subscription invoices</p></div><span class="text-xs text-fg-muted">{{ count($invoices) }} invoices</span></div><div class="overflow-x-auto"><table class="w-full text-sm text-left min-w-[580px]"><thead class="border-b border-line text-fg-muted text-xs"><tr>@foreach(['Invoice','Date','Subtotal','Discount','Total','Status'] as $heading)<th scope="col" class="py-3 px-2 font-medium">{{ $heading }}</th>@endforeach</tr></thead><tbody class="divide-y divide-line">@forelse($invoices as $inv)<tr class="text-fg"><td class="py-3 px-2 font-medium">{{ $inv->invoice_number }}</td><td class="py-3 px-2">{{ $inv->invoice_date?->format('d M Y') }}</td><td class="py-3 px-2">{{ $currency }}{{ number_format($inv->subtotal,2) }}</td><td class="py-3 px-2">{{ $currency }}{{ number_format($inv->discount,2) }}</td><td class="py-3 px-2 font-semibold">{{ $currency }}{{ number_format($inv->total,2) }}</td><td class="py-3 px-2">{{ ucfirst(strtolower($inv->status)) }}</td></tr>@empty<tr><td colspan="6" class="py-8 text-center text-fg-muted">No subscription invoices yet.</td></tr>@endforelse</tbody></table></div></section>
         </div>
     </div>
-
-    <!-- Razorpay Checkout SDK Script -->
     <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 </x-app-layout>

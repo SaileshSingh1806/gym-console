@@ -35,7 +35,7 @@
 
     // Canonical URL
     $resolvedCanonical = $canonicalUrl ?? url()->current();
-    $faviconUrl = $platformSettings['favicon_url'] ?? asset('images/gymdeskhub-official-icon.svg');
+    $faviconUrl = asset('images/gymdeskhub-official-icon.svg').'?v=5';
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="dark h-full bg-[#090d16] text-slate-100">
@@ -90,9 +90,9 @@
     <meta name="revisit-after" content="7 days">
 
     {{-- Favicon & App Icons --}}
-    <link rel="icon" href="{{ !empty($platformSettings['favicon_url']) ? $platformSettings['favicon_url'] : asset('images/gymdeskhub-official-icon.svg') }}">
+    <link rel="icon" type="image/svg+xml" href="{{ $faviconUrl }}">
     <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('apple-touch-icon.png') }}?v=4">
-    <link rel="shortcut icon" href="{{ !empty($platformSettings['favicon_url']) ? $platformSettings['favicon_url'] : asset('images/gymdeskhub-official-icon.svg') }}">
+    <link rel="shortcut icon" href="{{ $faviconUrl }}">
 
     {{-- Schema.org JSON-LD Structured Data for Google Rich Snippets --}}
     @php
@@ -348,7 +348,7 @@
 
                 <!-- ── LOGO ── -->
                 <a href="{{ route('home') }}" class="flex items-center shrink-0 focus:outline-none group">
-                    <img src="{{ asset('images/gymdeskhub-official-dark.svg') }}"
+                    <img src="{{ asset('images/gymdeskhub-official-dark.svg') }}?v=5"
                          alt="{{ $platformSettings['app_name'] ?? 'GymDeskHub' }}"
                          class="h-9 sm:h-10 w-auto object-contain transition-opacity group-hover:opacity-90">
                 </a>
@@ -462,7 +462,7 @@
     @if($marketingPage)
 <footer class="border-t border-slate-800 bg-[#141518]">
 <div class="max-w-[1200px] mx-auto px-5 lg:px-8 py-12">
-<a href="{{ route('home') }}" class="inline-block mb-8"><img src="{{ asset('images/gymdeskhub-official-dark.svg') }}" alt="GymDeskHub" class="h-9 w-auto"></a>
+<a href="{{ route('home') }}" class="inline-block mb-8"><img src="{{ asset('images/gymdeskhub-official-dark.svg') }}?v=5" alt="GymDeskHub" class="h-9 w-auto"></a>
 <div class="grid grid-cols-2 lg:grid-cols-4 gap-8 text-sm">
 @foreach(['Product'=>['features'=>'Features','pricing'=>'Pricing','register'=>'Start free','login'=>'Log in'],'Company'=>['about'=>'About','contact'=>'Contact'],'Legal'=>['terms'=>'Terms & conditions','privacy'=>'Privacy policy','refund-policy'=>'Refund & cancellation','shipping-policy'=>'Shipping & delivery']] as $heading=>$links)
 <div><h4 class="font-semibold text-white mb-4">{{ $heading }}</h4><ul class="space-y-3">@foreach($links as $route=>$label)<li><a href="{{ route($route) }}" class="text-slate-400 hover:text-white hover:underline">{{ $label }}</a></li>@endforeach</ul></div>
@@ -479,7 +479,7 @@
                 <!-- Brand Column (2 cols) -->
                 <div class="col-span-2 space-y-4">
                     <a href="{{ route('home') }}" class="inline-flex items-center group">
-                        <img src="{{ asset('images/gymdeskhub-official-dark.svg') }}"
+                        <img src="{{ asset('images/gymdeskhub-official-dark.svg') }}?v=5"
                              alt="{{ $platformSettings['app_name'] ?? 'GymDeskHub' }}"
                              class="h-9 w-auto object-contain transition-opacity group-hover:opacity-90">
                     </a>
