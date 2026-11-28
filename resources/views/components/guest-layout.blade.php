@@ -1,3 +1,2 @@
-@props(['title' => null])
-@include('layouts.guest', ['title' => $title, 'slot' => $slot])
-
+@props(['title' => null, 'metaDescription' => null, 'metaKeywords' => null, 'ogImage' => null, 'canonicalUrl' => null, 'noindex' => false, 'hideNav' => false, 'hideFooter' => false])
+@include('layouts.guest', ['title' => $title, 'slot' => $slot, 'metaDescription' => $metaDescription, 'metaKeywords' => $metaKeywords, 'ogImage' => $ogImage, 'canonicalUrl' => $canonicalUrl, 'noindex' => $noindex, 'hideNav' => $hideNav, 'hideFooter' => $hideFooter])
