@@ -3,7 +3,6 @@
         activeTab: '{{ session('activeTab', request('tab', 'general')) }}',
         showSmtpPassword: false,
         showRazorpaySecret: false,
-        showStripeSecret: false,
         showGeminiKey: false,
         showCurrentPassword: false,
         showNewPassword: false,
@@ -65,7 +64,7 @@
 
             <button type="button" @click="activeTab = 'payment'" :class="activeTab === 'payment' ? 'bg-red-600 text-white font-bold shadow-lg shadow-red-600/20' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'" class="px-4 py-2.5 rounded-xl text-xs flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap shrink-0">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
-                <span>💳 Payment Gateways</span>
+                <span>💳 Razorpay Payments</span>
             </button>
 
             <button type="button" @click="activeTab = 'seo'" :class="activeTab === 'seo' ? 'bg-red-600 text-white font-bold shadow-lg shadow-red-600/20' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'" class="px-4 py-2.5 rounded-xl text-xs flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap shrink-0">
@@ -316,7 +315,7 @@
             </div>
         </div>
 
-        <!-- TAB 3: Payment Gateways (Razorpay & Stripe) -->
+        <!-- TAB 3: Razorpay payment settings -->
         <div x-show="activeTab === 'payment'" class="space-y-6" x-cloak>
             <form action="{{ route('admin.settings.payment') }}" method="POST" class="space-y-6">
                 @csrf
@@ -357,7 +356,7 @@
                         <div>
                             <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Razorpay Key Secret</label>
                             <div class="relative">
-                                <input :type="showRazorpaySecret ? 'text' : 'password'" name="razorpay_key_secret" value="{{ old('razorpay_key_secret', $settings['razorpay_key_secret'] ?? '') }}" placeholder="••••••••••••" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none font-mono pr-10 shadow-xs">
+                                <input :type="showRazorpaySecret ? 'text' : 'password'" name="razorpay_key_secret" value="" placeholder="••••••••••••" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none font-mono pr-10 shadow-xs">
                                 <button type="button" @click="showRazorpaySecret = !showRazorpaySecret" class="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-white text-xs cursor-pointer">
                                     <span x-show="!showRazorpaySecret">👁️</span>
                                     <span x-show="showRazorpaySecret">🙈</span>
@@ -367,50 +366,7 @@
 
                         <div>
                             <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Webhook Secret</label>
-                            <input type="text" name="razorpay_webhook_secret" value="{{ old('razorpay_webhook_secret', $settings['razorpay_webhook_secret'] ?? '') }}" placeholder="whsec_..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none font-mono shadow-xs">
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Stripe Gateway Card -->
-                <div class="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs dark:shadow-xl space-y-6 transition-colors">
-                    <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-4">
-                        <div class="flex items-center gap-3">
-                            <div class="w-10 h-10 rounded-2xl bg-purple-500/10 border border-purple-500/20 text-purple-600 dark:text-purple-400 flex items-center justify-center font-black text-sm">
-                                ST
-                            </div>
-                            <div>
-                                <h3 class="text-base font-bold text-slate-900 dark:text-white">Stripe Payments (Global & International Cards)</h3>
-                                <p class="text-xs text-slate-500 dark:text-slate-400">Accept international credit cards and multi-currency billing</p>
-                            </div>
-                        </div>
-                        <label class="relative inline-flex items-center cursor-pointer">
-                            <input type="checkbox" name="stripe_enabled" value="1" {{ !empty($settings['stripe_enabled']) ? 'checked' : '' }} class="sr-only peer">
-                            <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-800 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
-                            <span class="ml-2 text-xs font-bold text-slate-700 dark:text-slate-300">Enabled</span>
-                        </label>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Stripe Publishable Key</label>
-                            <input type="text" name="stripe_key" value="{{ old('stripe_key', $settings['stripe_key'] ?? '') }}" placeholder="pk_test_..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none font-mono shadow-xs">
-                        </div>
-
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Stripe Secret Key</label>
-                            <div class="relative">
-                                <input :type="showStripeSecret ? 'text' : 'password'" name="stripe_secret" value="{{ old('stripe_secret', $settings['stripe_secret'] ?? '') }}" placeholder="sk_test_..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none font-mono pr-10 shadow-xs">
-                                <button type="button" @click="showStripeSecret = !showStripeSecret" class="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-white text-xs cursor-pointer">
-                                    <span x-show="!showStripeSecret">👁️</span>
-                                    <span x-show="showStripeSecret">🙈</span>
-                                </button>
-                            </div>
-                        </div>
-
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Stripe Webhook Secret</label>
-                            <input type="text" name="stripe_webhook_secret" value="{{ old('stripe_webhook_secret', $settings['stripe_webhook_secret'] ?? '') }}" placeholder="whsec_..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none font-mono shadow-xs">
+                            <input type="text" name="razorpay_webhook_secret" value="" placeholder="whsec_..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none font-mono shadow-xs">
                         </div>
                     </div>
                 </div>
@@ -418,7 +374,7 @@
                 <div class="flex justify-stretch sm:justify-end">
                     <button type="submit" class="w-full sm:w-auto justify-center px-6 py-3 rounded-2xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs shadow-lg shadow-red-600/25 transition-all flex items-center gap-2 cursor-pointer">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                        <span>Save Payment Gateways</span>
+                        <span>Save Razorpay Payments</span>
                     </button>
                 </div>
             </form>
