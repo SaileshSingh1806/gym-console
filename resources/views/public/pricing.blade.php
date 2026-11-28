@@ -1,6 +1,6 @@
 <x-guest-layout 
     title="Gym Software Pricing Plans — Simple & Transparent | GymDeskHub"
-    meta-description="Transparent gym management software pricing with zero per-member charges. Annual plans with unlimited members, biometric access control sync, WhatsApp automation & 24/7 support."
+    meta-description="Compare GymDeskHub annual software subscription prices, feature limits, taxes and payment policies."
     meta-keywords="gym software pricing, gym management software cost, affordable gym software india, gym erp subscription, gym software price"
 >
 
@@ -10,6 +10,11 @@
     <section class="marketing-hero marketing-light gd-pricing-hero border-b border-slate-800"><div class="mx-auto"><h1 class="mb-5">Choose a plan for <span class="gd-accent">your gym.</span></h1><p class="text-lg text-slate-400">Simple annual plans. Compare the included tools and limits before you register.</p></div></section>
 <section class="marketing-section marketing-light"><div class="mx-auto">
     @include('public.partials.marketing-plans')
+    <div class="mt-6 rounded-xl border border-slate-800 p-5 text-sm text-slate-400">
+        <h3 class="text-white mb-2">Subscription and payment information</h3>
+        <p>Paid plans are billed annually in Indian rupees. Applicable taxes and the total payable are shown before payment. Standard subscriptions provide digital software access, not physical hardware.</p>
+        <p class="mt-3">Before subscribing, review our <a class="underline" href="{{ route('terms') }}">Terms &amp; Conditions</a>, <a class="underline" href="{{ route('refund-policy') }}">Cancellation &amp; Refund Policy</a>, <a class="underline" href="{{ route('shipping-policy') }}">Digital Delivery Policy</a> and <a class="underline" href="{{ route('privacy') }}">Privacy Policy</a>.</p>
+    </div>
     @if($plans->isNotEmpty())
     <h2 class="mt-16 mb-6">Compare plans</h2>
     <p class="text-sm text-slate-400 mb-4 md:hidden">Swipe to compare all plans.</p>
