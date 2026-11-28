@@ -176,8 +176,8 @@
         .continue-to-sign-btn { display:inline-flex; align-items:center; justify-content:center; gap:9px; min-height:48px; padding:12px 26px; border-radius:8px; font-size:14px; font-weight:700; letter-spacing:-0.2px; text-decoration:none; color:#ffffff; background:#242830; border:1px solid #1a1e24; box-shadow:0 2px 6px rgba(0,0,0,0.08); transition:all .2s ease; cursor:pointer; }
         .continue-to-sign-btn:hover { background:#323843; transform:translateY(-1px); box-shadow:0 4px 12px rgba(0,0,0,0.12); }
         .continue-to-sign-btn:active { transform:translateY(0); }
-        .continue-to-sign-btn.is-ready { background:linear-gradient(135deg, #1e1b4b 0%, #4338ca 100%); border-color:#3730a3; box-shadow:0 4px 14px rgba(67,56,202,0.28); }
-        .continue-to-sign-btn.is-ready:hover { background:linear-gradient(135deg, #2e1065 0%, #4f46e5 100%); transform:translateY(-1.5px); box-shadow:0 6px 18px rgba(79,70,229,0.36); }
+        .continue-to-sign-btn.is-ready { background:#25282D; border-color:#3730a3; box-shadow:0 4px 14px rgba(67,56,202,0.28); }
+        .continue-to-sign-btn.is-ready:hover { background:#25282D; transform:translateY(-1.5px); box-shadow:0 6px 18px rgba(79,70,229,0.36); }
         @media print { .brandbar,.footer,.steps,.actions { display:none}
         .page { margin:0; max-width:none}
         .sheet { box-shadow:none; border:0}
@@ -226,6 +226,13 @@
             .member h2 { font-size:19px; }
             .step { font-size:10px; }
         }
+    /* Document surfaces stay light for readability and signing. */
+        .sheet{box-shadow:none;border-top-color:#F5A524}.primary,.continue-to-sign-btn,.continue-to-sign-btn.is-ready{background:#25282D;border-color:#25282D;color:#fff;box-shadow:none}
+        .continue-to-sign-btn.is-ready:hover,.continue-to-sign-btn:hover,.primary:hover{background:#373A41;transform:none;box-shadow:none}
+        .eyebrow{letter-spacing:.04em;text-transform:none}.step.active{border-color:#F5A524}.signature{background:#fff}.answer:has(input:checked){box-shadow:none}
+        .brandinner,.pageintro,.member,.actions{min-width:0}.question textarea{font-size:16px}.reading-size button{min-height:44px;min-width:44px}
+        @media(max-width:380px){.document,.sheethead{padding:18px 14px}.steps{padding:0 14px;gap:5px}.facts{grid-template-columns:1fr}.answers{flex-wrap:wrap}.footer{flex-wrap:wrap}}
+        @media print{.sheet{border:0;box-shadow:none}}
     </style>
 </head>
 <body>
