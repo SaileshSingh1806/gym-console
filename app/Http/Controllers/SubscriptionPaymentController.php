@@ -2,120 +2,72 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Setting;
-use App\Models\Subscription;
+use App\Models\Plan;
+use App\Models\Coupon;
 use App\Models\Tenant;
-use Illuminate\Http\JsonResponse;
+use App\Models\SubscriptionPayment;
+use App\Services\Payment\RazorpayPaymentAdapter;
+use App\Services\SubscriptionService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Exception;
 
 class SubscriptionPaymentController extends Controller
 {
-    /**
-     * AJAX Endpoint: Verify Razorpay Payment and Activate 1-Year SaaS Subscription.
-     *
-     * @param Request $request
-     * @return JsonResponse
-     */
-    public function verifyPayment(Request $request): JsonResponse
+    public function createOrder(Request $request)
     {
-        $request->validate([
-            'razorpay_payment_id' => 'required|string',
-            'plan_id' => 'nullable|integer',
-        ]);
-
-        $paymentId = $request->input('razorpay_payment_id');
-        $user = auth()->user();
-        $tenant = $user?->tenant;
-
-        if (!$tenant) {
-            return response()->json([
-                'success' => false,
-                'message' => 'No active gym tenant profile found for this account.',
-            ], 404);
+        abort_unless($request->user()?->isGymOwner() && $request->user()->tenant, 403);
+        $data = $request->validate(['plan_id'=>'required|integer','billing_cycle'=>'required|in:monthly,yearly','coupon_code'=>'nullable|string|max:30']);
+        $tenant = $request->user()->tenant;
+        $plan = Plan::where('is_active', true)->findOrFail($data['plan_id']);
+        $cycle = $data['billing_cycle'];
+        $price = (float) ($cycle === 'yearly' ? $plan->price_yearly : $plan->price_monthly);
+        $coupon = null;
+        $discount = 0.0;
+        if (!empty($data['coupon_code'])) {
+            $coupon = Coupon::where('code', strtoupper(trim($data['coupon_code'])))->first();
+            if (!$coupon || !$coupon->isValid($plan, $price)['valid']) abort(422, 'Coupon is not available.');
+            $discount = min($price, (float) $coupon->calculateDiscount($price));
         }
-
-        $keyId = Setting::getGlobal('razorpay_key_id', config('services.razorpay.key', env('RAZORPAY_KEY')));
-        $keySecret = Setting::getGlobal('razorpay_key_secret', config('services.razorpay.secret', env('RAZORPAY_SECRET')));
-
+        $amount = max(0, (int) round(($price - $discount) * 100));
+        if ($amount === 0 && $price > 0) abort(422, 'Fully discounted paid plans require support review.');
         try {
-            $adapter = new \App\Services\Payment\RazorpayPaymentAdapter();
-            $verification = $adapter->verifyPayment($paymentId);
-
-            if (! $verification['valid']) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Payment verification failed: '.$verification['message'],
-                ], 422);
-            }
-
-            $paymentId = $verification['payment_id'];
-
-            // Prevent duplicate redemption across different tenants
-            $alreadyUsed = \App\Models\SubscriptionPayment::where('transaction_id', $paymentId)
-                ->where('status', 'SUCCESS')
-                ->where('tenant_id', '!=', $tenant->id)
-                ->exists();
-
-            if ($alreadyUsed) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'This Razorpay Payment ID has already been redeemed by another gym account.',
-                ], 422);
-            }
-
-            // 2. Database Logic: Update Authenticated User's Gym Subscription
-            $subscription = $tenant->activeSubscription ?? $tenant->subscriptions()->latest()->first();
-
-            // Calculate new expiry date using Carbon (+1 year)
-            $baseDate = ($subscription && $subscription->ends_at && Carbon::parse($subscription->ends_at)->isFuture())
-                ? Carbon::parse($subscription->ends_at)
-                : Carbon::now();
-
-            $newExpiryDate = $baseDate->copy()->addYear();
-
-            if ($subscription) {
-                $subscription->status = 'ACTIVE';
-                $subscription->ends_at = $newExpiryDate;
-                $subscription->gateway_name = 'razorpay';
-                $subscription->gateway_subscription_id = $paymentId;
-                $subscription->billing_cycle = 'yearly';
-                $subscription->save();
-            } else {
-                $planId = $request->input('plan_id', \App\Models\Plan::where('slug', 'pro')->value('id') ?? \App\Models\Plan::first()?->id);
-                $subscription = Subscription::create([
-                    'tenant_id' => $tenant->id,
-                    'plan_id' => $planId,
-                    'billing_cycle' => 'yearly',
-                    'status' => 'ACTIVE',
-                    'starts_at' => now(),
-                    'ends_at' => $newExpiryDate,
-                    'gateway_name' => 'razorpay',
-                    'gateway_subscription_id' => $paymentId,
-                ]);
-            }
-
-            // Also update tenant status and timestamp
-            $tenant->status = 'active';
-            $tenant->save();
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Payment verified successfully! Your yearly subscription is active until ' . $newExpiryDate->format('d M Y') . '.',
-                'payment_id' => $paymentId,
-                'expires_at' => $newExpiryDate->toFormattedDateString(),
-            ]);
-
-        } catch (Exception $e) {
+            $config = $amount > 0 ? (new RazorpayPaymentAdapter())->createCheckoutSession($tenant, $plan, $cycle, ['discount_amount'=>$discount]) : ['order_id'=>'free_'.Str::random(32), 'amount_paise'=>0];
+        } catch (\Throwable $e) {
             report($e);
-            return response()->json([
-                'success' => false,
-                'message' => 'An error occurred during payment verification: ' . $e->getMessage(),
-            ], 500);
+            return response()->json(['message'=>'Payment is temporarily unavailable. Contact support.'], 503);
         }
+        $request->session()->put('saas_order', ['id'=>$config['order_id'],'tenant_id'=>$tenant->id,'plan_id'=>$plan->id,'cycle'=>$cycle,'amount'=>$amount,'discount'=>$discount,'coupon_id'=>$coupon?->id,'expires'=>now()->addMinutes(30)->timestamp]);
+        return response()->json($config);
+    }
+
+    public function complete(Request $request)
+    {
+        abort_unless($request->user()?->isGymOwner() && $request->user()->tenant, 403);
+        $data = $request->validate(['razorpay_order_id'=>'required|string|max:100','razorpay_payment_id'=>'nullable|string|max:100','razorpay_signature'=>'nullable|string|max:255']);
+        $tenant = $request->user()->tenant;
+        $order = $request->session()->get('saas_order');
+        if (!$order || (int)$order['tenant_id'] !== (int)$tenant->id || $order['id'] !== $data['razorpay_order_id'] || $order['expires'] < time()) {
+            return back()->with('error','Checkout expired or invalid. Please contact support if already charged.');
+        }
+        $paid = $order['amount'] > 0;
+        $transaction = $paid ? ($data['razorpay_payment_id'] ?? '') : $order['id'];
+        if ($paid && !(new RazorpayPaymentAdapter())->verifyOrderPayment($transaction, $order['id'], $data['razorpay_signature'] ?? '', $order['amount'])) {
+            return back()->with('error','Payment could not be verified. No subscription has been activated.');
+        }
+        DB::transaction(function () use ($tenant, $order, $transaction, $paid) {
+            $locked = Tenant::whereKey($tenant->id)->lockForUpdate()->firstOrFail();
+            if (SubscriptionPayment::withoutGlobalScopes()->where('transaction_id', $transaction)->exists()) return;
+            $plan = Plan::findOrFail($order['plan_id']);
+            $coupon = $order['coupon_id'] ? Coupon::whereKey($order['coupon_id'])->lockForUpdate()->firstOrFail() : null;
+            app(SubscriptionService::class)->activateSubscription($locked, $plan, $order['cycle'], $paid ? 'razorpay' : 'free', $transaction, $order['amount']/100, ['razorpay_order_id'=>$order['id']], $coupon, $order['discount']);
+        });
+        $request->session()->forget(['saas_order','checkout_plan_id','checkout_billing_cycle']);
+        return redirect()->route('app.subscription.index')->with('success','Subscription checkout completed.');
+    }
+
+    public function verifyPayment(Request $request)
+    {
+        return response()->json(['success'=>false,'message'=>'Standalone payment IDs are no longer accepted. Use subscription checkout.'], 410);
     }
 }
-

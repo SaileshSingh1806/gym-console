@@ -15,7 +15,6 @@
         couponMessage: '',
         couponError: '',
         isApplying: false,
-        linkPaymentId: '',
         async applyCoupon() {
             if (!this.couponCode.trim()) {
                 this.couponError = 'Please enter a coupon code.';
@@ -64,68 +63,17 @@
         razorpayConfig: {{ Js::from($razorpayConfig ?? []) }},
         isProcessingPayment: false,
         paymentError: '',
-        initiateUpgrade(planId, planName, priceMonthly, priceYearly) {
-            let pricing = this.getPlanPricing(planId, priceMonthly, priceYearly);
-            let finalAmount = pricing.finalPrice;
-
-            // If it's a 0 free plan, submit immediately
-            if (finalAmount <= 0) {
-                this.submitPayment(planId, '', '', '');
-                return;
-            }
-
-            this.isProcessingPayment = true;
-            this.paymentError = '';
-
-            if (typeof Razorpay !== 'undefined' && this.razorpayConfig.key) {
-                const options = {
-                    key: this.razorpayConfig.key,
-                    amount: Math.round(finalAmount * 100),
-                    currency: this.razorpayConfig.currency || 'INR',
-                    name: this.razorpayConfig.name || 'GymDeskHub',
-                    description: 'Upgrade to ' + planName + ' (' + this.billingCycle + ')',
-                    prefill: this.razorpayConfig.prefill || {},
-                    theme: {
-                        color: '#f59e0b'
-                    },
-                    handler: (response) => {
-                        this.submitPayment(
-                            planId, 
-                            response.razorpay_payment_id, 
-                            response.razorpay_order_id || '', 
-                            response.razorpay_signature || ''
-                        );
-                    },
-                    modal: {
-                        ondismiss: () => {
-                            this.isProcessingPayment = false;
-                        }
-                    }
-                };
-
-                try {
-                    const rzp = new Razorpay(options);
-                    rzp.on('payment.failed', (response) => {
-                        this.isProcessingPayment = false;
-                        this.paymentError = response.error.description || 'Payment was unsuccessful or cancelled.';
-                    });
-                    rzp.open();
-                } catch (e) {
-                    this.isProcessingPayment = false;
-                    this.paymentError = 'Could not open Razorpay checkout: ' + e.message;
-                }
-            } else {
-                this.isProcessingPayment = false;
-                this.paymentError = 'Razorpay Key is not configured. Please check Super Admin Settings.';
-            }
-        },
-        simulateTestPayment(planId) {
-            this.submitPayment(
-                planId, 
-                'pay_sim_' + Math.random().toString(36).substring(2, 12),
-                'order_sim_' + Math.random().toString(36).substring(2, 12),
-                'sig_sim_' + Math.random().toString(36).substring(2, 12)
-            );
+        async initiateUpgrade(planId, planName, priceMonthly, priceYearly) {
+            if(this.isProcessingPayment) return;
+            this.isProcessingPayment=true; this.paymentError='';
+            try {
+                const res=await fetch('{{ route('auth.checkout.order') }}',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify({plan_id:planId,billing_cycle:this.billingCycle,coupon_code:this.appliedCoupon ? this.appliedCoupon.code : null})});
+                const data=await res.json();
+                if(!res.ok) throw new Error(data.message || 'Unable to start checkout.');
+                if(data.amount_paise===0){this.submitPayment(planId,'',data.order_id,'');return;}
+                const gateway=new Razorpay({key:data.key_id,order_id:data.order_id,amount:data.amount_paise,currency:data.currency,name:data.name,description:data.description,prefill:data.prefill,theme:data.theme,handler:(r)=>this.submitPayment(planId,r.razorpay_payment_id,r.razorpay_order_id,r.razorpay_signature),modal:{ondismiss:()=>this.isProcessingPayment=false}});
+                gateway.on('payment.failed',()=>{this.paymentError='Payment failed. Please retry.';this.isProcessingPayment=false;}); gateway.open();
+            } catch(e){this.paymentError=e.message;this.isProcessingPayment=false;}
         },
         submitPayment(planId, paymentId, orderId, signature) {
             document.getElementById('hidden-plan-id').value = planId;
@@ -445,48 +393,11 @@
                                     </template>
                                 </button>
 
-                                @php
-                                    $planPaymentUrl = null;
-                                    if ($p->slug === 'starter' || str_contains(strtolower($p->name), 'starter')) {
-                                        $planPaymentUrl = 'https://rzp.io/rzp/seC7Xkmu';
-                                    } elseif (str_contains(strtolower($p->name), 'enterprise') || $p->slug === 'pro') {
-                                        $planPaymentUrl = 'https://rzp.io/rzp/lisGNMno';
-                                    }
-                                @endphp
-
-                                @if($planPaymentUrl)
-                                    <a href="{{ $planPaymentUrl }}" 
-                                       target="_blank" 
-                                       class="w-full mt-2.5 py-2.5 px-3 rounded-xl font-semibold text-xs hover:brightness-110 text-fg flex items-center justify-center gap-2 transition-all cursor-pointer bg-surface border border-line">
-                                        <span>Pay Now</span>
-                                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
-                                    </a>
-
-                                    <!-- Activate after payment via link -->
-                                    <div class="mt-2.5 p-3 rounded-xl bg-raised dark:bg-slate-950/90 border border-line dark:border-line space-y-1.5 text-left">
-                                        <div class="flex items-center gap-1.5">
-                                            <span class="text-amber-500 font-semibold text-xs">⚡</span>
-                                            <span class="text-xs font-semibold text-fg dark:text-fg">Paid? Activate here:</span>
-                                        </div>
-                                        <p class="text-xs text-fg-muted dark:text-fg-muted">Paste your Payment ID (e.g. <span class="font-mono text-amber-500 font-semibold">pay_...</span>) to activate immediately:</p>
-                                        <div class="flex gap-1.5 pt-1">
-                                            <input type="text" x-model="linkPaymentId" placeholder="e.g. pay_..." 
-                                                   class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg text-xs bg-surface dark:bg-surface border border-line dark:border-line text-fg dark:text-fg font-mono focus:outline-none focus:border-amber-500">
-                                            <button type="button" @click="if(!linkPaymentId.trim()){ alert('Please enter your Payment ID.'); return; } submitPayment({{ $p->id }}, linkPaymentId.trim(), '', '')" 
-                                                    class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs cursor-pointer whitespace-nowrap">
-                                                Activate &rarr;
-                                            </button>
-                                        </div>
-                                    </div>
-                                @endif
-
                                 <!-- Sandbox / Key fallback notice if payment fails -->
                                 <template x-if="paymentError">
                                     <div class="mt-2 p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-700 dark:text-amber-300 space-y-1">
                                         <p x-text="paymentError"></p>
-                                        <button type="button" @click="simulateTestPayment({{ $p->id }})" class="w-full py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs transition-all cursor-pointer">
-                                            ⚡ Complete Test Upgrade (Sandbox Simulator)
-                                        </button>
+                                        
                                     </div>
                                 </template>
                             @endif

@@ -878,12 +878,12 @@ class AdminController extends Controller implements HasMiddleware
             'mail_from_address' => 'noreply@gymdeskhub.com',
             'mail_from_name' => 'GymDeskHub Platform',
             // Payments
-            'razorpay_enabled' => true,
+            'razorpay_enabled' => false,
             'razorpay_mode' => 'sandbox',
-            'razorpay_key_id' => 'rzp_test_samplekey123',
-            'razorpay_key_secret' => 'sample_secret_key',
+            'razorpay_key_id' => '',
+            'razorpay_key_secret' => '',
             'razorpay_webhook_secret' => '',
-            'stripe_enabled' => true,
+            'stripe_enabled' => false,
             'stripe_key' => '',
             'stripe_secret' => '',
             'stripe_webhook_secret' => '',
@@ -996,20 +996,19 @@ class AdminController extends Controller implements HasMiddleware
             'razorpay_key_id' => 'nullable|string|max:150',
             'razorpay_key_secret' => 'nullable|string|max:150',
             'razorpay_webhook_secret' => 'nullable|string|max:150',
-            'stripe_enabled' => 'nullable|boolean',
-            'stripe_key' => 'nullable|string|max:150',
-            'stripe_secret' => 'nullable|string|max:150',
-            'stripe_webhook_secret' => 'nullable|string|max:150',
         ]);
 
         $validated['razorpay_enabled'] = $request->boolean('razorpay_enabled');
-        $validated['stripe_enabled'] = $request->boolean('stripe_enabled');
+        $validated['stripe_enabled'] = false;
+        foreach (['razorpay_key_secret','razorpay_webhook_secret'] as $secret) {
+            if (empty($validated[$secret])) unset($validated[$secret]);
+        }
 
         Setting::setManyGlobal($validated);
 
-        ActivityLog::log('payment_gateways_updated', 'Updated Razorpay and Stripe payment gateway credentials');
+        ActivityLog::log('payment_gateways_updated', 'Updated Razorpay payment gateway credentials');
 
-        return back()->with('success', 'Payment gateway settings (Razorpay & Stripe) updated successfully!');
+        return back()->with('success', 'Razorpay payment settings updated successfully!');
     }
 
     public function updateSeoSettings(Request $request): RedirectResponse

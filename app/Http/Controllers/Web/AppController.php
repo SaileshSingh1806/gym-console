@@ -7367,22 +7367,8 @@ class AppController extends Controller
 
     public function subscription(Request $request): View|RedirectResponse
     {
-        $tenant = TenantContext::getTenant() ?? auth()->user()?->tenant ?? (session('active_tenant_id') ? Tenant::find(session('active_tenant_id')) : null) ?? Tenant::first();
-        if (! $tenant) {
-            abort(404, 'No active gym tenant found. Please set up a gym profile first.');
-        }
-
-        // If redirected from Razorpay payment page with payment ID
-        $returnedPaymentId = $request->query('razorpay_payment_id') ?: $request->query('payment_id');
-        if ($returnedPaymentId) {
-            $enterprisePlanId = Plan::where('slug', 'pro')->value('id') ?? Plan::where('name', 'like', '%Enterprise%')->value('id') ?? Plan::first()->id;
-
-            return $this->upgradePlan($request->merge([
-                'plan_id' => $request->query('plan_id', $enterprisePlanId),
-                'billing_cycle' => $request->query('billing_cycle', 'yearly'),
-                'razorpay_payment_id' => $returnedPaymentId,
-            ]));
-        }
+        abort_unless($request->user()?->isGymOwner() && $request->user()->tenant, 403);
+        $tenant = $request->user()->tenant;
 
         $subscription = $tenant->activeSubscription ?? $tenant->latestSubscription;
         $plans = Plan::with('features')->where('is_active', true)->orderBy('sort_order')->get();
@@ -7396,21 +7382,7 @@ class AppController extends Controller
         ];
 
         $user = auth()->user();
-        $razorpayKeyId = Setting::getGlobal('razorpay_key_id', config('services.razorpay.key', env('RAZORPAY_KEY', 'rzp_test_samplekey123')));
-        $razorpayConfig = [
-            'key' => $razorpayKeyId,
-            'currency' => $tenant->currency ?? 'INR',
-            'name' => Setting::getGlobal('app_name', 'GymDeskHub'),
-            'prefill' => [
-                'name' => $user?->name ?? 'Gym Owner',
-                'email' => $user?->email ?? '',
-                'contact' => $user?->phone ?? ($tenant->phone ?? ''),
-            ],
-            'theme' => [
-                'color' => '#f59e0b',
-            ],
-        ];
-
+        $razorpayConfig = [];
         return view('app.subscription.index', compact('tenant', 'subscription', 'plans', 'invoices', 'payments', 'quotas', 'razorpayConfig'));
     }
 
@@ -7464,96 +7436,7 @@ class AppController extends Controller
 
     public function upgradePlan(Request $request): RedirectResponse
     {
-        $request->validate([
-            'plan_id' => 'required|exists:plans,id',
-            'billing_cycle' => 'required|in:monthly,yearly',
-            'coupon_code' => 'nullable|string|max:30',
-            'razorpay_payment_id' => 'nullable|string|max:100',
-            'razorpay_order_id' => 'nullable|string|max:100',
-            'razorpay_signature' => 'nullable|string|max:255',
-        ]);
-
-        $tenant = TenantContext::getTenant() ?? auth()->user()?->tenant ?? (session('active_tenant_id') ? Tenant::find(session('active_tenant_id')) : null) ?? Tenant::first();
-        if (!$tenant) {
-            return back()->with('error', 'Unable to identify active gym tenant.');
-        }
-        $plan = Plan::findOrFail($request->plan_id);
-        $originalPrice = $request->billing_cycle === 'yearly' ? (float) $plan->price_yearly : (float) $plan->price_monthly;
-
-        $coupon = null;
-        $discountAmount = 0.0;
-        $finalPrice = $originalPrice;
-
-        if ($request->filled('coupon_code')) {
-            $code = strtoupper(trim($request->coupon_code));
-            $foundCoupon = Coupon::where('code', $code)->first();
-
-            if ($foundCoupon) {
-                $check = $foundCoupon->isValid($plan, $originalPrice);
-                if ($check['valid']) {
-                    $coupon = $foundCoupon;
-                    $discountAmount = $coupon->calculateDiscount($originalPrice);
-                    $finalPrice = max(0, $originalPrice - $discountAmount);
-                }
-            }
-        }
-
-        // Require Razorpay payment if plan is not free ($finalPrice > 0)
-        if ($finalPrice > 0) {
-            if (empty($request->razorpay_payment_id)) {
-                return back()->with('error', 'Razorpay payment verification failed. No plan upgrade was made without payment confirmation.');
-            }
-
-            $adapter = new \App\Services\Payment\RazorpayPaymentAdapter();
-            $verification = $adapter->verifyPayment($request->razorpay_payment_id);
-
-            if (! $verification['valid']) {
-                return back()->with('error', 'Razorpay verification failed: '.$verification['message']);
-            }
-
-            $transactionId = $verification['payment_id'];
-
-            $alreadyUsed = \App\Models\SubscriptionPayment::where('transaction_id', $transactionId)
-                ->where('status', 'SUCCESS')
-                ->where('tenant_id', '!=', $tenant->id)
-                ->exists();
-
-            if ($alreadyUsed) {
-                return back()->with('error', 'This Payment ID has already been redeemed by another gym.');
-            }
-
-            $gatewayName = 'razorpay';
-        } else {
-            $transactionId = 'FREE-'.strtoupper(Str::random(10));
-            $gatewayName = 'free';
-        }
-
-        $this->subscriptionService->activateSubscription(
-            $tenant,
-            $plan,
-            $request->billing_cycle,
-            $gatewayName,
-            $transactionId,
-            (float) $finalPrice,
-            [
-                'upgraded_from_portal' => true,
-                'coupon_code' => $coupon?->code,
-                'razorpay_payment_id' => $request->razorpay_payment_id,
-                'razorpay_order_id' => $request->razorpay_order_id,
-                'razorpay_signature' => $request->razorpay_signature,
-                'verified_at' => now()->toIso8601String(),
-            ],
-            $coupon,
-            $discountAmount
-        );
-
-        $currency = $tenant->currency_symbol ?? '₹';
-        $msg = "Congratulations! Your {$plan->name} subscription has been activated successfully via ".($finalPrice > 0 ? 'Razorpay' : 'Free tier').'!';
-        if ($coupon && $discountAmount > 0) {
-            $msg .= " (Coupon '{$coupon->code}' applied: saved {$currency}".number_format($discountAmount, 2).')';
-        }
-
-        return redirect()->route('app.subscription.index')->with('success', $msg);
+        abort(410);
     }
 
     public function settings(Request $request): View
