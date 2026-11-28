@@ -18,9 +18,9 @@ class RazorpayPaymentAdapter implements SaaSPaymentGatewayInterface
 
     public function __construct()
     {
-        $this->keyId = Setting::getGlobal('razorpay_key_id', config('services.razorpay.key', env('RAZORPAY_KEY', 'rzp_test_samplekey123')));
-        $this->keySecret = Setting::getGlobal('razorpay_key_secret', config('services.razorpay.secret', env('RAZORPAY_SECRET', 'sample_secret_key')));
-        $this->webhookSecret = Setting::getGlobal('razorpay_webhook_secret', env('RAZORPAY_WEBHOOK_SECRET', ''));
+        $this->keyId = (string) Setting::getGlobal('razorpay_key_id', '');
+        $this->keySecret = (string) Setting::getGlobal('razorpay_key_secret', '');
+        $this->webhookSecret = (string) Setting::getGlobal('razorpay_webhook_secret', '');
     }
 
     public function getName(): string
@@ -37,8 +37,14 @@ class RazorpayPaymentAdapter implements SaaSPaymentGatewayInterface
 
         // Razorpay expects amount in paise (multiply by 100)
         $amountInPaise = (int) round($amount * 100);
-        $orderId = 'order_'.Str::random(14);
-        $receipt = 'RCP-'.strtoupper(Str::random(8));
+        if (!$this->configured() || $amountInPaise <= 0) throw new \RuntimeException('Razorpay checkout is unavailable.');
+        $receipt = 'GDH-'.Str::random(24);
+        $response = \Illuminate\Support\Facades\Http::timeout(15)->withBasicAuth($this->keyId, $this->keySecret)->post('https://api.razorpay.com/v1/orders', [
+            'amount' => $amountInPaise, 'currency' => 'INR', 'receipt' => $receipt,
+            'notes' => ['tenant_id' => (string) $tenant->id, 'plan_id' => (string) $plan->id, 'billing_cycle' => $billingCycle],
+        ]);
+        $orderId = $response->json('id');
+        if (!$response->successful() || !is_string($orderId) || !preg_match('/^order_[A-Za-z0-9]+$/D', $orderId)) throw new \RuntimeException('Unable to create Razorpay order.');
 
         return [
             'gateway' => 'razorpay',
@@ -47,7 +53,7 @@ class RazorpayPaymentAdapter implements SaaSPaymentGatewayInterface
             'receipt' => $receipt,
             'amount' => $amount,
             'amount_paise' => $amountInPaise,
-            'currency' => $tenant->currency ?? 'INR',
+            'currency' => 'INR',
             'name' => Setting::getGlobal('app_name', config('app.name', 'GymDeskHub')),
             'description' => "Subscription to {$plan->name} ({$billingCycle})",
             'prefill' => [
@@ -63,19 +69,28 @@ class RazorpayPaymentAdapter implements SaaSPaymentGatewayInterface
 
     public function verifyWebhook(array $payload, array $headers): array
     {
-        $signature = $headers['x-razorpay-signature'] ?? null;
-        $event = $payload['event'] ?? 'payment.captured';
-        $paymentEntity = $payload['payload']['payment']['entity'] ?? [];
+        // Webhook activation is disabled until raw-body signature verification is wired.
+        return ['valid' => false, 'status' => 'FAILED'];
+    }
 
-        return [
-            'valid' => true,
-            'event_type' => $event,
-            'transaction_id' => $paymentEntity['id'] ?? ('pay_'.Str::random(14)),
-            'order_id' => $paymentEntity['order_id'] ?? null,
-            'amount' => isset($paymentEntity['amount']) ? ($paymentEntity['amount'] / 100) : 0,
-            'currency' => $paymentEntity['currency'] ?? 'INR',
-            'status' => in_array($event, ['payment.captured', 'order.paid']) ? 'SUCCESS' : 'FAILED',
-        ];
+    public function configured(): bool
+    {
+        $mode = Setting::getGlobal('razorpay_mode', 'sandbox');
+        return (bool) Setting::getGlobal('razorpay_enabled', false)
+            && str_starts_with($this->keyId, $mode === 'live' ? 'rzp_live_' : 'rzp_test_')
+            && !str_contains($this->keyId, 'samplekey')
+            && $this->keySecret !== '' && $this->keySecret !== 'sample_secret_key';
+    }
+
+    public function verifyOrderPayment(string $paymentId, string $orderId, string $signature, int $amountPaise): bool
+    {
+        if (!$this->configured() || !preg_match('/^pay_[A-Za-z0-9]+$/D', $paymentId) || !preg_match('/^order_[A-Za-z0-9]+$/D', $orderId)) return false;
+        if (!hash_equals(hash_hmac('sha256', $orderId.'|'.$paymentId, $this->keySecret), $signature)) return false;
+        $result = $this->verifyPayment($paymentId);
+        $raw = $result['raw'] ?? [];
+        return ($result['valid'] ?? false) && ($raw['order_id'] ?? null) === $orderId
+            && ($raw['currency'] ?? null) === 'INR' && (int) ($raw['amount'] ?? -1) === $amountPaise
+            && (int) ($raw['amount_refunded'] ?? 0) === 0;
     }
 
     public function cancelSubscription(Subscription $subscription): bool
@@ -92,14 +107,12 @@ class RazorpayPaymentAdapter implements SaaSPaymentGatewayInterface
     public function verifyPayment(string $paymentId): array
     {
         $cleanId = trim($paymentId);
-        if (!str_starts_with($cleanId, 'pay_')) {
-            $cleanId = 'pay_'.$cleanId;
-        }
+        if (!preg_match('/^pay_[A-Za-z0-9]+$/D', $cleanId)) return ['valid' => false, 'message' => 'Invalid payment reference.'];
 
         $keyId = $this->keyId;
         $keySecret = $this->keySecret;
 
-        if (empty($keyId) || empty($keySecret) || str_contains($keyId, 'samplekey')) {
+        if (!$this->configured()) {
             return [
                 'valid' => false,
                 'message' => 'Razorpay API credentials are not configured in settings.',
@@ -107,23 +120,9 @@ class RazorpayPaymentAdapter implements SaaSPaymentGatewayInterface
         }
 
         try {
-            // First attempt with primary configured credentials
-            $response = \Illuminate\Support\Facades\Http::withoutVerifying()
-                ->timeout(10)
+            $response = \Illuminate\Support\Facades\Http::timeout(10)
                 ->withBasicAuth($keyId, $keySecret)
                 ->get("https://api.razorpay.com/v1/payments/{$cleanId}");
-
-            // If not successful and env keys differ, try env keys
-            if (! $response->successful()) {
-                $envKey = env('RAZORPAY_KEY');
-                $envSecret = env('RAZORPAY_SECRET');
-                if ($envKey && $envKey !== $keyId && $envSecret) {
-                    $response = \Illuminate\Support\Facades\Http::withoutVerifying()
-                        ->timeout(10)
-                        ->withBasicAuth($envKey, $envSecret)
-                        ->get("https://api.razorpay.com/v1/payments/{$cleanId}");
-                }
-            }
 
             if (! $response->successful()) {
                 $err = $response->json();
@@ -155,7 +154,7 @@ class RazorpayPaymentAdapter implements SaaSPaymentGatewayInterface
         } catch (\Throwable $e) {
             return [
                 'valid' => false,
-                'message' => 'Unable to verify payment with Razorpay: '.$e->getMessage(),
+                'message' => 'Unable to verify payment with Razorpay.',
             ];
         }
     }
