@@ -20,7 +20,6 @@
         <link rel="icon" type="image/svg+xml" href="{{ asset('images/gymdeskhub-official-icon.svg') }}?v=5">
         <link rel="shortcut icon" href="{{ asset('images/gymdeskhub-official-icon.svg') }}?v=5">
         <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('apple-touch-icon.png') }}?v=4">
-        <link rel="shortcut icon" href="{{ asset('images/gymdeskhub-official-icon.svg') }}">
     @endif
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
