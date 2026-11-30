@@ -11,6 +11,7 @@
 
 @php
     $marketingPage = request()->routeIs('home', 'features', 'pricing', 'about', 'contact', 'terms', 'privacy', 'refund-policy', 'shipping-policy');
+    $editorialPage = request()->routeIs('home', 'features', 'pricing', 'about', 'contact');
     $siteName = $platformSettings['app_name'] ?? 'GymDeskHub';
     
     // Page Title
@@ -332,7 +333,7 @@
         {!! $platformSettings['custom_header_scripts'] !!}
     @endif
 </head>
-<body class="{{ $marketingPage ? 'marketing-site' : '' }} flex flex-col min-h-screen antialiased bg-[#090d16] selection:bg-amber-500/25 selection:text-amber-200 overflow-x-hidden">
+<body class="{{ $marketingPage ? 'marketing-site' : '' }} {{ $editorialPage ? 'wp-editorial' : '' }} flex flex-col min-h-screen antialiased bg-[#090d16] selection:bg-amber-500/25 selection:text-amber-200 overflow-x-hidden">
 
     <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:bg-white focus:text-black focus:p-3">Skip to content</a>
     @if(!($hideNav ?? false))
@@ -348,7 +349,7 @@
 
                 <!-- ── LOGO ── -->
                 <a href="{{ route('home') }}" class="flex items-center shrink-0 focus:outline-none group">
-                    <img src="{{ asset('images/gymdeskhub-official-dark.svg') }}?v=5"
+                    <img src="{{ asset($editorialPage ? 'images/gymdeskhub-official-light.svg' : 'images/gymdeskhub-official-dark.svg') }}?v=5"
                          alt="{{ $platformSettings['app_name'] ?? 'GymDeskHub' }}"
                          class="h-9 sm:h-10 w-auto object-contain transition-opacity group-hover:opacity-90">
                 </a>
@@ -423,7 +424,7 @@
              x-transition:enter="transition ease-out duration-150"
              x-transition:enter-start="opacity-0 -translate-y-1"
              x-transition:enter-end="opacity-100 translate-y-0"
-             class="lg:hidden border-t border-slate-800/80 bg-[#090d16] px-4 py-5 space-y-4 shadow-2xl">
+             class="wp-mobile-menu lg:hidden border-t border-slate-800/80 bg-[#090d16] px-4 py-5 space-y-4 shadow-2xl">
             <nav class="flex flex-col gap-1">
                 @foreach($navLinks ?? [['route'=>'home','label'=>'Home'],['route'=>'features','label'=>'Features'],['route'=>'pricing','label'=>'Pricing'],['route'=>'about','label'=>'About'],['route'=>'contact','label'=>'Contact']] as $link)
                     <a href="{{ route($link['route']) }}" @if(request()->routeIs($link['route'])) aria-current="page" @endif
