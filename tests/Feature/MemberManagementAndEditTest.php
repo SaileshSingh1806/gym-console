@@ -149,4 +149,42 @@ class MemberManagementAndEditTest extends TestCase
         $response->assertStatus(200);
         $response->assertSee('Platform Administrator Controls');
     }
+
+    public function test_member_create_sales_rep_dropdown_excludes_members_and_suspended_staff(): void
+    {
+        User::create([
+            'tenant_id' => $this->tenant->id,
+            'name' => 'Active Reception Staff',
+            'email' => 'reception.active.'.uniqid().'@fitworld.com',
+            'password' => bcrypt('password123'),
+            'role' => 'receptionist',
+            'status' => 'ACTIVE',
+        ]);
+
+        User::create([
+            'tenant_id' => $this->tenant->id,
+            'name' => 'Suspended Sales Staff',
+            'email' => 'sales.suspended.'.uniqid().'@fitworld.com',
+            'password' => bcrypt('password123'),
+            'role' => 'sales',
+            'status' => 'SUSPENDED',
+        ]);
+
+        $memberPortalUser = User::create([
+            'tenant_id' => $this->tenant->id,
+            'name' => 'Gym Member Portal Account',
+            'email' => 'member.portal.'.uniqid().'@fitworld.com',
+            'password' => bcrypt('password123'),
+            'role' => 'member',
+            'status' => 'ACTIVE',
+        ]);
+
+        $this->member->update(['user_id' => $memberPortalUser->id]);
+
+        $response = $this->actingAs($this->user)->get(route('app.members.create'));
+        $response->assertStatus(200);
+        $response->assertSee('Active Reception Staff');
+        $response->assertDontSee('Suspended Sales Staff');
+        $response->assertDontSee('Gym Member Portal Account');
+    }
 }

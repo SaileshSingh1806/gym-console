@@ -40,12 +40,11 @@
                         }
                     @endphp
                     @if(!empty($gymLogo))
-                        <img src="{{ $gymLogo }}" alt="{{ $tenant->name }}" class="h-14 sm:h-16 w-auto max-w-[200px] mx-auto object-contain " onerror="this.onerror=null; this.parentElement.innerHTML='<div class=\'w-14 h-14 rounded-xl bg-[#1B1D21] border border-[#373A41] flex items-center justify-center text-white font-semibold text-2xl mx-auto \'>{{ strtoupper(substr($tenant->name ?: \'G\', 0, 2)) }}</div>';">
-                    @else
-                        <div class="w-14 h-14 rounded-xl bg-[#1B1D21] border border-[#373A41] flex items-center justify-center text-white font-semibold text-2xl mx-auto ">
-                            {{ strtoupper(substr($tenant->name ?: 'G', 0, 2)) }}
-                        </div>
+                        <img src="{{ $gymLogo }}" alt="{{ $tenant->name }}" class="h-14 sm:h-16 w-auto max-w-[200px] mx-auto object-contain" onerror="this.onerror=null; this.style.display='none'; this.nextElementSibling.style.display='flex';">
                     @endif
+                    <div @if(!empty($gymLogo)) style="display: none;" @endif class="w-14 h-14 rounded-xl bg-[#1B1D21] border border-[#373A41] flex items-center justify-center text-white font-semibold text-2xl mx-auto">
+                        {{ strtoupper(substr($tenant->name ?: 'G', 0, 2)) }}
+                    </div>
 
                     <div>
                         <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-xs font-semibold ">

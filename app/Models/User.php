@@ -8,6 +8,7 @@ use Database\Factories\UserFactory;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -125,6 +126,18 @@ class User extends Authenticatable
         }
 
         return null;
+    }
+
+    /**
+     * Scope query to active non-member staff users belonging to the given tenant.
+     */
+    public function scopeActiveStaffForTenant(Builder $query, int $tenantId): Builder
+    {
+        return $query->where('tenant_id', $tenantId)
+            ->whereNotIn('role', ['member', 'super_admin'])
+            ->whereDoesntHave('memberProfile')
+            ->where('status', 'ACTIVE')
+            ->orderBy('name');
     }
 
     public function isSuperAdmin(): bool

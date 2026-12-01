@@ -442,7 +442,7 @@ class AppController extends Controller
         $branches = Branch::all();
         $membershipPlans = MembershipPlan::where('is_active', true)->get();
         $trainers = Trainer::where('status', 'ACTIVE')->get();
-        $staff = User::where('tenant_id', $tenant->id)->get();
+        $staff = User::activeStaffForTenant($tenant->id)->get();
         $nextMemberCode = $tenant->generateNextMemberCode();
 
         $lead = null;
@@ -836,6 +836,11 @@ class AppController extends Controller
                 }
             }
 
+            $validSalesRepId = ! empty($validated['sales_rep_id'])
+                && User::activeStaffForTenant($tenant->id)->whereKey($validated['sales_rep_id'])->exists()
+                ? $validated['sales_rep_id']
+                : null;
+
             $metadata = [
                 'alternate_phone' => $validated['alternate_phone'] ?? null,
                 'blood_group' => $validated['blood_group'] ?? null,
@@ -843,7 +848,7 @@ class AppController extends Controller
                 'whatsapp_disabled' => $request->boolean('whatsapp_disabled'),
                 'lead_source' => $validated['lead_source'] ?? null,
                 'trainer_id' => $validated['trainer_id'] ?? null,
-                'sales_rep_id' => $validated['sales_rep_id'] ?? null,
+                'sales_rep_id' => $validSalesRepId,
                 'locker_number' => $validated['locker_number'] ?? null,
                 'max_daily_entries' => $validated['max_daily_entries'] ?? null,
                 'weight' => $validated['weight'] ?? null,
@@ -1392,7 +1397,7 @@ class AppController extends Controller
         $membershipPlans = MembershipPlan::where('is_active', true)->get();
         $branches = Branch::all();
         $trainers = Trainer::where('status', 'ACTIVE')->get();
-        $staff = User::where('tenant_id', $tenant->id)->get();
+        $staff = User::activeStaffForTenant($tenant->id)->get();
 
         $trainerId = $member->metadata['trainer_id'] ?? null;
         $assignedTrainer = $trainerId ? Trainer::find($trainerId) : null;
