@@ -60,7 +60,7 @@ class CustomDietPlanController extends Controller
         try {
             $plan=CustomDietPlan::create(['tenant_id'=>$member->tenant_id,'member_id'=>$member->id,'created_by'=>$request->user()->id,'title'=>$data['title'],'plan_date'=>$data['plan_date'],'content_html'=>'','pdf_path'=>$path,'published_at'=>$data['action']==='publish'?now():null]);
         } catch (\Throwable $e) { \Illuminate\Support\Facades\Storage::disk('local')->delete($path); throw $e; }
-        return redirect()->route('custom-diets.document',$plan->id);
+        return $request->expectsJson()?response()->json(['redirect'=>route('custom-diets.document',$plan->id)],201):redirect()->route('custom-diets.document',$plan->id);
     }
     public function pdf(Request $request,int $id){
         $plan=($request->user()->isMember()?$this->ownPlans($request):$this->plans($request))->findOrFail($id);
