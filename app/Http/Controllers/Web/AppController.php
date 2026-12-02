@@ -9411,6 +9411,35 @@ class AppController extends Controller
         abort(410, 'Manage member portal access from the member profile.');
     }
 
+    public function resetMemberPortalPassword(Request $request, int $id): JsonResponse
+    {
+        $tenant = TenantContext::getTenant() ?? $request->user()->tenant;
+        abort_unless($tenant && !$request->user()->isMember() && !$request->user()->isTrainer(), 403);
+        $request->validate(['confirmed' => 'required|accepted']);
+
+        DB::transaction(function () use ($tenant, $id) {
+            $member = Member::where('tenant_id', $tenant->id)->lockForUpdate()->findOrFail($id);
+            $user = $member->user_id ? User::whereKey($member->user_id)->lockForUpdate()->first() : null;
+            abort_unless($user && (int)$user->tenant_id === (int)$tenant->id && $user->role === 'member', 409, 'No valid member portal account.');
+            abort_unless($user->status === 'ACTIVE' && $member->status !== 'SUSPENDED' && ($member->metadata['portal_access_enabled'] ?? true), 422, 'Enable portal access before resetting the password.');
+            abort_if(Member::withoutGlobalScopes()->where('user_id', $user->id)->where('id', '!=', $member->id)->exists(), 409, 'Shared account requires administrator review.');
+            $digits = preg_replace('/[^0-9]/', '', (string)$member->phone);
+            if (strlen($digits) === 12 && str_starts_with($digits, '91')) $digits = substr($digits, 2);
+            abort_unless(preg_match('/^[0-9]{10}$/D', $digits), 422, 'A valid 10-digit mobile number is required.');
+            $meta = $user->metadata ?? [];
+            $meta['portal_password_reset_at'] = now()->toIso8601String();
+            $meta['portal_password_reset_version'] = Str::random(40);
+            $user->forceFill(['password'=>Hash::make($digits),'remember_token'=>Str::random(60),'metadata'=>$meta])->save();
+            $user->tokens()->delete();
+            if (config('session.driver') === 'database') {
+                DB::connection(config('session.connection'))->table(config('session.table', 'sessions'))->where('user_id', $user->id)->delete();
+            }
+            ActivityLog::log('member_portal_password_reset', 'Member portal password reset by authorized staff', $member);
+        });
+
+        return response()->json(['success'=>true,'message'=>'Password reset successfully. Ask the member to sign in using their registered mobile number and change their password.']);
+    }
+
     public function updateMemberPassword(Request $request, int $id): JsonResponse|RedirectResponse
     {
         $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;

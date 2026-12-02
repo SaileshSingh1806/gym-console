@@ -53,7 +53,7 @@
             <label class="remember"><input name="remember" type="checkbox" value="1"> Keep me signed in</label>
             <button type="submit">Sign in</button>
         </form>
-        <footer>Need help accessing your account? Contact your gym reception.</footer>
+        <footer>Forgot your password? Contact your gym reception to reset it.</footer>
     </section>
 </main>
 <script>
