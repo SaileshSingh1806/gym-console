@@ -574,4 +574,25 @@ class Phase9TrainerAccessibleSystemsTest extends TestCase
         $this->get(route('trainer.payslips.document', $other->id))->assertNotFound();
         $this->actingAs($this->ownerA)->get(route('trainer.payslips.index'))->assertForbidden();
     }
+
+    public function test_individual_trainer_leave_delegation(): void
+    {
+        $this->assertFalse($this->trainerUser1->canReviewStaffScheduleRequests());
+        $this->actingAs($this->trainerUser1)->get(route('app.schedule-requests.index'))->assertForbidden();
+        $this->trainerUser1->update(['metadata'=>array_merge($this->trainerUser1->metadata??[],['can_review_staff_schedule'=>true])]);
+        $this->trainerUser1->branches()->syncWithoutDetaching([$this->branchA->id]);
+        $this->trainerUser2->branches()->syncWithoutDetaching([$this->branchA->id]);
+        $make = fn ($user) => \App\Models\StaffScheduleRequest::withoutGlobalScopes()->create([
+            'tenant_id'=>$this->tenantA->id,'user_id'=>$user->id,'type'=>'LEAVE',
+            'start_date'=>now()->addDays(2)->toDateString(),'end_date'=>now()->addDays(2)->toDateString(),
+            'leave_kind'=>'UNPAID','reason'=>'Test request','status'=>'PENDING',
+        ]);
+        $own=$make($this->trainerUser1);
+        $other=$make($this->trainerUser2);
+        $this->actingAs($this->trainerUser1->fresh())->get(route('app.schedule-requests.index'))->assertOk();
+        $this->post(route('app.schedule-requests.review',$own->id),['status'=>'APPROVED'])->assertNotFound();
+        $this->post(route('app.schedule-requests.review',$other->id),['status'=>'REJECTED'])->assertSessionHasErrors('comment');
+        $this->trainerUser1->update(['metadata'=>array_merge($this->trainerUser1->metadata??[],['can_review_staff_schedule'=>false])]);
+        $this->actingAs($this->trainerUser1->fresh())->get(route('app.schedule-requests.index'))->assertForbidden();
+    }
 }
