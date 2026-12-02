@@ -109,10 +109,10 @@
         $sealUrl = $invoiceSettings['seal_url'] ?? null;
         $signatureUrl = $invoiceSettings['signature_url'] ?? null;
         $signatoryName = $invoiceSettings['signatory_name'] ?? null;
-        $bankName = trim($payslip->bank_name ?: ($staffConfig['bank_name'] ?? ''));
-        $accountNumber = trim($payslip->account_number ?: ($staffConfig['account_number'] ?? ''));
-        $ifscCode = trim($payslip->ifsc_code ?: ($staffConfig['ifsc_code'] ?? ''));
-        $upiId = trim($payslip->upi_id ?: ($staffConfig['upi_id'] ?? ''));
+        $bankName = trim($payslip->bank_name ?? '');
+        $accountNumber = trim($payslip->account_number ?? '');
+        $ifscCode = trim($payslip->ifsc_code ?? '');
+        $upiId = trim($payslip->upi_id ?? '');
         $hasBankDetails = $bankName !== '' || $accountNumber !== '' || $ifscCode !== '';
     @endphp
 
@@ -330,10 +330,7 @@
 
         <!-- Signatures & Authority -->
         <footer class="signatures-grid">
-            <div class="signature-box">
-                <div class="signature-line"></div>
-                <div class="signature-title">Employee Signature</div>
-            </div>
+            <div class="signature-center" style="font-size:11px;color:#667286">System-generated salary statement.</div>
 
             <div class="signature-center" style="text-align:center; font-size:11px; color:#64748b; max-width:280px;">
                 <p style="font-weight:700; color:#334155; text-transform:uppercase; letter-spacing:0.5px;">{{ $tenant->name }}</p>
