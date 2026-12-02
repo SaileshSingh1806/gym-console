@@ -35,6 +35,7 @@ class RolesPlanFeatureRestrictionTest extends TestCase
         ], $freePlan);
 
         $tenant = $registration['tenant'];
+        $this->assertEqualsCanonicalizing(['gym_manager','receptionist','trainer'], Role::where('tenant_id',$tenant->id)->pluck('name')->all());
         $owner = $registration['owner'];
 
         // Get roles page for Free plan
@@ -85,7 +86,10 @@ class RolesPlanFeatureRestrictionTest extends TestCase
         $managerRole = Role::where('tenant_id', $tenant->id)->where('name', 'gym_manager')->first();
         $devPerm = Permission::where('name', 'devices.view')->first();
 
+        $reception = Role::where('tenant_id',$tenant->id)->where('name','receptionist')->firstOrFail();
+        $before = $reception->permissions()->pluck('permissions.id')->sort()->values()->all();
         $this->actingAs($owner)->post(route('app.roles.matrix.update'), [
+            'role_id'=>$managerRole->id,
             'matrix' => [
                 $managerRole->id => [$devPerm->id],
             ],
@@ -93,5 +97,9 @@ class RolesPlanFeatureRestrictionTest extends TestCase
 
         $managerRole->refresh();
         $this->assertTrue($managerRole->permissions->contains('id', $devPerm->id));
+        $this->assertSame($before,$reception->permissions()->pluck('permissions.id')->sort()->values()->all());
+        $saved=$managerRole->permissions()->pluck('permissions.id')->sort()->values()->all();
+        PermissionSeeder::syncForTenant($tenant);
+        $this->assertSame($saved,$managerRole->permissions()->pluck('permissions.id')->sort()->values()->all());
     }
 }
