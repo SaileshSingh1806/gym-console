@@ -99,6 +99,10 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
 
     // Trainer Workspace (Mobile-First)
     Route::get('/trainer', [TrainerController::class, 'workspace'])->name('trainer.workspace');
+    Route::middleware('role:trainer')->group(function () {
+        Route::get('/trainer/payslips', [\App\Http\Controllers\Web\TrainerPayslipController::class, 'index'])->name('trainer.payslips.index');
+        Route::get('/trainer/payslips/{id}', [\App\Http\Controllers\Web\TrainerPayslipController::class, 'document'])->whereNumber('id')->name('trainer.payslips.document');
+    });
     Route::post('/trainer/profile/update-password', [TrainerController::class, 'updatePassword'])->name('trainer.profile.update-password');
     Route::post('/trainer/members/{id}/measurements', [TrainerController::class, 'storeMeasurement'])->name('trainer.members.store-measurement')->whereNumber('id');
     Route::delete('/trainer/members/{id}/measurements/{measurementId}', [TrainerController::class, 'deleteMeasurement'])->name('trainer.members.delete-measurement')->whereNumber('id');

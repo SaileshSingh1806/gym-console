@@ -992,7 +992,7 @@
     <!-- Mobile Bottom Navigation Bar (Visible only on mobile/tablet) -->
     <nav x-data="{
             activeTab: '{{ request()->query('tab', 'overview') }}',
-            trainerTab: '{{ request()->query('tab', 'today') }}',
+            trainerTab: {{ \Illuminate\Support\Js::from(request()->routeIs('trainer.payslips.*') ? 'payslips' : request()->query('tab', 'today')) }},
             navigate(tabName, url) {
                 this.activeTab = tabName;
                 if (window.location.pathname.includes('/portal')) {
@@ -1012,7 +1012,7 @@
             },
             navigateTrainer(tabName, url) {
                 this.trainerTab = tabName;
-                if (window.location.pathname.includes('/app/trainer')) {
+                if (window.location.pathname.replace(/\/$/, '') === '/app/trainer') {
                     window.dispatchEvent(new CustomEvent('trainer-tab-changed', { detail: tabName }));
                     if (window.history && window.history.replaceState) {
                         const newUrl = new URL(window.location);
@@ -1032,7 +1032,7 @@
          x-on:trainer-tab-changed.window="trainerTab = $event.detail"
          class="fixed bottom-0 inset-x-0 z-40 {{ $isStealthApp ? ($isMemberUser ? 'bg-[#141518] border-t border-neutral-800' : 'bg-[#141518] border-t border-[#26282D]') : 'lg:hidden bg-surface border-t border-line' }} px-1 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
          style="position: fixed !important; bottom: 0 !important; left: 0 !important; right: 0 !important; z-index: 40 !important;">
-        <div class="grid {{ $isPureTrainer ? 'grid-cols-4' : 'grid-cols-5' }} items-center gap-1 max-w-lg mx-auto">
+        <div class="grid grid-cols-5 items-center gap-1 max-w-lg mx-auto">
             @if(auth()->user()->isMember())
                 <!-- Member Fitness App Navigation (Option 2 Luxury Studio) -->
                 <!-- 1. Home -->
@@ -1132,6 +1132,10 @@
                     <span class="text-[10px] tracking-tight mt-0.5 truncate">Sessions</span>
                 </button>
 
+                <a href="{{ route('trainer.payslips.index') }}" @if(request()->routeIs('trainer.payslips.*')) aria-current="page" @endif class="flex flex-col items-center justify-center min-h-12 py-1 px-1 rounded-[10px] {{ request()->routeIs('trainer.payslips.*') ? 'text-[#F5A524] font-semibold' : 'text-neutral-400 hover:text-white' }}">
+                    <div class="relative p-1"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 3h10l2 2v16l-3-2-4 2-4-2-3 2V5l2-2zM9 8h6M9 12h6"/></svg></div>
+                    <span class="text-[10px] tracking-tight mt-0.5">Payslips</span>
+                </a>
                 <!-- 4. Profile -->
                 <button type="button" 
                         @click="navigateTrainer('profile', '{{ route('trainer.workspace', ['tab' => 'profile']) }}')"

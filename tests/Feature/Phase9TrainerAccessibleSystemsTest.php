@@ -546,4 +546,32 @@ class Phase9TrainerAccessibleSystemsTest extends TestCase
         $this->assertEquals(404, $respCrossDel->status(), 'Trainer should get 404 on cross-tenant member delete');
         $this->assertContains($respCrossDel->status(), [403, 404], 'Trainer blocked on member delete');
     }
+
+    public function test_trainer_payslips_are_paid_and_owned_only(): void
+    {
+        $create = function (User $user, string $status, string $number) {
+            return \App\Models\Payslip::withoutGlobalScopes()->create([
+                'tenant_id' => $this->tenantA->id,
+                'branch_id' => $this->branchA->id,
+                'user_id' => $user->id,
+                'payslip_number' => $number,
+                'month' => 12, 'year' => 2026,
+                'pay_period_start' => '2026-12-01',
+                'pay_period_end' => '2026-12-31',
+                'basic_salary' => 15000, 'gross_salary' => 15000, 'net_salary' => 15000,
+                'working_days' => 27, 'present_days' => 27,
+                'status' => $status,
+            ]);
+        };
+        $own = $create($this->trainerUser1, 'PAID', 'TEST-OWN-PAID');
+        $draft = $create($this->trainerUser1, 'DRAFT', 'TEST-OWN-DRAFT');
+        $other = $create($this->trainerUser2, 'PAID', 'TEST-OTHER-PAID');
+
+        $this->actingAs($this->trainerUser1)->get(route('trainer.payslips.index', ['year'=>2026]))
+            ->assertOk()->assertSee('TEST-OWN-PAID')->assertDontSee('TEST-OWN-DRAFT')->assertDontSee('TEST-OTHER-PAID');
+        $this->get(route('trainer.payslips.document', $own->id))->assertOk();
+        $this->get(route('trainer.payslips.document', $draft->id))->assertNotFound();
+        $this->get(route('trainer.payslips.document', $other->id))->assertNotFound();
+        $this->actingAs($this->ownerA)->get(route('trainer.payslips.index'))->assertForbidden();
+    }
 }
