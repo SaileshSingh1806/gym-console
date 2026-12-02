@@ -217,7 +217,7 @@
                                             <span class="text-amber-600 font-semibold bg-amber-50 dark:bg-amber-950/40 px-1.5 py-0.2 rounded border border-amber-200/50">{{ $ps->late_days }} Late</span>
                                         @endif
                                         @if($ps->leaves_taken === 0 && $ps->late_days === 0)
-                                            <span class="text-emerald-600 dark:text-emerald-400 font-medium">100% Punctual</span>
+                                            <span class="text-emerald-600 dark:text-emerald-400 font-medium">No recorded absences or late marks</span>
                                         @endif
                                     </div>
                                 </td>
@@ -327,7 +327,7 @@
         <!-- 1. CREATE / EDIT PAYSLIP MODAL                           -->
         <!-- ======================================================== -->
         <div x-show="openCreateModal" class="fixed inset-0 z-50 overflow-y-auto" style="display: none;" x-cloak>
-            <div class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm transition-opacity" @click="openCreateModal = false"></div>
+            <div class="fixed inset-0 bg-black/70 transition-opacity" @click="openCreateModal = false"></div>
             <div class="min-h-full flex items-center justify-center p-4">
                 <div class="payroll-editor relative bg-surface rounded-xl max-w-3xl w-full p-5 sm:p-7 border border-line space-y-5">
                     
@@ -466,7 +466,7 @@
                                     Deductions: ₹<span x-text="calculateDeductions().toLocaleString('en-IN', {minimumFractionDigits: 2})"></span>
                                 </div>
                             </div>
-                            <div class="text-xl font-semibold font-mono text-cyan-400">
+                            <div class="text-xl font-semibold font-mono text-fg">
                                 ₹<span x-text="calculateNet().toLocaleString('en-IN', {minimumFractionDigits: 2})"></span>
                             </div>
                         </div>
@@ -595,7 +595,7 @@
 
                         <!-- Auto-sync with Gym Expense checkbox -->
                         <label class="flex items-start gap-2.5 p-3 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line cursor-pointer select-none">
-                            <input type="checkbox" name="record_expense" value="1" checked class="mt-0.5 rounded border-line text-indigo-600 focus:ring-indigo-500">
+                            <input type="hidden" name="record_expense" value="0"><input type="checkbox" name="record_expense" value="1" checked class="mt-0.5 rounded border-line text-indigo-600 focus:ring-indigo-500">
                             <span class="text-xs text-fg-muted dark:text-fg-muted leading-snug">
                                 Automatically record in Gym <strong>Expenses</strong> under <em>"Trainer &amp; Staff Salaries"</em>
                             </span>
