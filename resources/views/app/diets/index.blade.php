@@ -49,7 +49,7 @@
         @endif
 
         <!-- ==================== TOP HEADER & ACTIONS ==================== -->
-        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="flex flex-col xl:flex-row xl:items-start justify-between gap-4">
             <div>
                 <h2 class="text-xl sm:text-2xl font-semibold text-fg dark:text-white tracking-tight">
                     Diet &amp; Nutrition Plans
@@ -57,9 +57,9 @@
                 <p class="text-sm text-fg-muted dark:text-fg-muted mt-1">Build custom meal plans, set macro targets, and share with members.</p>
             </div>
 
-            <a href="{{ route('custom-diets.index') }}" class="px-4 py-2.5 rounded-lg border border-line bg-surface text-fg text-sm font-medium">Custom Diet Plans</a>
+
             <!-- Primary Actions Group -->
-            <div class="flex items-center gap-2 sm:gap-2.5 flex-wrap">
+            <div class="flex items-center gap-2 flex-wrap xl:justify-end shrink-0">
                 <button type="button" onclick="openFoodLibraryModal()" 
                         class="px-3.5 py-2.5 rounded-xl bg-surface dark:bg-surface hover:bg-raised dark:hover:bg-raised text-fg-muted dark:text-fg text-xs font-semibold border border-line dark:border-line flex items-center gap-2 transition-all cursor-pointer">
                     <svg class="w-4 h-4 text-fg-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
@@ -92,11 +92,8 @@
 
         <!-- ==================== PLANS TOOLBAR & SEARCH BAR ==================== -->
         <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3 rounded-xl bg-surface dark:bg-surface border border-line dark:border-line">
-            <div class="flex items-center gap-2.5 px-1">
-                <span class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-accent text-accent-on ops-primary">
-                    Diet Plans ({{ $templatePlansCount }})
-                </span>
-                <span class="text-xs text-fg-muted dark:text-fg-muted">Saved custom diets &amp; reusable meal plans</span>
+            <div class="flex items-center gap-2.5 px-1 min-w-0">
+                <nav class="gdh-tabs" aria-label="Diet plan type"><a href="{{ route('app.diets.index') }}" class="gdh-tab" aria-current="page">Diet Plans <span class="gdh-tab-count">{{ $templatePlansCount }}</span></a><a href="{{ route('custom-diets.index') }}" class="gdh-tab">Custom Diet Plans</a></nav>
             </div>
 
             <div class="relative w-full sm:w-72">
