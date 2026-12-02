@@ -33,6 +33,9 @@ jobs:
         run: |
           npm ci
           npm run build
+          npm pack pdf-lib@1.17.1 --ignore-scripts --pack-destination /tmp
+          tar -xOf /tmp/pdf-lib-1.17.1.tgz package/dist/pdf-lib.min.js > public/build/pdf-lib-1.17.1.min.js
+          test -s public/build/pdf-lib-1.17.1.min.js
 
       - name: 🔑 Configure & Validate SSH Key
         env:
