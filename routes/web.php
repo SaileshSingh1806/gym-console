@@ -97,6 +97,10 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
     Route::get('/portal/pending-pt-sessions', [AppController::class, 'portalPendingPtSessions'])->name('app.portal.pending-pt-sessions');
     Route::post('/portal/confirm-pt-session', [AppController::class, 'portalConfirmPtSession'])->name('app.portal.confirm-pt-session');
 
+    Route::get('/trainer/schedule-requests', [\App\Http\Controllers\Web\StaffScheduleRequestController::class,'mine'])->middleware('role:trainer')->name('trainer.schedule-requests.index');
+    Route::post('/trainer/schedule-requests', [\App\Http\Controllers\Web\StaffScheduleRequestController::class,'store'])->middleware(['role:trainer','throttle:10,1'])->name('trainer.schedule-requests.store');
+    Route::get('/staff/schedule-requests', [\App\Http\Controllers\Web\StaffScheduleRequestController::class,'index'])->name('app.schedule-requests.index');
+    Route::post('/staff/schedule-requests/{id}/review', [\App\Http\Controllers\Web\StaffScheduleRequestController::class,'review'])->whereNumber('id')->name('app.schedule-requests.review');
     // Trainer Workspace (Mobile-First)
     Route::get('/trainer', [TrainerController::class, 'workspace'])->name('trainer.workspace');
     Route::middleware('role:trainer')->group(function () {
