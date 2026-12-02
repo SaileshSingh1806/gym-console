@@ -2062,6 +2062,11 @@
             <!-- ========================================================= -->
             <div x-show="tab === 'profile'" x-cloak class="space-y-4">
                 <h1 class="text-2xl font-semibold tracking-tight text-white">Profile</h1>
+                @if($user->role === 'trainer')
+                    <a href="{{ route('trainer.schedule-requests.index') }}" class="flex items-center justify-between gap-3 p-4 rounded-lg border border-[#26282D] bg-[#141518] text-white">
+                        <div><span class="text-sm font-semibold">Leave &amp; weekly offs</span><p class="text-xs text-neutral-400 mt-1">Submit requests and track approvals</p></div><span class="text-[#F5A524] text-sm">Open →</span>
+                    </a>
+                @endif
                 
                 <!-- Trainer Identity Card -->
                 <div class="p-4 rounded-[10px] bg-[#141518] border border-[#26282D]  space-y-3">
