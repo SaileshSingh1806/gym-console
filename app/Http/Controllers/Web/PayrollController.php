@@ -103,6 +103,22 @@ class PayrollController extends Controller
     /**
      * Create or update a staff payslip.
      */
+    public function lookupIfsc(Request $request): JsonResponse
+    {
+        $this->ensureAuthorized();
+        $code = strtoupper(trim((string)$request->query('ifsc')));
+        abort_unless(preg_match('/^[A-Z]{4}0[A-Z0-9]{6}$/D', $code), 422, 'Invalid IFSC format.');
+        try {
+            $bank = \Illuminate\Support\Facades\Cache::remember('payroll-ifsc:'.$code, 86400, function () use ($code) {
+                $response = \Illuminate\Support\Facades\Http::connectTimeout(3)->timeout(5)->get('https://ifsc.razorpay.com/'.$code);
+                return $response->successful() ? $response->json('BANK') : null;
+            });
+        } catch (\Throwable $e) {
+            return response()->json(['message'=>'Bank lookup unavailable. Enter the bank name manually.'],503);
+        }
+        return is_string($bank) && $bank !== '' ? response()->json(['bank_name'=>$bank]) : response()->json(['message'=>'IFSC not found. Enter the bank name manually.'],404);
+    }
+
     public function store(Request $request): RedirectResponse|JsonResponse
     {
         $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
