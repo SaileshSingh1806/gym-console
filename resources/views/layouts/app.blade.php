@@ -140,7 +140,7 @@
             || ($user->hasAnyPermission(['reports.member_report', 'reports.balance_sheet', 'expenses.view', 'expenses.create', 'expenses.edit', 'expenses.delete', 'expenses.categories']) && $user->hasFeature('reports_finance'))
             || ($user->hasAnyPermission(['inventory.view', 'equipment.maintenance']) && $user->hasAnyFeature(['inventory_stock', 'equipment_maintenance']));
 
-        $canAdmin = ($user->hasAnyPermission(['staff.view', 'staff.create', 'roles.manage']) && $user->hasFeature('staff_roles'))
+        $canAdmin = $user->hasPermission('staff.leave_review') || ($user->hasAnyPermission(['staff.view', 'staff.create', 'roles.manage']) && $user->hasFeature('staff_roles'))
             || (($user->hasPermission('devices.view') || $user->hasPermission('devices.manage')) && $user->hasFeature('biometric_devices'))
             || $user->hasAnyPermission(['expenses.view', 'expenses.create', 'expenses.edit', 'expenses.delete', 'expenses.categories'])
             || $user->isGymOwner()
@@ -329,6 +329,9 @@
             @if($canAdmin)
             <div class="ds-nav-section">Administration</div>
             <div class="space-y-0.5">
+                @if($user->isGymOwner() || $user->hasPermission('staff.leave_review'))
+                    <x-nav-item :href="route('app.schedule-requests.index')" icon="calendar" :active="$is('app.schedule-requests.*')">Leave &amp; weekly offs</x-nav-item>
+                @endif
                 @if($user->hasAnyPermission(['staff.view', 'staff.create', 'roles.manage']) && $user->hasFeature('staff_roles'))
                     <x-nav-group label="Staff & roles" icon="team" :active="$is('app.staff.*', 'app.roles.*', 'app.payroll.*')">
                         @if($user->hasAnyPermission(['staff.view', 'staff.create', 'staff.edit']))
