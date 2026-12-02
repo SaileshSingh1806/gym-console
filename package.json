@@ -4,7 +4,10 @@
     "type": "module",
     "scripts": {
         "build": "vite build",
-        "dev": "vite"
+        "dev": "vite",
+        "pdf:setup": "node scripts/install-pdf-lib.mjs",
+        "postbuild": "npm run pdf:setup",
+        "predev": "npm run pdf:setup"
     },
     "devDependencies": {
         "@tailwindcss/vite": "^4.0.0",
