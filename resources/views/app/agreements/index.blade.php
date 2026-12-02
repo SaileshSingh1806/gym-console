@@ -680,7 +680,7 @@
 
                 get filteredMembers() {
                     if (!this.memberSearch || !this.memberSearch.trim()) {
-                        return this.membersList.slice(0, 40);
+                        return this.membersList;
                     }
                     const q = this.memberSearch.toLowerCase().trim();
                     return this.membersList.filter(m =>
@@ -688,7 +688,7 @@
                         (m.code && m.code.toLowerCase().includes(q)) ||
                         (m.phone && m.phone.toLowerCase().includes(q)) ||
                         (m.plan && m.plan.toLowerCase().includes(q))
-                    ).slice(0, 40);
+                    );
                 },
 
                 selectMember(m) {
