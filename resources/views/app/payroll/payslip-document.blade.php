@@ -10,99 +10,93 @@
     
     <style>
         * { box-sizing:border-box; margin:0; padding:0; }
-        body { font-family:Inter,Arial,sans-serif; background:#edf0f3; color:#182435; font-size:12px; line-height:1.6; padding:28px 20px 48px; }
-        button,a { -webkit-tap-highlight-color:transparent; }
-        :focus-visible { outline:2px solid #536e91; outline-offset:4px; }
-        .action-bar { max-width:900px; margin:0 auto 18px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
-        .action-btn { display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:10px 16px; border-radius:6px; font:500 12px Inter,Arial,sans-serif; text-decoration:none; cursor:pointer; border:1px solid #cdd5de; background:white; color:#354459; }
-        .btn-primary { background:#1c2b40; border-color:#1c2b40; color:white; }
-        .btn-primary:hover { background:#2e425d; }
-        .btn-secondary:hover,.btn-whatsapp:hover { background:#f6f8fa; }
-        .payslip-sheet { max-width:900px; margin:auto; background:white; border:1px solid #dce1e7; border-radius:8px; padding:40px 44px 24px; box-shadow:0 6px 24px #1c2b4006; }
-        .gym-header { display:flex; justify-content:space-between; align-items:flex-start; gap:24px; padding-bottom:25px; border-bottom:1px solid #dce1e7; }
-        .gym-identity { display:flex; gap:16px; align-items:flex-start; min-width:0; flex:1; }
-        .gym-logo-box { width:88px; height:88px; border:0; border-radius:0; display:grid; place-items:center; flex-shrink:0; background:transparent; font-size:26px; font-weight:600; }
+        body { font-family:Inter,Arial,sans-serif; background:#f2f2f2; color:#171717; font-size:12px; line-height:1.5; padding:24px 16px; }
+        .action-bar { max-width:210mm; margin:0 auto 16px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+        .action-bar>div { display:flex; flex-wrap:wrap; gap:10px; }
+        .action-btn { display:inline-flex; align-items:center; min-height:44px; padding:9px 14px; border:1px solid #d4d4d4; border-radius:4px; font:500 12px Inter,Arial,sans-serif; text-decoration:none; color:#171717; background:white; cursor:pointer; }
+        .btn-primary { background:#171717; color:white; border-color:#171717; }
+        :focus-visible { outline:2px solid #555; outline-offset:3px; }
+        .payslip-sheet { width:210mm; max-width:100%; min-height:297mm; margin:auto; padding:12mm; background:white; border:1px solid #d4d4d4; display:flex; flex-direction:column; }
+        .gym-header { padding-bottom:16px; border-bottom:1px solid #333; }
+        .gym-identity { display:flex; align-items:center; gap:18px; }
+        .gym-logo-box { width:100px; height:100px; flex-shrink:0; display:grid; place-items:center; font-size:26px; font-weight:600; }
         .gym-logo-box img { width:100%; height:100%; object-fit:contain; display:block; }
         .gym-brand { min-width:0; }
-        .gym-brand h1 { font-size:20px; line-height:1.3; letter-spacing:-.5px; font-weight:700; }
-        .gym-brand p { font-size:11px; color:#667286; margin-top:4px; overflow-wrap:anywhere; }
-        .document-title-box { text-align:right; flex-shrink:0; }
-        .document-badge { display:inline-block; padding:3px 9px; border-radius:4px; font-size:10px; font-weight:600; margin-bottom:8px; }
-        .badge-paid { color:#276549; background:#eef6f0; }
-        .badge-approved { color:#355979; background:#eef3f9; }
-        .badge-draft { color:#856224; background:#fbf5e9; }
-        .badge-cancelled { color:#9b3838; background:#fbefef; }
-        .payslip-number { font-size:11px; font-weight:600; letter-spacing:.04em; }
-        .payslip-period { color:#667286; font-size:11px; margin-top:3px; }
-        .document-heading { display:flex; justify-content:space-between; align-items:baseline; gap:12px; padding:24px 0 18px; }
-        .document-heading h2 { font-size:26px; font-weight:600; letter-spacing:-.8px; line-height:1.2; }
-        .document-heading p { font-size:12px; color:#667286; }
-        .info-matrix { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:20px; padding:20px 0 24px; border-top:1px solid #e5e9ee; margin-bottom:8px; }
-        .attendance-row { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px; padding:16px 0; margin-bottom:24px; border-top:1px solid #e5e9ee; border-bottom:1px solid #e5e9ee; }
-        .attendance-row .value { font-size:17px; font-variant-numeric:tabular-nums; }
-        .info-item .label { display:block; font-size:10px; font-weight:500; color:#768093; margin-bottom:5px; }
-        .info-item .value { display:block; font-size:12px; font-weight:500; line-height:1.65; overflow-wrap:anywhere; }
-        .salary-table-container { border:1px solid #dce1e7; border-radius:6px; overflow:hidden; margin-bottom:20px; }
-        .split-grid { display:grid; grid-template-columns:1fr 1fr; }
-        .split-col { border-right:1px solid #dce1e7; }
+        .gym-brand h1 { font-size:24px; line-height:1.25; font-weight:600; overflow-wrap:anywhere; }
+        .gym-brand p { font-size:11px; color:#555; overflow-wrap:anywhere; }
+        .gym-brand .branch-name { font-size:14px; font-weight:500; color:#333; margin:4px 0; }
+        .document-heading { display:flex; justify-content:space-between; align-items:start; gap:12px; padding:16px 0; border-bottom:1px solid #d4d4d4; }
+        .document-heading h2 { font-size:24px; line-height:1.25; font-weight:500; }
+        .document-heading p,.document-title-box { font-size:11px; color:#555; }
+        .document-title-box { text-align:right; }
+        .payslip-number { font-size:12px; font-weight:500; color:#171717; }
+        .section-heading { font-size:13px; font-weight:600; margin:14px 0 8px; }
+        .info-matrix,.settlement-card { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px 24px; }
+        .info-matrix { padding-bottom:12px; border-bottom:1px solid #d4d4d4; }
+        .info-item { min-width:0; }
+        .info-item .label { display:block; font-size:11px; color:#666; margin-bottom:2px; }
+        .info-item .value { display:block; font-size:12px; font-weight:400; overflow-wrap:anywhere; }
+        .attendance-row { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); border:1px solid #d4d4d4; }
+        .attendance-row .info-item { text-align:center; padding:8px 4px; border-right:1px solid #d4d4d4; }
+        .attendance-row .info-item:last-child { border-right:0; }
+        .attendance-row .value { font-size:17px; font-weight:500; font-variant-numeric:tabular-nums; }
+        .salary-table-container { border:1px solid #d4d4d4; }
+        .split-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+        .split-col { min-width:0; border-right:1px solid #d4d4d4; }
         .split-col:last-child { border-right:0; }
-        .salary-table { width:100%; border-collapse:collapse; }
-        .salary-table th { padding:12px 16px; text-align:left; background:#f3f5f8; border-bottom:1px solid #dce1e7; color:#4d5c70; font-size:10px; font-weight:600; }
-        .salary-table td { padding:12px 16px; border-bottom:1px solid #edf0f3; font-size:12px; vertical-align:top; }
+        .salary-table { width:100%; height:100%; border-collapse:collapse; }
+        .salary-table th,.salary-table td { text-align:left; padding:8px 10px; border-bottom:1px solid #e5e5e5; vertical-align:top; overflow-wrap:anywhere; }
+        .salary-table th { background:#f2f2f2; font-weight:600; font-size:11px; }
+        .salary-table td { font-size:12px; }
         .salary-table .amount { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
-        .subtotal-row { background:#fafbfc; border-top:1px solid #dce1e7; }
-        .subtotal-row td { font-weight:600!important; font-size:11px; }
-        .net-salary-banner { display:flex; justify-content:space-between; align-items:center; gap:24px; padding:21px 24px; background:#f1f4f8; border-left:3px solid #263d5a; margin-bottom:24px; break-inside:avoid; }
-        .net-salary-banner .title { font-size:12px; font-weight:600; }
-        .net-salary-banner .words { color:#667286; font-size:11px; margin-top:5px; }
-        .net-salary-banner .amount { font-size:30px; font-weight:600; letter-spacing:-1px; white-space:nowrap; font-variant-numeric:tabular-nums; }
-        .settlement-card { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px; padding:0 0 20px; margin-bottom:20px; border-bottom:1px solid #e5e9ee; break-inside:avoid; }
-        .signatures-grid { display:grid; grid-template-columns:170px minmax(0,1fr) 170px; align-items:end; gap:20px; padding-top:14px; margin-top:18px; break-inside:avoid; }
-        .signature-box { width:170px; text-align:left; }
-        .signature-line { height:32px; border-bottom:1px solid #a8b3c0; margin-bottom:8px; }
-        .authorized-signatory { grid-column:3; text-align:center; }
-        .signature-center { grid-column:2; text-align:center; font-size:10px; line-height:1.6; color:#667286; }
-        .signature-gym { font-size:11px; font-weight:600; color:#334155; margin-top:4px; overflow-wrap:anywhere; }
-        .signature-artwork { position:relative; display:grid; place-items:center; height:90px; margin-bottom:8px; }
+        .subtotal-row { background:#f2f2f2; }
+        .subtotal-row td { font-weight:600; border-top:1px solid #d4d4d4; border-bottom:0; }
+        .net-salary-banner { border:1px solid #333; padding:12px 14px; margin-top:14px; break-inside:avoid; }
+        .net-pay-row { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+        .net-salary-banner .title { font-size:13px; font-weight:600; }
+        .net-salary-banner .amount { font-size:26px; font-weight:600; white-space:nowrap; font-variant-numeric:tabular-nums; }
+        .net-salary-banner .words { font-size:11px; color:#555; border-top:1px solid #d4d4d4; padding-top:7px; margin-top:7px; }
+        .settlement-card { padding-bottom:12px; border-bottom:1px solid #d4d4d4; break-inside:avoid; }
+        .payroll-notes { margin-top:12px; font-size:11px; color:#555; overflow-wrap:anywhere; }
+        .signatures-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1fr); align-items:end; gap:10px; padding-top:24px; margin-top:auto; break-inside:avoid; }
+        .signature-center { grid-column:2; text-align:center; font-size:10px; color:#666; }
+        .authorized-signatory { grid-column:3; text-align:center; min-width:0; }
+        .signature-line { height:45px; border-bottom:1px solid #777; margin-bottom:6px; }
+        .signature-artwork { position:relative; display:grid; place-items:center; height:80px; margin-bottom:6px; }
         .signature-artwork img { object-fit:contain; max-width:100%; }
-        .seal-image { width:80px; height:80px; }
-        .signature-image { position:absolute; width:140px; height:65px; mix-blend-mode:multiply; }
-        .signatory-name { font-size:10px; color:#667286; margin-top:3px; }
-        .signature-title { font-size:10px; color:#667286; }
-        .document-footer { margin-top:24px; padding-top:12px; border-top:1px solid #e5e9ee; display:flex; justify-content:space-between; gap:12px; color:#7b8594; font-size:9px; }
-        @media screen and (max-width:680px) {
-            body { padding:16px 10px; }
-            .payslip-sheet { padding:24px 20px; }
-            .gym-header { flex-direction:column; gap:18px; }
-            .document-title-box { display:flex; flex-wrap:wrap; align-items:center; gap:10px; text-align:left; }
-            .document-badge { margin:0; }
-            .info-matrix,.attendance-row { grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; }
+        .seal-image { width:74px; height:74px; }
+        .signature-image { position:absolute; width:140px; height:60px; mix-blend-mode:multiply; }
+        .signature-title,.signatory-name { font-size:10px; color:#555; }
+        .signature-gym { font-size:11px; font-weight:600; margin-top:3px; overflow-wrap:anywhere; }
+        .document-footer { margin-top:16px; padding-top:8px; border-top:1px solid #d4d4d4; color:#777; font-size:10px; display:flex; justify-content:space-between; }
+        @media screen and (max-width:600px) {
+            body { padding:12px 8px; }
+            .payslip-sheet { min-height:0; padding:20px 16px; }
+            .gym-identity { gap:12px; align-items:flex-start; }
+            .gym-logo-box { width:80px; height:80px; }
+            .gym-brand h1 { font-size:19px; }
+            .document-heading h2 { font-size:20px; }
+            .info-matrix,.settlement-card { gap:10px 12px; }
+            .attendance-row { grid-template-columns:repeat(2,minmax(0,1fr)); }
+            .attendance-row .info-item:nth-child(2) { border-right:0; }
+            .attendance-row .info-item:nth-child(-n+2) { border-bottom:1px solid #d4d4d4; }
             .split-grid { grid-template-columns:1fr; }
-            .split-col { border-right:0; border-bottom:1px solid #dce1e7; }
+            .split-col { border-right:0; border-bottom:1px solid #d4d4d4; }
             .split-col:last-child { border-bottom:0; }
-            .net-salary-banner { align-items:flex-start; flex-direction:column; gap:10px; padding:18px; }
-            .net-salary-banner .amount { font-size:28px; }
-            .settlement-card { grid-template-columns:1fr 1fr; }
-            .signatures-grid { grid-template-columns:minmax(0,1fr) minmax(0,170px); gap:14px; }
-            .signature-box { width:100%; }
+            .net-salary-banner .amount { font-size:22px; }
+            .signatures-grid { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
             .signature-center { grid-column:1; }
             .authorized-signatory { grid-column:2; }
-            .document-heading { align-items:flex-start; flex-direction:column; gap:6px; }
-            .action-bar>div { display:flex; flex-wrap:wrap; gap:8px; }
         }
-        @page { size:A4 portrait; margin:0; }
+        @page { size:A4 portrait; margin:12mm; }
         @media print {
-            body { background:white; padding:0; font-size:11px; }
+            body { padding:0; background:white; }
             .action-bar { display:none!important; }
-            .payslip-sheet { width:210mm; max-width:100%; min-height:296mm; padding:14mm 12mm 12mm; border:0; border-radius:0; box-shadow:none; display:flex; flex-direction:column; }
-            .gym-logo-box { width:24mm; height:24mm; }
-            .signatures-grid { margin-top:auto; padding-top:16mm; }
-            .attendance-row,.settlement-card,.net-salary-banner { flex-shrink:0; break-inside:avoid; }
-            .gym-header,.info-matrix,.salary-table tr,.document-footer { break-inside:avoid; }
-            .salary-table th,.net-salary-banner,.document-badge { print-color-adjust:exact; -webkit-print-color-adjust:exact; }
-            .gym-brand h1 { font-size:20px; }
-            .info-matrix { gap:14px; }
-            .salary-table td { padding:9px 12px; }
+            .payslip-sheet { width:100%; min-height:272mm; padding:0; border:0; }
+            .gym-header,.document-heading,.info-matrix,.attendance-row,.net-salary-banner,.settlement-card,.signatures-grid,.document-footer { break-inside:avoid; }
+            .salary-table tr { break-inside:avoid; }
+            .salary-table th,.subtotal-row { print-color-adjust:exact; -webkit-print-color-adjust:exact; }
+            .salary-table th,.salary-table td { padding:6px 9px; }
         }
     </style>
 </head>
@@ -149,34 +143,27 @@
                 </div>
                 <div class="gym-brand">
                     <h1>{{ $tenant->name }}</h1>
-                    <p>
-                        {{ $payslip->branch?->name ?? 'Main Facility' }}
-                        @if($tenant->address) &bull; {{ $tenant->address }} @endif
-                    </p>
-                    <p>
-                        @if($tenant->phone) Phone: {{ $tenant->phone }} @endif
-                        @if($tenant->email) &bull; {{ $tenant->email }} @endif
-                        @if($tenant->gstin) &bull; GSTIN: {{ $tenant->gstin }} @endif
-                    </p>
+                    @php
+                        $branchName = trim($payslip->branch?->name ?? '');
+                        $branchLabel = $branchName === '' ? 'Main Branch' : (preg_match('/\\bbranch\\b/i', $branchName) ? $branchName : $branchName . ' Branch');
+                    @endphp
+                    <p class="branch-name">{{ $branchLabel }}</p>
+                    @if($tenant->address)<p>{{ $tenant->address }}</p>@endif
+                    @if($tenant->phone)<p>Phone: {{ $tenant->phone }}</p>@endif
+                    @if($tenant->email)<p>Email: {{ $tenant->email }}</p>@endif
+                    @if($tenant->gstin)<p>GSTIN: {{ $tenant->gstin }}</p>@endif
                 </div>
             </div>
-
-            <div class="document-title-box">
-                @if($payslip->isPaid())
-                    <span class="document-badge badge-paid">Paid</span>
-                @elseif($payslip->isApproved())
-                    <span class="document-badge badge-approved">Approved</span>
-                @elseif($payslip->isCancelled())
-                    <span class="document-badge badge-cancelled">Cancelled</span>
-                @else
-                    <span class="document-badge badge-draft">Draft</span>
-                @endif
-                <div class="payslip-number">{{ $payslip->payslip_number }}</div>
-                <div class="payslip-period">{{ $payslip->formatted_period }}</div>
-            </div>
         </header>
-
-        <div class="document-heading"><h2>Salary statement</h2><p>Pay period &middot; {{ $payslip->formatted_period }}</p></div>
+        <div class="document-heading">
+            <div><h2>Salary Statement</h2><p>{{ $payslip->formatted_period }}</p></div>
+            <div class="document-title-box">
+                <div>Payslip Number</div>
+                <div class="payslip-number">{{ $payslip->payslip_number }}</div>
+                <div>{{ $payslip->created_at?->format('d F Y') }}</div>
+            </div>
+        </div>
+        <h3 class="section-heading">Employee Information</h3>
         <!-- Employee Summary Matrix -->
         <section class="info-matrix">
             <div class="info-item">
@@ -184,7 +171,11 @@
                 <span class="value">{{ $payslip->user?->name }}</span>
             </div>
             <div class="info-item">
-                <span class="label">Designation / Role</span>
+                <span class="label">Employee ID</span>
+                <span class="value">{{ $payslip->user?->metadata['employee_id'] ?? 'Not provided' }}</span>
+            </div>
+            <div class="info-item">
+                <span class="label">Designation</span>
                 <span class="value">{{ $staffConfig['designation'] ?? 'Fitness Staff' }}</span>
             </div>
             <div class="info-item">
@@ -202,27 +193,30 @@
                 </div>
                 <div class="info-item">
                     <span class="label">Account Number</span>
-                    <span class="value">{{ $accountNumber !== '' ? str_repeat('*', max(0, strlen($accountNumber) - 4)) . substr($accountNumber, -4) : 'Not provided' }}</span>
+                    <span class="value">{{ $accountNumber !== '' ? str_repeat('*', max(4, strlen($accountNumber) - 4)) . substr($accountNumber, -4) : 'Not provided' }}</span>
                 </div>
                 <div class="info-item">
                     <span class="label">IFSC Code</span>
                     <span class="value">{{ $ifscCode ?: 'Not provided' }}</span>
                 </div>
-            @elseif($upiId !== '')
+            @endif
+            @if($upiId !== '')
                 <div class="info-item">
                     <span class="label">UPI Payment ID</span>
                     <span class="value">{{ $upiId }}</span>
                 </div>
             @endif
         </section>
+        <h3 class="section-heading">Attendance Summary</h3>
         <section class="attendance-row" aria-label="Attendance summary">
-            <div class="info-item"><span class="label">Working days</span><span class="value">{{ $payslip->working_days }}</span></div>
-            <div class="info-item"><span class="label">Days present</span><span class="value">{{ $payslip->present_days }}</span></div>
-            <div class="info-item"><span class="label">Leave days</span><span class="value">{{ $payslip->leaves_taken }}</span></div>
-            <div class="info-item"><span class="label">Late marks</span><span class="value">{{ $payslip->late_days }}</span></div>
+            <div class="info-item"><span class="label">Working Days</span><span class="value">{{ $payslip->working_days }}</span></div>
+            <div class="info-item"><span class="label">Present Days</span><span class="value">{{ $payslip->present_days }}</span></div>
+            <div class="info-item"><span class="label">Unpaid Leaves</span><span class="value">{{ $payslip->leaves_taken }}</span></div>
+            <div class="info-item"><span class="label">Late Marks</span><span class="value">{{ $payslip->late_days }}</span></div>
         </section>
 
         <!-- Earnings vs Deductions Table -->
+        <h3 class="section-heading">Salary Breakdown</h3>
         <div class="salary-table-container">
             <div class="split-grid">
                 <!-- Earnings Column -->
@@ -231,7 +225,7 @@
                         <thead>
                             <tr>
                                 <th>Earnings</th>
-                                <th class="amount">INR</th>
+                                <th class="amount">Amount (₹)</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -246,15 +240,15 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td style="color:#94a3b8; font-style:italic;">No additional allowances</td>
-                                    <td class="amount" style="color:#94a3b8;">0.00</td>
+                                    <td>No additional allowances</td>
+                                    <td class="amount">0.00</td>
                                 </tr>
                             @endforelse
                         </tbody>
                         <tfoot>
                             <tr class="subtotal-row">
-                                <td style="font-weight:800;">Gross earnings (A)</td>
-                                <td class="amount" style="font-weight:900;">₹{{ number_format((float)$payslip->gross_salary, 2) }}</td>
+                                <td>Gross Earnings</td>
+                                <td class="amount">{{ number_format((float)$payslip->gross_salary, 2) }}</td>
                             </tr>
                         </tfoot>
                     </table>
@@ -266,7 +260,7 @@
                         <thead>
                             <tr>
                                 <th>Deductions</th>
-                                <th class="amount">INR</th>
+                                <th class="amount">Amount (₹)</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -277,8 +271,8 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td style="color:#94a3b8; font-style:italic;">No salary deductions applied</td>
-                                    <td class="amount" style="color:#94a3b8;">0.00</td>
+                                    <td>No salary deductions applied</td>
+                                    <td class="amount">0.00</td>
                                 </tr>
                             @endforelse
                             @if(empty($payslip->deductions))
@@ -287,8 +281,8 @@
                         </tbody>
                         <tfoot>
                             <tr class="subtotal-row">
-                                <td style="font-weight:800;">Total deductions (B)</td>
-                                <td class="amount" style="font-weight:900; color:#b91c1c;">₹{{ number_format((float)$payslip->total_deductions, 2) }}</td>
+                                <td>Total Deductions</td>
+                                <td class="amount">{{ number_format((float)$payslip->total_deductions, 2) }}</td>
                             </tr>
                         </tfoot>
                     </table>
@@ -296,44 +290,27 @@
             </div>
         </div>
 
-        <!-- Net Salary Highlight Banner -->
         <div class="net-salary-banner">
-            <div>
-                <span class="title">Net pay (A &minus; B)</span>
-                <div class="words">{{ $payslip->net_salary_in_words }}</div>
+            <div class="net-pay-row">
+                <span class="title">Net Salary Payable</span>
+                <span class="amount">₹{{ number_format((float)$payslip->net_salary, 2) }}</span>
             </div>
-            <div class="amount">
-                ₹{{ number_format((float)$payslip->net_salary, 2) }}
-            </div>
+            <div class="words">Amount in words: {{ $payslip->net_salary_in_words }}</div>
         </div>
-
-        <!-- Payment Settlement Details -->
-        @if($payslip->isPaid())
-            <div class="settlement-card">
-                <div class="info-item">
-                    <span class="label">Settlement Mode</span>
-                    <span class="value">{{ str_replace('_', ' ', $payslip->payment_method) }}</span>
-                </div>
-                <div class="info-item">
-                    <span class="label">Payment Date</span>
-                    <span class="value">{{ $payslip->paid_at ? $payslip->paid_at->format('d M Y, h:i A') : 'Completed' }}</span>
-                </div>
-                <div class="info-item">
-                    <span class="label">UTR / Transaction Ref</span>
-                    <span class="value font-mono">{{ $payslip->transaction_reference ?: 'N/A' }}</span>
-                </div>
-            </div>
-        @endif
-
+        <h3 class="section-heading">Payment Details</h3>
+        <section class="settlement-card">
+            <div class="info-item"><span class="label">Payment Status</span><span class="value">{{ $payslip->isPaid() ? 'Paid' : ($payslip->isCancelled() ? 'Cancelled' : ($payslip->isApproved() ? 'Approved – Pending Payment' : 'Draft – Pending Payment')) }}</span></div>
+            <div class="info-item"><span class="label">Payment Method</span><span class="value">{{ $payslip->isPaid() && $payslip->payment_method ? ucwords(strtolower(str_replace('_', ' ', $payslip->payment_method))) : '—' }}</span></div>
+            <div class="info-item"><span class="label">Payment Date</span><span class="value">{{ $payslip->isPaid() && $payslip->paid_at ? $payslip->paid_at->format('d M Y') : '—' }}</span></div>
+            <div class="info-item"><span class="label">Transaction Reference</span><span class="value">{{ $payslip->isPaid() ? ($payslip->transaction_reference ?: '—') : '—' }}</span></div>
+        </section>
         @if($payslip->notes)
-            <div style="margin-bottom:24px; padding:12px 16px; background:#f8fafc; border-left:3px solid #64748b; font-size:12px; color:#475569;">
-                <strong>Payroll Notes:</strong> {{ $payslip->notes }}
-            </div>
+            <div class="payroll-notes"><strong>Payroll Notes:</strong> {{ $payslip->notes }}</div>
         @endif
 
         <!-- Signatures & Authority -->
         <footer class="signatures-grid">
-            <div class="signature-center">This is a system-generated payslip and does not require an employee signature.</div>
+            <div class="signature-center">This is a computer-generated payslip and does not require an employee signature.</div>
 
             <div class="signature-box authorized-signatory">
                 @if($sealUrl || $signatureUrl)
