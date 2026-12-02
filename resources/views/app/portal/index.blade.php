@@ -1609,6 +1609,7 @@
             <!-- TAB 3: DIET & MEAL PLAN (REFINED PROFESSIONAL MEMBER INTERFACE) -->
             <div x-show="tab === 'diets'" x-cloak class="space-y-6">
                 <h1 class="text-2xl font-semibold text-white tracking-tight">Nutrition</h1>
+                @if(auth()->user()->hasFeature('diet_nutrition'))<a href="{{ route('custom-diets.mine') }}" class="block rounded-lg border border-[#26282D] bg-[#141518] p-4 text-white text-sm font-semibold">Custom diet documents →</a>@endif
                 @if($member->dietPlans->isNotEmpty())
                     @foreach($member->dietPlans as $diet)
                         @php

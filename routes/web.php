@@ -237,6 +237,18 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
     });
 
     // 9. Diets & Nutrition
+    Route::middleware('feature:diet_nutrition')->prefix('custom-diets')->name('custom-diets.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Web\CustomDietPlanController::class,'index'])->name('index');
+        Route::get('/create', [\App\Http\Controllers\Web\CustomDietPlanController::class,'create'])->name('create');
+        Route::get('/mine', [\App\Http\Controllers\Web\CustomDietPlanController::class,'mine'])->name('mine');
+        Route::post('/', [\App\Http\Controllers\Web\CustomDietPlanController::class,'store'])->name('store');
+        Route::get('/{id}/edit', [\App\Http\Controllers\Web\CustomDietPlanController::class,'edit'])->whereNumber('id')->name('edit');
+        Route::put('/{id}', [\App\Http\Controllers\Web\CustomDietPlanController::class,'update'])->whereNumber('id')->name('update');
+        Route::post('/{id}/duplicate', [\App\Http\Controllers\Web\CustomDietPlanController::class,'duplicate'])->whereNumber('id')->name('duplicate');
+        Route::delete('/{id}', [\App\Http\Controllers\Web\CustomDietPlanController::class,'destroy'])->whereNumber('id')->name('destroy');
+        Route::get('/{id}/document', [\App\Http\Controllers\Web\CustomDietPlanController::class,'document'])->whereNumber('id')->name('document');
+    });
+
     Route::middleware('feature:diet_nutrition')->group(function () {
         Route::get('/diets', [AppController::class, 'diets'])->name('app.diets.index')->middleware('permission:diets.view');
         Route::post('/diets', [AppController::class, 'storeDiet'])->name('app.diets.store')->middleware('permission:diets.create');
