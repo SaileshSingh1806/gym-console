@@ -103,6 +103,22 @@ class PayrollController extends Controller
     /**
      * Create or update a staff payslip.
      */
+    public function lookupIfsc(Request $request): JsonResponse
+    {
+        $this->ensureAuthorized();
+        $code = strtoupper(trim((string)$request->query('ifsc')));
+        abort_unless(preg_match('/^[A-Z]{4}0[A-Z0-9]{6}$/D', $code), 422, 'Invalid IFSC format.');
+        try {
+            $bank = \Illuminate\Support\Facades\Cache::remember('payroll-ifsc:'.$code, 86400, function () use ($code) {
+                $response = \Illuminate\Support\Facades\Http::connectTimeout(3)->timeout(5)->get('https://ifsc.razorpay.com/'.$code);
+                return $response->successful() ? $response->json('BANK') : null;
+            });
+        } catch (\Throwable $e) {
+            return response()->json(['message'=>'Bank lookup unavailable. Enter the bank name manually.'],503);
+        }
+        return is_string($bank) && $bank !== '' ? response()->json(['bank_name'=>$bank]) : response()->json(['message'=>'IFSC not found. Enter the bank name manually.'],404);
+    }
+
     public function store(Request $request): RedirectResponse|JsonResponse
     {
         $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
@@ -116,6 +132,9 @@ class PayrollController extends Controller
             'working_days' => 'nullable|integer|between:1,31',
             'leaves_taken' => 'nullable|integer|between:0,31',
             'late_days' => 'nullable|integer|between:0,31',
+            'late_deduction' => 'nullable|numeric|min:0|max:99999999',
+            'deduct_unpaid_leave' => 'nullable|boolean',
+            'payslip_id' => 'nullable|integer',
             'allowances' => 'nullable|array',
             'allowances.*.name' => 'nullable|string|max:100',
             'allowances.*.amount' => 'nullable|numeric|min:0',
@@ -127,10 +146,10 @@ class PayrollController extends Controller
             'ifsc_code' => 'nullable|string|max:50',
             'upi_id' => 'nullable|string|max:100',
             'notes' => 'nullable|string|max:1000',
-            'status' => 'nullable|in:DRAFT,APPROVED,PAID',
+            'status' => 'nullable|in:DRAFT,APPROVED',
         ]);
 
-        $staff = User::where('tenant_id', $tenant->id)->findOrFail($validated['user_id']);
+        $staff = User::activeStaffForTenant($tenant->id)->findOrFail($validated['user_id']);
 
         $payslip = $this->payrollService->createOrUpdatePayslip(
             $tenant,
@@ -252,11 +271,11 @@ class PayrollController extends Controller
 
         $payslip = Payslip::where('tenant_id', $tenant->id)->findOrFail($id);
 
-        if ($payslip->isPaid()) {
-            return back()->with('error', 'Paid payslips cannot be deleted directly. Please contact support or cancel settlement first.');
-        }
-
-        $payslip->delete();
+        \Illuminate\Support\Facades\DB::transaction(function () use ($payslip, $tenant) {
+            $locked = Payslip::where('tenant_id', $tenant->id)->lockForUpdate()->findOrFail($payslip->id);
+            abort_unless($locked->status === Payslip::STATUS_DRAFT, 409, 'Only draft payslips can be deleted.');
+            $locked->delete();
+        });
 
         return back()->with('success', "Payslip {$payslip->payslip_number} has been deleted.");
     }
@@ -275,7 +294,7 @@ class PayrollController extends Controller
             return;
         }
 
-        if ($user->hasAnyPermission(['staff.view', 'staff.create', 'expenses.view', 'reports.balance_sheet'])) {
+        if ($user->hasAnyPermission(['staff.edit', 'expenses.create']) && !$user->isMember() && !$user->isTrainer()) {
             return;
         }
 

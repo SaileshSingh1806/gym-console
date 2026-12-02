@@ -1,4 +1,5 @@
 <x-app-layout header="Staff Payroll & Payslips">
+<style>.gdh-tabs > .gdh-tab[aria-current="page"]{background:#F5A524!important;color:#16130B!important}.payroll-editor input:not([type=hidden]):not([type=checkbox]){font-size:16px;min-height:44px}.payroll-editor label{font-size:13px}.payroll-editor .payroll-primary{background:#F5A524;color:#16130B}.payroll-editor .payroll-primary:disabled{opacity:.55}</style>
     <div x-data="payrollManager({{ \Illuminate\Support\Js::from($staffJson) }})" class="space-y-6">
 
         <!-- Top Header & Period Switcher -->
@@ -50,7 +51,7 @@
                 </button>
 
                 <!-- Create Custom Payslip Button -->
-                <button type="button" @click="openCreateModal = true" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-fg font-semibold text-xs transition bg-surface border border-line">
+                <button type="button" @click="startCreate()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-fg font-semibold text-xs transition bg-surface border border-line">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                     <span>Create Payslip</span>
                 </button>
@@ -131,22 +132,11 @@
         <!-- Filter Tabs & Search Bar -->
         <div class="bg-surface dark:bg-surface border border-line dark:border-line rounded-xl p-4 space-y-4">
             <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-                <!-- Status Tabs -->
-                <div class="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 text-xs font-semibold">
-                    <a href="{{ route('app.payroll.index', array_merge(request()->query(), ['status' => 'all'])) }}"
-                       class="px-3.5 py-2 rounded-xl transition-colors whitespace-nowrap {{ $statusFilter === 'all' ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300' }}">
-                        All ({{ $metrics['total_count'] }})
-                    </a>
-                    <a href="{{ route('app.payroll.index', array_merge(request()->query(), ['status' => 'pending'])) }}"
-                       class="px-3.5 py-2 rounded-xl transition-colors whitespace-nowrap {{ $statusFilter === 'pending' ? 'bg-amber-600 text-white' : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300' }}">
-                        Pending ({{ $metrics['pending_count'] }})
-                    </a>
-                    <a href="{{ route('app.payroll.index', array_merge(request()->query(), ['status' => 'paid'])) }}"
-                       class="px-3.5 py-2 rounded-xl transition-colors whitespace-nowrap {{ $statusFilter === 'paid' ? 'bg-emerald-600 text-white' : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300' }}">
-                        Settled &amp; Paid ({{ $metrics['paid_count'] }})
-                    </a>
+                <div class="gdh-tabs flex gap-1.5 min-w-0 overflow-x-auto" role="group" aria-label="Payroll status">
+                    @foreach(['all'=>['All','total_count'],'pending'=>['Pending','pending_count'],'paid'=>['Settled & Paid','paid_count']] as $status=>[$label,$key])
+                        <a class="gdh-tab shrink-0 whitespace-nowrap" href="{{ route('app.payroll.index', array_merge(request()->except('page'), ['status'=>$status])) }}" @if($statusFilter === $status) aria-current="page" @endif>{{ $label }} <span class="gdh-tab-count">{{ $metrics[$key] }}</span></a>
+                    @endforeach
                 </div>
-
                 <!-- Search Input -->
                 <form method="GET" action="{{ route('app.payroll.index') }}" class="flex items-center gap-2">
                     <input type="hidden" name="month" value="{{ $selectedMonth }}">
@@ -227,7 +217,7 @@
                                             <span class="text-amber-600 font-semibold bg-amber-50 dark:bg-amber-950/40 px-1.5 py-0.2 rounded border border-amber-200/50">{{ $ps->late_days }} Late</span>
                                         @endif
                                         @if($ps->leaves_taken === 0 && $ps->late_days === 0)
-                                            <span class="text-emerald-600 dark:text-emerald-400 font-medium">100% Punctual</span>
+                                            <span class="text-emerald-600 dark:text-emerald-400 font-medium">No recorded absences or late marks</span>
                                         @endif
                                     </div>
                                 </td>
@@ -293,9 +283,13 @@
                                             <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z"/></svg>
                                         </a>
 
+                                        @if($ps->status === 'DRAFT')
+                                            <button type="button" @click="editDraft({{ \Illuminate\Support\Js::from($ps->only(['id','user_id','basic_salary','working_days','leaves_taken','late_days','allowances','deductions','bank_name','account_number','ifsc_code','upi_id','notes','month','year'])) }})" class="px-3 py-2 rounded-lg border border-line text-fg text-xs font-semibold">Edit</button>
+                                            <form method="POST" action="{{ route('app.payroll.destroy',$ps->id) }}" data-confirm="Delete this draft payslip?" data-confirm-type="danger">@csrf @method('DELETE')<button type="submit" class="px-2 py-2 text-rose-500 text-xs">Delete</button></form>
+                                        @endif
                                         <!-- Mark as Paid Modal Trigger -->
-                                        @if(! $ps->isPaid())
-                                            <button type="button" @click="openPayModal({{ json_encode($ps) }})"
+                                        @if(in_array($ps->status, ['DRAFT','APPROVED'], true))
+                                            <button type="button" @click="openPayModal({{ \Illuminate\Support\Js::from($ps) }})"
                                                     class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition"
                                                     title="Settle & Mark Paid">
                                                 <span>Pay</span>
@@ -333,9 +327,9 @@
         <!-- 1. CREATE / EDIT PAYSLIP MODAL                           -->
         <!-- ======================================================== -->
         <div x-show="openCreateModal" class="fixed inset-0 z-50 overflow-y-auto" style="display: none;" x-cloak>
-            <div class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm transition-opacity" @click="openCreateModal = false"></div>
+            <div class="fixed inset-0 bg-black/70 transition-opacity" @click="openCreateModal = false"></div>
             <div class="min-h-full flex items-center justify-center p-4">
-                <div class="relative bg-surface dark:bg-surface rounded-xl max-w-2xl w-full p-6 sm:p-8 border border-line dark:border-line space-y-6">
+                <div class="payroll-editor relative bg-surface rounded-xl max-w-3xl w-full p-5 sm:p-7 border border-line space-y-5">
                     
                     <!-- Header -->
                     <div class="flex items-center justify-between pb-4 border-b border-line dark:border-line">
@@ -344,7 +338,7 @@
                                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                             </span>
                             <div>
-                                <h3 class="text-base font-semibold text-fg dark:text-white">Create Staff Payslip</h3>
+                                <h3 class="text-base font-semibold text-fg dark:text-white" x-text="editingId ? 'Edit draft payslip' : 'Create staff payslip'"></h3>
                                 <p class="text-xs text-fg-muted">Calculate basic salary, custom allowances, and deductions</p>
                             </div>
                         </div>
@@ -357,6 +351,7 @@
                         @csrf
                         <input type="hidden" name="month" value="{{ $selectedMonth }}">
                         <input type="hidden" name="year" value="{{ $selectedYear }}">
+                        <input type="hidden" name="payslip_id" :value="editingId || ''">
 
                         <!-- Staff Member Selector -->
                         <div class="space-y-2">
@@ -375,7 +370,7 @@
                                                 <span class="w-7 h-7 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 font-semibold flex items-center justify-center text-xs" x-text="st.initials"></span>
                                                 <div>
                                                     <span class="font-semibold text-fg dark:text-white" x-text="st.name"></span>
-                                                    <span class="text-xs text-fg-muted block" x-text="st.role + ' &bull; ' + st.phone"></span>
+                                                    <span class="text-xs text-fg-muted block" x-text="st.role + ' · ' + st.phone"></span>
                                                 </div>
                                             </div>
                                             <span class="font-mono font-semibold text-indigo-600 dark:text-indigo-400" x-text="'₹' + Number(st.base_salary).toLocaleString()"></span>
@@ -391,10 +386,10 @@
                                     <span class="w-9 h-9 rounded-full bg-indigo-600 text-white font-semibold flex items-center justify-center text-xs" x-text="selectedStaff?.initials"></span>
                                     <div>
                                         <h4 class="font-semibold text-xs text-fg dark:text-white" x-text="selectedStaff?.name"></h4>
-                                        <p class="text-xs text-fg-muted" x-text="selectedStaff?.role + ' &bull; ' + selectedStaff?.phone"></p>
+                                        <p class="text-xs text-fg-muted" x-text="selectedStaff?.role + ' · ' + selectedStaff?.phone"></p>
                                     </div>
                                 </div>
-                                <button type="button" @click="selectedStaff = null" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">Change</button>
+                                <button type="button" x-show="!editingId" @click="selectedStaff = null" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">Change</button>
                             </div>
                         </div>
 
@@ -417,6 +412,11 @@
                             </div>
                         </div>
 
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div><label class="block text-fg-muted mb-1">Late marks</label><input type="number" min="0" :max="Math.max(0,form.working_days-form.leaves_taken)" name="late_days" x-model.number="form.late_days" class="w-full rounded-lg border border-line bg-raised text-fg p-2"></div>
+                            <div><label class="block text-fg-muted mb-1">Late deduction (₹)</label><input type="number" min="0" step=".01" name="late_deduction" x-model.number="form.late_deduction" class="w-full rounded-lg border border-line bg-raised text-fg p-2"></div>
+                        </div>
+                        <label class="flex items-center gap-2 text-fg"><input type="checkbox" name="deduct_unpaid_leave" value="1" x-model="form.deduct_unpaid_leave"> Deduct unpaid leave from basic salary <span class="text-fg-muted" x-text="'₹'+leaveDeduction().toFixed(2)"></span></label>
                         <!-- Allowances Section -->
                         <div class="space-y-2 pt-2 border-t border-line dark:border-line">
                             <div class="flex items-center justify-between text-xs">
@@ -466,32 +466,25 @@
                                     Deductions: ₹<span x-text="calculateDeductions().toLocaleString('en-IN', {minimumFractionDigits: 2})"></span>
                                 </div>
                             </div>
-                            <div class="text-xl font-semibold font-mono text-cyan-400">
+                            <div class="text-xl font-semibold font-mono text-fg">
                                 ₹<span x-text="calculateNet().toLocaleString('en-IN', {minimumFractionDigits: 2})"></span>
                             </div>
                         </div>
 
-                        <!-- Bank & UPI optional fields -->
-                        <div class="grid grid-cols-2 gap-3 pt-1">
-                            <div>
-                                <label class="block text-xs font-semibold text-fg-muted mb-1">Bank Name / IFSC</label>
-                                <input type="text" name="bank_name" x-model="form.bank_name" placeholder="HDFC Bank"
-                                       class="w-full text-xs rounded-xl border border-line dark:border-line bg-raised dark:bg-surface p-2 text-fg dark:text-white">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold text-fg-muted mb-1">UPI ID</label>
-                                <input type="text" name="upi_id" x-model="form.upi_id" placeholder="name@upi"
-                                       class="w-full text-xs rounded-xl border border-line dark:border-line bg-raised dark:bg-surface p-2 text-fg dark:text-white">
-                            </div>
-                        </div>
-
+                        <section class="border-t border-line pt-4 space-y-3"><div class="flex justify-between gap-2"><h4 class="font-semibold text-fg">Payment details</h4><a href="{{ route('app.staff.index') }}" class="text-xs underline text-fg-muted">Manage staff details</a></div><p class="text-xs text-fg-muted">Prefilled from the staff profile. Changes here apply only to this payslip.</p>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                @foreach(['ifsc_code'=>'IFSC code','bank_name'=>'Bank name','account_number'=>'Account number','upi_id'=>'UPI ID'] as $field=>$label)
+                                <div><label class="block text-fg-muted mb-1">{{ $label }}</label><input type="text" name="{{ $field }}" x-model="form.{{ $field }}" @if($field === 'ifsc_code') @input.debounce.450ms="lookupBank()" @endif class="w-full rounded-lg border border-line bg-raised text-fg p-2"></div>
+                                @endforeach
+                            </div><p class="text-xs text-fg-muted" x-text="bankLookupStatus" role="status"></p><div><label class="block text-fg-muted mb-1">Notes</label><textarea name="notes" x-model="form.notes" class="w-full rounded-lg border border-line bg-raised text-fg p-2" rows="2"></textarea></div>
+                        </section>
                         <!-- Actions -->
                         <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-line dark:border-line">
                             <button type="button" @click="openCreateModal = false" class="px-4 py-2.5 text-xs font-semibold rounded-xl text-fg-muted hover:bg-raised dark:text-fg-muted dark:hover:bg-raised">
                                 Cancel
                             </button>
-                            <button type="submit" :disabled="!selectedStaff" class="px-5 py-2.5 text-xs font-semibold rounded-xl bg-accent hover:bg-accent disabled:opacity-50 text-accent-on transition ops-primary">
-                                Generate Payslip
+                            <button type="submit" :disabled="!selectedStaff" class="payroll-primary px-5 py-2.5 text-sm font-semibold rounded-lg" x-text="editingId ? 'Update draft' : 'Save draft'">
+                                Save draft
                             </button>
                         </div>
                     </form>
@@ -602,7 +595,7 @@
 
                         <!-- Auto-sync with Gym Expense checkbox -->
                         <label class="flex items-start gap-2.5 p-3 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line cursor-pointer select-none">
-                            <input type="checkbox" name="record_expense" value="1" checked class="mt-0.5 rounded border-line text-indigo-600 focus:ring-indigo-500">
+                            <input type="hidden" name="record_expense" value="0"><input type="checkbox" name="record_expense" value="1" checked class="mt-0.5 rounded border-line text-indigo-600 focus:ring-indigo-500">
                             <span class="text-xs text-fg-muted dark:text-fg-muted leading-snug">
                                 Automatically record in Gym <strong>Expenses</strong> under <em>"Trainer &amp; Staff Salaries"</em>
                             </span>
@@ -635,24 +628,39 @@
                 openPaymentModal: false,
                 activePayslip: null,
 
-                form: {
-                    basic_salary: 0,
-                    working_days: 30,
-                    leaves_taken: 0,
-                    allowances: [],
-                    deductions: [],
-                    bank_name: '',
-                    upi_id: '',
+                editingId: null,
+                bankLookupStatus: '',
+                async lookupBank() {
+                    const code=String(this.form.ifsc_code||'').trim().toUpperCase();
+                    this.form.ifsc_code=code; this.bankLookupStatus='';
+                    if(!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(code)) return;
+                    this.bankLookupStatus='Looking up bank…';
+                    try {const r=await fetch('{{ route('app.payroll.ifsc') }}?ifsc='+encodeURIComponent(code),{headers:{Accept:'application/json'}});const d=await r.json();if(this.form.ifsc_code!==code)return;if(!r.ok)throw new Error(d.message);this.form.bank_name=d.bank_name;this.bankLookupStatus='Bank name found.';}catch(e){if(this.form.ifsc_code===code)this.bankLookupStatus='Bank lookup unavailable. Enter bank name manually.';}
                 },
+                form: {},
+                blankForm() { return {basic_salary:0,working_days:{{ \Carbon\Carbon::createFromDate($selectedYear,$selectedMonth,1)->daysInMonth }},leaves_taken:0,late_days:0,late_deduction:0,deduct_unpaid_leave:false,allowances:[],deductions:[],bank_name:'',account_number:'',ifsc_code:'',upi_id:'',notes:''}; },
+                init() { this.form=this.blankForm(); },
+                startCreate() { this.editingId=null; this.selectedStaff=null; this.staffSearch=''; this.form=this.blankForm(); this.openCreateModal=true; },
+                editDraft(ps) {
+                    const st=this.staffList.find(s=>Number(s.id)===Number(ps.user_id));
+                    if(!st){ alert('This employee is no longer eligible for payroll.'); return; }
+                    this.startCreate(); this.editingId=ps.id; this.chooseStaff(st);
+                    Object.assign(this.form,ps);
+                    this.form.allowances=(ps.allowances||[]).map(x=>({...x}));
+                    this.form.deductions=(ps.deductions||[]).filter(x=>!['late','leave'].includes(x.kind)).map(x=>({...x}));
+                    this.form.late_deduction=(ps.deductions||[]).filter(x=>x.kind==='late').reduce((a,x)=>a+Number(x.amount),0);
+                    this.form.deduct_unpaid_leave=(ps.deductions||[]).some(x=>x.kind==='leave');
+                },
+                leaveDeduction() { return this.form.deduct_unpaid_leave && Number(this.form.working_days)>0 ? Math.round(Number(this.form.basic_salary)/Number(this.form.working_days)*Number(this.form.leaves_taken)*100)/100 : 0; },
 
                 get filteredStaff() {
-                    if (!this.staffSearch.trim()) return this.staffList.slice(0, 15);
+                    if (!this.staffSearch.trim()) return this.staffList;
                     const q = this.staffSearch.toLowerCase().trim();
                     return this.staffList.filter(s => 
                         s.name.toLowerCase().includes(q) ||
                         s.phone.includes(q) ||
                         s.role.toLowerCase().includes(q)
-                    ).slice(0, 15);
+                    );
                 },
 
                 chooseStaff(st) {
@@ -660,6 +668,9 @@
                     this.form.basic_salary = Number(st.base_salary) || 0;
                     this.form.bank_name = st.bank_name || '';
                     this.form.upi_id = st.upi_id || '';
+                    this.form.ifsc_code = st.ifsc_code || '';
+                    this.form.account_number = st.account_number || '';
+                    if (!this.form.bank_name && this.form.ifsc_code && !this.editingId) this.lookupBank();
                     this.staffSearch = '';
                 },
 
@@ -681,12 +692,12 @@
 
                 calculateGross() {
                     const basic = Number(this.form.basic_salary) || 0;
-                    const allw = this.form.allowances.reduce((acc, curr) => acc + (Number(curr.amount) || 0), 0);
+                    const allw = this.form.allowances.reduce((acc, curr) => acc + (curr.name ? Number(curr.amount) || 0 : 0), 0);
                     return basic + allw;
                 },
 
                 calculateDeductions() {
-                    return this.form.deductions.reduce((acc, curr) => acc + (Number(curr.amount) || 0), 0);
+                    return this.form.deductions.reduce((acc, curr) => acc + (curr.name ? Number(curr.amount) || 0 : 0), 0) + this.leaveDeduction() + (Number(this.form.late_deduction)||0);
                 },
 
                 calculateNet() {

@@ -21,7 +21,7 @@ class PayrollService
     {
         $prefix = sprintf('PAY-%04d%02d-', $year, $month);
 
-        $lastPayslip = Payslip::withoutGlobalScopes()
+        $lastPayslip = Payslip::withoutGlobalScopes()->withTrashed()
             ->where('tenant_id', $tenant->id)
             ->where('payslip_number', 'like', $prefix . '%')
             ->orderByDesc('id')
@@ -42,8 +42,7 @@ class PayrollService
      */
     public function getEligibleStaff(Tenant $tenant, ?int $branchId = null): Collection
     {
-        $query = User::where('tenant_id', $tenant->id)
-            ->where('status', 'active')
+        $query = User::activeStaffForTenant($tenant->id)
             ->with(['branches', 'trainerProfile']);
 
         if ($branchId) {
@@ -52,7 +51,7 @@ class PayrollService
 
         return $query->get()->filter(function (User $user) {
             // Exclude platform super admins or external entities
-            return ! $user->isSuperAdmin();
+            return $user->isStaff() && !$user->isGymOwner();
         });
     }
 
@@ -75,8 +74,8 @@ class PayrollService
             'base_salary' => $baseSalary,
             'payout_type' => $meta['payout_type'] ?? ($trainer?->salary_type ?? 'Fixed Monthly'),
             'bank_name' => $meta['bank_name'] ?? null,
-            'account_number' => $meta['account_number'] ?? ($meta['bank_account_no'] ?? null),
-            'ifsc_code' => $meta['ifsc_code'] ?? ($meta['bank_ifsc'] ?? null),
+            'account_number' => $meta['bank_account_no'] ?? ($meta['account_number'] ?? null),
+            'ifsc_code' => $meta['bank_ifsc'] ?? ($meta['ifsc_code'] ?? null),
             'upi_id' => $meta['upi_id'] ?? null,
             'designation' => $meta['designation'] ?? ($user->role ? ucwords(str_replace('_', ' ', $user->role)) : 'Staff Member'),
         ];
@@ -87,6 +86,9 @@ class PayrollService
      */
     public function createOrUpdatePayslip(Tenant $tenant, User $staff, int $month, int $year, array $data, ?User $creator = null): Payslip
     {
+        return DB::transaction(function () use ($tenant, $staff, $month, $year, $data, $creator) {
+        Tenant::whereKey($tenant->id)->lockForUpdate()->firstOrFail();
+        abort_unless((int)$staff->tenant_id === (int)$tenant->id && $staff->isStaff() && !$staff->isGymOwner() && !$staff->isMember(), 422, 'Select eligible staff.');
         $startDate = Carbon::createFromDate($year, $month, 1)->startOfMonth();
         $endDate = (clone $startDate)->endOfMonth();
         $daysInMonth = $startDate->daysInMonth;
@@ -118,18 +120,28 @@ class PayrollService
             }
         }
 
+        $workingDays = (int)($data['working_days'] ?? $daysInMonth);
+        $leavesTaken = (int)($data['leaves_taken'] ?? 0);
+        $lateDays = (int)($data['late_days'] ?? 0);
+        abort_unless($workingDays >= 1 && $workingDays <= 31 && $leavesTaken >= 0 && $leavesTaken <= $workingDays && $lateDays >= 0 && $lateDays <= $workingDays - $leavesTaken, 422, 'Invalid attendance days.');
+        // Explicit opt-in for leave deductions; legacy drafts retain their existing manual deductions.
+        foreach (['Unpaid leave' => !empty($data['deduct_unpaid_leave']) ? round($basicSalary / $workingDays * $leavesTaken, 2) : 0, 'Late marks' => round((float)($data['late_deduction'] ?? 0), 2)] as $name => $amount) {
+            if ($amount > 0) { $cleanDeductions[] = ['name'=>$name,'amount'=>$amount,'kind'=>$name === 'Late marks' ? 'late' : 'leave']; $totalDeductions += $amount; }
+        }
         $grossSalary = round($basicSalary + $totalAllowances, 2);
         $netSalary = max(0.00, round($grossSalary - $totalDeductions, 2));
 
-        $workingDays = isset($data['working_days']) ? (int) $data['working_days'] : $daysInMonth;
-        $leavesTaken = isset($data['leaves_taken']) ? (int) $data['leaves_taken'] : 0;
         $presentDays = max(0, $workingDays - $leavesTaken);
 
         $payslip = Payslip::where('tenant_id', $tenant->id)
             ->where('user_id', $staff->id)
             ->where('month', $month)
             ->where('year', $year)
-            ->first();
+            ->lockForUpdate()->first();
+        if ($payslip) {
+            abort_unless($payslip->status === Payslip::STATUS_DRAFT, 409, 'Only draft payslips can be edited.');
+            abort_unless((int)($data['payslip_id'] ?? 0) === (int)$payslip->id, 409, 'A payslip already exists. Use Edit.');
+        } else { abort_if(!empty($data['payslip_id']), 409, 'Draft no longer exists.'); }
 
         if (! $payslip) {
             $payslip = new Payslip();
@@ -142,7 +154,7 @@ class PayrollService
             $payslip->status = Payslip::STATUS_DRAFT;
         }
 
-        $payslip->branch_id = $data['branch_id'] ?? $staff->branches->first()?->id ?? null;
+        $payslip->branch_id = $payslip->branch_id ?? $data['branch_id'] ?? $staff->branches->first()?->id ?? null;
         $payslip->pay_period_start = $startDate->toDateString();
         $payslip->pay_period_end = $endDate->toDateString();
         $payslip->basic_salary = $basicSalary;
@@ -163,30 +175,12 @@ class PayrollService
         $payslip->upi_id = $data['upi_id'] ?? $salaryConfig['upi_id'];
         $payslip->notes = $data['notes'] ?? $payslip->notes;
 
-        if (! empty($data['status'])) {
-            $payslip->status = strtoupper((string) $data['status']);
-        }
+        $payslip->status = Payslip::STATUS_DRAFT;
 
         $payslip->save();
 
-        // Persist bank & UPI details to staff profile for future monthly runs
-        if (! empty($data['bank_name']) || ! empty($data['account_number']) || ! empty($data['ifsc_code']) || ! empty($data['upi_id'])) {
-            $currentMeta = (array) ($staff->metadata ?? []);
-            if (! empty($data['bank_name'])) $currentMeta['bank_name'] = trim($data['bank_name']);
-            if (! empty($data['account_number'])) {
-                $currentMeta['account_number'] = trim($data['account_number']);
-                $currentMeta['bank_account_no'] = trim($data['account_number']);
-            }
-            if (! empty($data['ifsc_code'])) {
-                $currentMeta['ifsc_code'] = strtoupper(trim($data['ifsc_code']));
-                $currentMeta['bank_ifsc'] = strtoupper(trim($data['ifsc_code']));
-            }
-            if (! empty($data['upi_id'])) $currentMeta['upi_id'] = trim($data['upi_id']);
-            $staff->metadata = $currentMeta;
-            $staff->saveQuietly();
-        }
-
         return $payslip;
+        });
     }
 
     /**
@@ -236,6 +230,8 @@ class PayrollService
     public function markAsPaid(Payslip $payslip, array $paymentData, User $paidByUser, bool $recordExpense = true): Payslip
     {
         return DB::transaction(function () use ($payslip, $paymentData, $paidByUser, $recordExpense) {
+            $payslip = Payslip::where('tenant_id', $payslip->tenant_id)->lockForUpdate()->findOrFail($payslip->id);
+            abort_unless(in_array($payslip->status, [Payslip::STATUS_DRAFT, Payslip::STATUS_APPROVED], true), 409, 'Payslip is already settled or cancelled.');
             $payslip->status = Payslip::STATUS_PAID;
             $payslip->paid_at = Carbon::parse($paymentData['paid_at'] ?? now());
             $payslip->payment_method = strtoupper((string) ($paymentData['payment_method'] ?? Payslip::METHOD_UPI));

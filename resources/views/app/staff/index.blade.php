@@ -53,6 +53,8 @@
             pan_card: '',
             bank_account_no: '',
             bank_ifsc: '',
+                 bank_name: '',
+                 upi_id: '',
             selected_branches: [{{ $branches->first()?->id ?? 1 }}],
             address: '',
             notes: ''
@@ -93,6 +95,8 @@
                 pan_card: '',
                 bank_account_no: '',
                 bank_ifsc: '',
+                 bank_name: '',
+                 upi_id: '',
                 selected_branches: [{{ $branches->first()?->id ?? 1 }}],
                 address: '',
                 notes: ''
@@ -126,7 +130,9 @@
                 anniversary: meta.anniversary || '',
                 pan_card: meta.pan_card || '',
                 bank_account_no: meta.bank_account_no || '',
-                bank_ifsc: meta.bank_ifsc || '',
+                bank_ifsc: meta.bank_ifsc || meta.ifsc_code || '',
+                 bank_name: meta.bank_name || '',
+                 upi_id: meta.upi_id || '',
                 selected_branches: branchIds || [],
                 address: meta.address || '',
                 notes: meta.notes || ''
@@ -970,6 +976,8 @@
                                        placeholder="E.G. SBIN0001234" 
                                        class="w-full px-3.5 py-2 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs font-mono focus:border-accent focus:outline-none">
                             </div>
+                            <div><label class="block text-xs font-semibold text-fg-muted mb-1">Bank name</label><input name="bank_name" x-model="staffForm.bank_name" class="w-full px-3 py-2 rounded-lg bg-raised border border-line text-fg"></div>
+                            <div><label class="block text-xs font-semibold text-fg-muted mb-1">UPI ID</label><input name="upi_id" x-model="staffForm.upi_id" class="w-full px-3 py-2 rounded-lg bg-raised border border-line text-fg"></div>
                         </div>
                     </div>
 
