@@ -474,9 +474,9 @@
                         <section class="border-t border-line pt-4 space-y-3"><div class="flex justify-between gap-2"><h4 class="font-semibold text-fg">Payment details</h4><a href="{{ route('app.staff.index') }}" class="text-xs underline text-fg-muted">Manage staff details</a></div><p class="text-xs text-fg-muted">Prefilled from the staff profile. Changes here apply only to this payslip.</p>
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 @foreach(['ifsc_code'=>'IFSC code','bank_name'=>'Bank name','account_number'=>'Account number','upi_id'=>'UPI ID'] as $field=>$label)
-                                <div><label class="block text-fg-muted mb-1">{{ $label }}</label><input type="text" name="{{ $field }}" x-model="form.{{ $field }}" class="w-full rounded-lg border border-line bg-raised text-fg p-2"></div>
+                                <div><label class="block text-fg-muted mb-1">{{ $label }}</label><input type="text" name="{{ $field }}" x-model="form.{{ $field }}" @if($field === 'ifsc_code') @input.debounce.450ms="lookupBank()" @endif class="w-full rounded-lg border border-line bg-raised text-fg p-2"></div>
                                 @endforeach
-                            </div><div><label class="block text-fg-muted mb-1">Notes</label><textarea name="notes" x-model="form.notes" class="w-full rounded-lg border border-line bg-raised text-fg p-2" rows="2"></textarea></div>
+                            </div><p class="text-xs text-fg-muted" x-text="bankLookupStatus" role="status"></p><div><label class="block text-fg-muted mb-1">Notes</label><textarea name="notes" x-model="form.notes" class="w-full rounded-lg border border-line bg-raised text-fg p-2" rows="2"></textarea></div>
                         </section>
                         <!-- Actions -->
                         <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-line dark:border-line">
@@ -629,6 +629,14 @@
                 activePayslip: null,
 
                 editingId: null,
+                bankLookupStatus: '',
+                async lookupBank() {
+                    const code=String(this.form.ifsc_code||'').trim().toUpperCase();
+                    this.form.ifsc_code=code; this.bankLookupStatus='';
+                    if(!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(code)) return;
+                    this.bankLookupStatus='Looking up bank…';
+                    try {const r=await fetch('{{ route('app.payroll.ifsc') }}?ifsc='+encodeURIComponent(code),{headers:{Accept:'application/json'}});const d=await r.json();if(this.form.ifsc_code!==code)return;if(!r.ok)throw new Error(d.message);this.form.bank_name=d.bank_name;this.bankLookupStatus='Bank name found.';}catch(e){if(this.form.ifsc_code===code)this.bankLookupStatus='Bank lookup unavailable. Enter bank name manually.';}
+                },
                 form: {},
                 blankForm() { return {basic_salary:0,working_days:{{ \Carbon\Carbon::createFromDate($selectedYear,$selectedMonth,1)->daysInMonth }},leaves_taken:0,late_days:0,late_deduction:0,deduct_unpaid_leave:false,allowances:[],deductions:[],bank_name:'',account_number:'',ifsc_code:'',upi_id:'',notes:''}; },
                 init() { this.form=this.blankForm(); },
@@ -662,6 +670,7 @@
                     this.form.upi_id = st.upi_id || '';
                     this.form.ifsc_code = st.ifsc_code || '';
                     this.form.account_number = st.account_number || '';
+                    if (!this.form.bank_name && this.form.ifsc_code && !this.editingId) this.lookupBank();
                     this.staffSearch = '';
                 },
 
