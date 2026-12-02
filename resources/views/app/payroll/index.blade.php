@@ -210,6 +210,7 @@
                                 <td class="py-3 px-3">
                                     <div class="font-semibold text-fg dark:text-fg">{{ $ps->present_days }} / {{ $ps->working_days }} Days</div>
                                     <div class="text-xs text-fg-muted flex flex-wrap items-center gap-1 mt-0.5">
+                                        @if(!empty($ps->work_schedule['weekly_off_dates']))<span class="text-fg-muted">{{ count($ps->work_schedule['weekly_off_dates']) }} weekly offs</span>@endif
                                         @if($ps->leaves_taken > 0)
                                             <span class="text-rose-500 font-semibold bg-rose-50 dark:bg-rose-950/40 px-1.5 py-0.2 rounded border border-rose-200/50">{{ $ps->leaves_taken }} Absent</span>
                                         @endif
@@ -284,7 +285,7 @@
                                         </a>
 
                                         @if($ps->status === 'DRAFT')
-                                            <button type="button" @click="editDraft({{ \Illuminate\Support\Js::from($ps->only(['id','user_id','basic_salary','working_days','leaves_taken','late_days','allowances','deductions','bank_name','account_number','ifsc_code','upi_id','notes','month','year'])) }})" class="px-3 py-2 rounded-lg border border-line text-fg text-xs font-semibold">Edit</button>
+                                            <button type="button" @click="editDraft({{ \Illuminate\Support\Js::from($ps->only(['id','user_id','basic_salary','working_days','work_schedule','leaves_taken','late_days','allowances','deductions','bank_name','account_number','ifsc_code','upi_id','notes','month','year'])) }})" class="px-3 py-2 rounded-lg border border-line text-fg text-xs font-semibold">Edit</button>
                                             <form method="POST" action="{{ route('app.payroll.destroy',$ps->id) }}" data-confirm="Delete this draft payslip?" data-confirm-type="danger">@csrf @method('DELETE')<button type="submit" class="px-2 py-2 text-rose-500 text-xs">Delete</button></form>
                                         @endif
                                         <!-- Mark as Paid Modal Trigger -->
@@ -393,6 +394,27 @@
                             </div>
                         </div>
 
+                        <section x-show="selectedStaff" class="space-y-3 border-t border-line pt-4">
+                            <div class="flex justify-between items-center"><h4 class="font-semibold text-fg">Monthly work schedule</h4><span class="text-xs text-fg-muted" x-text="calendarDays + ' calendar days'"></span></div>
+                            <input type="hidden" name="schedule_submitted" value="1">
+                            <p class="text-xs text-fg-muted">Select weekly off dates for this month. Fixed offs are preselected; rotational offs can be selected manually.</p>
+                            <div class="grid grid-cols-7 gap-1">
+                                <template x-for="day in ['Mon','Tue','Wed','Thu','Fri','Sat','Sun']" :key="day"><span class="text-center text-xs text-fg-muted" x-text="day"></span></template>
+                                <template x-for="n in calendarOffset" :key="'blank'+n"><span></span></template>
+                                <template x-for="day in calendarDays" :key="day">
+                                    <label class="cursor-pointer border border-line rounded-md text-center py-2 text-xs" :class="form.weekly_off_dates.includes(day) ? 'bg-accent text-accent-on' : 'text-fg'">
+                                        <input type="checkbox" class="sr-only" name="weekly_off_dates[]" :value="day" :checked="form.weekly_off_dates.includes(day)" @change="toggleOff(day)"><span x-text="day"></span>
+                                    </label>
+                                </template>
+                            </div>
+                            <div class="text-xs text-fg-muted" x-text="form.weekly_off_dates.length + ' paid weekly offs'"></div>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <div><label class="block text-fg-muted mb-1">Paid holidays</label><input type="number" min="0" :max="calendarDays-form.weekly_off_dates.length-1" name="paid_holidays" x-model.number="form.paid_holidays" @input="recalculateSchedule()" class="w-full rounded-lg border border-line bg-raised text-fg p-2"></div>
+                                <div><label class="block text-fg-muted mb-1">Paid leaves</label><input type="number" min="0" :max="form.working_days" name="paid_leaves" x-model.number="form.paid_leaves" class="w-full rounded-lg border border-line bg-raised text-fg p-2"></div>
+                                <div><label class="block text-fg-muted mb-1">Half days</label><input type="number" min="0" :max="form.working_days" name="half_days" x-model.number="form.half_days" class="w-full rounded-lg border border-line bg-raised text-fg p-2"></div>
+                            </div>
+                            <p class="text-xs text-fg-muted">Paid holidays must not overlap weekly offs. Half days count as half an unpaid day when deduction is enabled.</p>
+                        </section>
                         <!-- Salary & Days Row -->
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                             <div>
@@ -401,8 +423,8 @@
                                        class="w-full text-xs font-mono font-semibold rounded-xl border border-line dark:border-line bg-raised dark:bg-surface p-2.5 text-fg dark:text-white">
                             </div>
                             <div>
-                                <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-1">Working Days</label>
-                                <input type="number" name="working_days" x-model.number="form.working_days"
+                                <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-1">Scheduled Working Days</label>
+                                <input type="number" name="working_days" min="1" :max="calendarDays-form.weekly_off_dates.length-Number(form.paid_holidays||0)" x-model.number="form.working_days"
                                        class="w-full text-xs font-semibold rounded-xl border border-line dark:border-line bg-raised dark:bg-surface p-2.5 text-fg dark:text-white">
                             </div>
                             <div>
@@ -413,10 +435,10 @@
                         </div>
 
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <div><label class="block text-fg-muted mb-1">Late marks</label><input type="number" min="0" :max="Math.max(0,form.working_days-form.leaves_taken)" name="late_days" x-model.number="form.late_days" class="w-full rounded-lg border border-line bg-raised text-fg p-2"></div>
+                            <div><label class="block text-fg-muted mb-1">Late marks</label><input type="number" min="0" :max="Math.max(0,form.working_days-form.leaves_taken-form.paid_leaves)" name="late_days" x-model.number="form.late_days" class="w-full rounded-lg border border-line bg-raised text-fg p-2"></div>
                             <div><label class="block text-fg-muted mb-1">Late deduction (₹)</label><input type="number" min="0" step=".01" name="late_deduction" x-model.number="form.late_deduction" class="w-full rounded-lg border border-line bg-raised text-fg p-2"></div>
                         </div>
-                        <label class="flex items-center gap-2 text-fg"><input type="checkbox" name="deduct_unpaid_leave" value="1" x-model="form.deduct_unpaid_leave"> Deduct unpaid leave from basic salary <span class="text-fg-muted" x-text="'₹'+leaveDeduction().toFixed(2)"></span></label>
+                        <label class="flex items-center gap-2 text-fg"><input type="checkbox" name="deduct_unpaid_leave" value="1" x-model="form.deduct_unpaid_leave"> Deduct unpaid leave and half days from basic salary <span class="text-fg-muted" x-text="'₹'+leaveDeduction().toFixed(2)"></span></label>
                         <!-- Allowances Section -->
                         <div class="space-y-2 pt-2 border-t border-line dark:border-line">
                             <div class="flex items-center justify-between text-xs">
@@ -638,7 +660,11 @@
                     try {const r=await fetch('{{ route('app.payroll.ifsc') }}?ifsc='+encodeURIComponent(code),{headers:{Accept:'application/json'}});const d=await r.json();if(this.form.ifsc_code!==code)return;if(!r.ok)throw new Error(d.message);this.form.bank_name=d.bank_name;this.bankLookupStatus='Bank name found.';}catch(e){if(this.form.ifsc_code===code)this.bankLookupStatus='Bank lookup unavailable. Enter bank name manually.';}
                 },
                 form: {},
-                blankForm() { return {basic_salary:0,working_days:{{ \Carbon\Carbon::createFromDate($selectedYear,$selectedMonth,1)->daysInMonth }},leaves_taken:0,late_days:0,late_deduction:0,deduct_unpaid_leave:false,allowances:[],deductions:[],bank_name:'',account_number:'',ifsc_code:'',upi_id:'',notes:''}; },
+                calendarDays: {{ \Carbon\Carbon::createFromDate($selectedYear,$selectedMonth,1)->daysInMonth }},
+                calendarOffset: {{ (\Carbon\Carbon::createFromDate($selectedYear,$selectedMonth,1)->dayOfWeek + 6) % 7 }},
+                toggleOff(day) { this.form.weekly_off_dates=this.form.weekly_off_dates.includes(day)?this.form.weekly_off_dates.filter(d=>d!==day):[...this.form.weekly_off_dates,day]; this.recalculateSchedule(); },
+                recalculateSchedule() { this.form.working_days=Math.max(0,this.calendarDays-this.form.weekly_off_dates.length-Number(this.form.paid_holidays||0)); },
+                blankForm() { return {basic_salary:0,working_days:{{ \Carbon\Carbon::createFromDate($selectedYear,$selectedMonth,1)->daysInMonth }},leaves_taken:0,weekly_off_dates:[],paid_holidays:0,paid_leaves:0,half_days:0,late_days:0,late_deduction:0,deduct_unpaid_leave:false,allowances:[],deductions:[],bank_name:'',account_number:'',ifsc_code:'',upi_id:'',notes:''}; },
                 init() { this.form=this.blankForm(); },
                 startCreate() { this.editingId=null; this.selectedStaff=null; this.staffSearch=''; this.form=this.blankForm(); this.openCreateModal=true; },
                 editDraft(ps) {
@@ -646,12 +672,17 @@
                     if(!st){ alert('This employee is no longer eligible for payroll.'); return; }
                     this.startCreate(); this.editingId=ps.id; this.chooseStaff(st);
                     Object.assign(this.form,ps);
+                    const snapshot=ps.work_schedule||{};
+                    this.form.weekly_off_dates=(snapshot.weekly_off_dates||[]).map(Number);
+                    this.form.paid_holidays=Number(snapshot.paid_holidays||0);
+                    this.form.paid_leaves=Number(snapshot.paid_leaves||0);
+                    this.form.half_days=Number(snapshot.half_days||0);
                     this.form.allowances=(ps.allowances||[]).map(x=>({...x}));
                     this.form.deductions=(ps.deductions||[]).filter(x=>!['late','leave'].includes(x.kind)).map(x=>({...x}));
                     this.form.late_deduction=(ps.deductions||[]).filter(x=>x.kind==='late').reduce((a,x)=>a+Number(x.amount),0);
                     this.form.deduct_unpaid_leave=(ps.deductions||[]).some(x=>x.kind==='leave');
                 },
-                leaveDeduction() { return this.form.deduct_unpaid_leave && Number(this.form.working_days)>0 ? Math.round(Number(this.form.basic_salary)/Number(this.form.working_days)*Number(this.form.leaves_taken)*100)/100 : 0; },
+                leaveDeduction() { return this.form.deduct_unpaid_leave && Number(this.form.working_days)>0 ? Math.round(Number(this.form.basic_salary)/Number(this.form.working_days)*(Number(this.form.leaves_taken)+Number(this.form.half_days||0)/2)*100)/100 : 0; },
 
                 get filteredStaff() {
                     if (!this.staffSearch.trim()) return this.staffList;
@@ -665,6 +696,7 @@
 
                 chooseStaff(st) {
                     this.selectedStaff = st;
+                    if(!this.editingId){this.form.weekly_off_dates=(st.schedule?.weekly_off_dates||[]).map(Number);this.form.paid_holidays=0;this.recalculateSchedule();}
                     this.form.basic_salary = Number(st.base_salary) || 0;
                     this.form.bank_name = st.bank_name || '';
                     this.form.upi_id = st.upi_id || '';

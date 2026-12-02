@@ -39,6 +39,8 @@
         .attendance-row { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); border:1px solid #d4d4d4; }
         .attendance-row .info-item { text-align:center; padding:8px 4px; border-right:1px solid #d4d4d4; }
         .attendance-row .info-item:last-child { border-right:0; }
+        .attendance-row.with-schedule { grid-template-columns:repeat(6,minmax(0,1fr)); }
+        .schedule-extra { font-size:11px; color:#555; margin-top:6px; }
         .attendance-row .value { font-size:17px; font-weight:500; font-variant-numeric:tabular-nums; }
         .salary-table-container { border:1px solid #d4d4d4; }
         .split-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
@@ -77,7 +79,9 @@
             .gym-brand h1 { font-size:19px; }
             .document-heading h2 { font-size:20px; }
             .info-matrix,.settlement-card { gap:10px 12px; }
-            .attendance-row { grid-template-columns:repeat(2,minmax(0,1fr)); }
+            .attendance-row,.attendance-row.with-schedule { grid-template-columns:repeat(2,minmax(0,1fr)); }
+            .attendance-row.with-schedule .info-item:nth-child(even) { border-right:0; }
+            .attendance-row.with-schedule .info-item:nth-child(-n+4) { border-bottom:1px solid #d4d4d4; }
             .attendance-row .info-item:nth-child(2) { border-right:0; }
             .attendance-row .info-item:nth-child(-n+2) { border-bottom:1px solid #d4d4d4; }
             .split-grid { grid-template-columns:1fr; }
@@ -208,12 +212,22 @@
             @endif
         </section>
         <h3 class="section-heading">Attendance Summary</h3>
-        <section class="attendance-row" aria-label="Attendance summary">
+        <section class="attendance-row {{ $payslip->work_schedule !== null ? 'with-schedule' : '' }}" aria-label="Attendance summary">
+            @if($payslip->work_schedule !== null)
+                <div class="info-item"><span class="label">Calendar Days</span><span class="value">{{ $payslip->work_schedule['calendar_days'] }}</span></div>
+                <div class="info-item"><span class="label">Weekly Offs</span><span class="value">{{ count($payslip->work_schedule['weekly_off_dates'] ?? []) }}</span></div>
+            @endif
             <div class="info-item"><span class="label">Working Days</span><span class="value">{{ $payslip->working_days }}</span></div>
             <div class="info-item"><span class="label">Present Days</span><span class="value">{{ $payslip->present_days }}</span></div>
             <div class="info-item"><span class="label">Unpaid Leaves</span><span class="value">{{ $payslip->leaves_taken }}</span></div>
             <div class="info-item"><span class="label">Late Marks</span><span class="value">{{ $payslip->late_days }}</span></div>
         </section>
+        @if($payslip->work_schedule !== null)
+            @php($schedule = $payslip->work_schedule)
+            @if(($schedule['paid_holidays'] ?? 0) || ($schedule['paid_leaves'] ?? 0) || ($schedule['half_days'] ?? 0))
+            <p class="schedule-extra">Paid holidays: {{ $schedule['paid_holidays'] ?? 0 }} &middot; Paid leaves: {{ $schedule['paid_leaves'] ?? 0 }} &middot; Half days: {{ $schedule['half_days'] ?? 0 }}</p>
+            @endif
+        @endif
 
         <!-- Earnings vs Deductions Table -->
         <h3 class="section-heading">Salary Breakdown</h3>
