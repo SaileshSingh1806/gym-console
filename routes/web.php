@@ -354,6 +354,7 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
         Route::prefix('payroll')->name('app.payroll.')->group(function () {
             Route::get('/', [PayrollController::class, 'index'])->name('index');
             Route::post('/store', [PayrollController::class, 'store'])->name('store');
+            Route::get('/ifsc', [PayrollController::class, 'lookupIfsc'])->middleware('throttle:30,1')->name('ifsc');
             Route::post('/bulk-generate', [PayrollController::class, 'bulkGenerate'])->name('bulk-generate');
             Route::post('/{id}/mark-paid', [PayrollController::class, 'markPaid'])->name('mark-paid');
             Route::get('/{id}/document', [PayrollController::class, 'document'])->name('document');
