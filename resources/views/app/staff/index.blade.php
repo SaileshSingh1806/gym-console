@@ -153,20 +153,22 @@
         <!-- ==================== TOP NAVIGATION BAR & TABS ==================== -->
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-line dark:border-line pb-3">
             <div class="flex items-center gap-2 flex-wrap">
-                <!-- Staff Tab (Active) -->
+                <nav class="gdh-tabs" aria-label="Staff administration">
+<!-- Staff Tab (Active) -->
                 <a href="{{ route('app.staff.index') }}" 
-                   class="px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 bg-accent text-accent-on ops-primary">
+                   class="gdh-tab" aria-current="page">
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
                     <span>Staff Members</span>
-                    <span class="px-1.5 py-0.5 rounded-full text-xs bg-white/20 dark:bg-slate-950/60 font-semibold">{{ $totalStaff }}</span>
+                    <span class="gdh-tab-count">{{ $totalStaff }}</span>
                 </a>
 
                 <!-- Roles & Permissions Tab -->
                 <a href="{{ route('app.roles.index') }}" 
-                   class="px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 bg-surface dark:bg-surface text-fg-muted dark:text-fg-muted hover:text-fg dark:hover:text-fg hover:bg-raised dark:hover:bg-raised border border-line dark:border-line">
+                   class="gdh-tab">
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
                     <span>Roles & Permissions</span>
                 </a>
+</nav>
 
                 @if(isset($staffQuota))
                 <span class="px-2.5 py-1 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/20 text-indigo-700 dark:text-indigo-300 text-xs font-semibold font-mono flex items-center gap-1.5">
