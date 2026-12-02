@@ -89,6 +89,25 @@ class MemberPortalSetupLinkTest extends TestCase
         $this->assertFalse($this->member->fresh()->metadata['portal_access_enabled']);
     }
 
+    public function test_reception_reset_preserves_access_and_revokes_tokens(): void
+    {
+        $this->actingAs($this->owner)->postJson(route('app.members.update-password', $this->member->id), ['enabled'=>true])->assertOk();
+        $user = $this->member->fresh()->user;
+        $user->update(['password'=>\Illuminate\Support\Facades\Hash::make('previous-password')]);
+        $user->createToken('old-device');
+        $url = route('app.members.reset-portal-password', $this->member->id);
+        $this->postJson($url, ['confirmed'=>false])->assertUnprocessable();
+        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('previous-password', $user->fresh()->password));
+        $this->postJson($url, ['confirmed'=>true])->assertOk()->assertJson(['success'=>true])->assertJsonMissingPath('password');
+        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('9876543210', $user->fresh()->password));
+        $this->assertSame('ACTIVE', $user->fresh()->status);
+        $this->assertTrue($this->member->fresh()->metadata['portal_access_enabled']);
+        $this->assertSame(0, $user->tokens()->count());
+        $this->assertNotEmpty($user->fresh()->metadata['portal_password_reset_at']);
+        $this->postJson(route('app.members.update-password', $this->member->id), ['enabled'=>false])->assertOk();
+        $this->postJson($url, ['confirmed'=>true])->assertUnprocessable();
+    }
+
     public function test_legacy_setup_link_is_disabled(): void
     {
         $this->actingAs($this->owner)->postJson(route('app.members.generate-portal-link', $this->member->id))->assertStatus(410);
