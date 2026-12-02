@@ -47,6 +47,8 @@
             monthly_sales_target: '',
             monthly_admissions_target: '',
             payout_type: '',
+                 weekly_off_mode: 'none',
+                 weekly_off_days: [],
             gender: '',
             dob: '',
             anniversary: '',
@@ -89,6 +91,8 @@
                 monthly_sales_target: '',
                 monthly_admissions_target: '',
                 payout_type: '',
+                 weekly_off_mode: 'none',
+                 weekly_off_days: [],
                 gender: '',
                 dob: '',
                 anniversary: '',
@@ -125,6 +129,8 @@
                 monthly_sales_target: meta.monthly_sales_target || '',
                 monthly_admissions_target: meta.monthly_admissions_target || '',
                 payout_type: meta.payout_type || '',
+                 weekly_off_mode: meta.weekly_off_mode || 'none',
+                 weekly_off_days: (meta.weekly_off_days || []).map(Number),
                 gender: meta.gender || '',
                 dob: meta.dob || '',
                 anniversary: meta.anniversary || '',
@@ -946,6 +952,23 @@
                         </div>
                     </div>
 
+                    <section class="space-y-3 pt-3 border-t border-line">
+                        <h4 class="text-xs font-semibold text-fg-muted">WORK SCHEDULE</h4>
+                        <label class="block text-xs text-fg-muted">Weekly off policy</label>
+                        <select name="weekly_off_mode" x-model="staffForm.weekly_off_mode" class="w-full rounded-lg border border-line bg-raised text-fg p-2.5 text-sm">
+                            <option value="none">No fixed weekly off</option>
+                            <option value="fixed">Fixed weekly off</option>
+                            <option value="rotational">Rotational weekly off</option>
+                        </select>
+                        <div x-show="staffForm.weekly_off_mode === 'fixed'" class="flex flex-wrap gap-2">
+                            @foreach([1=>'Mon',2=>'Tue',3=>'Wed',4=>'Thu',5=>'Fri',6=>'Sat',0=>'Sun'] as $day=>$label)
+                                <label class="cursor-pointer px-3 py-2 border border-line rounded-lg text-sm" :class="staffForm.weekly_off_days.includes({{ $day }}) ? 'bg-accent text-accent-on' : 'text-fg'">
+                                    <input type="checkbox" class="sr-only" name="weekly_off_days[]" value="{{ $day }}" :checked="staffForm.weekly_off_days.includes({{ $day }})" :disabled="staffForm.weekly_off_mode !== 'fixed'" @change="staffForm.weekly_off_days = $event.target.checked ? [...staffForm.weekly_off_days, {{ $day }}] : staffForm.weekly_off_days.filter(d=>d!=={{ $day }})">{{ $label }}
+                                </label>
+                            @endforeach
+                        </div>
+                        <p class="text-xs text-fg-muted">Fixed offs are calculated automatically each month. Rotational offs are entered during payroll. Weekly offs are paid.</p>
+                    </section>
                     <!-- 5. BANKING SECTION -->
                     <div class="space-y-3 pt-3 border-t border-line dark:border-line">
                         <h4 class="text-xs font-semibold text-fg-muted dark:text-fg-muted">BANKING</h4>
