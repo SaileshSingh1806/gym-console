@@ -592,11 +592,35 @@
         portalSaved: @js($member->user?->role === 'member' && $member->user?->status === 'ACTIVE' && ($member->metadata['portal_access_enabled'] ?? true)),
         passwordSubmitting: false,
         passwordErrorMsg: '',
+        resetConfirm: false,
+        resetSuccess: '',
         openPortalAccess() {
             this.portalEnabled = this.portalSaved;
+            this.resetConfirm = false;
+            this.resetSuccess = '';
             this.passwordErrorMsg = '';
             this.showPasswordModal = true;
             this.showWhatsappMenu = false;
+        },
+        async resetPortalPassword() {
+            if (!this.resetConfirm || !this.portalSaved || !this.portalEnabled || this.passwordSubmitting) return;
+            this.passwordSubmitting = true;
+            this.passwordErrorMsg = '';
+            this.resetSuccess = '';
+            try {
+                const res = await fetch('{{ route('app.members.reset-portal-password', $member->id) }}', {
+                    method:'POST', headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},
+                    body:JSON.stringify({confirmed:true})
+                });
+                const data = await res.json();
+                if (!res.ok || !data.success) throw new Error(data.message || 'Unable to reset password.');
+                this.resetConfirm = false;
+                this.resetSuccess = data.message;
+            } catch(error) {
+                this.passwordErrorMsg = error.message;
+            } finally {
+                this.passwordSubmitting = false;
+            }
         },
         async submitMemberPassword() {
             if (this.passwordSubmitting) return;
@@ -5449,6 +5473,19 @@
                 <label class="flex items-start gap-3 cursor-pointer"><input type="checkbox" x-model="portalEnabled" :disabled="passwordSubmitting" class="mt-1 w-4 h-4 rounded" style="accent-color:#F5A524"><span><span class="block font-semibold text-fg">Give member portal login access</span><span class="block text-sm text-fg-muted mt-1">New or re-enabled accounts use the registered 10-digit mobile number as their initial password. Existing active passwords are retained.</span></span></label>
                 <p x-show="portalEnabled && !portalSaved" class="text-xs text-fg-muted">Ask the member to change their initial password promptly. Mobile numbers are easy to guess.</p>
                 <p x-show="!portalEnabled" class="text-xs text-fg-muted">Disabling access does not cancel the gym membership or agreement.</p>
+                @if(auth()->user()->hasPermission('members.edit') && !auth()->user()->isMember() && !auth()->user()->isTrainer())
+                <div x-show="portalSaved && portalEnabled" x-cloak class="border-t border-line pt-4 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex-1"><p class="font-semibold text-fg">Reset password</p><p class="text-xs text-fg-muted mt-1">Restore the registered 10-digit mobile number as the password.</p></div>
+                        <button type="button" @click="resetConfirm = true; resetSuccess = ''; passwordErrorMsg = ''" :disabled="passwordSubmitting" class="px-3 py-2 border border-line rounded-lg text-sm font-semibold" style="color:#F5A524">Reset password</button>
+                    </div>
+                    <div x-show="resetConfirm" class="border border-line rounded-lg p-3 space-y-3">
+                        <p class="text-sm text-fg">Confirm the member's identity at reception before resetting. Existing sessions will be revoked.</p>
+                        <div class="flex justify-end gap-2"><button type="button" @click="resetConfirm=false" :disabled="passwordSubmitting" class="px-3 py-2 text-sm text-fg-muted">Cancel</button><button type="button" @click="resetPortalPassword()" :disabled="passwordSubmitting" class="px-3 py-2 rounded-lg font-semibold text-sm disabled:opacity-60" style="background:#F5A524;color:#16130B" x-text="passwordSubmitting ? 'Resetting…' : 'Confirm reset'"></button></div>
+                    </div>
+                </div>
+                @endif
+                <p x-show="resetSuccess" x-text="resetSuccess" role="status" class="text-sm text-emerald-500"></p>
                 <p x-show="passwordErrorMsg" x-text="passwordErrorMsg" role="alert" class="text-sm text-rose-500"></p>
                 <div class="flex items-center justify-end gap-2 border-t border-line pt-4">
                     <button type="button" @click="showPasswordModal=false" :disabled="passwordSubmitting" class="px-4 py-2 rounded-lg border border-line text-fg">Close</button>
