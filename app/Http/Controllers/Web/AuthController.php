@@ -53,105 +53,23 @@ class AuthController extends Controller
 
         $candidateUsers = collect();
 
-        // 1. If login input matches an exact Member Code (e.g. GYM0004, ARM210)
-        $memberByCode = Member::where('member_code', $loginInput)->first();
-        if ($memberByCode) {
-            if ($memberByCode->user_id && $memberByCode->user) {
-                $candidateUsers->push($memberByCode->user);
-            } else {
-                $memberEmail = ! empty($memberByCode->email) ? $memberByCode->email : ('member_'.($memberByCode->phone ?: $memberByCode->id).'@gym.portal');
-                $u = User::where('email', $memberEmail)->first();
-                if ($u) {
-                    $memberByCode->update(['user_id' => $u->id]);
-                    $candidateUsers->push($u);
-                }
-            }
+        $linkedMembers = Member::where(function ($q) use ($loginInput, $digitsOnly, $suffix10) {
+            $q->where('member_code', $loginInput);
+            if (strlen($digitsOnly) >= 10) $q->orWhere('phone', $loginInput)->orWhere('phone', 'like', "%{$suffix10}");
+        })->whereNotNull('user_id')->with('user')->get();
+        foreach ($linkedMembers as $member) {
+            if ($member->user && $member->user->role === 'member' && (int)$member->user->tenant_id === (int)$member->tenant_id) $candidateUsers->push($member->user);
         }
-
-        // 2. Direct email search on User
         if (filter_var($loginInput, FILTER_VALIDATE_EMAIL)) {
-            $userByEmail = User::where('email', $loginInput)->first();
-            if ($userByEmail) {
-                $candidateUsers->push($userByEmail);
-            }
+            $candidateUsers = $candidateUsers->merge(User::where('email', $loginInput)->get());
         }
-
-        // 3. Search by Phone number (only when digits length >= 10)
         if (strlen($digitsOnly) >= 10) {
-            $usersByPhone = User::where('phone', $loginInput)
-                ->orWhere('phone', 'like', "%{$suffix10}")
-                ->get();
-            foreach ($usersByPhone as $u) {
-                $candidateUsers->push($u);
-            }
-
-            $membersByPhone = Member::where('phone', $loginInput)
-                ->orWhere('phone', 'like', "%{$suffix10}")
-                ->get();
-            foreach ($membersByPhone as $m) {
-                if ($m->user_id && $m->user) {
-                    $candidateUsers->push($m->user);
-                } else {
-                    $memberEmail = ! empty($m->email) ? $m->email : ('member_'.($m->phone ?: $m->id).'@gym.portal');
-                    $u = User::where('email', $memberEmail)->first();
-                    if ($u) {
-                        $m->update(['user_id' => $u->id]);
-                        $candidateUsers->push($u);
-                    }
-                }
-            }
+            $candidateUsers = $candidateUsers->merge(User::where(function ($q) use ($loginInput,$suffix10) {
+                $q->where('phone', $loginInput)->orWhere('phone', 'like', "%{$suffix10}");
+            })->get());
         }
-
-        $candidateUsers = $candidateUsers->unique('id');
-
-        // Check if any candidate user matches password
-        $user = null;
-        foreach ($candidateUsers as $candUser) {
-            if (Hash::check($password, $candUser->password)) {
-                $user = $candUser;
-                break;
-            }
-        }
-
-        // 4. Fallback: If no candidate matched, check if member exists without a User account yet (First-time password setup)
-        if (! $user) {
-            $memberQuery = Member::where('member_code', $loginInput)
-                ->orWhere('email', $loginInput);
-            if (strlen($digitsOnly) >= 10) {
-                $memberQuery->orWhere('phone', $loginInput)
-                            ->orWhere('phone', 'like', "%{$suffix10}");
-            }
-            $member = $memberQuery->first();
-
-            if ($member) {
-                if ($member->user_id && $member->user) {
-                    if (Hash::check($password, $member->user->password)) {
-                        $user = $member->user;
-                    }
-                } else {
-                    $memberEmail = ! empty($member->email) ? $member->email : ('member_'.($member->phone ?: $member->id).'@gym.portal');
-                    $user = User::where('email', $memberEmail)->first();
-
-                    if (! $user) {
-                        $user = User::create([
-                            'tenant_id' => $member->tenant_id,
-                            'name' => $member->full_name ?: ($member->phone ?? 'Member '.$member->member_code),
-                            'email' => $memberEmail,
-                            'phone' => $member->phone,
-                            'role' => 'member',
-                            'status' => $member->status === 'SUSPENDED' ? 'SUSPENDED' : 'ACTIVE',
-                            'password' => Hash::make($password),
-                        ]);
-                    } elseif (! Hash::check($password, $user->password)) {
-                        $user = null;
-                    }
-
-                    if ($user) {
-                        $member->update(['user_id' => $user->id]);
-                    }
-                }
-            }
-        }
+        $matches = $candidateUsers->unique('id')->filter(fn($u) => $u->status === 'ACTIVE' && Hash::check($password, $u->password))->values();
+        $user = $matches->count() === 1 ? $matches->first() : null;
 
         // 5. Authenticate User if found
         if ($user) {
@@ -187,39 +105,6 @@ class AuthController extends Controller
                     ]);
 
                     return redirect()->route('auth.checkout')->with('warning', 'Please complete your subscription payment to activate your gym dashboard.');
-                }
-
-                return redirect()->intended(route('app.dashboard'));
-            }
-        }
-
-        // Standard Laravel Auth fallback for valid email
-        if (filter_var($loginInput, FILTER_VALIDATE_EMAIL)) {
-            if (Auth::attempt(['email' => $loginInput, 'password' => $password], $request->boolean('remember'))) {
-                $user = Auth::user();
-
-                if ($user->status !== 'ACTIVE') {
-                    Auth::logout();
-                    $request->session()->invalidate();
-                    $request->session()->regenerateToken();
-
-                    return back()->withErrors([
-                        'email' => 'Your account is inactive or suspended.',
-                    ])->onlyInput('email');
-                }
-
-                $request->session()->regenerate();
-
-                if ($user->isSuperAdmin()) {
-                    return redirect()->intended(route('admin.dashboard'));
-                }
-
-                if ($user->role === 'member') {
-                    return redirect()->intended(route('app.portal'));
-                }
-
-                if ($user->role === 'trainer') {
-                    return redirect()->intended(route('trainer.workspace'));
                 }
 
                 return redirect()->intended(route('app.dashboard'));
@@ -448,155 +333,17 @@ class AuthController extends Controller
 
     public function showMemberPasswordSetup(string $token): View|RedirectResponse
     {
-        $hashedToken = hash('sha256', $token);
-        $member = Member::where('metadata->portal_setup_token', $hashedToken)->first();
-
-        if (! $member) {
-            $member = Member::all()->first(function ($m) use ($hashedToken) {
-                $meta = is_array($m->metadata) ? $m->metadata : json_decode($m->metadata ?? '', true);
-
-                return ($meta['portal_setup_token'] ?? null) === $hashedToken;
-            });
-        }
-
-        if (! $member) {
-            return redirect()->route('login')->withErrors(['email' => 'This password setup link is invalid or has already been used. Please request a new link.']);
-        }
-
-        $meta = is_array($member->metadata) ? $member->metadata : json_decode($member->metadata ?? '', true);
-        $expiresAt = isset($meta['portal_setup_expires_at']) ? Carbon::parse($meta['portal_setup_expires_at']) : null;
-        if ($expiresAt && $expiresAt->isPast()) {
-            return redirect()->route('login')->withErrors(['email' => 'This password setup link has expired. Please request a new link.']);
-        }
-
-        $tenant = $member->tenant;
-
-        return view('auth.member_setup_password', compact('member', 'tenant', 'token'));
+        return redirect()->route('login')->withErrors(['email'=>'Please contact your gym to enable portal access.']);
     }
 
     public function saveMemberPasswordSetup(string $token, Request $request): RedirectResponse
     {
-        $request->validate([
-            'password' => 'required|string|min:6|confirmed',
-        ], [
-            'password.confirmed' => 'Passwords do not match.',
-            'password.min' => 'Password must be at least 6 characters long.',
-        ]);
-
-        $hashedToken = hash('sha256', $token);
-        $member = Member::where('metadata->portal_setup_token', $hashedToken)->first();
-
-        if (! $member) {
-            $member = Member::all()->first(function ($m) use ($hashedToken) {
-                $meta = is_array($m->metadata) ? $m->metadata : json_decode($m->metadata ?? '', true);
-
-                return ($meta['portal_setup_token'] ?? null) === $hashedToken;
-            });
-        }
-
-        if (! $member) {
-            return redirect()->route('login')->withErrors(['email' => 'This setup link is invalid or expired.']);
-        }
-
-        $meta = is_array($member->metadata) ? $member->metadata : (json_decode($member->metadata ?? '', true) ?? []);
-        $expiresAt = isset($meta['portal_setup_expires_at']) ? Carbon::parse($meta['portal_setup_expires_at']) : null;
-        if ($expiresAt && $expiresAt->isPast()) {
-            return redirect()->route('login')->withErrors(['email' => 'This setup link has expired.']);
-        }
-
-        $user = $member->user;
-        if (! $user) {
-            $memberEmail = ! empty($member->email) ? $member->email : ('member_'.($member->phone ?: $member->id).'@gym.portal');
-            $user = User::where('email', $memberEmail)->first();
-            if (! $user) {
-                $user = User::create([
-                    'tenant_id' => $member->tenant_id,
-                    'name' => $member->full_name ?: ($member->phone ?? 'Member '.$member->member_code),
-                    'email' => $memberEmail,
-                    'phone' => $member->phone,
-                    'role' => 'member',
-                    'status' => 'ACTIVE',
-                    'password' => Hash::make($request->password),
-                ]);
-            } else {
-                $user->password = Hash::make($request->password);
-                $user->role = 'member';
-                $user->status = 'ACTIVE';
-                $user->save();
-            }
-            $member->update(['user_id' => $user->id]);
-        } else {
-            $user->password = Hash::make($request->password);
-            $user->status = 'ACTIVE';
-            $user->save();
-        }
-
-        unset($meta['portal_setup_token'], $meta['portal_setup_expires_at']);
-        $member->metadata = $meta;
-        $member->save();
-
-        Auth::login($user, true);
-        $request->session()->regenerate();
-
-        return redirect()->route('app.portal')->with('success', 'Your password has been set successfully! Welcome to your Member Portal.');
+        return redirect()->route('login')->withErrors(['email'=>'Please contact your gym to enable portal access.']);
     }
 
     public function requestMemberSetupLink(Request $request): JsonResponse|RedirectResponse
     {
-        $input = trim($request->input('identifier', $request->input('phone', '')));
-        if (empty($input)) {
-            if ($request->wantsJson()) {
-                return response()->json(['success' => false, 'message' => 'Please enter your Mobile Number or Member ID.'], 422);
-            }
-
-            return back()->withErrors(['email' => 'Please enter your Mobile Number or Member ID.']);
-        }
-
-        $cleanDigits = preg_replace('/[^0-9]/', '', $input);
-        $suffix10 = strlen($cleanDigits) >= 10 ? substr($cleanDigits, -10) : $cleanDigits;
-
-        $member = Member::where(function ($q) use ($input, $suffix10) {
-            $q->where('member_code', $input)
-                ->orWhere('email', $input);
-            if (! empty($suffix10)) {
-                $q->orWhere('phone', $input)
-                    ->orWhere('phone', 'like', "%{$suffix10}");
-            }
-        })->first();
-
-        if (! $member) {
-            if ($request->wantsJson()) {
-                return response()->json(['success' => false, 'message' => 'No active member profile found with this Mobile Number or Member ID. Please contact gym reception.'], 404);
-            }
-
-            return back()->withErrors(['email' => 'No active member profile found with this Mobile Number or Member ID. Please contact gym reception.']);
-        }
-
-        $token = Str::random(40);
-        $meta = is_array($member->metadata) ? $member->metadata : (json_decode($member->metadata ?? '', true) ?? []);
-        $meta['portal_setup_token'] = hash('sha256', $token);
-        $meta['portal_setup_expires_at'] = now()->addDays(7)->toIso8601String();
-        $member->metadata = $meta;
-        $member->save();
-
-        $setupUrl = route('portal.setup', ['token' => $token]);
-        $gymName = $member->tenant?->name ?? 'GymDeskHub';
-        $cleanPhone = preg_replace('/[^0-9]/', '', $member->phone ?? '');
-        $waPhone = strlen($cleanPhone) === 10 ? ('91'.$cleanPhone) : $cleanPhone;
-        $waMessage = "Hello {$member->first_name},\n\nHere is your secure link to set your password for your {$gymName} Member Portal:\n\n{$setupUrl}\n\nThis link is confidential and valid for 7 days.";
-        $waUrl = 'https://wa.me/'.$waPhone.'?text='.urlencode($waMessage);
-
-        if ($request->wantsJson()) {
-            return response()->json([
-                'success' => true,
-                'message' => "Password setup link generated for {$member->full_name}.",
-                'setup_url' => $setupUrl,
-                'whatsapp_url' => $waUrl,
-                'member_phone' => $member->phone,
-                'member_name' => $member->full_name,
-            ]);
-        }
-
-        return redirect($waUrl);
+        $message = 'Please contact your gym to enable portal access.';
+        return $request->expectsJson() ? response()->json(['success'=>false,'message'=>$message],410) : back()->withErrors(['email'=>$message]);
     }
 }

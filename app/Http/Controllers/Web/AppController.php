@@ -9408,95 +9408,54 @@ class AppController extends Controller
 
     public function generateMemberPortalLink(int $id): JsonResponse
     {
-        $member = Member::findOrFail($id);
-        $token = Str::random(40);
-        $meta = is_array($member->metadata) ? $member->metadata : (json_decode($member->metadata ?? '', true) ?? []);
-        $meta['portal_setup_token'] = hash('sha256', $token);
-        $meta['portal_setup_expires_at'] = now()->addDays(7)->toIso8601String();
-        $member->metadata = $meta;
-        $member->save();
-
-        $setupUrl = route('portal.setup', ['token' => $token]);
-        $gymName = $member->tenant?->name ?? 'GymDeskHub';
-        $cleanPhone = preg_replace('/[^0-9]/', '', $member->phone ?? '');
-        $waPhone = strlen($cleanPhone) === 10 ? ('91'.$cleanPhone) : $cleanPhone;
-        $waMessage = "Hello {$member->first_name},\n\nWelcome to {$gymName}! 🎉\n\nClick the link below to set your personal password and access your Member Portal (view plan validity, attendance, invoices, diet & workout):\n\n{$setupUrl}\n\nThis link is confidential and valid for 7 days.";
-        $waUrl = 'https://wa.me/'.$waPhone.'?text='.urlencode($waMessage);
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Portal setup link generated successfully.',
-            'setup_url' => $setupUrl,
-            'whatsapp_url' => $waUrl,
-            'member_name' => $member->full_name,
-            'phone' => $member->phone,
-        ]);
+        abort(410, 'Manage member portal access from the member profile.');
     }
 
     public function updateMemberPassword(Request $request, int $id): JsonResponse|RedirectResponse
     {
         $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
-        $member = Member::where('tenant_id', $tenant->id)->findOrFail($id);
+        abort_unless($tenant && !auth()->user()->isMember(), 403);
+        $validated = $request->validate(['enabled' => 'required|boolean']);
+        $enabled = (bool) $validated['enabled'];
 
-        $validated = $request->validate([
-            'password' => 'required|string|min:4|max:100',
-            'send_whatsapp' => 'nullable|boolean',
-        ], [
-            'password.required' => 'Please provide a password.',
-            'password.min' => 'Password must be at least 4 characters.',
-        ]);
-
-        $newPassword = trim($validated['password']);
-
-        $user = $member->user;
-        if (! $user) {
-            $memberEmail = ! empty($member->email) ? $member->email : ('member_'.($member->phone ?: $member->id).'@gym.portal');
-            $user = User::where('email', $memberEmail)->first();
-            if (! $user) {
-                $user = User::create([
-                    'tenant_id' => $member->tenant_id,
-                    'name' => $member->full_name ?: ($member->phone ?? 'Member '.$member->member_code),
-                    'email' => $memberEmail,
-                    'phone' => $member->phone,
-                    'role' => 'member',
-                    'status' => 'ACTIVE',
-                    'password' => Hash::make($newPassword),
-                ]);
-            } else {
-                $user->update([
-                    'password' => Hash::make($newPassword),
-                    'role' => 'member',
-                    'status' => 'ACTIVE',
-                ]);
+        DB::transaction(function () use ($tenant, $id, $enabled) {
+            $member = Member::where('tenant_id', $tenant->id)->lockForUpdate()->findOrFail($id);
+            $user = $member->user_id ? User::whereKey($member->user_id)->lockForUpdate()->firstOrFail() : null;
+            abort_if($user && ((int) $user->tenant_id !== (int) $tenant->id || $user->role !== 'member'), 409, 'Linked account requires administrator review.');
+            abort_if($user && Member::withoutGlobalScopes()->where('user_id', $user->id)->where('id', '!=', $member->id)->exists(), 409, 'Shared account requires administrator review.');
+            $meta = $member->metadata ?? [];
+            if ($enabled) {
+                abort_if($member->status === 'SUSPENDED', 422, 'Suspended members cannot receive portal access.');
+                if (!$user || $user->status !== 'ACTIVE') {
+                    $digits = preg_replace('/[^0-9]/', '', (string) $member->phone);
+                    if (strlen($digits) === 12 && str_starts_with($digits, '91')) $digits = substr($digits, 2);
+                    abort_unless(preg_match('/^[0-9]{10}$/D', $digits), 422, 'A valid 10-digit mobile number is required.');
+                    if (!$user) {
+                        $email = $member->email ?: ('member_'.$tenant->id.'_'.$member->id.'@gym.portal');
+                        if (User::withoutGlobalScopes()->where('email', $email)->exists()) {
+                            $email = 'member_'.$tenant->id.'_'.$member->id.'@gym.portal';
+                        }
+                        abort_if(User::withoutGlobalScopes()->where('email', $email)->exists(), 409, 'Account email already exists.');
+                        $user = User::create(['tenant_id'=>$tenant->id,'name'=>$member->full_name ?: 'Member '.$member->member_code,'email'=>$email,'phone'=>$member->phone,'role'=>'member','status'=>'ACTIVE','password'=>Hash::make($digits)]);
+                        $member->user_id = $user->id;
+                    } else {
+                        $user->forceFill(['status'=>'ACTIVE','password'=>Hash::make($digits),'remember_token'=>null])->save();
+                        $user->tokens()->delete();
+                    }
+                }
+            } elseif ($user) {
+                $user->forceFill(['status'=>'SUSPENDED','remember_token'=>null])->save();
+                $user->tokens()->delete();
             }
-            $member->update(['user_id' => $user->id]);
-        } else {
-            $user->update([
-                'password' => Hash::make($newPassword),
-                'status' => 'ACTIVE',
-            ]);
-        }
+            $meta['portal_access_enabled'] = $enabled;
+            unset($meta['portal_setup_token'], $meta['portal_setup_expires_at']);
+            $member->metadata = $meta;
+            $member->save();
+            ActivityLog::log('member_portal_access_updated', $enabled ? 'Member portal access enabled' : 'Member portal access disabled', $member);
+        });
 
-        ActivityLog::log('member_password_updated', "Updated portal password for member '{$member->full_name}' ({$member->member_code})", $member);
-
-        $loginUrl = route('login');
-        $gymName = $tenant->name ?? 'Gym';
-        $cleanPhone = preg_replace('/[^0-9]/', '', $member->phone ?? '');
-        $waPhone = strlen($cleanPhone) === 10 ? ('91'.$cleanPhone) : $cleanPhone;
-        $waMsg = "Hello {$member->first_name},\n\nYour {$gymName} Portal credentials have been set:\n\n📱 Mobile / ID: {$member->phone}\n🔑 Password: {$newPassword}\n\nLogin URL: {$loginUrl}\n\nPlease keep your credentials safe.";
-        $waUrl = 'https://wa.me/'.$waPhone.'?text='.urlencode($waMsg);
-
-        if ($request->wantsJson() || $request->ajax()) {
-            return response()->json([
-                'success' => true,
-                'message' => "Password for '{$member->full_name}' updated successfully to: {$newPassword}",
-                'password' => $newPassword,
-                'whatsapp_url' => $waUrl,
-                'send_whatsapp' => (bool) $request->boolean('send_whatsapp', true),
-            ]);
-        }
-
-        return back()->with('success', "Password for '{$member->full_name}' updated successfully to: {$newPassword}");
+        $message = $enabled ? 'Member portal access enabled.' : 'Member portal access disabled.';
+        return $request->expectsJson() ? response()->json(['success'=>true,'enabled'=>$enabled,'message'=>$message]) : back()->with('success',$message);
     }
 
     /**

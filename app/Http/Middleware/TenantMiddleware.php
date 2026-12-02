@@ -19,6 +19,15 @@ class TenantMiddleware
     {
         $user = $request->user();
 
+        if ($user && $user->role === 'member' && $user->status !== 'ACTIVE') {
+            if ($request->hasSession()) {
+                \Illuminate\Support\Facades\Auth::logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+            }
+            abort(403, 'Member portal access is disabled.');
+        }
+
         // If user is super admin and on admin routes, bypass tenant scoping
         if ($user && $user->isSuperAdmin() && ($request->is('admin*') || $request->is('api/v1/admin*'))) {
             TenantContext::setBypass(true);

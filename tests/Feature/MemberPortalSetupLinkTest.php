@@ -73,31 +73,26 @@ class MemberPortalSetupLinkTest extends TestCase
         ]);
     }
 
-    public function test_generate_and_open_member_portal_setup_link_renders_without_syntax_error(): void
+    public function test_owner_can_enable_and_disable_member_portal_access(): void
     {
-        $response = $this->actingAs($this->owner)
-            ->postJson(route('app.members.generate-portal-link', $this->member->id));
+        $this->actingAs($this->owner)->postJson(route('app.members.update-password', $this->member->id), ['enabled'=>true])
+            ->assertOk()->assertJson(['enabled'=>true]);
+        $user = $this->member->fresh()->user;
+        $this->assertNotNull($user);
+        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('9876543210', $user->password));
+        $this->assertSame('ACTIVE', $user->status);
+        $user->update(['password'=>\Illuminate\Support\Facades\Hash::make('changed-password')]);
+        $this->postJson(route('app.members.update-password', $this->member->id), ['enabled'=>true])->assertOk();
+        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('changed-password', $user->fresh()->password));
+        $this->postJson(route('app.members.update-password', $this->member->id), ['enabled'=>false])->assertOk()->assertJson(['enabled'=>false]);
+        $this->assertSame('SUSPENDED', $user->fresh()->status);
+        $this->assertFalse($this->member->fresh()->metadata['portal_access_enabled']);
+    }
 
-        $response->assertStatus(200)
-            ->assertJson(['success' => true]);
-
-        $setupUrl = $response->json('setup_url');
-        $this->assertNotEmpty($setupUrl);
-
-        $path = parse_url($setupUrl, PHP_URL_PATH);
-        $setupResponse = $this->get($path);
-
-        $setupResponse->assertStatus(200)
-            ->assertSee('Set Your Password')
-            ->assertSee('Rahul Sharma');
-
-        $saveResponse = $this->post($path, [
-            'password' => 'secret123',
-            'password_confirmation' => 'secret123',
-        ]);
-
-        $saveResponse->assertRedirect(route('app.portal'));
-        $this->assertAuthenticated();
+    public function test_legacy_setup_link_is_disabled(): void
+    {
+        $this->actingAs($this->owner)->postJson(route('app.members.generate-portal-link', $this->member->id))->assertStatus(410);
+        $this->postJson(route('portal.request-link'), ['identifier'=>$this->member->member_code])->assertStatus(410);
     }
 
     public function test_pt_session_confirm_view_with_logo_renders_without_syntax_error(): void

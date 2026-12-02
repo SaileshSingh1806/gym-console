@@ -61,8 +61,8 @@ class AgreementController extends Controller
         $agreements = $query->latest('id')->paginate(15)->withQueryString();
 
         // Also fetch members for the quick-send selector with search & plans
-        $unsentMembers = Member::where('tenant_id', $tenant->id)
-            ->with(['activeMembership.plan'])
+        $unsentMembers = Member::when(auth()->user()->isGymOwner(), fn($q) => $q->withoutGlobalScope(\App\Models\Scopes\BranchScope::class))->where('tenant_id', $tenant->id)
+            ->with(['activeMembership' => fn($q) => $q->when(auth()->user()->isGymOwner(), fn($q) => $q->withoutGlobalScope(\App\Models\Scopes\BranchScope::class))->with('plan'), 'user'])
             ->orderBy('first_name')
             ->get();
 
@@ -74,6 +74,7 @@ class AgreementController extends Controller
                 'phone' => $m->phone ?? '',
                 'plan' => $m->activeMembership?->plan?->name ?? 'Standard Active Plan',
                 'photo' => $m->profile_photo_url ?? null,
+                'portal_enabled' => $m->user?->role === 'member' && $m->user?->status === 'ACTIVE',
                 'initials' => strtoupper(substr($m->first_name ?? 'M', 0, 1)),
             ];
         });
@@ -182,7 +183,7 @@ class AgreementController extends Controller
     public function generateForMember(Request $request, int $memberId): JsonResponse|RedirectResponse
     {
         $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
-        $member = Member::where('tenant_id', $tenant->id)->findOrFail($memberId);
+        $member = Member::when(auth()->user()->isGymOwner(), fn($q) => $q->withoutGlobalScope(\App\Models\Scopes\BranchScope::class))->where('tenant_id', $tenant->id)->findOrFail($memberId);
 
         $agreement = $this->agreementService->getOrCreateAgreementForMember($member, true, 'manual_copy');
 

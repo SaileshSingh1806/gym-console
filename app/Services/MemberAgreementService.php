@@ -399,7 +399,7 @@ class MemberAgreementService
      */
     public function bulkGenerateAgreements(Tenant $tenant, array $memberIds, bool $send = false, string $channel = 'whatsapp'): array
     {
-        $members = Member::where('tenant_id', $tenant->id)
+        $members = Member::when(auth()->user()?->isGymOwner(), fn($q) => $q->withoutGlobalScope(\App\Models\Scopes\BranchScope::class))->where('tenant_id', $tenant->id)
             ->whereIn('id', $memberIds)
             ->get();
 
