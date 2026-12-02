@@ -171,6 +171,14 @@ class User extends Authenticatable
             || ($this->tenant_id && Role::where('tenant_id', $this->tenant_id)->where('name', $this->role)->exists());
     }
 
+    public function canReviewStaffScheduleRequests(): bool
+    {
+        if ($this->isGymOwner()) return true;
+        if ($this->isMember() || $this->isSuperAdmin()) return false;
+        if ($this->role === 'trainer') return ($this->metadata['can_review_staff_schedule'] ?? false) === true;
+        return !$this->isTrainer() && $this->hasPermission('staff.leave_review');
+    }
+
     public function hasPermission(string $permission): bool
     {
         if ($this->isSuperAdmin()) {

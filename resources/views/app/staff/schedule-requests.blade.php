@@ -1,5 +1,6 @@
 <x-app-layout header="Leave &amp; weekly offs">
 <div class="space-y-4">
+@if(auth()->user()->role === 'trainer')<a href="{{ route('trainer.workspace',['tab'=>'profile']) }}" class="text-sm text-fg-muted">← Back to profile</a>@endif
 <h1 class="text-2xl font-semibold text-fg">Leave &amp; weekly offs</h1><p class="text-sm text-fg-muted">Review trainer requests for your authorized branches.</p>
 @if(session('success'))<p class="text-sm text-fg">{{ session('success') }}</p>@endif
 @if(session('warning'))<p class="text-sm text-amber-500">{{ session('warning') }}</p>@endif

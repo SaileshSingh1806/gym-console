@@ -48,6 +48,7 @@
             monthly_admissions_target: '',
             payout_type: '',
                  weekly_off_mode: 'none',
+                 can_review_staff_schedule: false,
                  weekly_off_days: [],
             gender: '',
             dob: '',
@@ -92,6 +93,7 @@
                 monthly_admissions_target: '',
                 payout_type: '',
                  weekly_off_mode: 'none',
+                 can_review_staff_schedule: false,
                  weekly_off_days: [],
                 gender: '',
                 dob: '',
@@ -130,6 +132,7 @@
                 monthly_admissions_target: meta.monthly_admissions_target || '',
                 payout_type: meta.payout_type || '',
                  weekly_off_mode: meta.weekly_off_mode || 'none',
+                 can_review_staff_schedule: meta.can_review_staff_schedule === true,
                  weekly_off_days: (meta.weekly_off_days || []).map(Number),
                 gender: meta.gender || '',
                 dob: meta.dob || '',
@@ -969,6 +972,16 @@
                         </div>
                         <p class="text-xs text-fg-muted">Fixed offs are calculated automatically each month. Rotational offs are entered during payroll. Weekly offs are paid.</p>
                     </section>
+                    @if(auth()->user()->isGymOwner())
+                    <section x-show="staffForm.role === 'trainer'" class="border-t border-line pt-4 space-y-2">
+                        <h4 class="text-xs font-semibold text-fg-muted">ADDITIONAL RESPONSIBILITIES</h4>
+                        <input type="hidden" name="can_review_staff_schedule" :value="staffForm.role === 'trainer' && staffForm.can_review_staff_schedule ? 1 : 0">
+                        <label class="flex items-start gap-3 p-3 rounded-lg border border-line bg-raised cursor-pointer">
+                            <input type="checkbox" x-model="staffForm.can_review_staff_schedule" class="mt-1 rounded border-line">
+                            <span><span class="block text-sm font-medium text-fg">Manage Leave &amp; Weekly Off Requests</span><span class="block text-xs text-fg-muted mt-1">Review other trainers' requests in assigned branches. Own requests and other salaries remain restricted.</span></span>
+                        </label>
+                    </section>
+                    @endif
                     <!-- 5. BANKING SECTION -->
                     <div class="space-y-3 pt-3 border-t border-line dark:border-line">
                         <h4 class="text-xs font-semibold text-fg-muted dark:text-fg-muted">BANKING</h4>

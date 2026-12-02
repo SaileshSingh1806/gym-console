@@ -2066,6 +2066,9 @@
                     <a href="{{ route('trainer.schedule-requests.index') }}" class="flex items-center justify-between gap-3 p-4 rounded-lg border border-[#26282D] bg-[#141518] text-white">
                         <div><span class="text-sm font-semibold">Leave &amp; weekly offs</span><p class="text-xs text-neutral-400 mt-1">Submit requests and track approvals</p></div><span class="text-[#F5A524] text-sm">Open →</span>
                     </a>
+                    @if($user->canReviewStaffScheduleRequests())
+                    <a href="{{ route('app.schedule-requests.index') }}" class="flex items-center justify-between gap-3 p-4 rounded-lg border border-[#26282D] bg-[#141518] text-white"><div><span class="text-sm font-semibold">Manage staff requests</span><p class="text-xs text-neutral-400 mt-1">Approve or reject requests in your assigned branches</p></div><span class="text-[#F5A524] text-sm">Open →</span></a>
+                    @endif
                 @endif
                 
                 <!-- Trainer Identity Card -->

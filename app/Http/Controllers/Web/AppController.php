@@ -7988,6 +7988,7 @@ class AppController extends Controller
             'monthly_admissions_target' => 'nullable|integer|min:0',
             'payout_type' => 'nullable|string|max:50',
             'weekly_off_mode' => 'nullable|in:fixed,rotational,none',
+            'can_review_staff_schedule' => 'sometimes|boolean',
             'weekly_off_days' => 'nullable|array|max:6',
             'weekly_off_days.*' => 'integer|between:0,6|distinct',
             'gender' => 'nullable|string|max:20',
@@ -8004,6 +8005,7 @@ class AppController extends Controller
             'notes' => 'nullable|string|max:1000',
         ]);
 
+        abort_if(array_key_exists('can_review_staff_schedule', $validated) && !$request->user()->isGymOwner(),403);
         $canLogin = $request->boolean('can_login', true);
 
         // Prevent concurrent double submission
@@ -8031,6 +8033,7 @@ class AppController extends Controller
             'monthly_sales_target' => $validated['monthly_sales_target'] ?? 0,
             'monthly_admissions_target' => $validated['monthly_admissions_target'] ?? 0,
             'payout_type' => $validated['payout_type'] ?? null,
+            'can_review_staff_schedule' => $validated['role'] === 'trainer' && $request->user()->isGymOwner() && $request->boolean('can_review_staff_schedule'),
             'weekly_off_mode' => $validated['weekly_off_mode'] ?? 'none',
             'weekly_off_days' => ($validated['weekly_off_mode'] ?? 'none') === 'fixed' ? array_map('intval', $validated['weekly_off_days'] ?? []) : [],
             'gender' => $validated['gender'] ?? null,
@@ -8169,6 +8172,7 @@ class AppController extends Controller
             'monthly_admissions_target' => 'nullable|integer|min:0',
             'payout_type' => 'nullable|string|max:50',
             'weekly_off_mode' => 'nullable|in:fixed,rotational,none',
+            'can_review_staff_schedule' => 'sometimes|boolean',
             'weekly_off_days' => 'nullable|array|max:6',
             'weekly_off_days.*' => 'integer|between:0,6|distinct',
             'gender' => 'nullable|string|max:20',
@@ -8185,6 +8189,7 @@ class AppController extends Controller
             'notes' => 'nullable|string|max:1000',
         ]);
 
+        abort_if(array_key_exists('can_review_staff_schedule', $validated) && !$request->user()->isGymOwner(),403);
         $canLogin = $request->boolean('can_login', true);
         $currentMeta = $user->metadata ?? [];
         $empId = ! empty($validated['employee_id']) ? $validated['employee_id'] : ($currentMeta['employee_id'] ?? ('EMP'.str_pad($user->id, 3, '0', STR_PAD_LEFT)));
@@ -8215,6 +8220,13 @@ class AppController extends Controller
             'notes' => $validated['notes'] ?? null,
             'can_login' => $canLogin,
         ]);
+
+        if ($validated['role'] !== 'trainer' || $user->role !== 'trainer') {
+            $metadata['can_review_staff_schedule'] = false;
+        }
+        if ($request->user()->isGymOwner() && array_key_exists('can_review_staff_schedule', $validated)) {
+            $metadata['can_review_staff_schedule'] = $validated['role'] === 'trainer' && $request->boolean('can_review_staff_schedule');
+        }
 
         $updateData = [
             'name' => $validated['name'],
