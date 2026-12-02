@@ -587,79 +587,36 @@
             this.paymentAmount = Math.round((a1 + a2) * 100) / 100;
         },
 
-        portalLinkLoading: false,
-        generatePortalLink() {
-            this.portalLinkLoading = true;
-            fetch('{{ route('app.members.generate-portal-link', $member->id) }}', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': '{{ csrf_token() }}',
-                    'Accept': 'application/json'
-                }
-            })
-            .then(res => res.json())
-            .then(data => {
-                this.portalLinkLoading = false;
-                if (data.success && data.whatsapp_url) {
-                    navigator.clipboard.writeText(data.setup_url).catch(() => {});
-                    window.open(data.whatsapp_url, '_blank');
-                } else {
-                    alert(data.message || 'Error generating link');
-                }
-            })
-            .catch(() => {
-                this.portalLinkLoading = false;
-                alert('Network error generating link');
-            });
-        },
-
-        // Member Direct Password Modal State & Methods
         showPasswordModal: false,
-        passwordInput: '',
-        showPasswordText: false,
-        passwordSendWhatsapp: true,
+        portalEnabled: @js($member->user?->role === 'member' && $member->user?->status === 'ACTIVE' && ($member->metadata['portal_access_enabled'] ?? true)),
+        portalSaved: @js($member->user?->role === 'member' && $member->user?->status === 'ACTIVE' && ($member->metadata['portal_access_enabled'] ?? true)),
         passwordSubmitting: false,
-        passwordSuccessMsg: '',
         passwordErrorMsg: '',
-        submitMemberPassword() {
-            if (!this.passwordInput || this.passwordInput.length < 4) {
-                this.passwordErrorMsg = 'Password must be at least 4 characters long.';
-                return;
-            }
+        openPortalAccess() {
+            this.portalEnabled = this.portalSaved;
+            this.passwordErrorMsg = '';
+            this.showPasswordModal = true;
+            this.showWhatsappMenu = false;
+        },
+        async submitMemberPassword() {
+            if (this.passwordSubmitting) return;
             this.passwordSubmitting = true;
             this.passwordErrorMsg = '';
-            this.passwordSuccessMsg = '';
-            fetch('{{ route('app.members.update-password', $member->id) }}', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': '{{ csrf_token() }}',
-                    'Accept': 'application/json'
-                },
-                body: JSON.stringify({
-                    password: this.passwordInput,
-                    send_whatsapp: this.passwordSendWhatsapp
-                })
-            })
-            .then(res => res.json())
-            .then(data => {
+            try {
+                const res = await fetch('{{ route('app.members.update-password', $member->id) }}', {
+                    method: 'POST',
+                    headers: {'Content-Type':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}','Accept':'application/json'},
+                    body: JSON.stringify({enabled:this.portalEnabled})
+                });
+                const data = await res.json();
+                if (!res.ok || !data.success) throw new Error(data.message || 'Unable to save portal access.');
+                this.portalSaved = data.enabled;
+                this.showPasswordModal = false;
+            } catch (error) {
+                this.passwordErrorMsg = error.message || 'Unable to save portal access.';
+            } finally {
                 this.passwordSubmitting = false;
-                if (data.success) {
-                    this.passwordSuccessMsg = data.message;
-                    if (this.passwordSendWhatsapp && data.whatsapp_url) {
-                        setTimeout(() => {
-                            window.open(data.whatsapp_url, '_blank');
-                        }, 500);
-                    }
-                } else {
-                    this.passwordErrorMsg = data.message || 'Error updating password';
-                }
-            })
-            .catch(() => {
-                this.passwordSubmitting = false;
-                this.passwordErrorMsg = 'Network error updating password';
-            });
+            }
         }
     }" class="space-y-4 sm:space-y-6 pb-32 sm:pb-16 max-w-7xl mx-auto">
 
@@ -852,40 +809,27 @@
                                 </a>
                             @endif
 
-                            <button type="button" 
-                                    @click="generatePortalLink()" 
-                                    class="w-full text-left px-4 py-2.5 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-500/10 flex items-center gap-2 transition-colors cursor-pointer border-t border-line dark:border-line font-semibold">
-                                <span>📲</span>
-                                <span x-show="!portalLinkLoading">Send Portal Setup Link</span>
-                                <span x-show="portalLinkLoading">Generating Link...</span>
-                            </button>
+                            
 
                             <button type="button" 
-                                    @click="showPasswordModal = true; showWhatsappMenu = false; passwordInput = ''; passwordSuccessMsg = ''; passwordErrorMsg = '';" 
+                                    @click="openPortalAccess()" 
                                     class="w-full text-left px-4 py-2.5 text-amber-700 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-500/10 flex items-center gap-2 transition-colors cursor-pointer border-t border-line dark:border-line font-semibold">
                                 <span>🔑</span>
-                                <span>Set Portal Password</span>
+                                <span>Member portal access</span>
                             </button>
                         </div>
                     </div>
 
                     <!-- Actions: Send Portal Invite Button -->
-                    <button type="button" 
-                            @click="generatePortalLink()" 
-                            title="Send secure setup link to member on WhatsApp so they can set their password"
-                            class="w-full sm:w-auto px-3 py-2 sm:py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 font-semibold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer">
-                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-                        <span x-show="!portalLinkLoading">Send Portal Link</span>
-                        <span x-show="portalLinkLoading">Sending...</span>
-                    </button>
+                    
 
                     <!-- Actions: Set Direct Password Button -->
                     <button type="button" 
-                            @click="showPasswordModal = true; passwordInput = ''; passwordSuccessMsg = ''; passwordErrorMsg = '';" 
-                            title="Set or reset portal login password for this member"
+                            @click="openPortalAccess()" 
+                            title="Manage member portal access"
                             class="w-full sm:w-auto px-3 py-2 sm:py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-400 border border-amber-500/30 font-semibold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer">
                         <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
-                        <span>Set Password</span>
+                        <span>Portal access</span>
                     </button>
 
                     <!-- Actions: Delete -->
@@ -5491,147 +5435,25 @@
             </div>
         </div>
 
-        <!-- Set / Reset Member Password Modal -->
-        <div x-show="showPasswordModal" 
-             x-cloak 
-             class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm"
-             @keydown.escape.window="showPasswordModal = false">
-            <div class="relative w-full max-w-md bg-surface dark:bg-surface rounded-xl border border-line dark:border-line p-6 sm:p-7 space-y-5"
-                 @click.away="showPasswordModal = false">
-                
-                <!-- Header -->
-                <div class="flex items-center justify-between pb-3 border-b border-line dark:border-line">
-                    <div class="flex items-center gap-2.5">
-                        <div class="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center font-semibold">
-                            🔑
-                        </div>
-                        <div>
-                            <h3 class="text-base font-semibold text-fg dark:text-white leading-tight">
-                                Set Portal Login Password
-                            </h3>
-                            <p class="text-xs text-fg-muted dark:text-fg-muted">
-                                Set or change member's personal login password
-                            </p>
-                        </div>
-                    </div>
-                    <button type="button" @click="showPasswordModal = false" class="text-fg-muted hover:text-fg-muted dark:hover:text-white text-lg cursor-pointer">
-                        &times;
-                    </button>
+        <!-- Member portal access -->
+        <div x-show="showPasswordModal" x-cloak role="dialog" aria-modal="true" aria-labelledby="portal-access-title" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70" @keydown.escape.window="if (!passwordSubmitting) showPasswordModal = false" @click.self="if (!passwordSubmitting) showPasswordModal = false">
+            <div class="w-full max-w-md bg-surface border border-line rounded-xl p-6 space-y-5">
+                <div class="flex justify-between items-start gap-3">
+                    <div><h3 id="portal-access-title" class="text-lg font-semibold text-fg">Member portal access</h3><p class="text-sm text-fg-muted mt-1">Choose whether this member can sign in.</p></div>
+                    <button type="button" aria-label="Close" @click="showPasswordModal=false" :disabled="passwordSubmitting" class="text-fg-muted p-1">×</button>
                 </div>
-
-                <!-- Member Info Badge -->
-                <div class="p-3 rounded-xl bg-raised dark:bg-slate-950/60 border border-line dark:border-line flex items-center justify-between text-xs">
-                    <div>
-                        <span class="font-semibold text-fg dark:text-white block">{{ $member->full_name }}</span>
-                        <span class="text-xs text-fg-muted dark:text-fg-muted font-mono mt-0.5 block">
-                            ID: {{ $member->member_code }} &bull; Phone: {{ $member->phone }}
-                        </span>
-                    </div>
-                    <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                        Active Account
-                    </span>
+                <div class="p-3 rounded-lg border border-line bg-raised flex flex-wrap items-center justify-between gap-2">
+                    <div><p class="font-semibold text-fg">{{ $member->full_name }}</p><p class="text-xs text-fg-muted">{{ $member->member_code }} · {{ $member->phone }}</p></div>
+                    <span class="text-xs font-medium" :class="portalSaved ? 'text-emerald-500' : 'text-fg-muted'" x-text="portalSaved ? 'Access enabled' : 'Access disabled'"></span>
                 </div>
-
-                <!-- Success Alert -->
-                <template x-if="passwordSuccessMsg">
-                    <div class="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-800 dark:text-emerald-300 text-xs flex items-center justify-between gap-2">
-                        <div class="flex items-center gap-2">
-                            <span>✅</span>
-                            <span class="font-semibold" x-text="passwordSuccessMsg"></span>
-                        </div>
-                    </div>
-                </template>
-
-                <!-- Error Alert -->
-                <template x-if="passwordErrorMsg">
-                    <div class="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-800 dark:text-rose-300 text-xs flex items-center gap-2">
-                        <span>⚠️</span>
-                        <span class="font-semibold" x-text="passwordErrorMsg"></span>
-                    </div>
-                </template>
-
-                <!-- Form Content -->
-                <div class="space-y-4">
-                    <!-- Password Field -->
-                    <div class="space-y-1.5">
-                        <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted">
-                            New Password <span class="text-rose-500">*</span>
-                        </label>
-                        <div class="relative">
-                            <input :type="showPasswordText ? 'text' : 'password'" 
-                                   x-model="passwordInput" 
-                                   required 
-                                   placeholder="Enter new password (min. 4 characters)"
-                                   class="w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-surface dark:bg-surface border border-line dark:border-line text-fg dark:text-white placeholder-fg-subtle text-xs focus:border-amber-500 focus:outline-none font-mono">
-                            <button type="button" 
-                                    @click="showPasswordText = !showPasswordText" 
-                                    class="absolute inset-y-0 right-0 pr-3 flex items-center text-fg-muted hover:text-fg-muted dark:hover:text-fg cursor-pointer">
-                                <span x-show="!showPasswordText" class="text-xs">👁️</span>
-                                <span x-show="showPasswordText" class="text-xs">🙈</span>
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Quick Preset Buttons -->
-                    <div class="space-y-1.5">
-                        <span class="text-xs font-semibold text-fg-muted dark:text-fg-muted block">
-                            Quick 1-Click Presets:
-                        </span>
-                        <div class="flex flex-wrap gap-2">
-                            <button type="button" 
-                                    @click="passwordInput = '123456'"
-                                    class="px-2.5 py-1.5 rounded-lg bg-raised hover:bg-slate-200 dark:bg-raised dark:hover:bg-slate-700 text-fg dark:text-fg text-xs font-semibold border border-line dark:border-line transition-colors flex items-center gap-1 cursor-pointer">
-                                <span>Default:</span>
-                                <span class="font-mono text-amber-600 dark:text-amber-400 font-semibold">123456</span>
-                            </button>
-                            <button type="button" 
-                                    @click="passwordInput = '{{ preg_replace('/[^0-9]/', '', $member->phone ?? '') }}'"
-                                    class="px-2.5 py-1.5 rounded-lg bg-raised hover:bg-slate-200 dark:bg-raised dark:hover:bg-slate-700 text-fg dark:text-fg text-xs font-semibold border border-line dark:border-line transition-colors flex items-center gap-1 cursor-pointer">
-                                <span>Mobile:</span>
-                                <span class="font-mono text-emerald-600 dark:text-emerald-400 font-semibold">{{ substr(preg_replace('/[^0-9]/', '', $member->phone ?? ''), -10) }}</span>
-                            </button>
-                            <button type="button" 
-                                    @click="passwordInput = Math.floor(100000 + Math.random() * 900000).toString()"
-                                    class="px-2.5 py-1.5 rounded-lg bg-raised hover:bg-slate-200 dark:bg-raised dark:hover:bg-slate-700 text-fg dark:text-fg text-xs font-semibold border border-line dark:border-line transition-colors flex items-center gap-1 cursor-pointer">
-                                <span>🎲 Random 6-Digit</span>
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- WhatsApp Notification Toggle -->
-                    <div class="p-3 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line">
-                        <label class="flex items-start gap-2.5 cursor-pointer">
-                            <input type="checkbox" x-model="passwordSendWhatsapp" class="mt-0.5 rounded border-line text-emerald-600 focus:ring-emerald-500">
-                            <div class="text-xs">
-                                <span class="font-semibold text-fg dark:text-white flex items-center gap-1.5">
-                                    <span>Send Credentials to Member on WhatsApp</span>
-                                    <span class="text-emerald-600 text-xs font-semibold bg-emerald-500/10 px-1.5 py-0.5 rounded">Auto</span>
-                                </span>
-                                <span class="text-fg-muted dark:text-fg-muted text-xs block mt-0.5">
-                                    Opens WhatsApp chat with login link, member ID, and their new password pre-written.
-                                </span>
-                            </div>
-                        </label>
-                    </div>
-
-                    <!-- Footer Action Buttons -->
-                    <div class="flex items-center justify-end gap-2 pt-3 border-t border-line dark:border-line">
-                        <button type="button" 
-                                @click="showPasswordModal = false" 
-                                class="px-4 py-2 rounded-xl bg-raised hover:bg-slate-200 text-fg-muted dark:bg-raised dark:hover:bg-slate-700 dark:text-fg-muted text-xs font-semibold transition-all cursor-pointer">
-                            Close
-                        </button>
-                        <button type="button" 
-                                @click="submitMemberPassword()" 
-                                :disabled="passwordSubmitting || !passwordInput"
-                                class="px-5 py-2 rounded-xl text-slate-950 text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50">
-                            <span x-show="passwordSubmitting" class="animate-spin text-xs">⏳</span>
-                            <span x-show="!passwordSubmitting">Save &amp; Update Password</span>
-                            <span x-show="passwordSubmitting">Saving...</span>
-                        </button>
-                    </div>
+                <label class="flex items-start gap-3 cursor-pointer"><input type="checkbox" x-model="portalEnabled" :disabled="passwordSubmitting" class="mt-1 w-4 h-4 rounded" style="accent-color:#F5A524"><span><span class="block font-semibold text-fg">Give member portal login access</span><span class="block text-sm text-fg-muted mt-1">New or re-enabled accounts use the registered 10-digit mobile number as their initial password. Existing active passwords are retained.</span></span></label>
+                <p x-show="portalEnabled && !portalSaved" class="text-xs text-fg-muted">Ask the member to change their initial password promptly. Mobile numbers are easy to guess.</p>
+                <p x-show="!portalEnabled" class="text-xs text-fg-muted">Disabling access does not cancel the gym membership or agreement.</p>
+                <p x-show="passwordErrorMsg" x-text="passwordErrorMsg" role="alert" class="text-sm text-rose-500"></p>
+                <div class="flex items-center justify-end gap-2 border-t border-line pt-4">
+                    <button type="button" @click="showPasswordModal=false" :disabled="passwordSubmitting" class="px-4 py-2 rounded-lg border border-line text-fg">Close</button>
+                    <button type="button" @click="submitMemberPassword()" :disabled="passwordSubmitting" class="px-5 py-2.5 rounded-lg font-semibold disabled:opacity-60" style="background:#F5A524;color:#16130B" x-text="passwordSubmitting ? 'Saving…' : 'Save changes'"></button>
                 </div>
-
             </div>
         </div>
 
