@@ -119,14 +119,16 @@
 
     <!-- Top Action Bar (Hidden on Print) -->
     <div class="action-bar">
-        <a href="{{ route('app.payroll.index', ['month' => $payslip->month, 'year' => $payslip->year]) }}" class="action-btn btn-secondary">
-            &larr; Back to Payroll
+        <a href="{{ !empty($trainerDocument) ? route('trainer.payslips.index', ['year'=>$payslip->year]) : route('app.payroll.index', ['month' => $payslip->month, 'year' => $payslip->year]) }}" class="action-btn btn-secondary">
+            &larr; {{ !empty($trainerDocument) ? 'My Payslips' : 'Back to Payroll' }}
         </a>
 
         <div style="display:flex; gap:10px;">
+            @if(empty($trainerDocument))
             <a href="{{ $payslip->whatsapp_share_url }}" target="_blank" rel="noopener noreferrer" class="action-btn btn-whatsapp">
                 <span>Share via WhatsApp</span>
             </a>
+            @endif
             <button type="button" onclick="window.print()" class="action-btn btn-primary">
                 <span>Print / Save PDF</span>
             </button>
@@ -349,5 +351,8 @@
         <div class="document-footer"><span>{{ $payslip->payslip_number }} &middot; {{ $payslip->formatted_period }}</span></div>
     </article>
 
+    @if(!empty($trainerDocument) && request()->boolean('print'))
+        <script>window.addEventListener('load', async () => { if (document.fonts) await document.fonts.ready; window.print(); }, {once:true});</script>
+    @endif
 </body>
 </html>
