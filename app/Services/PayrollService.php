@@ -84,6 +84,22 @@ class PayrollService
     /**
      * Create or update a single staff payslip.
      */
+    public function monthlySchedule(User $staff, int $month, int $year): array
+    {
+        $meta = (array) ($staff->metadata ?? []);
+        $mode = $meta['weekly_off_mode'] ?? 'none';
+        $days = array_map('intval', (array) ($meta['weekly_off_days'] ?? []));
+        $date = Carbon::createFromDate($year, $month, 1);
+        $calendar = $date->daysInMonth;
+        $offs = [];
+        if ($mode === 'fixed') {
+            for ($i = 1; $i <= $calendar; $i++) {
+                if (in_array($date->copy()->day($i)->dayOfWeek, $days, true)) $offs[] = $i;
+            }
+        }
+        return ['calendar_days'=>$calendar, 'weekly_off_dates'=>$offs, 'weekly_off_mode'=>$mode];
+    }
+
     public function createOrUpdatePayslip(Tenant $tenant, User $staff, int $month, int $year, array $data, ?User $creator = null): Payslip
     {
         return DB::transaction(function () use ($tenant, $staff, $month, $year, $data, $creator) {
@@ -120,18 +136,26 @@ class PayrollService
             }
         }
 
-        $workingDays = (int)($data['working_days'] ?? $daysInMonth);
+        $schedule = $this->monthlySchedule($staff, $month, $year);
+        $offs = array_values(array_unique(array_map('intval', $data['weekly_off_dates'] ?? $schedule['weekly_off_dates'])));
+        sort($offs);
+        foreach ($offs as $day) abort_unless($day >= 1 && $day <= $daysInMonth, 422, 'Weekly off date is outside the selected month.');
+        $holidays = (int)($data['paid_holidays'] ?? 0);
+        $paidLeaves = (int)($data['paid_leaves'] ?? 0);
+        $halfDays = (int)($data['half_days'] ?? 0);
+        $workingDays = (int)($data['working_days'] ?? ($daysInMonth - count($offs) - $holidays));
+        abort_unless($holidays >= 0 && $paidLeaves >= 0 && $halfDays >= 0 && $workingDays + count($offs) + $holidays <= $daysInMonth, 422, 'Working days, weekly offs and holidays exceed calendar days.');
         $leavesTaken = (int)($data['leaves_taken'] ?? 0);
         $lateDays = (int)($data['late_days'] ?? 0);
-        abort_unless($workingDays >= 1 && $workingDays <= 31 && $leavesTaken >= 0 && $leavesTaken <= $workingDays && $lateDays >= 0 && $lateDays <= $workingDays - $leavesTaken, 422, 'Invalid attendance days.');
+        abort_unless($workingDays >= 1 && $workingDays <= 31 && $leavesTaken >= 0 && $leavesTaken <= $workingDays && $lateDays >= 0 && $lateDays <= $workingDays - $leavesTaken - $paidLeaves && $paidLeaves + $leavesTaken + $halfDays <= $workingDays, 422, 'Invalid attendance days.');
         // Explicit opt-in for leave deductions; legacy drafts retain their existing manual deductions.
-        foreach (['Unpaid leave' => !empty($data['deduct_unpaid_leave']) ? round($basicSalary / $workingDays * $leavesTaken, 2) : 0, 'Late marks' => round((float)($data['late_deduction'] ?? 0), 2)] as $name => $amount) {
+        foreach (['Unpaid leave / half-day' => !empty($data['deduct_unpaid_leave']) ? round($basicSalary / $workingDays * ($leavesTaken + $halfDays / 2), 2) : 0, 'Late marks' => round((float)($data['late_deduction'] ?? 0), 2)] as $name => $amount) {
             if ($amount > 0) { $cleanDeductions[] = ['name'=>$name,'amount'=>$amount,'kind'=>$name === 'Late marks' ? 'late' : 'leave']; $totalDeductions += $amount; }
         }
         $grossSalary = round($basicSalary + $totalAllowances, 2);
         $netSalary = max(0.00, round($grossSalary - $totalDeductions, 2));
 
-        $presentDays = max(0, $workingDays - $leavesTaken);
+        $presentDays = max(0, $workingDays - $leavesTaken - $paidLeaves);
 
         $payslip = Payslip::where('tenant_id', $tenant->id)
             ->where('user_id', $staff->id)
@@ -163,6 +187,7 @@ class PayrollService
         $payslip->gross_salary = $grossSalary;
         $payslip->total_deductions = $totalDeductions;
         $payslip->net_salary = $netSalary;
+        $payslip->work_schedule = ['calendar_days'=>$daysInMonth,'weekly_off_dates'=>$offs,'weekly_off_mode'=>$schedule['weekly_off_mode'],'paid_holidays'=>$holidays,'paid_leaves'=>$paidLeaves,'half_days'=>$halfDays];
         $payslip->working_days = $workingDays;
         $payslip->present_days = $presentDays;
         $payslip->leaves_taken = $leavesTaken;
