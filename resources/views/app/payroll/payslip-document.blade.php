@@ -57,10 +57,12 @@
         .net-salary-banner .words { color:#667286; font-size:11px; margin-top:5px; }
         .net-salary-banner .amount { font-size:30px; font-weight:600; letter-spacing:-1px; white-space:nowrap; font-variant-numeric:tabular-nums; }
         .settlement-card { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px; padding:0 0 20px; margin-bottom:20px; border-bottom:1px solid #e5e9ee; break-inside:avoid; }
-        .signatures-grid { display:flex; justify-content:space-between; align-items:flex-end; gap:20px; padding-top:14px; margin-top:18px; break-inside:avoid; }
+        .signatures-grid { display:grid; grid-template-columns:170px minmax(0,1fr) 170px; align-items:end; gap:20px; padding-top:14px; margin-top:18px; break-inside:avoid; }
         .signature-box { width:170px; text-align:left; }
         .signature-line { height:32px; border-bottom:1px solid #a8b3c0; margin-bottom:8px; }
-        .authorized-signatory { text-align:center; }
+        .authorized-signatory { grid-column:3; text-align:center; }
+        .signature-center { grid-column:2; text-align:center; font-size:10px; line-height:1.6; color:#667286; }
+        .signature-gym { font-size:11px; font-weight:600; color:#334155; margin-top:4px; overflow-wrap:anywhere; }
         .signature-artwork { position:relative; display:grid; place-items:center; height:90px; margin-bottom:8px; }
         .signature-artwork img { object-fit:contain; max-width:100%; }
         .seal-image { width:80px; height:80px; }
@@ -81,9 +83,10 @@
             .net-salary-banner { align-items:flex-start; flex-direction:column; gap:10px; padding:18px; }
             .net-salary-banner .amount { font-size:28px; }
             .settlement-card { grid-template-columns:1fr 1fr; }
-            .signatures-grid { flex-wrap:wrap; }
-            .signature-box { width:43%; }
-            .signature-center { order:3; width:100%; max-width:none!important; text-align:left!important; }
+            .signatures-grid { grid-template-columns:minmax(0,1fr) minmax(0,170px); gap:14px; }
+            .signature-box { width:100%; }
+            .signature-center { grid-column:1; }
+            .authorized-signatory { grid-column:2; }
             .document-heading { align-items:flex-start; flex-direction:column; gap:6px; }
             .action-bar>div { display:flex; flex-wrap:wrap; gap:8px; }
         }
@@ -330,11 +333,7 @@
 
         <!-- Signatures & Authority -->
         <footer class="signatures-grid">
-            <div class="signature-center" style="font-size:11px;color:#667286">System-generated salary statement.</div>
-
-            <div class="signature-center" style="text-align:center; font-size:11px; color:#64748b; max-width:280px;">
-                <p style="font-weight:700; color:#334155; text-transform:uppercase; letter-spacing:0.5px;">{{ $tenant->name }}</p>
-            </div>
+            <div class="signature-center">This is a system-generated payslip and does not require an employee signature.</div>
 
             <div class="signature-box authorized-signatory">
                 @if($sealUrl || $signatureUrl)
@@ -350,6 +349,7 @@
                     <div class="signature-line"></div>
                 @endif
                 <div class="signature-title">Authorized Signatory</div>
+                <div class="signature-gym">{{ $tenant->name }}</div>
                 @if($signatoryName)
                     <div class="signatory-name">{{ $signatoryName }}</div>
                 @endif
