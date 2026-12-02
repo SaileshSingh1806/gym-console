@@ -97,7 +97,24 @@ class PayrollService
                 if (in_array($date->copy()->day($i)->dayOfWeek, $days, true)) $offs[] = $i;
             }
         }
-        return ['calendar_days'=>$calendar, 'weekly_off_dates'=>$offs, 'weekly_off_mode'=>$mode];
+        $approved = \App\Models\StaffScheduleRequest::where('tenant_id',$staff->tenant_id)->where('user_id',$staff->id)->where('status','APPROVED')
+            ->whereDate('start_date','<=',$date->copy()->endOfMonth()->toDateString())->whereDate('end_date','>=',$date->copy()->startOfMonth()->toDateString())->get();
+        foreach ($approved->where('type','OFF_CHANGE') as $change) {
+            $offs=array_values(array_diff($offs,[$change->start_date->day]));
+            if ($change->replacement_date && $change->replacement_date->isSameMonth($date)) $offs[]=$change->replacement_date->day;
+        }
+        $offs=array_values(array_unique($offs)); sort($offs);
+        $counts=['paid_leaves'=>0,'leaves_taken'=>0,'half_days'=>0];
+        foreach ($approved->where('type','LEAVE') as $leave) {
+            $from=$leave->start_date->copy()->max($date->copy()->startOfMonth());
+            $to=$leave->end_date->copy()->min($date->copy()->endOfMonth());
+            for ($day=$from->copy(); $day->lte($to); $day->addDay()) {
+                if (in_array($day->day,$offs,true)) continue;
+                $key=match($leave->leave_kind) {'PAID'=>'paid_leaves','HALF_DAY'=>'half_days',default=>'leaves_taken'};
+                $counts[$key]++;
+            }
+        }
+        return ['calendar_days'=>$calendar, 'weekly_off_dates'=>$offs, 'weekly_off_mode'=>$mode]+$counts;
     }
 
     public function createOrUpdatePayslip(Tenant $tenant, User $staff, int $month, int $year, array $data, ?User $creator = null): Payslip
@@ -141,11 +158,11 @@ class PayrollService
         sort($offs);
         foreach ($offs as $day) abort_unless($day >= 1 && $day <= $daysInMonth, 422, 'Weekly off date is outside the selected month.');
         $holidays = (int)($data['paid_holidays'] ?? 0);
-        $paidLeaves = (int)($data['paid_leaves'] ?? 0);
-        $halfDays = (int)($data['half_days'] ?? 0);
+        $paidLeaves = (int)($data['paid_leaves'] ?? $schedule['paid_leaves'] ?? 0);
+        $halfDays = (int)($data['half_days'] ?? $schedule['half_days'] ?? 0);
         $workingDays = (int)($data['working_days'] ?? ($daysInMonth - count($offs) - $holidays));
         abort_unless($holidays >= 0 && $paidLeaves >= 0 && $halfDays >= 0 && $workingDays + count($offs) + $holidays <= $daysInMonth, 422, 'Working days, weekly offs and holidays exceed calendar days.');
-        $leavesTaken = (int)($data['leaves_taken'] ?? 0);
+        $leavesTaken = (int)($data['leaves_taken'] ?? $schedule['leaves_taken'] ?? 0);
         $lateDays = (int)($data['late_days'] ?? 0);
         abort_unless($workingDays >= 1 && $workingDays <= 31 && $leavesTaken >= 0 && $leavesTaken <= $workingDays && $lateDays >= 0 && $lateDays <= $workingDays - $leavesTaken - $paidLeaves && $paidLeaves + $leavesTaken + $halfDays <= $workingDays, 422, 'Invalid attendance days.');
         // Explicit opt-in for leave deductions; legacy drafts retain their existing manual deductions.
