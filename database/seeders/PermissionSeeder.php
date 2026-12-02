@@ -178,6 +178,7 @@ class PermissionSeeder extends Seeder
                 'permissions' => [
                     ['name' => 'staff.view', 'display_name' => 'View Staff Directory', 'description' => 'View staff directory and profiles'],
                     ['name' => 'staff.create', 'display_name' => 'Create Staff Account', 'description' => 'Add staff login accounts and initial roles'],
+                    ['name' => 'staff.leave_review', 'display_name' => 'Review Leave & Weekly Off Requests', 'description' => 'Approve or reject trainer schedule requests'],
                     ['name' => 'staff.edit', 'display_name' => 'Edit Staff Account', 'description' => 'Update staff credentials and role assignments'],
                     ['name' => 'staff.delete', 'display_name' => 'Delete Staff Account', 'description' => 'Remove staff user accounts'],
                     ['name' => 'roles.manage', 'display_name' => 'Manage Roles & Permissions', 'description' => 'Customize permissions matrix for all roles'],
