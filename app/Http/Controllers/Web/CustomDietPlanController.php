@@ -50,6 +50,24 @@ class CustomDietPlanController extends Controller
         $branches=\App\Models\Branch::where('tenant_id',$tenant->id)->get(['id','name','address','phone','email'])->keyBy('id');
         return response()->view('app.custom-diets.upload',compact('members','tenant','branches'))->header('Cache-Control','private, no-store');
     }
+    public function brandingLogo(Request $request){
+        $this->members($request,'diets.create');
+        $tenant=$this->tenant($request);
+        $url=(string)$tenant->logo_url;
+        $path=parse_url($url,PHP_URL_PATH);
+        abort_unless(is_string($path),404);
+        $path=ltrim(rawurldecode($path),'/');
+        if(str_starts_with($path,'storage/'))$path=substr($path,8);
+        // Only resolve the authenticated tenant's configured uploaded logo.
+        // Never make a server-side request to a user-controlled URL.
+        abort_unless(preg_match('~^logos/[a-zA-Z0-9_./-]+$~D',$path) && !str_contains($path,'..'),404);
+        $disk=\Illuminate\Support\Facades\Storage::disk('public');
+        abort_unless($disk->exists($path) && $disk->size($path)<=10485760,404);
+        $bytes=$disk->get($path);
+        $info=is_string($bytes)?@getimagesizefromstring($bytes):false;
+        abort_unless($info && $info[0]*$info[1]<=16777216 && in_array($info['mime'],['image/png','image/jpeg','image/webp','image/gif'],true),422);
+        return response($bytes,200,['Content-Type'=>$info['mime'],'Cache-Control'=>'private, no-store','X-Content-Type-Options'=>'nosniff']);
+    }
     public function storeUpload(Request $request){
         $member=$this->members($request,'diets.create')->findOrFail($request->validate(['member_id'=>'required|integer'])['member_id']);
         $data=$request->validate(['title'=>'required|string|max:160','plan_date'=>'required|date_format:Y-m-d','action'=>'required|in:draft,publish','pdf'=>'required|file|mimes:pdf|max:20480']);
