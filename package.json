@@ -3,11 +3,9 @@
     "private": true,
     "type": "module",
     "scripts": {
-        "build": "vite build",
-        "dev": "vite",
-        "pdf:setup": "node scripts/install-pdf-lib.mjs",
-        "postbuild": "npm run pdf:setup",
-        "predev": "npm run pdf:setup"
+        "build": "vite build && npm run pdf:setup",
+        "dev": "npm run pdf:setup && vite",
+        "pdf:setup": "node scripts/install-pdf-lib.mjs"
     },
     "devDependencies": {
         "@tailwindcss/vite": "^4.0.0",
