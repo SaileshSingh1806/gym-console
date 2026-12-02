@@ -71,8 +71,9 @@
                     <div>
                         <div class="flex items-baseline justify-between gap-2">
                             <label for="password" class="gdh-login-label">Password</label>
-                            <a href="{{ route('contact') }}" class="text-xs">Forgot password?</a>
+                            <span class="text-xs">Forgot password?</span>
                         </div>
+                        <p class="text-xs mb-2" style="color:var(--muted)">Members: contact your gym reception to reset your password. Owners and staff: <a href="{{ route('contact') }}">contact support</a>.</p>
                         <div class="gdh-login-password">
                             <input type="password" :type="showPassword ? 'text' : 'password'" id="password" name="password" required autocomplete="current-password" class="gdh-login-field" placeholder="Enter your password">
                             <button type="button" @click="showPassword = !showPassword" :aria-pressed="showPassword" aria-controls="password" :aria-label="showPassword ? 'Hide password' : 'Show password'" class="gdh-login-show"><span x-text="showPassword ? 'Hide' : 'Show'">Show</span></button>
