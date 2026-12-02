@@ -44,8 +44,40 @@ class CustomDietPlanController extends Controller
         $plan=null;
         return response()->view('app.custom-diets.editor',compact('members','plan'))->header('Cache-Control','private, no-store');
     }
+    public function upload(Request $request){
+        $members=$this->members($request,'diets.create')->orderBy('first_name')->get(['id','first_name','last_name','member_code','branch_id']);
+        $tenant=$this->tenant($request);
+        $branches=\App\Models\Branch::where('tenant_id',$tenant->id)->get(['id','name','address','phone','email'])->keyBy('id');
+        return response()->view('app.custom-diets.upload',compact('members','tenant','branches'))->header('Cache-Control','private, no-store');
+    }
+    public function storeUpload(Request $request){
+        $member=$this->members($request,'diets.create')->findOrFail($request->validate(['member_id'=>'required|integer'])['member_id']);
+        $data=$request->validate(['title'=>'required|string|max:160','plan_date'=>'required|date_format:Y-m-d','action'=>'required|in:draft,publish','pdf'=>'required|file|mimes:pdf|max:20480']);
+        $file=$request->file('pdf');
+        abort_unless(file_get_contents($file->getRealPath(),false,null,0,5)==='%PDF-',422,'Invalid PDF.');
+        $path=$file->store('custom-diets/'.$member->tenant_id,'local');
+        abort_unless($path,500,'Could not save PDF.');
+        try {
+            $plan=CustomDietPlan::create(['tenant_id'=>$member->tenant_id,'member_id'=>$member->id,'created_by'=>$request->user()->id,'title'=>$data['title'],'plan_date'=>$data['plan_date'],'content_html'=>'','pdf_path'=>$path,'published_at'=>$data['action']==='publish'?now():null]);
+        } catch (\Throwable $e) { \Illuminate\Support\Facades\Storage::disk('local')->delete($path); throw $e; }
+        return $request->expectsJson()?response()->json(['redirect'=>route('custom-diets.document',$plan->id)],201):redirect()->route('custom-diets.document',$plan->id);
+    }
+    public function pdf(Request $request,int $id){
+        $plan=($request->user()->isMember()?$this->ownPlans($request):$this->plans($request))->findOrFail($id);
+        abort_unless($plan->pdf_path && str_starts_with($plan->pdf_path,'custom-diets/'.$plan->tenant_id.'/'),404);
+        $disk=\Illuminate\Support\Facades\Storage::disk('local');
+        abort_unless($disk->exists($plan->pdf_path),404);
+        return $disk->download($plan->pdf_path,'diet-plan-'.$plan->id.'.pdf',['Content-Type'=>'application/pdf','Cache-Control'=>'private, no-store, max-age=0','X-Content-Type-Options'=>'nosniff']);
+    }
+    public function publishUpload(Request $request,int $id){
+        $plan=$this->plans($request,'diets.edit')->findOrFail($id);
+        abort_unless($plan->pdf_path,404);
+        $plan->update(['published_at'=>$request->boolean('publish')?now():null]);
+        return back();
+    }
     public function edit(Request $request,int $id){
         $plan=$this->plans($request,'diets.edit')->findOrFail($id);
+        abort_if($plan->pdf_path,409,'Uploaded PDF cannot be edited as HTML.');
         $members=collect([$plan->member]);
         return response()->view('app.custom-diets.editor',compact('members','plan'))->header('Cache-Control','private, no-store');
     }
@@ -62,17 +94,19 @@ class CustomDietPlanController extends Controller
     }
     public function update(Request $request,int $id){
         $data=$this->data($request);
-        DB::transaction(function()use($request,$id,$data){$plan=$this->plans($request,'diets.edit')->lockForUpdate()->findOrFail($id);$plan->update($data);});
+        DB::transaction(function()use($request,$id,$data){$plan=$this->plans($request,'diets.edit')->lockForUpdate()->findOrFail($id);abort_if($plan->pdf_path,409);$plan->update($data);});
         return redirect()->route('custom-diets.document',$id)->with('success','Custom diet plan updated.');
     }
     public function duplicate(Request $request,int $id){
         $source=$this->plans($request)->findOrFail($id);
         $this->members($request,'diets.create')->findOrFail($source->member_id);
+        abort_if($source->pdf_path,409,'Upload a new document to create a copy.');
         $plan=$source->replicate();$plan->title=mb_substr($source->title.' (copy)',0,160);$plan->published_at=null;$plan->created_by=$request->user()->id;$plan->save();
         return redirect()->route('custom-diets.edit',$plan->id);
     }
     public function destroy(Request $request,int $id){
-        $this->plans($request,'diets.delete')->findOrFail($id)->delete();
+        $plan=$this->plans($request,'diets.delete')->findOrFail($id);
+        $path=$plan->pdf_path;$plan->delete();if($path)\Illuminate\Support\Facades\Storage::disk('local')->delete($path);
         return redirect()->route('custom-diets.index')->with('success','Plan deleted.');
     }
     private function ownPlans(Request $request){
@@ -86,6 +120,7 @@ class CustomDietPlanController extends Controller
     public function document(Request $request,int $id){
         $tenant=$this->tenant($request);$isMember=$request->user()->isMember();
         $plan=($isMember?$this->ownPlans($request):$this->plans($request))->with(['member','author'])->findOrFail($id);
+        if($plan->pdf_path)return response()->view('app.custom-diets.uploaded',compact('plan','isMember'))->header('Cache-Control','private, no-store');
         $branch=\App\Models\Branch::where('tenant_id',$tenant->id)->find($plan->member->branch_id);
         $content=CustomDietHtml::clean($plan->content_html);
         return response()->view('app.custom-diets.document',compact('tenant','plan','branch','content','isMember'))->header('Cache-Control','private, no-store, max-age=0');
