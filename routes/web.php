@@ -134,6 +134,7 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
         Route::post('/members/{id}/enroll-class', [AppController::class, 'enrollMemberInClass'])->name('app.members.enroll-class')->middleware('permission:classes.book');
         Route::post('/members/{id}/generate-portal-link', [AppController::class, 'generateMemberPortalLink'])->name('app.members.generate-portal-link')->middleware('permission:members.edit,members.view');
         Route::post('/members/{id}/update-password', [AppController::class, 'updateMemberPassword'])->name('app.members.update-password')->middleware('permission:members.edit');
+        Route::post('/members/{id}/reset-portal-password', [AppController::class, 'resetMemberPortalPassword'])->whereNumber('id')->middleware(['permission:members.edit','throttle:6,1'])->name('app.members.reset-portal-password');
 
         // Digital Member Agreements & Health Declarations
         Route::get('/agreements', [AgreementController::class, 'index'])->name('app.agreements.index')->middleware('permission:agreements.view,members.view');
