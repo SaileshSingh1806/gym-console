@@ -240,6 +240,7 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
     Route::middleware('feature:diet_nutrition')->prefix('custom-diets')->name('custom-diets.')->group(function () {
         Route::get('/', [\App\Http\Controllers\Web\CustomDietPlanController::class,'index'])->name('index');
         Route::get('/create', [\App\Http\Controllers\Web\CustomDietPlanController::class,'create'])->name('create');
+        Route::get('/branding-logo', [\App\Http\Controllers\Web\CustomDietPlanController::class,'brandingLogo'])->name('branding-logo');
         Route::get('/upload', [\App\Http\Controllers\Web\CustomDietPlanController::class,'upload'])->name('upload');
         Route::post('/upload', [\App\Http\Controllers\Web\CustomDietPlanController::class,'storeUpload'])->middleware('throttle:10,1')->name('upload.store');
         Route::get('/{id}/pdf', [\App\Http\Controllers\Web\CustomDietPlanController::class,'pdf'])->whereNumber('id')->name('pdf');
