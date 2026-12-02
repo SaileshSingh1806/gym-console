@@ -16,7 +16,7 @@
 </form>
 <iframe id="pdf-preview" title="Branded PDF preview" hidden class="w-full border border-line rounded-lg" style="height:75vh"></iframe>
 </div>
-<script src="{{ asset('build/pdf-lib-1.17.1.min.js') }}"></script>
+<script src="{{ asset('build/pdf-lib-1.17.1.min.js') }}?v=2"></script>
 <script type="module">
 const form=document.getElementById('upload-diet'),status=document.getElementById('upload-status'),source=document.getElementById('source-pdf'),preview=document.getElementById('pdf-preview');
 const gym={{ \Illuminate\Support\Js::from(['name'=>$tenant->name,'address'=>$tenant->address,'phone'=>$tenant->phone,'email'=>$tenant->email,'logo'=>$tenant->logo_url]) }};
@@ -32,7 +32,7 @@ async function logoImage(doc){
  try{const response=await fetch(url,{credentials:url.origin===location.origin?'same-origin':'omit'});if(!response.ok)return null;const blob=await response.blob();const bitmap=await createImageBitmap(blob);const canvas=document.createElement('canvas');canvas.width=400;canvas.height=400;const ctx=canvas.getContext('2d');const scale=Math.min(400/bitmap.width,400/bitmap.height);ctx.drawImage(bitmap,(400-bitmap.width*scale)/2,(400-bitmap.height*scale)/2,bitmap.width*scale,bitmap.height*scale);bitmap.close();return await doc.embedPng(canvas.toDataURL('image/png'));}catch{return null}
 }
 async function generate(){
- if(!PDFDocument)throw Error('PDF processing library unavailable. Contact support.');
+ if(!PDFDocument)throw Error('PDF library not installed. Run npm run pdf:setup in your local project, or check the deployed build asset.');
  if(!form.reportValidity())throw Error('Complete the required fields.');
  const file=source.files[0];if(!file||file.size>20*1024*1024)throw Error('Select a PDF of up to 20 MB.');
  const original=await PDFDocument.load(await file.arrayBuffer());
