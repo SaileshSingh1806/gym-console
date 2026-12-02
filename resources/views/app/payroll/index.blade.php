@@ -1,4 +1,8 @@
 <x-app-layout header="Staff Payroll & Payslips">
+    <style>
+        .gdh-tabs > .gdh-tab[aria-current="page"] { background:#F5A524 !important; color:#16130B !important; }
+        .gdh-tabs > .gdh-tab[aria-current="page"] .gdh-tab-count { color:inherit; background:rgba(22,19,11,.12); }
+    </style>
     <div x-data="payrollManager({{ \Illuminate\Support\Js::from($staffJson) }})" class="space-y-6">
 
         <!-- Top Header & Period Switcher -->
@@ -132,19 +136,14 @@
         <div class="bg-surface dark:bg-surface border border-line dark:border-line rounded-xl p-4 space-y-4">
             <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
                 <!-- Status Tabs -->
-                <div class="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 text-xs font-semibold">
-                    <a href="{{ route('app.payroll.index', array_merge(request()->query(), ['status' => 'all'])) }}"
-                       class="px-3.5 py-2 rounded-xl transition-colors whitespace-nowrap {{ $statusFilter === 'all' ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300' }}">
-                        All ({{ $metrics['total_count'] }})
-                    </a>
-                    <a href="{{ route('app.payroll.index', array_merge(request()->query(), ['status' => 'pending'])) }}"
-                       class="px-3.5 py-2 rounded-xl transition-colors whitespace-nowrap {{ $statusFilter === 'pending' ? 'bg-amber-600 text-white' : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300' }}">
-                        Pending ({{ $metrics['pending_count'] }})
-                    </a>
-                    <a href="{{ route('app.payroll.index', array_merge(request()->query(), ['status' => 'paid'])) }}"
-                       class="px-3.5 py-2 rounded-xl transition-colors whitespace-nowrap {{ $statusFilter === 'paid' ? 'bg-emerald-600 text-white' : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300' }}">
-                        Settled &amp; Paid ({{ $metrics['paid_count'] }})
-                    </a>
+                <div class="gdh-tabs flex items-center gap-1.5 min-w-0 max-w-full overflow-x-auto" role="group" aria-label="Payroll status">
+                    @foreach(['all' => ['All', 'total_count'], 'pending' => ['Pending', 'pending_count'], 'paid' => ['Settled & Paid', 'paid_count']] as $status => [$label, $countKey])
+                        <a href="{{ route('app.payroll.index', array_merge(request()->except('page'), ['status' => $status])) }}"
+                           class="gdh-tab shrink-0 whitespace-nowrap"
+                           @if($statusFilter === $status) aria-current="page" @endif>
+                            {{ $label }} <span class="gdh-tab-count">{{ $metrics[$countKey] }}</span>
+                        </a>
+                    @endforeach
                 </div>
 
                 <!-- Search Input -->
