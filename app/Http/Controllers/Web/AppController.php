@@ -7964,8 +7964,8 @@ class AppController extends Controller
         }
 
         $allowedRoles = array_unique(array_merge(
-            ['gym_manager', 'receptionist', 'sales', 'trainer', 'accountant', 'expense_manager', 'staff'],
-            Role::where('tenant_id', $tenant->id)->pluck('name')->toArray()
+            ['gym_manager', 'receptionist', 'trainer'],
+            Role::where('tenant_id', $tenant->id)->whereNotIn('name',['gym_owner','super_admin','member'])->pluck('name')->toArray()
         ));
 
         $validated = $request->validate([
@@ -8148,8 +8148,8 @@ class AppController extends Controller
             ->findOrFail($id);
 
         $allowedRoles = array_unique(array_merge(
-            ['gym_owner', 'gym_manager', 'receptionist', 'sales', 'trainer', 'accountant', 'expense_manager', 'staff'],
-            Role::where('tenant_id', $tenant->id)->pluck('name')->toArray()
+            [$user->role, 'gym_manager', 'receptionist', 'trainer'],
+            Role::where('tenant_id', $tenant->id)->whereNotIn('name',['gym_owner','super_admin','member'])->pluck('name')->toArray()
         ));
 
         $validated = $request->validate([
@@ -8457,6 +8457,7 @@ class AppController extends Controller
      */
     public function storeRole(Request $request): RedirectResponse
     {
+        abort_unless(auth()->user()->isGymOwner(),403);
         $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
 
         $validated = $request->validate([
@@ -8467,6 +8468,7 @@ class AppController extends Controller
 
         $name = ! empty($validated['name']) ? Str::slug($validated['name'], '_') : Str::slug($validated['display_name'], '_');
 
+        if (!$name || in_array($name,['gym_owner','super_admin','member','gym_manager','receptionist','trainer'],true)) return back()->with('error','This role identifier is reserved.');
         if (Role::where('tenant_id', $tenant->id)->where('name', $name)->exists()) {
             return back()->with('error', "A role with the identifier '{$name}' already exists.");
         }
@@ -8489,6 +8491,7 @@ class AppController extends Controller
      */
     public function updateRole(Request $request, int $id): RedirectResponse
     {
+        abort_unless(auth()->user()->isGymOwner(),403);
         $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
         $role = Role::where('tenant_id', $tenant->id)->findOrFail($id);
 
@@ -8512,6 +8515,7 @@ class AppController extends Controller
      */
     public function deleteRole(int $id): RedirectResponse
     {
+        abort_unless(auth()->user()->isGymOwner(),403);
         $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
         $role = Role::where('tenant_id', $tenant->id)->findOrFail($id);
 
@@ -8519,6 +8523,7 @@ class AppController extends Controller
             return back()->with('error', 'System default roles cannot be deleted.');
         }
 
+        if (User::where('tenant_id',$tenant->id)->where('role',$role->name)->exists() || $role->users()->exists()) return back()->with('error','Reassign staff before deleting this role.');
         $name = $role->display_name;
         $role->permissions()->detach();
         $role->delete();
@@ -8533,10 +8538,14 @@ class AppController extends Controller
      */
     public function updatePermissionMatrix(Request $request): RedirectResponse
     {
+        abort_unless(auth()->user()->isGymOwner(),403);
         $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
-        $matrix = $request->input('matrix', []); // format: [role_id => [perm_id_1, perm_id_2, ...]]
+        $validated = $request->validate(['role_id'=>'required|integer','matrix'=>'nullable|array','matrix.*'=>'array','matrix.*.*'=>'integer']);
+        $matrix = $validated['matrix'] ?? [];
+        $selectedRoleId = $validated['role_id'];
 
-        $tenantRoles = Role::where('tenant_id', $tenant->id)->get();
+        $tenantRoles = Role::where('tenant_id', $tenant->id)->whereNotIn('name',['gym_owner','super_admin','member'])->whereKey($selectedRoleId)->get();
+        abort_if($tenantRoles->isEmpty(),404);
         $permFeatureMap = PermissionSeeder::getPermissionFeatureMap();
         $allPerms = Permission::all()->keyBy('id');
 
@@ -8549,6 +8558,7 @@ class AppController extends Controller
             }
         }
 
+        DB::transaction(function () use ($tenantRoles,$matrix,$allowedPermIds) {
         foreach ($tenantRoles as $role) {
             $submittedPermIds = isset($matrix[$role->id]) && is_array($matrix[$role->id]) ? $matrix[$role->id] : [];
 
@@ -8564,6 +8574,7 @@ class AppController extends Controller
             $finalPermIds = array_unique(array_merge($submittedAllowedPermIds, $existingHiddenPermIds));
             $role->permissions()->sync($finalPermIds);
         }
+        });
 
         ActivityLog::log('permission_matrix_updated', 'Updated role permissions matrix');
 

@@ -1,7 +1,7 @@
 <x-app-layout header="Roles & Permissions">
     @php
         $tenant = auth()->user()->tenant;
-        $systemRoleNames = ['gym_owner', 'gym_manager', 'receptionist', 'sales', 'trainer', 'accountant', 'staff'];
+        $systemRoleNames = ['gym_owner', 'gym_manager', 'receptionist', 'trainer'];
     @endphp
 
     <div x-data="{
@@ -96,7 +96,7 @@
                                     <div class="font-semibold text-fg dark:text-white flex items-center gap-2">
                                         <span>{{ $r->display_name }}</span>
                                         @if($r->is_system)
-                                            <span class="px-1.5 py-0.5 rounded text-xs font-semibold bg-raised dark:bg-raised text-fg-muted dark:text-fg-muted border border-line dark:border-line">Default</span>
+                                            <span class="px-1.5 py-0.5 rounded text-xs font-semibold bg-raised dark:bg-raised text-fg-muted dark:text-fg-muted border border-line dark:border-line">{{ in_array($r->name,$systemRoleNames,true) ? 'Default' : 'Legacy' }}</span>
                                         @else
                                             <span class="px-1.5 py-0.5 rounded text-xs font-semibold bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-500/20">Custom</span>
                                         @endif
@@ -113,7 +113,7 @@
 
                                 <!-- Type -->
                                 <td class="py-3 px-4 text-xs text-fg-muted dark:text-fg-muted">
-                                    {{ $r->is_system ? 'System Role' : 'Custom Gym Role' }}
+                                    {{ $r->is_system ? (in_array($r->name,$systemRoleNames,true) ? 'Default role' : 'Existing legacy role') : 'Custom Gym Role' }}
                                 </td>
 
                                 <!-- Staff Count -->
@@ -153,163 +153,49 @@
             </div>
         </div>
 
-        <!-- ========================================== -->
-        <!-- SECTION 2: PERMISSION MATRIX FORM          -->
-        <!-- ========================================== -->
-        <form action="{{ route('app.roles.matrix.update') }}" method="POST" class="space-y-4">
-            @csrf
-
-            <div class="rounded-xl bg-surface dark:bg-surface border border-line dark:border-line overflow-hidden">
-                <!-- Matrix Header Banner -->
-                <div class="p-4 border-b border-line dark:border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface dark:bg-surface">
-                    <div>
-                        <div class="flex items-center gap-2 flex-wrap">
-                            <h3 class="text-xs font-semibold text-fg dark:text-white">Granular Permission Matrix</h3>
-                            <span class="px-2 py-0.5 rounded text-xs font-semibold bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-500/20">Role Access Control</span>
-                            <span class="px-2 py-0.5 rounded text-xs font-semibold bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-500/20 flex items-center gap-1">
-                                <span class="w-1.5 h-1.5 rounded-full bg-indigo-500 dark:bg-indigo-400"></span>
-                                <span>{{ $tenant->activeSubscription?->plan?->name ?? 'Free Forever' }} Plan Features</span>
-                            </span>
-                        </div>
-                        <p class="text-xs text-fg-muted dark:text-fg-muted mt-0.5">
-                            Separated Create, View, Edit, Delete and Financials access. Check the boxes to grant or restrict specific actions for each role.
-                        </p>
-                    </div>
-
-                    <div class="flex items-center gap-2 flex-wrap self-start sm:self-auto">
-                        <!-- Search / Filter Input -->
-                        <div class="relative">
-                            <input type="text" 
-                                   x-model="searchQuery" 
-                                   placeholder="Filter permissions..." 
-                                   class="pl-8 pr-3 py-1.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs focus:border-accent focus:outline-none w-44 sm:w-56">
-                            <svg class="w-3.5 h-3.5 text-fg-muted absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                        </div>
-
-                        <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs flex items-center gap-1.5 transition-all cursor-pointer">
-                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
-                            <span>Save Matrix</span>
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Matrix Table -->
-                <div class="overflow-x-auto">
-                    <table class="w-full min-w-[700px] text-left text-xs border-collapse">
-                        <!-- Table Head: Roles Columns -->
-                        <thead class="bg-raised dark:bg-surface text-fg-muted dark:text-fg-muted text-xs font-semibold border-b border-line dark:border-line sticky top-0 z-20">
-                            <tr>
-                                <th class="py-3 px-4 min-w-[280px] bg-raised dark:bg-surface">PERMISSION / ACTION</th>
-                                @foreach($roles as $role)
-                                    <th class="py-3 px-3 text-center min-w-[120px] border-l border-line dark:border-line bg-raised dark:bg-surface">
-                                        <div class="font-semibold text-fg dark:text-white text-xs">{{ $role->display_name }}</div>
-                                        @if(!$role->is_system)
-                                            <div class="text-xs text-indigo-600 dark:text-indigo-400 font-semibold lowercase tracking-normal">custom</div>
-                                        @endif
-                                        <div class="flex items-center justify-center gap-1.5 mt-1 font-normal lowercase">
-                                            <button type="button" @click="toggleRoleColumn({{ $role->id }}, true)" class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline">all</button>
-                                            <span class="text-fg-muted dark:text-fg-muted">|</span>
-                                            <button type="button" @click="toggleRoleColumn({{ $role->id }}, false)" class="text-xs text-fg-muted hover:underline">none</button>
-                                        </div>
-                                    </th>
-                                @endforeach
-                            </tr>
-                        </thead>
-
-                        <tbody class="divide-y divide-line dark:divide-line font-medium">
-                            @foreach($permissionGroups as $groupKey => $groupData)
-                                <!-- Group Header Row -->
-                                <tr class="bg-raised dark:bg-slate-950/80 border-t-2 border-b border-line dark:border-line font-mono text-xs text-indigo-700 dark:text-indigo-300 font-semibold">
-                                    <td colspan="{{ $roles->count() + 1 }}" class="py-2.5 px-4">
-                                        <div class="flex items-center gap-2">
-                                            <span class="w-1.5 h-1.5 rounded-full bg-indigo-600 dark:bg-indigo-400"></span>
-                                            <span class="font-sans text-xs font-semibold text-fg dark:text-fg">{{ $groupData['label'] }}</span>
-                                            <span class="text-fg-muted lowercase font-mono">({{ $groupKey }})</span>
-                                        </div>
-                                    </td>
-                                </tr>
-
-                                <!-- Permission Items in Group -->
-                                @foreach($groupData['permissions'] as $p)
-                                    @php
-                                        $permObj = $allPermissions->get($p['name']);
-                                        $permId = $permObj?->id;
-                                        $pName = strtolower($p['name']);
-                                        
-                                        // Tag badge determination
-                                        $badgeType = 'VIEW';
-                                        $badgeClass = 'bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-500/20';
-                                        if (str_contains($pName, 'campaign') || str_contains($pName, 'create') || str_contains($pName, 'add') || str_contains($pName, 'record') || str_contains($pName, 'book')) {
-                                            $badgeType = str_contains($pName, 'campaign') ? 'CAMPAIGN' : 'CREATE';
-                                            $badgeClass = 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/20';
-                                        } elseif (str_contains($pName, 'inbox')) {
-                                            $badgeType = 'INBOX';
-                                            $badgeClass = 'bg-teal-50 dark:bg-teal-500/10 text-teal-700 dark:text-teal-400 border-teal-200 dark:border-teal-500/20';
-                                        } elseif (str_contains($pName, 'contacts')) {
-                                            $badgeType = 'AUDIENCE';
-                                            $badgeClass = 'bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border-indigo-200 dark:border-indigo-500/20';
-                                        } elseif (str_contains($pName, 'edit') || str_contains($pName, 'update') || str_contains($pName, 'manage') || str_contains($pName, 'freeze') || str_contains($pName, 'settings')) {
-                                            $badgeType = str_contains($pName, 'settings') ? 'CONFIG' : 'EDIT';
-                                            $badgeClass = 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-500/20';
-                                        } elseif (str_contains($pName, 'delete') || str_contains($pName, 'cancel') || str_contains($pName, 'refund')) {
-                                            $badgeType = 'DELETE';
-                                            $badgeClass = 'bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-500/20';
-                                        } elseif (str_contains($pName, 'financials') || str_contains($pName, 'balance_sheet')) {
-                                            $badgeType = 'FINANCE';
-                                            $badgeClass = 'bg-purple-50 dark:bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-200 dark:border-purple-500/20';
-                                        }
-                                    @endphp
-                                    <tr x-show="matchesSearch('{{ addslashes($p['display_name'] . ' ' . $p['name'] . ' ' . $p['description'] . ' ' . $groupData['label']) }}')"
-                                        class="hover:bg-raised dark:hover:bg-raised transition-colors">
-                                        <!-- Permission Info (Name, Description, Code) -->
-                                        <td class="py-2.5 px-4">
-                                            <div class="flex items-center gap-2">
-                                                <span class="px-1.5 py-0.5 rounded text-[8px] font-black tracking-wider uppercase border {{ $badgeClass }}">
-                                                    {{ $badgeType }}
-                                                </span>
-                                                <span class="font-semibold text-fg dark:text-white text-xs">{{ $p['display_name'] }}</span>
-                                            </div>
-                                            <div class="text-xs text-fg-muted dark:text-fg-muted leading-snug mt-0.5">{{ $p['description'] }}</div>
-                                            <div class="font-mono text-xs text-indigo-600 dark:text-indigo-400/70 mt-0.5">{{ $p['name'] }}</div>
-                                        </td>
-
-                                        <!-- Checkboxes for each role -->
-                                        @foreach($roles as $role)
-                                            @php
-                                                $hasPerm = $permObj && $role->permissions->contains('id', $permId);
-                                            @endphp
-                                            <td class="py-2.5 px-3 text-center border-l border-line dark:border-line">
-                                                @if($permId)
-                                                    <label class="inline-flex items-center justify-center p-1 rounded-md hover:bg-raised dark:hover:bg-raised cursor-pointer">
-                                                        <input type="checkbox" 
-                                                               name="matrix[{{ $role->id }}][]" 
-                                                               value="{{ $permId }}" 
-                                                               data-role="{{ $role->id }}"
-                                                               {{ $hasPerm ? 'checked' : '' }}
-                                                               class="w-4 h-4 rounded border-line dark:border-line bg-surface dark:bg-surface text-indigo-600 focus:ring-0 focus:ring-offset-0 cursor-pointer">
-                                                    </label>
-                                                @else
-                                                    <span class="text-fg-muted">-</span>
-                                                @endif
-                                            </td>
-                                        @endforeach
-                                    </tr>
-                                @endforeach
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-
-                <!-- Bottom Save Button Bar -->
-                <div class="p-4 border-t border-line dark:border-line bg-raised dark:bg-slate-950/60 flex items-center justify-between">
-                    <span class="text-xs text-fg-muted dark:text-fg-muted">Remember to save changes after modifying permissions.</span>
-                    <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs flex items-center gap-1.5 transition-all cursor-pointer">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
-                        <span>Save Permission Matrix</span>
-                    </button>
-                </div>
+        <section class="rounded-xl border border-line bg-surface p-4 sm:p-5 space-y-4">
+            <div class="flex flex-wrap justify-between gap-3">
+                <div><h3 class="text-base font-semibold text-fg">Role permissions</h3><p class="text-sm text-fg-muted">Select one role to manage its access. Other roles remain unchanged.</p></div>
+                <span class="text-xs text-fg-muted">{{ $tenant->activeSubscription?->plan?->name ?? 'Free Forever' }} plan</span>
             </div>
-        </form>
+            <div class="rounded-lg border border-line p-3 flex justify-between gap-3"><div><p class="font-medium text-fg">Gym Owner</p><p class="text-xs text-fg-muted">Protected account; full access within the subscribed plan.</p></div><span class="text-xs text-fg-muted">Protected</span></div>
+            @if($roles->isNotEmpty())
+            <div x-data="{selectedRole: {{ Js::from((string)$roles->first()->id) }}}" class="space-y-4">
+                <div class="grid sm:grid-cols-2 gap-3">
+                    <label class="text-sm text-fg-muted">Select role<select x-model="selectedRole" class="mt-1 block w-full rounded-lg border border-line bg-raised text-fg p-2.5">
+                        @foreach($roles as $role)<option value="{{ $role->id }}">{{ $role->display_name }}{{ $role->is_system ? '' : ' (Custom)' }}</option>@endforeach
+                    </select></label>
+                    <label class="text-sm text-fg-muted">Search permissions<input x-model="searchQuery" type="search" placeholder="Search by name or module" class="mt-1 block w-full rounded-lg border border-line bg-raised text-fg p-2.5"></label>
+                </div>
+                @foreach($roles as $role)
+                <form x-show="selectedRole === '{{ $role->id }}'" x-cloak action="{{ route('app.roles.matrix.update') }}" method="POST" class="space-y-3">
+                    @csrf
+                    <input type="hidden" name="role_id" value="{{ $role->id }}">
+                    <div class="flex items-center justify-between gap-3"><h4 class="font-semibold text-fg">{{ $role->display_name }}</h4><span class="text-xs text-fg-muted">{{ $role->staff_count ?? 0 }} staff</span></div>
+                    @foreach($permissionGroups as $groupKey => $groupData)
+                    <section class="rounded-lg border border-line overflow-hidden">
+                        <h5 class="px-3 py-2.5 bg-raised font-semibold text-sm text-fg">{{ $groupData['label'] }}</h5>
+                        <div class="divide-y divide-line">
+                            @foreach($groupData['permissions'] as $p)
+                            @php($permObj = $allPermissions->get($p['name']))
+                            @if($permObj)
+                            <label x-show="matchesSearch({{ Js::from($p['display_name'].' '.$p['name'].' '.($p['description']??'').' '.$groupData['label']) }})" class="flex items-start justify-between gap-4 p-3 cursor-pointer">
+                                <span class="min-w-0"><span class="block text-sm font-medium text-fg">{{ $p['display_name'] }}</span><span class="block text-xs text-fg-muted mt-1">{{ $p['description'] ?? '' }}</span><span class="sr-only">{{ $p['name'] }}</span></span>
+                                <input type="checkbox" name="matrix[{{ $role->id }}][]" value="{{ $permObj->id }}" @checked($role->permissions->contains('id',$permObj->id)) class="mt-1 w-4 h-4 rounded border-line" style="accent-color:#F5A524">
+                            </label>
+                            @endif
+                            @endforeach
+                        </div>
+                    </section>
+                    @endforeach
+                    @if(auth()->user()->isGymOwner())
+                    <div class="flex justify-end"><button type="submit" class="px-4 py-2.5 rounded-lg text-sm font-semibold ops-primary" style="background:#F5A524;color:#16130B">Save permissions</button></div>
+                    @endif
+                </form>
+                @endforeach
+            </div>
+            @endif
+        </section>
 
         <!-- ========================================== -->
         <!-- MODAL 1: ADD CUSTOM ROLE                   -->
