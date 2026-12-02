@@ -992,7 +992,7 @@
     <!-- Mobile Bottom Navigation Bar (Visible only on mobile/tablet) -->
     <nav x-data="{
             activeTab: '{{ request()->query('tab', 'overview') }}',
-            trainerTab: '{{ request()->query('tab', 'today') }}',
+            trainerTab: {{ \Illuminate\Support\Js::from(request()->routeIs('trainer.payslips.*') ? 'payslips' : request()->query('tab', 'today')) }},
             navigate(tabName, url) {
                 this.activeTab = tabName;
                 if (window.location.pathname.includes('/portal')) {
