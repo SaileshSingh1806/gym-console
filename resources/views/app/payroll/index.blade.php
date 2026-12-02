@@ -696,7 +696,7 @@
 
                 chooseStaff(st) {
                     this.selectedStaff = st;
-                    if(!this.editingId){this.form.weekly_off_dates=(st.schedule?.weekly_off_dates||[]).map(Number);this.form.paid_holidays=0;this.recalculateSchedule();}
+                    if(!this.editingId){this.form.weekly_off_dates=(st.schedule?.weekly_off_dates||[]).map(Number);this.form.paid_holidays=0;this.form.paid_leaves=Number(st.schedule?.paid_leaves||0);this.form.leaves_taken=Number(st.schedule?.leaves_taken||0);this.form.half_days=Number(st.schedule?.half_days||0);this.recalculateSchedule();}
                     this.form.basic_salary = Number(st.base_salary) || 0;
                     this.form.bank_name = st.bank_name || '';
                     this.form.upi_id = st.upi_id || '';
