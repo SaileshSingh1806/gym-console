@@ -383,7 +383,7 @@
                                             <div class="text-xs text-fg-muted dark:text-fg-muted flex items-center gap-2 mt-0.5 truncate">
                                                 <span x-text="m.phone"></span>
                                                 <span>&bull;</span>
-                                                <span class="truncate" x-text="m.plan"></span>
+                                                <span class="truncate" x-text="m.plan"></span><span class="shrink-0" :class="m.portal_enabled ? 'text-emerald-500' : 'text-fg-muted'" x-text="m.portal_enabled ? 'Portal enabled' : 'Portal disabled'"></span>
                                             </div>
                                         </div>
                                         <svg class="w-4 h-4 text-fg-muted group-hover:text-indigo-600 dark:group-hover:text-indigo-400 group-hover:translate-x-0.5 transition shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
