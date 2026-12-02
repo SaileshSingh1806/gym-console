@@ -27,9 +27,30 @@ const opacity=document.getElementById('brand-opacity');opacity.oninput=()=>docum
 function cleanText(v){return String(v??'').replace(/[^\x20-\x7E]/g,' ').replace(/\s+/g,' ').trim()}
 async function logoImage(doc){
  if(!gym.logo)return null;
- const url=new URL(gym.logo.startsWith('http')||gym.logo.startsWith('/')?gym.logo:'/storage/'+gym.logo,location.origin);
- if(!['http:','https:'].includes(url.protocol))return null;
- try{const response=await fetch(url,{credentials:url.origin===location.origin?'same-origin':'omit'});if(!response.ok)return null;const blob=await response.blob();const bitmap=await createImageBitmap(blob);const canvas=document.createElement('canvas');canvas.width=400;canvas.height=400;const ctx=canvas.getContext('2d');const scale=Math.min(400/bitmap.width,400/bitmap.height);ctx.drawImage(bitmap,(400-bitmap.width*scale)/2,(400-bitmap.height*scale)/2,bitmap.width*scale,bitmap.height*scale);bitmap.close();return await doc.embedPng(canvas.toDataURL('image/png'));}catch{return null}
+ const candidates=[{{ \Illuminate\Support\Js::from(route('custom-diets.branding-logo',[],false)) }}];
+ try{
+   const url=new URL(gym.logo.startsWith('http')||gym.logo.startsWith('/')?gym.logo:'/storage/'+gym.logo,location.origin);
+   if(['http:','https:'].includes(url.protocol))candidates.push(url.href);
+ }catch{}
+ for(const candidate of candidates){
+   try{
+     const url=new URL(candidate,location.origin);
+     const response=await fetch(url,{credentials:url.origin===location.origin?'same-origin':'omit',cache:'no-store'});
+     if(!response.ok)continue;
+     const blob=await response.blob();
+     if(!blob.type.startsWith('image/')||blob.size>10485760)continue;
+     const objectUrl=URL.createObjectURL(blob);
+     try{
+       const image=new Image();
+       await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=reject;image.src=objectUrl;});
+       const canvas=document.createElement('canvas');canvas.width=800;canvas.height=800;
+       const ctx=canvas.getContext('2d');const scale=Math.min(800/image.naturalWidth,800/image.naturalHeight);
+       ctx.drawImage(image,(800-image.naturalWidth*scale)/2,(800-image.naturalHeight*scale)/2,image.naturalWidth*scale,image.naturalHeight*scale);
+       return await doc.embedPng(canvas.toDataURL('image/png'));
+     }finally{URL.revokeObjectURL(objectUrl);}
+   }catch{}
+ }
+ return null;
 }
 async function generate(){
  if(!PDFDocument)throw Error('PDF library not installed. Run npm run pdf:setup in your local project, or check the deployed build asset.');
@@ -38,7 +59,7 @@ async function generate(){
  const original=await PDFDocument.load(await file.arrayBuffer());
  if(original.getPageCount()>50)throw Error('Maximum 50 pages per document.');
  const doc=await PDFDocument.create(),font=await doc.embedFont(StandardFonts.Helvetica),bold=await doc.embedFont(StandardFonts.HelveticaBold),logo=await logoImage(doc);
- if(gym.logo && !logo && (document.getElementById('brand-header').checked || document.getElementById('brand-watermark').checked))throw Error('Gym logo could not be loaded. Check the gym logo settings.');
+ if(gym.logo && !logo && (document.getElementById('brand-header').checked || document.getElementById('brand-watermark').checked))throw Error('The configured gym logo could not be decoded. Upload a PNG, JPEG or WebP logo in Gym Settings, or disable the header and watermark.');
  const branch=branches[form.elements.member_id.selectedOptions[0].dataset.branch]||{};
  const name=cleanText(gym.name),branchName=cleanText(branch.name||'Main Branch'),label=/\bbranch\b/i.test(branchName)?branchName:branchName+' Branch';
  const W=595.28,H=841.89,M=34,header=document.getElementById('brand-header').checked,footer=document.getElementById('brand-footer').checked,mark=document.getElementById('brand-watermark').checked;
