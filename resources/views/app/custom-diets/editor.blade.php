@@ -19,7 +19,8 @@
 <div id="diet-content" contenteditable="true" role="textbox" aria-label="Diet plan content" aria-multiline="true" class="diet-content" style="min-height:480px;background:white;color:#171717;padding:24px;overflow-x:auto"></div>
 </div>
 <input type="hidden" name="content_html" id="diet-content-input">
-<div class="flex flex-wrap justify-end gap-2"><button type="button" id="diet-preview" class="px-4 py-3 rounded-lg border border-line text-fg text-sm">Preview content</button><button name="action" value="draft" class="px-4 py-3 rounded-lg border border-line text-fg text-sm">Save draft</button><button name="action" value="publish" class="px-4 py-3 rounded-lg text-sm font-semibold" style="background:#F5A524;color:#16130B">Save &amp; publish</button></div>
+<dialog id="diet-preview-dialog" style="width:min(95vw,850px);max-height:90vh;padding:0;border:1px solid #ccc;background:white;color:#171717"><div style="padding:12px;display:flex;justify-content:flex-end"><button type="button" id="diet-preview-close">Close preview</button></div><iframe id="diet-preview-frame" sandbox style="width:100%;height:75vh;border:0" title="Diet document preview"></iframe></dialog>
+<div class="flex flex-wrap justify-end gap-2"><button type="button" id="diet-preview" class="px-4 py-3 rounded-lg border border-line text-fg text-sm">Preview document</button><button name="action" value="draft" class="px-4 py-3 rounded-lg border border-line text-fg text-sm">Save draft</button><button name="action" value="publish" class="px-4 py-3 rounded-lg text-sm font-semibold" style="background:#F5A524;color:#16130B">Save &amp; publish</button></div>
 <p class="text-xs text-fg-muted">Publishing makes this document visible to the selected member. Saving as draft hides it. External images, scripts and unsupported formatting are removed.</p>
 </form></div>
 <style>.diet-content{font:14px/1.6 Inter,Arial,sans-serif}.diet-content h2{font-size:20px;font-weight:600;margin:14px 0 8px}.diet-content h3{font-size:16px;font-weight:600;margin:12px 0 6px}.diet-content p{margin:5px 0}.diet-content table{width:100%;border-collapse:collapse;margin:10px 0}.diet-content th,.diet-content td{border:1px solid #ccc;padding:7px;min-width:30px}.diet-content th{background:#eee;font-weight:600}.diet-content ul{list-style:disc;padding-left:24px}.diet-content ol{list-style:decimal;padding-left:24px}</style>
@@ -34,7 +35,15 @@ document.querySelectorAll('#diet-toolbar button').forEach(btn=>btn.addEventListe
 document.querySelectorAll('[data-command]').forEach(btn=>btn.onclick=()=>{editor.focus();document.execCommand(btn.dataset.command)});
 document.querySelectorAll('[data-heading]').forEach(btn=>btn.onclick=()=>{editor.focus();document.execCommand('formatBlock',false,btn.dataset.heading)});
 document.getElementById('diet-insert-table').onclick=()=>{editor.focus();document.execCommand('insertHTML',false,'<table><thead><tr><th>Food item</th><th>Quantity</th><th>Kcal</th><th>Protein</th><th>Carbs</th><th>Fat</th></tr></thead><tbody><tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr></tbody></table><p><br></p>')};
-document.getElementById('diet-preview').onclick=()=>{editor.blur();editor.scrollIntoView({behavior:'smooth'});};
+document.getElementById('diet-preview').onclick=()=>{
+const dialog=document.getElementById('diet-preview-dialog'), frame=document.getElementById('diet-preview-frame');
+const escape=s=>{const el=document.createElement('span');el.textContent=s||'';return el.innerHTML};
+const form=document.getElementById('custom-diet-form'), member=form.elements.member_id;
+const gym={{ \Illuminate\Support\Js::from(auth()->user()->tenant?->name ?? '') }};
+const logo={{ \Illuminate\Support\Js::from(auth()->user()->tenant?->logo_url ?? '') }};
+const logoUrl=logo && (/^https?:\/\//i.test(logo)||logo.startsWith('/')) ? logo : (logo?'/storage/'+logo:'');
+frame.srcdoc='<html><head><meta charset="utf-8"><style>body{font:13px/1.5 Arial,sans-serif;color:#171717;margin:35px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #ccc;padding:6px}h2{font-size:18px}.mark{position:fixed;top:48%;left:50%;transform:translate(-50%,-50%) rotate(-25deg);opacity:.045;font-size:32px;text-align:center;width:85%;z-index:-1}header{display:flex;align-items:center;gap:14px;border-bottom:1px solid #333;padding-bottom:12px}footer{border-top:1px solid #aaa;margin-top:20px;padding-top:8px;font-size:11px;color:#666}</style></head><body><div class="mark">'+(logoUrl?'<img width="150" src="'+escape(logoUrl).replace(/"/g,'&quot;')+'"><br>':'')+escape(gym)+'</div><header>'+(logoUrl?'<img width="90" src="'+escape(logoUrl).replace(/"/g,'&quot;')+'">':'')+'<h1>'+escape(gym)+'</h1></header><h2>'+escape(form.elements.title.value)+'</h2><p>'+escape(member.options[member.selectedIndex]?.text||'')+' · '+escape(form.elements.plan_date.value)+'</p>'+clean(editor.innerHTML)+'<footer>'+escape(gym)+' · Nutrition &amp; Fitness</footer></body></html>';dialog.showModal();};
+document.getElementById('diet-preview-close').onclick=()=>document.getElementById('diet-preview-dialog').close();
 document.getElementById('custom-diet-form').addEventListener('submit',()=>{input.value=clean(editor.innerHTML)});
 })();
 </script></x-app-layout>
