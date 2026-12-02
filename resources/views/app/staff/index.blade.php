@@ -265,16 +265,12 @@
                         class="w-full sm:w-auto px-3.5 py-2 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg-muted dark:text-fg text-xs font-semibold focus:border-accent focus:outline-none cursor-pointer">
                     <option value="all" {{ request('role') === 'all' || !request('role') ? 'selected' : '' }}>All Roles</option>
                     <option value="gym_owner" {{ request('role') === 'gym_owner' ? 'selected' : '' }}>Gym Owner</option>
-                    <option value="gym_manager" {{ request('role') === 'gym_manager' ? 'selected' : '' }}>Gym Manager</option>
+                    <option value="gym_manager" {{ request('role') === 'gym_manager' ? 'selected' : '' }}>Manager</option>
                     <option value="receptionist" {{ request('role') === 'receptionist' ? 'selected' : '' }}>Receptionist (Front Desk)</option>
-                    <option value="sales" {{ request('role') === 'sales' ? 'selected' : '' }}>Sales Executive</option>
-                    <option value="trainer" {{ request('role') === 'trainer' ? 'selected' : '' }}>Fitness Trainer</option>
-                    <option value="accountant" {{ request('role') === 'accountant' ? 'selected' : '' }}>Accountant</option>
-                    <option value="expense_manager" {{ request('role') === 'expense_manager' ? 'selected' : '' }}>Expense / Finance Manager</option>
-                    <option value="staff" {{ request('role') === 'staff' ? 'selected' : '' }}>General Staff</option>
+                    <option value="trainer" {{ request('role') === 'trainer' ? 'selected' : '' }}>Trainer</option>
                     @if(isset($roles))
-                        @foreach($roles->where('is_system', false) as $cr)
-                            <option value="{{ $cr->name }}" {{ request('role') === $cr->name ? 'selected' : '' }}>{{ $cr->display_name ?? ucfirst($cr->name) }} (Custom)</option>
+                        @foreach($roles->whereNotIn('name', ['gym_owner','gym_manager','receptionist','trainer','super_admin','member']) as $cr)
+                            <option value="{{ $cr->name }}" {{ request('role') === $cr->name ? 'selected' : '' }}>{{ $cr->display_name ?? ucfirst($cr->name) }}</option>
                         @endforeach
                     @endif
                 </select>
@@ -730,17 +726,13 @@
                                         class="w-full px-3.5 py-2 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs font-semibold focus:border-accent focus:outline-none cursor-pointer">
                                     <optgroup label="Standard Roles">
                                         <option value="receptionist">Receptionist</option>
-                                        <option value="sales">Sales Executive</option>
                                         <option value="gym_manager">Gym Manager</option>
                                         <option value="trainer">Trainer</option>
-                                        <option value="accountant">Accountant</option>
-                                        <option value="expense_manager">Expense / Finance Manager</option>
-                                        <option value="staff">Staff</option>
                                         <option value="gym_owner" x-show="staffForm.role === 'gym_owner'">Gym Owner</option>
                                     </optgroup>
-                                    @if(isset($roles) && $roles->where('is_system', false)->count() > 0)
-                                        <optgroup label="Custom Roles">
-                                            @foreach($roles->where('is_system', false) as $customRole)
+                                    @if(isset($roles) && $roles->whereNotIn('name', ['gym_owner','gym_manager','receptionist','trainer','super_admin','member'])->count() > 0)
+                                        <optgroup label="Existing & Custom Roles">
+                                            @foreach($roles->whereNotIn('name', ['gym_owner','gym_manager','receptionist','trainer','super_admin','member']) as $customRole)
                                                 <option value="{{ $customRole->name }}">{{ $customRole->display_name ?? ucfirst($customRole->name) }}</option>
                                             @endforeach
                                         </optgroup>
