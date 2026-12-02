@@ -92,16 +92,36 @@
             .signature-center { grid-column:1; }
             .authorized-signatory { grid-column:2; }
         }
-        @page { size:A4 portrait; margin:12mm; }
+        /* Keep document insets even when Chrome's print margins are set to None. */
+        @page { size:A4 portrait; margin:0; }
         @media print {
-            body { padding:0; background:white; }
+            html,body { width:auto; height:auto; margin:0!important; padding:0!important; background:white; }
+            body { font-size:11px; line-height:1.4; }
             .action-bar { display:none!important; }
-            .payslip-sheet { width:100%; min-height:272mm; padding:0; border:0; }
+            .payslip-sheet { display:block; width:100%; max-width:210mm; min-height:0; height:auto; padding:10mm 12mm; margin:0 auto; border:0; }
+            .gym-header { padding-bottom:10px; }
+            .gym-logo-box { width:100px; height:100px; }
+            .document-heading { padding:10px 0; }
+            .section-heading { margin:10px 0 6px; }
+            .info-matrix,.settlement-card { gap:5px 20px; padding-bottom:8px; }
+            .info-item .label { font-size:10px; margin-bottom:1px; }
+            .info-item .value { font-size:11px; }
+            .attendance-row .info-item { padding:6px 3px; }
+            .attendance-row .value { font-size:16px; }
+            .salary-table th,.salary-table td { padding:5px 9px; }
+            .salary-table td { font-size:11px; }
+            .net-salary-banner { margin-top:10px; padding:8px 12px; }
+            .net-salary-banner .words { margin-top:5px; padding-top:5px; }
+            .signatures-grid { margin-top:0; padding-top:12px; }
+            .signature-artwork { height:74px; margin-bottom:4px; }
+            .signature-line { height:38px; }
+            .document-footer { margin-top:8px; padding-top:5px; }
             .gym-header,.document-heading,.info-matrix,.attendance-row,.net-salary-banner,.settlement-card,.signatures-grid,.document-footer { break-inside:avoid; }
+            .section-heading { break-after:avoid; }
             .salary-table tr { break-inside:avoid; }
             .salary-table th,.subtotal-row { print-color-adjust:exact; -webkit-print-color-adjust:exact; }
-            .salary-table th,.salary-table td { padding:6px 9px; }
         }
+        .account-mask { display:inline-block; white-space:nowrap; overflow-wrap:normal; font-variant-numeric:tabular-nums; }
     </style>
 </head>
 <body>
@@ -199,7 +219,7 @@
                 </div>
                 <div class="info-item">
                     <span class="label">Account Number</span>
-                    <span class="value">{{ $accountNumber !== '' ? str_repeat('*', max(4, strlen($accountNumber) - 4)) . substr($accountNumber, -4) : 'Not provided' }}</span>
+                    <span class="value"><span class="account-mask">{{ $accountNumber !== '' ? 'XXXX ' . (strlen($accountNumber) > 4 ? substr($accountNumber, -4) : 'XXXX') : 'Not provided' }}</span></span>
                 </div>
                 <div class="info-item">
                     <span class="label">IFSC Code</span>
