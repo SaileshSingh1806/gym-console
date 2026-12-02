@@ -16,12 +16,13 @@
 </form>
 <iframe id="pdf-preview" title="Branded PDF preview" hidden class="w-full border border-line rounded-lg" style="height:75vh"></iframe>
 </div>
+<script src="{{ asset('build/pdf-lib-1.17.1.min.js') }}"></script>
 <script type="module">
-import { PDFDocument, StandardFonts, rgb, degrees } from 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm';
 const form=document.getElementById('upload-diet'),status=document.getElementById('upload-status'),source=document.getElementById('source-pdf'),preview=document.getElementById('pdf-preview');
 const gym={{ \Illuminate\Support\Js::from(['name'=>$tenant->name,'address'=>$tenant->address,'phone'=>$tenant->phone,'email'=>$tenant->email,'logo'=>$tenant->logo_url]) }};
 const branches={{ \Illuminate\Support\Js::from($branches) }};
 let previewUrl;
+const { PDFDocument, StandardFonts, rgb } = window.PDFLib || {};
 const opacity=document.getElementById('brand-opacity');opacity.oninput=()=>document.getElementById('opacity-value').textContent=opacity.value+'%';
 function cleanText(v){return String(v??'').replace(/[^\x20-\x7E]/g,' ').replace(/\s+/g,' ').trim()}
 async function logoImage(doc){
@@ -31,11 +32,13 @@ async function logoImage(doc){
  try{const response=await fetch(url,{credentials:url.origin===location.origin?'same-origin':'omit'});if(!response.ok)return null;const blob=await response.blob();const bitmap=await createImageBitmap(blob);const canvas=document.createElement('canvas');canvas.width=400;canvas.height=400;const ctx=canvas.getContext('2d');const scale=Math.min(400/bitmap.width,400/bitmap.height);ctx.drawImage(bitmap,(400-bitmap.width*scale)/2,(400-bitmap.height*scale)/2,bitmap.width*scale,bitmap.height*scale);bitmap.close();return await doc.embedPng(canvas.toDataURL('image/png'));}catch{return null}
 }
 async function generate(){
+ if(!PDFDocument)throw Error('PDF processing library unavailable. Contact support.');
  if(!form.reportValidity())throw Error('Complete the required fields.');
  const file=source.files[0];if(!file||file.size>20*1024*1024)throw Error('Select a PDF of up to 20 MB.');
  const original=await PDFDocument.load(await file.arrayBuffer());
  if(original.getPageCount()>50)throw Error('Maximum 50 pages per document.');
  const doc=await PDFDocument.create(),font=await doc.embedFont(StandardFonts.Helvetica),bold=await doc.embedFont(StandardFonts.HelveticaBold),logo=await logoImage(doc);
+ if(gym.logo && !logo && (document.getElementById('brand-header').checked || document.getElementById('brand-watermark').checked))throw Error('Gym logo could not be loaded. Check the gym logo settings.');
  const branch=branches[form.elements.member_id.selectedOptions[0].dataset.branch]||{};
  const name=cleanText(gym.name),branchName=cleanText(branch.name||'Main Branch'),label=/\bbranch\b/i.test(branchName)?branchName:branchName+' Branch';
  const W=595.28,H=841.89,M=34,header=document.getElementById('brand-header').checked,footer=document.getElementById('brand-footer').checked,mark=document.getElementById('brand-watermark').checked;
@@ -56,5 +59,5 @@ async function generate(){
  return new Blob([await doc.save()],{type:'application/pdf'});
 }
 document.getElementById('preview-pdf').onclick=async()=>{try{status.textContent='Preparing PDF…';const blob=await generate();if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=URL.createObjectURL(blob);preview.src=previewUrl;preview.hidden=false;status.textContent='Preview ready.';}catch(e){status.textContent=e.message;}};
-form.addEventListener('submit',async e=>{e.preventDefault();const action=e.submitter?.value||'draft';const buttons=form.querySelectorAll('button');buttons.forEach(x=>x.disabled=true);try{status.textContent='Generating and saving PDF…';const blob=await generate();if(blob.size>20*1024*1024)throw Error('Generated PDF exceeds 20 MB.');const data=new FormData(form);data.set('action',action);data.set('pdf',blob,'diet-plan.pdf');const res=await fetch(form.action,{method:'POST',body:data,headers:{Accept:'application/json'},credentials:'same-origin'});if(!res.ok){const err=await res.json().catch(()=>({}));throw Error(err.message||'Unable to save PDF.');}if(res.redirected){location.assign(res.url);return;}throw Error('Unexpected server response.');}catch(e){status.textContent=e.message;}finally{buttons.forEach(x=>x.disabled=false);}});
+form.addEventListener('submit',async e=>{e.preventDefault();const action=e.submitter?.value||'draft';const buttons=form.querySelectorAll('button');buttons.forEach(x=>x.disabled=true);try{status.textContent='Generating and saving PDF…';const blob=await generate();if(blob.size>20*1024*1024)throw Error('Generated PDF exceeds 20 MB.');const data=new FormData(form);data.set('action',action);data.set('pdf',blob,'diet-plan.pdf');const res=await fetch(form.action,{method:'POST',body:data,headers:{Accept:'application/json'},credentials:'same-origin'});if(!res.ok){const err=await res.json().catch(()=>({}));throw Error(err.message||'Unable to save PDF.');}const result=await res.json();if(result.redirect){location.assign(result.redirect);return;}throw Error('Unexpected server response.');}catch(e){status.textContent=e.message;}finally{buttons.forEach(x=>x.disabled=false);}});
 </script></x-app-layout>
