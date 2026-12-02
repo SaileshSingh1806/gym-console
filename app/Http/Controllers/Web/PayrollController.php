@@ -68,7 +68,7 @@ class PayrollController extends Controller
         $eligibleStaff = $this->payrollService->getEligibleStaff($tenant, $branchId);
 
         // Prepare staff payload for client-side modal selector
-        $staffJson = $eligibleStaff->map(function (User $u) {
+        $staffJson = $eligibleStaff->map(function (User $u) use ($selectedMonth, $selectedYear) {
             $cfg = $this->payrollService->getStaffSalaryConfig($u);
             return [
                 'id' => $u->id,
@@ -77,6 +77,7 @@ class PayrollController extends Controller
                 'role' => $cfg['designation'],
                 'base_salary' => $cfg['base_salary'],
                 'payout_type' => $cfg['payout_type'],
+                'schedule' => $this->payrollService->monthlySchedule($u, $selectedMonth, $selectedYear),
                 'bank_name' => $cfg['bank_name'] ?? '',
                 'account_number' => $cfg['account_number'] ?? '',
                 'ifsc_code' => $cfg['ifsc_code'] ?? '',
@@ -130,6 +131,12 @@ class PayrollController extends Controller
             'year' => 'required|integer|between:2020,2035',
             'basic_salary' => 'required|numeric|min:0',
             'working_days' => 'nullable|integer|between:1,31',
+            'weekly_off_dates' => 'nullable|array|max:31',
+            'weekly_off_dates.*' => 'integer|between:1,31|distinct',
+            'schedule_submitted' => 'nullable|boolean',
+            'paid_holidays' => 'nullable|integer|between:0,30',
+            'paid_leaves' => 'nullable|integer|between:0,31',
+            'half_days' => 'nullable|integer|between:0,31',
             'leaves_taken' => 'nullable|integer|between:0,31',
             'late_days' => 'nullable|integer|between:0,31',
             'late_deduction' => 'nullable|numeric|min:0|max:99999999',
@@ -149,6 +156,7 @@ class PayrollController extends Controller
             'status' => 'nullable|in:DRAFT,APPROVED',
         ]);
 
+        if (!empty($validated['schedule_submitted'])) $validated['weekly_off_dates'] = $validated['weekly_off_dates'] ?? [];
         $staff = User::activeStaffForTenant($tenant->id)->findOrFail($validated['user_id']);
 
         $payslip = $this->payrollService->createOrUpdatePayslip(
