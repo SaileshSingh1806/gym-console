@@ -57,6 +57,7 @@
                 <p class="text-sm text-fg-muted dark:text-fg-muted mt-1">Build custom meal plans, set macro targets, and share with members.</p>
             </div>
 
+            <a href="{{ route('custom-diets.index') }}" class="px-4 py-2.5 rounded-lg border border-line bg-surface text-fg text-sm font-medium">Custom Diet Plans</a>
             <!-- Primary Actions Group -->
             <div class="flex items-center gap-2 sm:gap-2.5 flex-wrap">
                 <button type="button" onclick="openFoodLibraryModal()" 
