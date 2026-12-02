@@ -240,6 +240,10 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
     Route::middleware('feature:diet_nutrition')->prefix('custom-diets')->name('custom-diets.')->group(function () {
         Route::get('/', [\App\Http\Controllers\Web\CustomDietPlanController::class,'index'])->name('index');
         Route::get('/create', [\App\Http\Controllers\Web\CustomDietPlanController::class,'create'])->name('create');
+        Route::get('/upload', [\App\Http\Controllers\Web\CustomDietPlanController::class,'upload'])->name('upload');
+        Route::post('/upload', [\App\Http\Controllers\Web\CustomDietPlanController::class,'storeUpload'])->middleware('throttle:10,1')->name('upload.store');
+        Route::get('/{id}/pdf', [\App\Http\Controllers\Web\CustomDietPlanController::class,'pdf'])->whereNumber('id')->name('pdf');
+        Route::post('/{id}/publish-upload', [\App\Http\Controllers\Web\CustomDietPlanController::class,'publishUpload'])->whereNumber('id')->name('upload.publish');
         Route::get('/mine', [\App\Http\Controllers\Web\CustomDietPlanController::class,'mine'])->name('mine');
         Route::post('/', [\App\Http\Controllers\Web\CustomDietPlanController::class,'store'])->name('store');
         Route::get('/{id}/edit', [\App\Http\Controllers\Web\CustomDietPlanController::class,'edit'])->whereNumber('id')->name('edit');
