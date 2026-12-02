@@ -33,13 +33,13 @@ class StaffScheduleRequestController extends Controller
     {
         $tenant=$this->tenant($request);
         $user=$request->user();
-        abort_unless($user->isGymOwner() || (!$user->isMember() && !$user->isTrainer() && !$user->isSuperAdmin() && $user->hasPermission('staff.leave_review')),403);
+        abort_unless($user->canReviewStaffScheduleRequests(),403);
         return $tenant;
     }
 
     private function managementQuery(Request $request, Tenant $tenant)
     {
-        $query=StaffScheduleRequest::where('tenant_id',$tenant->id);
+        $query=StaffScheduleRequest::where('tenant_id',$tenant->id)->where('user_id','!=',$request->user()->id);
         if (!$request->user()->isGymOwner()) {
             $branchIds=$request->user()->branches()->pluck('branches.id');
             $query->whereHas('user',fn($q)=>$q->where('tenant_id',$tenant->id)->whereHas('branches',fn($b)=>$b->whereIn('branches.id',$branchIds)));
