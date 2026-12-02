@@ -351,15 +351,6 @@ class PermissionSeeder extends Seeder
                 'whatsapp.view', 'whatsapp.contacts', 'whatsapp.inbox',
                 'inventory.view',
             ],
-            'sales' => [
-                'dashboard.view', 'dashboard.member_stats',
-                'crm.view', 'crm.leads.view', 'crm.leads.create', 'crm.leads.edit', 'crm.trials', 'crm.reports',
-                'members.view', 'members.create',
-                'agreements.view', 'agreements.send',
-                'memberships.view', 'plans.view',
-                'payments.view', 'payments.record', 'payments.invoice_view',
-                'whatsapp.view', 'whatsapp.contacts', 'whatsapp.inbox',
-            ],
             'trainer' => [
                 'pt.view', 'pt.sessions_manage',
                 'workouts.view', 'workouts.create', 'workouts.edit',
@@ -367,28 +358,6 @@ class PermissionSeeder extends Seeder
                 'classes.view', 'trainers.view',
                 'members.measurements',
                 'attendance.view',
-            ],
-            'accountant' => [
-                'dashboard.view', 'dashboard.financials', 'dashboard.pt_financials',
-                'members.view',
-                'memberships.view', 'plans.view',
-                'payments.view', 'payments.record', 'payments.refund', 'payments.invoice_view',
-                'reports.member_report', 'reports.balance_sheet',
-                'expenses.view', 'expenses.create', 'expenses.edit', 'expenses.delete', 'expenses.categories',
-                'inventory.view',
-            ],
-            'expense_manager' => [
-                'dashboard.view', 'dashboard.financials',
-                'expenses.view', 'expenses.create', 'expenses.edit', 'expenses.delete', 'expenses.categories',
-                'reports.member_report', 'reports.balance_sheet',
-                'payments.view', 'payments.invoice_view',
-            ],
-            'staff' => [
-                'dashboard.view', 'dashboard.attendance_stats',
-                'members.view',
-                'attendance.view', 'attendance.checkin',
-                'classes.view',
-                'inventory.view',
             ],
         ];
     }
@@ -450,7 +419,7 @@ class PermissionSeeder extends Seeder
             }
         }
 
-        // Keep existing role assignments and attach newly introduced default permissions to system roles
+        // Seed missing default roles without changing existing permission assignments.
         $tenants = Tenant::all();
         $defaultMappings = self::getDefaultRolePermissions();
 
@@ -483,10 +452,10 @@ class PermissionSeeder extends Seeder
                     'tenant_id' => $tenant->id,
                     'name' => $roleSlug,
                     'display_name' => match ($roleSlug) {
-                        'gym_manager' => 'Gym Manager',
+                        'gym_manager' => 'Manager',
                         'receptionist' => 'Receptionist',
                         'sales' => 'Sales Executive',
-                        'trainer' => 'Fitness Trainer',
+                        'trainer' => 'Trainer',
                         'accountant' => 'Accountant',
                         'expense_manager' => 'Expense / Finance Manager',
                         'staff' => 'General Staff',
@@ -502,19 +471,9 @@ class PermissionSeeder extends Seeder
                     }
                 }
                 $role->permissions()->sync($permIds);
-            } else {
-                // If role already exists, attach any newly added default permissions without overriding customizations
-                $existingPermIds = $role->permissions()->pluck('permissions.id')->toArray();
-                $newPermIds = [];
-                foreach ($permNames as $pName) {
-                    if (isset($allPermMap[$pName]) && ! in_array($allPermMap[$pName], $existingPermIds)) {
-                        $newPermIds[] = $allPermMap[$pName];
-                    }
-                }
-                if (! empty($newPermIds)) {
-                    $role->permissions()->syncWithoutDetaching($newPermIds);
-                }
             }
+            // Existing permission assignments are intentionally left unchanged.
+
         }
     }
 
