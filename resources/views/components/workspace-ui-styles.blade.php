@@ -202,10 +202,18 @@
     .gdh-tabs > .gdh-tab:focus-visible { outline:2px solid #F5A524; outline-offset:-2px; }
     .gdh-tab > svg { width:16px; height:16px; flex:none; color:currentColor; }
     .gdh-tab-count { display:inline-flex; align-items:center; justify-content:center; min-width:20px; height:20px; padding:0 5px; border-radius:6px; background:rgb(var(--c-raised, 241 241 238)); color:inherit; font-size:11px; font-weight:600; font-variant-numeric:tabular-nums; }
-    .gdh-tab[aria-pressed="true"] .gdh-tab-count,.gdh-tab[aria-current="page"] .gdh-tab-count { background:rgb(22 19 11 / .12); }
+
     html.dark .gdh-tabs { background:rgb(var(--c-surface, 20 21 24)); border-color:rgb(var(--c-line, 38 40 45)); }
     html.dark .gdh-tabs > .gdh-tab:not([aria-pressed="true"]):not([aria-current="page"]):not([aria-selected="true"]) { color:rgb(var(--c-fg-muted, 160 164 171)); }
     html.dark .gdh-tab-count { background:rgb(var(--c-raised, 27 29 33)); }
-    html.dark .gdh-tab[aria-pressed="true"] .gdh-tab-count { background:rgb(22 19 11 / .12); }
+    /* Explicit paired foreground/background for every selected state, including legacy count pills. */
+    .gdh-tabs > .gdh-tab:is([aria-pressed="true"],[aria-current="page"],[aria-selected="true"]),
+    .ds-body .operations-workspace .gdh-tabs > .gdh-tab:is([aria-pressed="true"],[aria-current="page"],[aria-selected="true"]) { background:#F5A524; color:#16130B; }
+    .gdh-tab:is([aria-pressed="true"],[aria-current="page"],[aria-selected="true"]) .gdh-tab-count,
+    html.dark .gdh-tab:is([aria-pressed="true"],[aria-current="page"],[aria-selected="true"]) .gdh-tab-count,
+    .ds-body .operations-workspace :is(a,button).ops-primary > span[class~="bg-white/20"][class~="rounded-full"],
+    html.dark .ds-body .operations-workspace :is(a,button).ops-primary > span[class~="bg-white/20"][class~="rounded-full"] { background-color:rgb(22 19 11 / .12); color:#16130B; font-variant-numeric:tabular-nums; }
+    .gdh-tab:not([aria-pressed="true"]):not([aria-current="page"]):not([aria-selected="true"]) .gdh-tab-count { color:rgb(var(--c-fg,23 24 27)); }
+    html.dark .gdh-tab:not([aria-pressed="true"]):not([aria-current="page"]):not([aria-selected="true"]) .gdh-tab-count { color:rgb(var(--c-fg,236 237 239)); }
     @media(max-width:640px){.gdh-tabs > .gdh-tab{min-height:42px;padding-inline:11px}}
 </style>
