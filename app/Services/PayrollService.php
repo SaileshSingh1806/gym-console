@@ -131,8 +131,6 @@ class PayrollService
         $grossSalary = round($basicSalary + $totalAllowances, 2);
         $netSalary = max(0.00, round($grossSalary - $totalDeductions, 2));
 
-        $workingDays = isset($data['working_days']) ? (int) $data['working_days'] : $daysInMonth;
-        $leavesTaken = isset($data['leaves_taken']) ? (int) $data['leaves_taken'] : 0;
         $presentDays = max(0, $workingDays - $leavesTaken);
 
         $payslip = Payslip::where('tenant_id', $tenant->id)
@@ -177,9 +175,7 @@ class PayrollService
         $payslip->upi_id = $data['upi_id'] ?? $salaryConfig['upi_id'];
         $payslip->notes = $data['notes'] ?? $payslip->notes;
 
-        if (! empty($data['status'])) {
-            $payslip->status = strtoupper((string) $data['status']);
-        }
+        $payslip->status = Payslip::STATUS_DRAFT;
 
         $payslip->save();
 
