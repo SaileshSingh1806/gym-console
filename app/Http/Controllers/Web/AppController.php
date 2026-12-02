@@ -9439,11 +9439,13 @@ class AppController extends Controller
                         $user = User::create(['tenant_id'=>$tenant->id,'name'=>$member->full_name ?: 'Member '.$member->member_code,'email'=>$email,'phone'=>$member->phone,'role'=>'member','status'=>'ACTIVE','password'=>Hash::make($digits)]);
                         $member->user_id = $user->id;
                     } else {
-                        $user->update(['status'=>'ACTIVE','password'=>Hash::make($digits),'remember_token'=>null]);
+                        $user->forceFill(['status'=>'ACTIVE','password'=>Hash::make($digits),'remember_token'=>null])->save();
+                        $user->tokens()->delete();
                     }
                 }
             } elseif ($user) {
-                $user->update(['status'=>'SUSPENDED','remember_token'=>null]);
+                $user->forceFill(['status'=>'SUSPENDED','remember_token'=>null])->save();
+                $user->tokens()->delete();
             }
             $meta['portal_access_enabled'] = $enabled;
             unset($meta['portal_setup_token'], $meta['portal_setup_expires_at']);
