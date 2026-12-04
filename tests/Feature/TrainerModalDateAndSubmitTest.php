@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Branch;
+use App\Models\Member;
 use App\Models\Plan;
 use App\Models\Tenant;
 use App\Models\Trainer;
@@ -116,5 +117,98 @@ class TrainerModalDateAndSubmitTest extends TestCase
         $errorResponse->assertOk();
         $errorResponse->assertSee('The first name field is required.');
         $errorResponse->assertSee('The phone field is required.');
+    }
+
+    public function test_assign_pt_package_syncs_unassigned_member_trainer_id(): void
+    {
+        $trainer = Trainer::create([
+            'tenant_id' => $this->tenant->id,
+            'branch_id' => $this->branch->id,
+            'first_name' => 'Mukesh',
+            'last_name' => 'Modi',
+            'phone' => '7283931079',
+            'status' => 'ACTIVE',
+        ]);
+
+        $otherTrainer = Trainer::create([
+            'tenant_id' => $this->tenant->id,
+            'branch_id' => $this->branch->id,
+            'first_name' => 'Other',
+            'last_name' => 'Coach',
+            'phone' => '7283931080',
+            'status' => 'ACTIVE',
+        ]);
+
+        $unassignedMember = Member::create([
+            'tenant_id' => $this->tenant->id,
+            'branch_id' => $this->branch->id,
+            'member_code' => 'PTUN'.Str::upper(Str::random(4)),
+            'first_name' => 'Nirmal',
+            'last_name' => 'Patel',
+            'phone' => '8866059206',
+            'status' => 'ACTIVE',
+        ]);
+
+        $alreadyAssignedMember = Member::create([
+            'tenant_id' => $this->tenant->id,
+            'branch_id' => $this->branch->id,
+            'trainer_id' => $otherTrainer->id,
+            'member_code' => 'PTAS'.Str::upper(Str::random(4)),
+            'first_name' => 'Payal',
+            'last_name' => 'Bhavsar',
+            'phone' => '9998808892',
+            'status' => 'ACTIVE',
+        ]);
+
+        $this->actingAs($this->owner)->post(route('app.pt-packages.store'), [
+            'member_id' => $unassignedMember->id,
+            'trainer_id' => $trainer->id,
+            'package_name' => '1 Month Package',
+            'total_sessions' => 12,
+            'validity_days' => 30,
+            'start_date' => now()->toDateString(),
+            'price' => 11000,
+        ])->assertRedirect();
+
+        $this->assertSame($trainer->id, $unassignedMember->fresh()->trainer_id);
+
+        $this->actingAs($this->owner)->post(route('app.pt-packages.store'), [
+            'member_id' => $alreadyAssignedMember->id,
+            'trainer_id' => $trainer->id,
+            'package_name' => '1 Month Package',
+            'total_sessions' => 12,
+            'validity_days' => 30,
+            'start_date' => now()->toDateString(),
+            'price' => 11000,
+        ])->assertRedirect();
+
+        $this->assertSame($otherTrainer->id, $alreadyAssignedMember->fresh()->trainer_id);
+    }
+
+    public function test_trainer_photo_syncs_to_staff_user_avatar_and_renders_in_staff_roster(): void
+    {
+        $staffUser = User::create([
+            'tenant_id' => $this->tenant->id,
+            'name' => 'Bagal Aryan',
+            'phone' => '9510348735',
+            'role' => 'trainer',
+            'status' => 'ACTIVE',
+            'password' => bcrypt('password123'),
+        ]);
+
+        Trainer::create([
+            'tenant_id' => $this->tenant->id,
+            'branch_id' => $this->branch->id,
+            'user_id' => $staffUser->id,
+            'first_name' => 'Bagal',
+            'last_name' => 'Aryan',
+            'phone' => '9510348735',
+            'photo_path' => 'trainers/sample-trainer.webp',
+            'status' => 'ACTIVE',
+        ]);
+
+        $response = $this->actingAs($this->owner)->get(route('app.staff.index'));
+        $response->assertOk();
+        $response->assertSee('/storage/trainers/sample-trainer.webp', false);
     }
 }

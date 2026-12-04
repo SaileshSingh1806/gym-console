@@ -3414,6 +3414,10 @@ class AppController extends Controller
             'notes' => $validated['notes'] ?? null,
         ]);
 
+        if (empty($member->trainer_id)) {
+            $member->update(['trainer_id' => $trainer->id]);
+        }
+
         // If payment collected, record MemberPayment receipt
         if ($paidAmount > 0) {
             $invoiceNumber = 'RCP-PT-'.date('Ymd').rand(1000, 9999);
@@ -4088,12 +4092,18 @@ class AppController extends Controller
             })
             ->first();
 
+        $trainerAvatarUrl = $this->resolveTrainerAvatarUrl($trainer);
+
         if ($existingUser) {
-            $existingUser->update([
+            $existingUserUpdate = [
                 'name' => $name,
                 'role' => 'trainer',
                 'status' => $trainerStatus,
-            ]);
+            ];
+            if ($trainerAvatarUrl) {
+                $existingUserUpdate['avatar_url'] = $trainerAvatarUrl;
+            }
+            $existingUser->update($existingUserUpdate);
             $trainer->update(['user_id' => $existingUser->id]);
         } else {
             $nextEmpNo = User::where('tenant_id', $tenant->id)->count() + 1;
@@ -4113,6 +4123,7 @@ class AppController extends Controller
                 'name' => $name,
                 'email' => $trainerEmail ?: null,
                 'phone' => $trainerPhone,
+                'avatar_url' => $trainerAvatarUrl,
                 'role' => 'trainer',
                 'status' => $trainerStatus,
                 'password' => Hash::make(Str::random(16)),
@@ -4206,6 +4217,9 @@ class AppController extends Controller
             if ($trainer->email) {
                 $userUpdate['email'] = $trainer->email;
             }
+            if ($trainerAvatarUrl = $this->resolveTrainerAvatarUrl($trainer)) {
+                $userUpdate['avatar_url'] = $trainerAvatarUrl;
+            }
             $user->update($userUpdate);
 
             if (! $trainer->user_id) {
@@ -4234,6 +4248,22 @@ class AppController extends Controller
         ActivityLog::log('trainer_updated', "Updated trainer details for '{$trainer->full_name}'", $trainer);
 
         return back()->with('success', "Trainer '{$trainer->full_name}' updated successfully!");
+    }
+
+    /**
+     * Resolve a web-accessible avatar URL from a trainer's stored photo path.
+     */
+    private function resolveTrainerAvatarUrl(Trainer $trainer): ?string
+    {
+        if (empty($trainer->photo_path)) {
+            return null;
+        }
+
+        if (Str::startsWith($trainer->photo_path, ['https://', 'http://', '/'])) {
+            return $trainer->photo_path;
+        }
+
+        return '/storage/'.ltrim($trainer->photo_path, '/');
     }
 
     public function deleteTrainer(int $id): RedirectResponse
@@ -7900,7 +7930,7 @@ class AppController extends Controller
         $query = User::where('tenant_id', $tenant->id)
             ->whereNotIn('role', ['member', 'super_admin'])
             ->whereDoesntHave('memberProfile')
-            ->with('branches')
+            ->with(['branches', 'trainerProfile'])
             ->latest('id');
 
         if ($request->filled('search')) {
