@@ -1392,6 +1392,10 @@ class AppController extends Controller
             'classBookings.schedule.gymClass.instructor',
             'classBookings.schedule.trainer',
             'serviceBookings.service',
+            'assignedTrainer',
+            'memberPtPackages.trainer',
+            'memberPtPackages.ptPlan',
+            'ptSessions' => fn ($q) => $q->with(['trainer', 'memberPtPackage'])->orderByDesc('session_date')->orderByDesc('start_time')->take(50),
         ])->findOrFail($id);
 
         $membershipPlans = MembershipPlan::where('is_active', true)->get();
@@ -1399,8 +1403,8 @@ class AppController extends Controller
         $trainers = Trainer::where('status', 'ACTIVE')->get();
         $staff = User::activeStaffForTenant($tenant->id)->get();
 
-        $trainerId = $member->metadata['trainer_id'] ?? null;
-        $assignedTrainer = $trainerId ? Trainer::find($trainerId) : null;
+        $trainerId = $member->trainer_id ?? ($member->metadata['trainer_id'] ?? null);
+        $assignedTrainer = $member->assignedTrainer ?? ($trainerId ? Trainer::find($trainerId) : null);
 
         $salesRepId = $member->metadata['sales_rep_id'] ?? null;
         $salesRep = $salesRepId ? User::where('tenant_id', $tenant->id)->find($salesRepId) : null;
@@ -3193,6 +3197,29 @@ class AppController extends Controller
             } else {
                 $sessionsQuery->where('status', $statusVal);
             }
+        }
+
+        if ($request->filled('from_date')) {
+            $sessionsQuery->whereDate('session_date', '>=', $request->input('from_date'));
+        }
+
+        if ($request->filled('to_date')) {
+            $sessionsQuery->whereDate('session_date', '<=', $request->input('to_date'));
+        }
+
+        if ($tab === 'sessions' && $request->filled('trainer_id') && $request->input('trainer_id') !== 'all') {
+            $sessionsQuery->where('trainer_id', (int) $request->input('trainer_id'));
+        }
+
+        if ($request->filled('member_search')) {
+            $ms = trim((string) $request->input('member_search'));
+            $sessionsQuery->whereHas('member', function ($mq) use ($ms) {
+                $mq->where('first_name', 'like', "%{$ms}%")
+                    ->orWhere('last_name', 'like', "%{$ms}%")
+                    ->orWhereRaw("CONCAT(COALESCE(first_name, ''), ' ', COALESCE(last_name, '')) like ?", ["%{$ms}%"])
+                    ->orWhere('phone', 'like', "%{$ms}%")
+                    ->orWhere('member_code', 'like', "%{$ms}%");
+            });
         }
 
         $allSessions = $sessionsQuery->paginate(15, ['*'], 'sessions_page')->withQueryString();

@@ -2,11 +2,26 @@
     @php
         $currency = $tenant->currency_symbol ?? '₹';
         $currentTab = request()->get('tab', $tab ?? 'packages');
+        $defaultSessionsSubTab = request()->get('subtab');
+        if (! $defaultSessionsSubTab) {
+            $hasSessionFilters = request()->hasAny(['session_status', 'from_date', 'to_date', 'member_search', 'sessions_page'])
+                || ($currentTab === 'sessions' && request()->filled('trainer_id'));
+            $defaultSessionsSubTab = $hasSessionFilters ? 'logs' : 'dashboard';
+        }
+        $resolvePtPhoto = static function (?string $path): ?string {
+            if (empty($path)) {
+                return null;
+            }
+
+            return \Illuminate\Support\Str::startsWith($path, ['https://', 'http://', '/'])
+                ? $path
+                : '/storage/' . ltrim($path, '/');
+        };
     @endphp
 
     <div class="space-y-4" x-data="{
         activeTab: '{{ $currentTab }}',
-        sessionsSubTab: 'dashboard',
+        sessionsSubTab: {{ Js::from($defaultSessionsSubTab) }},
         calendarMonth: '{{ now()->format('F Y') }}',
         showAssignModal: false,
         showScheduleModal: false,
@@ -708,11 +723,18 @@
                                         }
                                     }
                                 }" class="hover:bg-raised dark:hover:bg-raised transition-colors">
+                                    @php
+                                        $memberPhotoUrl = $resolvePtPhoto($pkg->member?->photo_path);
+                                        $trainerPhotoUrl = $resolvePtPhoto($pkg->trainer?->photo_path);
+                                    @endphp
                                     <!-- Member -->
                                     <td class="py-2.5 px-3">
                                         <div class="flex items-center gap-2.5">
-                                            <div class="w-7 h-7 rounded-full bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-400 font-semibold text-xs flex items-center justify-center border border-indigo-200 dark:border-indigo-500/30 shrink-0">
-                                                {{ substr($pkg->member?->first_name ?? 'M', 0, 1) }}{{ substr($pkg->member?->last_name ?? '', 0, 1) }}
+                                            <div class="relative w-8 h-8 rounded-full bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-400 font-semibold text-xs flex items-center justify-center border border-indigo-200 dark:border-indigo-500/30 shrink-0 overflow-hidden">
+                                                <span>{{ substr($pkg->member?->first_name ?? 'M', 0, 1) }}{{ substr($pkg->member?->last_name ?? '', 0, 1) }}</span>
+                                                @if($memberPhotoUrl)
+                                                    <img src="{{ $memberPhotoUrl }}" alt="{{ $pkg->member?->full_name ?? 'Member' }}" loading="lazy" class="absolute inset-0 w-full h-full object-cover object-top" onerror="this.remove()">
+                                                @endif
                                             </div>
                                             <div>
                                                 <a href="{{ $pkg->member ? route('app.members.show', $pkg->member->id) : '#' }}" class="font-semibold text-fg dark:text-white hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors block">
@@ -732,8 +754,11 @@
                                     <td class="py-2.5 px-3">
                                         @if($pkg->trainer)
                                             <div class="flex items-center gap-2">
-                                                <div class="w-6 h-6 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 font-semibold text-xs flex items-center justify-center border border-amber-500/20 shrink-0">
-                                                    {{ substr($pkg->trainer->first_name, 0, 1) }}
+                                                <div class="relative w-7 h-7 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 font-semibold text-xs flex items-center justify-center border border-amber-500/20 shrink-0 overflow-hidden">
+                                                    <span>{{ substr($pkg->trainer->first_name, 0, 1) }}</span>
+                                                    @if($trainerPhotoUrl)
+                                                        <img src="{{ $trainerPhotoUrl }}" alt="{{ $pkg->trainer->full_name }}" loading="lazy" class="absolute inset-0 w-full h-full object-cover object-top" onerror="this.remove()">
+                                                    @endif
                                                 </div>
                                                 <div>
                                                     <span class="font-semibold text-fg dark:text-fg block">{{ $pkg->trainer->full_name }}</span>
@@ -989,10 +1014,14 @@
 
                         <div class="space-y-2">
                             @forelse($upcomingSessions as $sess)
+                                @php $sessMemberPhoto = $resolvePtPhoto($sess->member?->photo_path); @endphp
                                 <div class="p-3 rounded-xl bg-surface dark:bg-surface border border-line dark:border-line hover:border-line dark:hover:border-line transition-colors flex items-center justify-between">
                                     <div class="flex items-center gap-2.5">
-                                        <div class="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 font-semibold text-xs flex items-center justify-center border border-blue-200 dark:border-blue-500/20 shrink-0">
-                                            {{ substr($sess->member?->first_name ?? 'M', 0, 1) }}{{ substr($sess->member?->last_name ?? '', 0, 1) }}
+                                        <div class="relative w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 font-semibold text-xs flex items-center justify-center border border-blue-200 dark:border-blue-500/20 shrink-0 overflow-hidden">
+                                            <span>{{ substr($sess->member?->first_name ?? 'M', 0, 1) }}{{ substr($sess->member?->last_name ?? '', 0, 1) }}</span>
+                                            @if($sessMemberPhoto)
+                                                <img src="{{ $sessMemberPhoto }}" alt="{{ $sess->member?->full_name ?? 'Member' }}" loading="lazy" class="absolute inset-0 w-full h-full object-cover object-top" onerror="this.remove()">
+                                            @endif
                                         </div>
                                         <div>
                                             <div class="font-semibold text-fg dark:text-white text-xs">{{ $sess->member?->full_name ?? 'Member' }}</div>
@@ -1032,10 +1061,14 @@
 
                         <div class="space-y-2">
                             @forelse($recentCompletedSessions as $sess)
+                                @php $sessMemberPhoto = $resolvePtPhoto($sess->member?->photo_path); @endphp
                                 <div class="p-3 rounded-xl bg-surface dark:bg-surface border border-line dark:border-line hover:border-line dark:hover:border-line transition-colors flex items-center justify-between">
                                     <div class="flex items-center gap-2.5">
-                                        <div class="w-8 h-8 rounded-lg bg-raised dark:bg-raised text-fg-muted dark:text-fg-muted font-semibold text-xs flex items-center justify-center border border-line dark:border-line shrink-0">
-                                            {{ substr($sess->member?->first_name ?? 'M', 0, 1) }}{{ substr($sess->member?->last_name ?? '', 0, 1) }}
+                                        <div class="relative w-8 h-8 rounded-lg bg-raised dark:bg-raised text-fg-muted dark:text-fg-muted font-semibold text-xs flex items-center justify-center border border-line dark:border-line shrink-0 overflow-hidden">
+                                            <span>{{ substr($sess->member?->first_name ?? 'M', 0, 1) }}{{ substr($sess->member?->last_name ?? '', 0, 1) }}</span>
+                                            @if($sessMemberPhoto)
+                                                <img src="{{ $sessMemberPhoto }}" alt="{{ $sess->member?->full_name ?? 'Member' }}" loading="lazy" class="absolute inset-0 w-full h-full object-cover object-top" onerror="this.remove()">
+                                            @endif
                                         </div>
                                         <div>
                                             <div class="font-semibold text-fg dark:text-white text-xs">{{ $sess->member?->full_name ?? 'Member' }}</div>
@@ -1160,58 +1193,69 @@
                 <div class="p-3 rounded-xl bg-surface dark:bg-surface border border-line dark:border-line space-y-2.5">
                     
                     <!-- Quick Status Pills -->
+                    @php
+                        $sessionBaseFilters = array_filter([
+                            'tab' => 'sessions',
+                            'subtab' => 'logs',
+                            'from_date' => request('from_date'),
+                            'to_date' => request('to_date'),
+                            'trainer_id' => request('tab') === 'sessions' ? request('trainer_id') : null,
+                            'member_search' => request('member_search'),
+                        ], fn ($v) => $v !== null && $v !== '');
+                    @endphp
                     <div class="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
                         <span class="text-xs font-semibold text-fg-muted shrink-0 mr-1">Filter:</span>
-                        <a href="{{ route('app.pt.index', ['tab' => 'sessions', 'session_status' => 'all']) }}" 
+                        <a href="{{ route('app.pt.index', array_merge($sessionBaseFilters, ['session_status' => 'all'])) }}" 
                            class="px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all shrink-0 {{ !request('session_status') || request('session_status') === 'all' ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200' }}">
                             All
                         </a>
-                        <a href="{{ route('app.pt.index', ['tab' => 'sessions', 'session_status' => 'PENDING']) }}" 
+                        <a href="{{ route('app.pt.index', array_merge($sessionBaseFilters, ['session_status' => 'PENDING'])) }}" 
                            class="px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all shrink-0 flex items-center gap-1 {{ request('session_status') === 'PENDING' ? 'bg-amber-500 text-slate-950 font-black shadow-sm' : 'bg-amber-500/10 text-amber-500 hover:bg-amber-500/20' }}">
                             <span>⏳ Pending</span>
                             @if($pendingConfirmationCount > 0)
                                 <span class="px-1 py-0.2 rounded-full text-xs bg-amber-500/30 text-amber-400 font-semibold">{{ $pendingConfirmationCount }}</span>
                             @endif
                         </a>
-                        <a href="{{ route('app.pt.index', ['tab' => 'sessions', 'session_status' => 'COMPLETED']) }}" 
+                        <a href="{{ route('app.pt.index', array_merge($sessionBaseFilters, ['session_status' => 'COMPLETED'])) }}" 
                            class="px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all shrink-0 flex items-center gap-1 {{ in_array(request('session_status'), ['COMPLETED', 'CONFIRMED']) ? 'bg-emerald-600 text-white shadow-sm' : 'bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20' }}">
                             <span>✓ Confirmed</span>
                         </a>
-                        <a href="{{ route('app.pt.index', ['tab' => 'sessions', 'session_status' => 'ISSUE_REPORTED']) }}" 
+                        <a href="{{ route('app.pt.index', array_merge($sessionBaseFilters, ['session_status' => 'ISSUE_REPORTED'])) }}" 
                            class="px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all shrink-0 flex items-center gap-1 {{ request('session_status') === 'ISSUE_REPORTED' ? 'bg-rose-600 text-white shadow-sm' : 'bg-rose-500/10 text-rose-400 hover:bg-rose-500/20' }}">
                             <span>⚠️ Issue Reported</span>
                             @if($issuesReportedCount > 0)
                                 <span class="px-1 py-0.2 rounded-full text-xs bg-rose-500/30 text-rose-400 font-semibold">{{ $issuesReportedCount }}</span>
                             @endif
                         </a>
-                        <a href="{{ route('app.pt.index', ['tab' => 'sessions', 'session_status' => 'SCHEDULED']) }}" 
+                        <a href="{{ route('app.pt.index', array_merge($sessionBaseFilters, ['session_status' => 'SCHEDULED'])) }}" 
                            class="px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all shrink-0 {{ request('session_status') === 'SCHEDULED' ? 'bg-blue-600 text-white shadow-sm' : 'bg-blue-500/10 text-blue-400 hover:bg-blue-500/20' }}">
                             📅 Scheduled
                         </a>
                     </div>
 
-                    <form action="{{ route('app.pt.index') }}" method="GET" class="flex flex-wrap items-center gap-2.5 pt-1 border-t border-line dark:border-line">
+                    <form action="{{ route('app.pt.index') }}" method="GET" class="flex flex-wrap items-end gap-2.5 pt-1 border-t border-line dark:border-line">
                         <input type="hidden" name="tab" value="sessions">
+                        <input type="hidden" name="subtab" value="logs">
                         @if(request('session_status'))
                             <input type="hidden" name="session_status" value="{{ request('session_status') }}">
                         @endif
 
-                        <div class="w-32">
+                        <div class="w-36">
                             <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-0.5">From</label>
-                            <input type="date" name="from_date" value="{{ request('from_date', now()->startOfMonth()->toDateString()) }}" class="w-full px-2.5 py-1.5 rounded-lg bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs focus:border-accent focus:outline-none">
-                        </div>
-
-                        <div class="w-32">
-                            <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-0.5">To</label>
-                            <input type="date" name="to_date" value="{{ request('to_date', now()->toDateString()) }}" class="w-full px-2.5 py-1.5 rounded-lg bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs focus:border-accent focus:outline-none">
+                            <input type="date" name="from_date" value="{{ request('from_date') }}" onchange="this.form.submit()" class="w-full px-2.5 py-1.5 rounded-lg bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs focus:border-accent focus:outline-none">
                         </div>
 
                         <div class="w-36">
+                            <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-0.5">To</label>
+                            <input type="date" name="to_date" value="{{ request('to_date') }}" onchange="this.form.submit()" class="w-full px-2.5 py-1.5 rounded-lg bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs focus:border-accent focus:outline-none">
+                        </div>
+
+                        <div class="w-40">
                             <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-0.5">Trainer</label>
-                            <select name="trainer_id" class="w-full px-2.5 py-1.5 rounded-lg bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs focus:border-accent focus:outline-none">
+                            <select name="trainer_id" onchange="this.form.submit()" class="w-full px-2.5 py-1.5 rounded-lg bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs focus:border-accent focus:outline-none cursor-pointer">
                                 <option value="all">All Trainers</option>
                                 @foreach($trainers as $tr)
-                                    <option value="{{ $tr->id }}" {{ request('trainer_id') == $tr->id ? 'selected' : '' }}>{{ $tr->full_name }}</option>
+                                    <option value="{{ $tr->id }}" {{ request('tab') === 'sessions' && request('trainer_id') == $tr->id ? 'selected' : '' }}>{{ $tr->full_name }}</option>
                                 @endforeach
                             </select>
                         </div>
@@ -1221,10 +1265,15 @@
                             <input type="text" name="member_search" value="{{ request('member_search') }}" placeholder="name / phone / code" class="w-full px-2.5 py-1.5 rounded-lg bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs focus:border-accent focus:outline-none">
                         </div>
 
-                        <div class="pt-4">
+                        <div class="flex items-center gap-2">
                             <button type="submit" class="px-3 py-1.5 rounded-lg bg-accent hover:bg-accent text-accent-on font-semibold text-xs transition-all cursor-pointer ops-primary">
                                 Apply Filter
                             </button>
+                            @if(request('from_date') || request('to_date') || request('member_search') || (request('tab') === 'sessions' && request('trainer_id') && request('trainer_id') !== 'all') || (request('session_status') && request('session_status') !== 'all'))
+                                <a href="{{ route('app.pt.index', ['tab' => 'sessions', 'subtab' => 'logs']) }}" class="px-2.5 py-1.5 rounded-lg bg-raised hover:bg-slate-200 text-fg-muted border border-line dark:bg-raised dark:hover:bg-slate-700 dark:text-fg-muted dark:border-line text-xs font-semibold transition-all">
+                                    Clear
+                                </a>
+                            @endif
                         </div>
                     </form>
                 </div>
@@ -1256,10 +1305,17 @@
                                         </td>
 
                                         <!-- MEMBER -->
+                                        @php
+                                            $histMemberPhoto = $resolvePtPhoto($sess->member?->photo_path);
+                                            $histTrainerPhoto = $resolvePtPhoto($sess->trainer?->photo_path);
+                                        @endphp
                                         <td class="py-2.5 px-3">
                                             <div class="flex items-center gap-2">
-                                                <div class="w-6 h-6 rounded-full bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-400 font-semibold text-xs flex items-center justify-center border border-indigo-200 dark:border-indigo-500/30 shrink-0">
-                                                    {{ substr($sess->member?->first_name ?? 'M', 0, 1) }}
+                                                <div class="relative w-7 h-7 rounded-full bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-400 font-semibold text-xs flex items-center justify-center border border-indigo-200 dark:border-indigo-500/30 shrink-0 overflow-hidden">
+                                                    <span>{{ substr($sess->member?->first_name ?? 'M', 0, 1) }}</span>
+                                                    @if($histMemberPhoto)
+                                                        <img src="{{ $histMemberPhoto }}" alt="{{ $sess->member?->full_name ?? 'Member' }}" loading="lazy" class="absolute inset-0 w-full h-full object-cover object-top" onerror="this.remove()">
+                                                    @endif
                                                 </div>
                                                 <div>
                                                     <div class="font-semibold text-fg dark:text-white">{{ $sess->member?->full_name }}</div>
@@ -1272,7 +1328,19 @@
 
                                         <!-- TRAINER -->
                                         <td class="py-2.5 px-3 text-fg dark:text-fg font-medium">
-                                            {{ $sess->trainer?->full_name ?? 'Unassigned' }}
+                                            @if($sess->trainer)
+                                                <div class="flex items-center gap-2">
+                                                    <div class="relative w-6 h-6 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 font-semibold text-xs flex items-center justify-center border border-amber-500/20 shrink-0 overflow-hidden">
+                                                        <span>{{ substr($sess->trainer->first_name, 0, 1) }}</span>
+                                                        @if($histTrainerPhoto)
+                                                            <img src="{{ $histTrainerPhoto }}" alt="{{ $sess->trainer->full_name }}" loading="lazy" class="absolute inset-0 w-full h-full object-cover object-top" onerror="this.remove()">
+                                                        @endif
+                                                    </div>
+                                                    <span>{{ $sess->trainer->full_name }}</span>
+                                                </div>
+                                            @else
+                                                <span>Unassigned</span>
+                                            @endif
                                         </td>
 
                                         <!-- PACKAGE & BALANCE -->
