@@ -329,12 +329,17 @@
                         $branchIds = $u->branches->pluck('id')->toArray();
                         $canLogin = !isset($meta['can_login']) || $meta['can_login'];
                         $salaryVal = isset($meta['monthly_salary']) && floatval($meta['monthly_salary']) > 0 ? (float)$meta['monthly_salary'] : null;
+                        $trainerPhoto = $u->trainerProfile?->photo_path;
+                        $staffPhotoUrl = $u->avatar_url ?: ($trainerPhoto ? (\Illuminate\Support\Str::startsWith($trainerPhoto, ['https://', 'http://', '/']) ? $trainerPhoto : '/storage/' . ltrim($trainerPhoto, '/')) : null);
                     @endphp
                     <div class="p-4 space-y-3">
                         <div class="flex items-start justify-between gap-2">
                             <div class="flex items-center gap-3 min-w-0">
-                                <div class="w-10 h-10 rounded-full bg-raised dark:bg-raised border border-line dark:border-line flex items-center justify-center font-semibold text-fg-muted dark:text-white text-sm shrink-0">
-                                    {{ strtoupper(substr($u->name, 0, 1)) }}
+                                <div class="relative w-10 h-10 rounded-full bg-raised dark:bg-raised border border-line dark:border-line flex items-center justify-center font-semibold text-fg-muted dark:text-white text-sm shrink-0 overflow-hidden">
+                                    <span>{{ strtoupper(substr($u->name, 0, 1)) }}</span>
+                                    @if($staffPhotoUrl)
+                                        <img src="{{ $staffPhotoUrl }}" alt="{{ $u->name }}" loading="lazy" class="absolute inset-0 w-full h-full object-cover object-top" onerror="this.remove()">
+                                    @endif
                                 </div>
                                 <div class="min-w-0">
                                     <div class="font-semibold text-fg dark:text-white text-sm flex items-center gap-1.5 truncate">
@@ -488,13 +493,18 @@
                                 $branchIds = $u->branches->pluck('id')->toArray();
                                 $canLogin = !isset($meta['can_login']) || $meta['can_login'];
                                 $salaryVal = isset($meta['monthly_salary']) && floatval($meta['monthly_salary']) > 0 ? (float)$meta['monthly_salary'] : null;
+                                $trainerPhoto = $u->trainerProfile?->photo_path;
+                                $staffPhotoUrl = $u->avatar_url ?: ($trainerPhoto ? (\Illuminate\Support\Str::startsWith($trainerPhoto, ['https://', 'http://', '/']) ? $trainerPhoto : '/storage/' . ltrim($trainerPhoto, '/')) : null);
                             @endphp
                             <tr class="hover:bg-raised dark:hover:bg-raised transition-colors">
                                 <!-- NAME -->
                                 <td class="py-3.5 px-4">
                                     <div class="flex items-center gap-3">
-                                        <div class="w-8 h-8 rounded-full bg-raised dark:bg-raised border border-line dark:border-line flex items-center justify-center font-semibold text-fg-muted dark:text-white text-xs shrink-0">
-                                            {{ strtoupper(substr($u->name, 0, 1)) }}
+                                        <div class="relative w-8 h-8 rounded-full bg-raised dark:bg-raised border border-line dark:border-line flex items-center justify-center font-semibold text-fg-muted dark:text-white text-xs shrink-0 overflow-hidden">
+                                            <span>{{ strtoupper(substr($u->name, 0, 1)) }}</span>
+                                            @if($staffPhotoUrl)
+                                                <img src="{{ $staffPhotoUrl }}" alt="{{ $u->name }}" loading="lazy" class="absolute inset-0 w-full h-full object-cover object-top" onerror="this.remove()">
+                                            @endif
                                         </div>
                                         <div>
                                             <div class="font-semibold text-fg dark:text-white text-xs flex items-center gap-1.5">
