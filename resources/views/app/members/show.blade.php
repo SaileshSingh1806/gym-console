@@ -1545,33 +1545,113 @@
                     </div>
 
                     @php
-                        $ptPackages = $member->metadata['pt_packages'] ?? [];
+                        $realPtPackages = ($member->memberPtPackages ?? collect())->sortByDesc('id')->values();
+                        $legacyPtPackages = $realPtPackages->isEmpty() ? ($member->metadata['pt_packages'] ?? []) : [];
+                        $memberPtSessions = $member->ptSessions ?? collect();
                     @endphp
 
-                    @if(empty($ptPackages) && !$assignedTrainer)
+                    @if($realPtPackages->isEmpty() && empty($legacyPtPackages) && !$assignedTrainer && $memberPtSessions->isEmpty())
                         <div class="py-12 text-center text-xs text-fg-muted dark:text-fg-muted rounded-xl bg-raised dark:bg-surface border border-line dark:border-line">
                             No PT packages for this member yet.
                         </div>
                     @else
-                        <div class="space-y-3">
-                            @if($assignedTrainer && empty($ptPackages))
-                                <div class="p-3.5 sm:p-4 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line flex items-center justify-between">
-                                    <div class="flex items-center gap-3">
-                                        <div class="w-10 h-10 rounded-full bg-indigo-50 dark:bg-indigo-600/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-semibold shrink-0">
-                                            🏋️
+                        <div class="space-y-4">
+                            @if($assignedTrainer)
+                                @php
+                                    $coachPhoto = $assignedTrainer->photo_path
+                                        ? (\Illuminate\Support\Str::startsWith($assignedTrainer->photo_path, ['https://', 'http://', '/']) ? $assignedTrainer->photo_path : '/storage/' . ltrim($assignedTrainer->photo_path, '/'))
+                                        : null;
+                                @endphp
+                                <div class="p-3.5 sm:p-4 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line flex items-center justify-between gap-3">
+                                    <div class="flex items-center gap-3 min-w-0">
+                                        <div class="relative w-10 h-10 rounded-full bg-indigo-50 dark:bg-indigo-600/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-semibold text-xs shrink-0 overflow-hidden border border-line">
+                                            <span>{{ strtoupper(substr($assignedTrainer->first_name ?? 'T', 0, 1)) }}</span>
+                                            @if($coachPhoto)
+                                                <img src="{{ $coachPhoto }}" alt="{{ $assignedTrainer->full_name }}" loading="lazy" class="absolute inset-0 w-full h-full object-cover object-top" onerror="this.remove()">
+                                            @endif
                                         </div>
-                                        <div>
-                                            <h4 class="font-semibold text-fg dark:text-white text-xs">{{ $assignedTrainer->full_name }}</h4>
-                                            <p class="text-xs text-fg-muted dark:text-fg-muted">{{ $assignedTrainer->specialization ?? 'Personal Trainer' }}</p>
+                                        <div class="min-w-0">
+                                            <h4 class="font-semibold text-fg dark:text-white text-xs truncate">{{ $assignedTrainer->full_name }}</h4>
+                                            <p class="text-xs text-fg-muted dark:text-fg-muted truncate">{{ $assignedTrainer->specialization ?? 'Personal Trainer' }}</p>
                                         </div>
                                     </div>
-                                    <span class="px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-semibold text-xs border border-emerald-200 dark:border-emerald-500/20 shrink-0">
+                                    <span class="px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-semibold text-xs border border-emerald-200 dark:border-emerald-500/20 shrink-0 whitespace-nowrap">
                                         Assigned Coach
                                     </span>
                                 </div>
                             @endif
 
-                            @foreach($ptPackages as $pt)
+                            @foreach($realPtPackages as $ptPkg)
+                                @php
+                                    $ptTrainer = $ptPkg->trainer;
+                                    $ptTrainerPhoto = $ptTrainer?->photo_path
+                                        ? (\Illuminate\Support\Str::startsWith($ptTrainer->photo_path, ['https://', 'http://', '/']) ? $ptTrainer->photo_path : '/storage/' . ltrim($ptTrainer->photo_path, '/'))
+                                        : null;
+                                    $ptUsed = (int) ($ptPkg->used_sessions ?? 0);
+                                    $ptTotal = max(1, (int) ($ptPkg->total_sessions ?? 1));
+                                    $ptLeft = max(0, $ptTotal - $ptUsed);
+                                    $ptPercent = min(100, (int) round(($ptUsed / $ptTotal) * 100));
+                                    $ptDue = max(0, (float) $ptPkg->final_amount - (float) $ptPkg->paid_amount);
+                                    $ptStatusClass = match($ptPkg->status) {
+                                        'ACTIVE' => 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/20',
+                                        'COMPLETED' => 'bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border-indigo-200 dark:border-indigo-500/20',
+                                        default => 'bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-500/20',
+                                    };
+                                @endphp
+                                <div class="p-3.5 sm:p-4 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line space-y-3">
+                                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                        <div class="flex items-center gap-3 min-w-0">
+                                            <div class="relative w-10 h-10 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center font-semibold text-xs shrink-0 overflow-hidden border border-amber-500/20">
+                                                <span>{{ strtoupper(substr($ptTrainer?->first_name ?? 'P', 0, 1)) }}</span>
+                                                @if($ptTrainerPhoto)
+                                                    <img src="{{ $ptTrainerPhoto }}" alt="{{ $ptTrainer?->full_name ?? 'Trainer' }}" loading="lazy" class="absolute inset-0 w-full h-full object-cover object-top" onerror="this.remove()">
+                                                @endif
+                                            </div>
+                                            <div class="min-w-0">
+                                                <h4 class="font-semibold text-fg dark:text-white text-xs sm:text-sm truncate">{{ $ptPkg->package_name ?? 'Personal Training Package' }}</h4>
+                                                <p class="text-xs text-fg-muted dark:text-fg-muted mt-0.5 truncate">
+                                                    Trainer: <strong class="text-fg dark:text-white">{{ $ptTrainer?->full_name ?? 'Unassigned' }}</strong> &bull; {{ $ptTotal }} Sessions
+                                                </p>
+                                                <p class="text-xs font-mono text-fg-muted dark:text-fg-muted mt-0.5">
+                                                    {{ $ptPkg->start_date ? $ptPkg->start_date->format('d M Y') : '' }} &mdash; {{ $ptPkg->end_date ? $ptPkg->end_date->format('d M Y') : '' }}
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <div class="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-line dark:border-line shrink-0">
+                                            <div class="text-left sm:text-right">
+                                                <span class="text-xs text-fg-muted dark:text-fg-muted block font-semibold">TOTAL / PAID</span>
+                                                <span class="font-semibold text-fg dark:text-white text-xs">{{ $currency }}{{ number_format((float) $ptPkg->final_amount, 2) }}</span>
+                                                @if($ptDue > 0)
+                                                    <span class="text-amber-500 text-xs block font-semibold">Due: {{ $currency }}{{ number_format($ptDue, 2) }}</span>
+                                                @else
+                                                    <span class="text-emerald-600 dark:text-emerald-400 text-xs block font-semibold">Paid: {{ $currency }}{{ number_format((float) $ptPkg->paid_amount, 2) }}</span>
+                                                @endif
+                                            </div>
+                                            <div class="flex items-center gap-2">
+                                                <span class="px-2.5 py-1 rounded-full font-semibold text-xs border whitespace-nowrap {{ $ptStatusClass }}">
+                                                    {{ ucfirst(strtolower($ptPkg->status ?? 'ACTIVE')) }}
+                                                </span>
+                                                <a href="{{ route('app.pt-packages.invoice', $ptPkg->id) }}" class="px-2.5 py-1 rounded-lg bg-surface dark:bg-raised border border-line text-fg-muted hover:text-fg text-xs font-semibold transition-colors whitespace-nowrap">
+                                                    Invoice
+                                                </a>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="pt-1">
+                                        <div class="flex items-center justify-between text-xs font-semibold mb-1">
+                                            <span class="text-fg dark:text-white">{{ $ptUsed }} / {{ $ptTotal }} Sessions Used</span>
+                                            <span class="text-fg-muted dark:text-fg-muted">{{ $ptLeft }} left</span>
+                                        </div>
+                                        <div class="w-full h-1.5 rounded-full bg-surface dark:bg-slate-900 overflow-hidden border border-line dark:border-line">
+                                            <div class="h-full rounded-full {{ $ptPercent >= 100 ? 'bg-indigo-500' : 'bg-emerald-500' }}" style="width: {{ $ptPercent }}%"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            @endforeach
+
+                            @foreach($legacyPtPackages as $pt)
                                 <div class="p-3.5 sm:p-4 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
                                     <div class="flex items-center gap-3">
                                         <div class="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-600/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-semibold text-base shrink-0">
@@ -1599,6 +1679,48 @@
                                     </div>
                                 </div>
                             @endforeach
+
+                            @if($memberPtSessions->isNotEmpty())
+                                <div class="pt-3 border-t border-line dark:border-line space-y-2.5">
+                                    <div class="flex items-center justify-between">
+                                        <h4 class="text-xs font-semibold text-fg dark:text-white uppercase tracking-wider">Logged PT Sessions ({{ $memberPtSessions->count() }})</h4>
+                                        <a href="{{ route('app.pt.index', ['tab' => 'sessions', 'subtab' => 'logs', 'member_search' => $member->phone ?: $member->full_name]) }}" class="text-xs font-semibold text-accent hover:underline">
+                                            View in PT Logs &rarr;
+                                        </a>
+                                    </div>
+                                    <div class="overflow-x-auto rounded-xl border border-line dark:border-line">
+                                        <table class="w-full text-left text-xs">
+                                            <thead class="bg-raised dark:bg-slate-950/60 text-fg-muted border-b border-line dark:border-line whitespace-nowrap">
+                                                <tr>
+                                                    <th class="py-2 px-3">Date &amp; Time</th>
+                                                    <th class="py-2 px-3">Trainer</th>
+                                                    <th class="py-2 px-3">Package</th>
+                                                    <th class="py-2 px-3 text-right">Status</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody class="divide-y divide-line dark:divide-line">
+                                                @foreach($memberPtSessions as $sess)
+                                                    <tr class="bg-surface dark:bg-surface">
+                                                        <td class="py-2 px-3 font-mono text-fg dark:text-white whitespace-nowrap">
+                                                            {{ $sess->session_date ? $sess->session_date->format('d M Y') : '' }}
+                                                            @if($sess->start_time)
+                                                                <span class="text-fg-muted">&bull; {{ \Carbon\Carbon::parse($sess->start_time)->format('g:i A') }}</span>
+                                                            @endif
+                                                        </td>
+                                                        <td class="py-2 px-3 text-fg-muted whitespace-nowrap">{{ $sess->trainer?->full_name ?? 'Trainer' }}</td>
+                                                        <td class="py-2 px-3 text-fg-muted">{{ $sess->memberPtPackage?->package_name ?? 'PT Session' }}</td>
+                                                        <td class="py-2 px-3 text-right whitespace-nowrap">
+                                                            <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold {{ in_array($sess->status, ['COMPLETED', 'CONFIRMED']) ? 'bg-emerald-500/10 text-emerald-400' : 'bg-amber-500/10 text-amber-400' }}">
+                                                                {{ in_array($sess->status, ['COMPLETED', 'CONFIRMED']) ? 'Confirmed' : ucfirst(strtolower(str_replace('_', ' ', $sess->status))) }}
+                                                            </span>
+                                                        </td>
+                                                    </tr>
+                                                @endforeach
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            @endif
                         </div>
                     @endif
                 </div>

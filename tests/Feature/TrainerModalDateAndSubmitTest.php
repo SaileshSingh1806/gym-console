@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Models\Branch;
 use App\Models\Member;
+use App\Models\MemberPtPackage;
 use App\Models\Plan;
+use App\Models\PtSession;
 use App\Models\Tenant;
 use App\Models\Trainer;
 use App\Models\User;
@@ -210,5 +212,141 @@ class TrainerModalDateAndSubmitTest extends TestCase
         $response = $this->actingAs($this->owner)->get(route('app.staff.index'));
         $response->assertOk();
         $response->assertSee('/storage/trainers/sample-trainer.webp', false);
+    }
+
+    public function test_personal_training_page_renders_member_and_trainer_photos(): void
+    {
+        $trainer = Trainer::create([
+            'tenant_id' => $this->tenant->id,
+            'branch_id' => $this->branch->id,
+            'first_name' => 'Mukesh',
+            'last_name' => 'Modi',
+            'phone' => '7283931079',
+            'photo_path' => 'trainers/mukesh-modi.webp',
+            'status' => 'ACTIVE',
+        ]);
+
+        $member = Member::create([
+            'tenant_id' => $this->tenant->id,
+            'branch_id' => $this->branch->id,
+            'member_code' => 'PTIMG'.Str::upper(Str::random(4)),
+            'first_name' => 'Nirmal',
+            'last_name' => 'Patel',
+            'phone' => '8866059206',
+            'photo_path' => 'members/photos/nirmal-patel.webp',
+            'status' => 'ACTIVE',
+        ]);
+
+        $this->actingAs($this->owner)->post(route('app.pt-packages.store'), [
+            'member_id' => $member->id,
+            'trainer_id' => $trainer->id,
+            'package_name' => '36 sessions PT',
+            'total_sessions' => 36,
+            'validity_days' => 90,
+            'start_date' => now()->toDateString(),
+            'price' => 40000,
+        ])->assertRedirect();
+
+        $ptResponse = $this->actingAs($this->owner)->get(route('app.pt.index'));
+        $ptResponse->assertOk();
+        $ptResponse->assertSee('/storage/members/photos/nirmal-patel.webp', false);
+        $ptResponse->assertSee('/storage/trainers/mukesh-modi.webp', false);
+    }
+
+    public function test_pt_session_log_filters_by_trainer_and_syncs_with_member_profile(): void
+    {
+        $trainerA = Trainer::create([
+            'tenant_id' => $this->tenant->id,
+            'branch_id' => $this->branch->id,
+            'first_name' => 'Mukesh',
+            'last_name' => 'Modi',
+            'phone' => '7283931079',
+            'status' => 'ACTIVE',
+        ]);
+
+        $trainerB = Trainer::create([
+            'tenant_id' => $this->tenant->id,
+            'branch_id' => $this->branch->id,
+            'first_name' => 'Chauhan',
+            'last_name' => 'Nirbhay',
+            'phone' => '9558202356',
+            'status' => 'ACTIVE',
+        ]);
+
+        $memberA = Member::create([
+            'tenant_id' => $this->tenant->id,
+            'branch_id' => $this->branch->id,
+            'trainer_id' => $trainerA->id,
+            'member_code' => 'PTSYNC1',
+            'first_name' => 'Nirmal',
+            'last_name' => 'Patel',
+            'phone' => '8866059206',
+            'status' => 'ACTIVE',
+        ]);
+
+        $memberB = Member::create([
+            'tenant_id' => $this->tenant->id,
+            'branch_id' => $this->branch->id,
+            'trainer_id' => $trainerB->id,
+            'member_code' => 'PTSYNC2',
+            'first_name' => 'Test',
+            'last_name' => 'OtherMember',
+            'phone' => '8866059299',
+            'status' => 'ACTIVE',
+        ]);
+
+        $pkgA = MemberPtPackage::create([
+            'tenant_id' => $this->tenant->id,
+            'branch_id' => $this->branch->id,
+            'member_id' => $memberA->id,
+            'trainer_id' => $trainerA->id,
+            'package_name' => '36 sessions PT',
+            'total_sessions' => 36,
+            'used_sessions' => 1,
+            'start_date' => '2026-11-22',
+            'end_date' => '2027-02-20',
+            'price' => 40000,
+            'final_amount' => 40000,
+            'paid_amount' => 25000,
+            'status' => 'ACTIVE',
+        ]);
+
+        PtSession::create([
+            'tenant_id' => $this->tenant->id,
+            'branch_id' => $this->branch->id,
+            'member_id' => $memberA->id,
+            'trainer_id' => $trainerA->id,
+            'member_pt_package_id' => $pkgA->id,
+            'session_date' => '2026-11-24',
+            'start_time' => '21:24:08',
+            'duration_minutes' => 60,
+            'status' => 'COMPLETED',
+        ]);
+
+        PtSession::create([
+            'tenant_id' => $this->tenant->id,
+            'branch_id' => $this->branch->id,
+            'member_id' => $memberB->id,
+            'trainer_id' => $trainerB->id,
+            'session_date' => '2026-11-25',
+            'start_time' => '10:00:00',
+            'duration_minutes' => 60,
+            'status' => 'COMPLETED',
+        ]);
+
+        $filteredResponse = $this->actingAs($this->owner)->get(route('app.pt.index', [
+            'tab' => 'sessions',
+            'subtab' => 'logs',
+            'trainer_id' => $trainerA->id,
+        ]));
+        $filteredResponse->assertOk();
+        $filteredResponse->assertSee('Nirmal Patel');
+        $filteredResponse->assertDontSee('OtherMember');
+
+        $memberResponse = $this->actingAs($this->owner)->get(route('app.members.show', $memberA->id));
+        $memberResponse->assertOk();
+        $memberResponse->assertSee('36 sessions PT');
+        $memberResponse->assertSee('1 / 36 Sessions Used');
+        $memberResponse->assertSee('24 Nov 2026');
     }
 }
