@@ -42,6 +42,11 @@
     <div x-data="{
         activeTab: 'subscriptions',
         showAddPaymentModal: false,
+        collectMembershipId: null,
+        openCollectFeeModal(subId = null) {
+            this.collectMembershipId = subId;
+            this.showAddPaymentModal = true;
+        },
         showAddSubscriptionModal: false,
         showCancelMembershipModal: false,
         cancelSubId: null,
@@ -1380,7 +1385,7 @@
 
                                             <!-- Discount -->
                                             <td class="py-3.5 px-3 text-fg-muted dark:text-fg-muted">
-                                                {{ $sub->discount_amount > 0 ? $currency . number_format($sub->discount_amount, 2) : '—' }}
+                                                {{ $sub->discount > 0 ? $currency . number_format($sub->discount, 2) : '—' }}
                                             </td>
 
                                             <!-- Paid -->
@@ -1451,7 +1456,7 @@
                                                             </div>
                                                             @if($subDue > 0)
                                                                 <button type="button" 
-                                                                        @click="showAddPaymentModal = true" 
+                                                                        @click="openCollectFeeModal({{ $sub->id }})" 
                                                                         class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs flex items-center gap-1 cursor-pointer">
                                                                     <span>Collect Remaining Fee</span>
                                                                     <span>({{ $currency }}{{ number_format($subDue, 2) }})</span>
@@ -1938,12 +1943,13 @@
                     <div class="space-y-4 sm:space-y-6">
                         @php
                             $allSubs = $member->memberships()->with(['plan', 'payments'])->latest()->get();
+                            $standalonePayments = ($member->payments ?? collect())->whereNull('membership_id')->sortByDesc('id')->values();
                         @endphp
 
-                        @forelse($allSubs as $sub)
+                        @foreach($allSubs as $sub)
                             @php
                                 $planPrice = (float) ($sub->plan?->price ?? $sub->final_amount);
-                                $discount = (float) $sub->discount_amount;
+                                $discount = (float) $sub->discount;
                                 $received = (float) $sub->paid_amount;
                                 $due = max(0, (float)$sub->final_amount - $received);
                                 $isFullyPaid = $due <= 0;
@@ -2127,11 +2133,65 @@
                                     </table>
                                 </div>
                             </div>
-                        @empty
+                        @endforeach
+
+                        @if($standalonePayments->isNotEmpty())
+                            <div class="rounded-xl bg-raised dark:bg-surface border border-line dark:border-line overflow-hidden">
+                                <div class="p-3.5 sm:p-4 bg-raised dark:bg-slate-900/90 border-b border-line dark:border-line flex items-center justify-between gap-3">
+                                    <div class="flex items-center gap-3">
+                                        <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-500 flex items-center justify-center font-semibold text-sm shrink-0">
+                                            💳
+                                        </div>
+                                        <div>
+                                            <h4 class="font-semibold text-fg dark:text-white text-sm">PT Package &amp; Other Payments</h4>
+                                            <p class="text-xs text-fg-muted">Personal training, services &amp; standalone receipts</p>
+                                        </div>
+                                    </div>
+                                    <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-xs font-semibold border border-emerald-500/30">
+                                        {{ $standalonePayments->count() }} {{ Str::plural('Receipt', $standalonePayments->count()) }}
+                                    </span>
+                                </div>
+                                <div class="overflow-x-auto">
+                                    <table class="w-full text-left text-xs">
+                                        <thead class="bg-raised dark:bg-slate-950/60 text-fg-muted border-b border-line dark:border-line">
+                                            <tr>
+                                                <th class="py-2.5 px-3">Receipt #</th>
+                                                <th class="py-2.5 px-3">Date</th>
+                                                <th class="py-2.5 px-3">Details</th>
+                                                <th class="py-2.5 px-3">Method</th>
+                                                <th class="py-2.5 px-3">Amount</th>
+                                                <th class="py-2.5 px-3 text-right">Invoice</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody class="divide-y divide-line dark:divide-line">
+                                            @foreach($standalonePayments as $sp)
+                                                @php
+                                                    $spNo = $sp->invoice_number ?? $sp->receipt_number ?? ('INV-' . str_pad($sp->id, 4, '0', STR_PAD_LEFT));
+                                                @endphp
+                                                <tr class="hover:bg-raised dark:hover:bg-slate-900/40">
+                                                    <td class="py-2.5 px-3 font-mono font-semibold text-indigo-500">{{ $spNo }}</td>
+                                                    <td class="py-2.5 px-3 font-mono text-fg-muted">{{ $sp->payment_date ? $sp->payment_date->format('d M Y') : $sp->created_at->format('d M Y') }}</td>
+                                                    <td class="py-2.5 px-3 text-fg dark:text-white">{{ $sp->notes ?: 'PT / Fee Payment' }}</td>
+                                                    <td class="py-2.5 px-3 uppercase font-semibold text-fg-muted">{{ $sp->payment_method }}</td>
+                                                    <td class="py-2.5 px-3 font-semibold text-emerald-500">{{ $currency }}{{ number_format((float) $sp->amount, 2) }}</td>
+                                                    <td class="py-2.5 px-3 text-right">
+                                                        <a href="{{ route('app.invoices.show', $sp->id) }}" target="_blank" class="px-2.5 py-1 rounded-lg bg-surface dark:bg-raised border border-line text-fg-muted hover:text-fg text-xs font-semibold transition-colors">
+                                                            View PDF
+                                                        </a>
+                                                    </td>
+                                                </tr>
+                                            @endforeach
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        @endif
+
+                        @if($allSubs->isEmpty() && $standalonePayments->isEmpty())
                             <div class="p-6 sm:p-8 text-center bg-raised dark:bg-surface rounded-xl border border-line dark:border-line text-fg-muted dark:text-fg-muted text-xs">
                                 No membership subscription or payment records found for this member yet.
                             </div>
-                        @endforelse
+                        @endif
                     </div>
                 </div>
 
@@ -2177,6 +2237,16 @@
                                         <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300">
                                             <span class="w-1.5 h-1.5 rounded-full bg-rose-600"></span>
                                             Medical Review Needed
+                                        </span>
+                                    @elseif($ag->status === 'declined')
+                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-rose-600"></span>
+                                            Declined
+                                        </span>
+                                    @elseif($ag->status === 'expired' || ($ag->token_expires_at && $ag->token_expires_at->isPast()))
+                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
+                                            Link Expired
                                         </span>
                                     @else
                                         <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
@@ -2224,7 +2294,7 @@
                         </div>
 
                         <!-- Action Bar for Unsigned / Pending -->
-                        @if(!$ag->isCompleted())
+                        @if(!$ag->isCompleted() && $ag->status !== 'declined' && $ag->status !== 'expired' && (!$ag->token_expires_at || !$ag->token_expires_at->isPast()))
                             <div class="p-4 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200/60 dark:border-indigo-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                                 <div>
                                     <div class="text-xs font-semibold text-indigo-950 dark:text-indigo-200">Direct Member Signing Link</div>
@@ -3294,6 +3364,7 @@
 
                 <form action="{{ route('app.members.collect-fee', $member->id) }}" method="POST" class="space-y-4 text-xs">
                     @csrf
+                    <input type="hidden" name="membership_id" :value="collectMembershipId || ''">
 
                     <!-- Split Mode Toggle -->
                     <div class="flex items-center justify-between pb-1">

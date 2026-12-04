@@ -862,6 +862,7 @@ class AppController extends Controller
             ];
 
             $createPayload = array_merge($validated, [
+                'trainer_id' => $validated['trainer_id'] ?? null,
                 'gender' => strtolower($validated['gender'] ?? 'male'),
                 'photo_path' => $photoPath,
                 'join_date' => $validated['join_date'] ?? $validated['start_date'] ?? now()->toDateString(),
@@ -1109,39 +1110,26 @@ class AppController extends Controller
                 $photoPath = null;
             }
 
-            // Merge metadata
+            // Merge metadata (preserve existing keys not in form; allow clearing submitted keys)
             $metadata = $member->metadata ?? [];
-            if (isset($validated['alternate_phone'])) {
-                $metadata['alternate_phone'] = $validated['alternate_phone'];
-            }
-            if (isset($validated['blood_group'])) {
-                $metadata['blood_group'] = $validated['blood_group'];
-            }
-            if (isset($validated['city'])) {
-                $metadata['city'] = $validated['city'];
-            }
-            if (isset($validated['emergency_relation'])) {
-                $metadata['emergency_relation'] = $validated['emergency_relation'];
-            }
-            if (isset($validated['weight'])) {
-                $metadata['weight'] = $validated['weight'];
-            }
-            if (isset($validated['target_weight'])) {
-                $metadata['target_weight'] = $validated['target_weight'];
-            }
-            if (isset($validated['height'])) {
-                $metadata['height'] = $validated['height'];
-            }
-            if (isset($validated['height_unit'])) {
-                $metadata['height_unit'] = $validated['height_unit'];
-            }
-            if (isset($validated['fitness_goal'])) {
-                $metadata['fitness_goal'] = $validated['fitness_goal'];
-            }
-            if (isset($validated['medical_history'])) {
-                $metadata['medical_history'] = $validated['medical_history'];
+            foreach ([
+                'alternate_phone',
+                'blood_group',
+                'city',
+                'emergency_relation',
+                'weight',
+                'target_weight',
+                'height',
+                'height_unit',
+                'fitness_goal',
+                'medical_history',
+            ] as $metaKey) {
+                if ($request->has($metaKey)) {
+                    $metadata[$metaKey] = $validated[$metaKey] ?? null;
+                }
             }
 
+            $oldBranchId = $member->branch_id;
             $member->update([
                 'member_code' => ! empty($validated['member_code']) ? $validated['member_code'] : $member->member_code,
                 'join_date' => ! empty($validated['join_date']) ? $validated['join_date'] : $member->join_date,
@@ -1160,6 +1148,13 @@ class AppController extends Controller
                 'notes' => $validated['notes'] ?? null,
                 'metadata' => $metadata,
             ]);
+
+            if ($member->branch_id && $member->branch_id !== $oldBranchId) {
+                Membership::where('member_id', $member->id)->update(['branch_id' => $member->branch_id]);
+                MemberPtPackage::where('member_id', $member->id)->update(['branch_id' => $member->branch_id]);
+            }
+
+            $this->syncLinkedMemberUser($member->fresh());
 
             $membership = $member->activeMembership ?? $member->memberships()->latest()->first();
 
@@ -1261,6 +1256,7 @@ class AppController extends Controller
         $member = Member::with('activeMembership')->findOrFail($id);
 
         $validated = $request->validate([
+            'membership_id' => 'nullable|integer|exists:memberships,id',
             'amount' => 'required|numeric|min:0.01',
             'payment_method' => 'nullable|string|in:cash,upi,card,netbanking,cheque,bank_transfer',
             'transaction_reference' => 'nullable|string|max:100',
@@ -1278,7 +1274,10 @@ class AppController extends Controller
             'notes' => 'nullable|string|max:500',
         ]);
 
-        $membership = $member->activeMembership ?? $member->memberships()->latest()->first();
+        $membership = $request->filled('membership_id')
+            ? Membership::where('member_id', $member->id)->find($request->integer('membership_id'))
+            : null;
+        $membership = $membership ?? $member->activeMembership ?? $member->memberships()->latest()->first();
 
         $isSplit = $request->boolean('is_split_payment');
         $method1 = $request->input('split_method_1', 'cash');
@@ -1626,7 +1625,50 @@ class AppController extends Controller
             $msg = "Member '{$member->full_name}' account has been frozen.";
         }
 
+        $this->syncLinkedMemberUser($member->fresh());
+
         return back()->with('success', $msg);
+    }
+
+    /**
+     * Keep a linked member portal User record in sync with Member profile/status changes.
+     */
+    private function syncLinkedMemberUser(?Member $member): void
+    {
+        if (! $member || ! $member->user_id) {
+            return;
+        }
+
+        $linkedUser = User::where('tenant_id', $member->tenant_id)->find($member->user_id);
+        if (! $linkedUser || $linkedUser->role !== 'member') {
+            return;
+        }
+
+        $userStatus = match ($member->status) {
+            'SUSPENDED' => 'SUSPENDED',
+            'INACTIVE', 'EXPIRED' => 'INACTIVE',
+            default => 'ACTIVE',
+        };
+
+        $avatarUrl = null;
+        if (! empty($member->photo_path)) {
+            $avatarUrl = Str::startsWith($member->photo_path, ['https://', 'http://', '/'])
+                ? $member->photo_path
+                : '/storage/'.ltrim($member->photo_path, '/');
+        }
+
+        $update = [
+            'name' => trim($member->full_name) ?: $linkedUser->name,
+            'phone' => $member->phone ?: $linkedUser->phone,
+            'status' => $userStatus,
+            'avatar_url' => $avatarUrl,
+        ];
+
+        if (! empty($member->email) && ! User::where('email', $member->email)->where('id', '!=', $linkedUser->id)->exists()) {
+            $update['email'] = $member->email;
+        }
+
+        $linkedUser->update($update);
     }
 
     public function addMemberSubscription(Request $request, int $id): RedirectResponse
@@ -1770,6 +1812,7 @@ class AppController extends Controller
     
             if (! $otherActive) {
                 $member->update(['status' => 'INACTIVE']);
+                $this->syncLinkedMemberUser($member->fresh());
             }
     
             // Void or transfer fee from dashboard revenue
@@ -2816,6 +2859,28 @@ class AppController extends Controller
                 $meta['pt_packages'] = $ptPackages;
                 $member->update(['metadata' => $meta]);
 
+                MemberPtPackage::create([
+                    'tenant_id' => $tenant->id,
+                    'branch_id' => $member->branch_id,
+                    'member_id' => $member->id,
+                    'trainer_id' => $trainer?->id,
+                    'package_name' => $validated['pt_package_name'],
+                    'total_sessions' => (int) ($validated['sessions'] ?? 12),
+                    'used_sessions' => 0,
+                    'start_date' => $startDate->toDateString(),
+                    'end_date' => $endDate->toDateString(),
+                    'price' => (float) $validated['amount'],
+                    'discount' => (float) ($validated['discount'] ?? 0),
+                    'final_amount' => max(0, (float) $validated['amount'] - (float) ($validated['discount'] ?? 0) + (float) ($validated['tax'] ?? 0)),
+                    'paid_amount' => $collectedAmount,
+                    'trainer_commission_percent' => $trainer?->commission_percent ?? 40.0,
+                    'status' => 'ACTIVE',
+                ]);
+
+                if ($trainer && empty($member->trainer_id)) {
+                    $member->update(['trainer_id' => $trainer->id]);
+                }
+
                 $membership = $membership ?? $member->activeMembership;
                 $itemLabel = "PT Package: {$validated['pt_package_name']}".($trainer ? " ({$trainer->full_name})" : '');
             } elseif ($itemType === 'due') {
@@ -3224,6 +3289,38 @@ class AppController extends Controller
 
         $allSessions = $sessionsQuery->paginate(15, ['*'], 'sessions_page')->withQueryString();
 
+        $sessionSequenceMap = [];
+        $sessionPackageIds = $allSessions->pluck('member_pt_package_id')->filter()->unique()->values();
+        if ($sessionPackageIds->isNotEmpty()) {
+            $packagesById = $allSessions->getCollection()
+                ->pluck('memberPtPackage')
+                ->filter()
+                ->keyBy('id');
+
+            $orderedCompletedSessions = PtSession::whereIn('member_pt_package_id', $sessionPackageIds)
+                ->whereIn('status', ['COMPLETED', 'CONFIRMED'])
+                ->orderBy('session_date')
+                ->orderBy('start_time')
+                ->orderBy('id')
+                ->get(['id', 'member_pt_package_id'])
+                ->groupBy('member_pt_package_id');
+
+            foreach ($orderedCompletedSessions as $pkgId => $pkgSessions) {
+                $pkg = $packagesById->get($pkgId);
+                if (! $pkg) {
+                    continue;
+                }
+                $offset = max(0, (int) $pkg->used_sessions - $pkgSessions->count());
+                foreach ($pkgSessions->values() as $idx => $completedSess) {
+                    $sessionNumber = $offset + $idx + 1;
+                    $sessionSequenceMap[$completedSess->id] = [
+                        'number' => $sessionNumber,
+                        'remaining' => max(0, (int) $pkg->total_sessions - $sessionNumber),
+                    ];
+                }
+            }
+        }
+
         // Plans Query
         $plans = PtPlan::where('tenant_id', $tenant->id)
             ->withCount('memberPtPackages')
@@ -3272,6 +3369,7 @@ class AppController extends Controller
             'upcomingSessions',
             'recentCompletedSessions',
             'allSessions',
+            'sessionSequenceMap',
             'packages',
             'plans',
             'trainers',

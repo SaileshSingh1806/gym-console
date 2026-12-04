@@ -29,6 +29,7 @@ class MembershipService
             $member = Member::create([
                 'tenant_id' => $tenant->id,
                 'branch_id' => $data['branch_id'] ?? TenantContext::branchId(),
+                'trainer_id' => $data['trainer_id'] ?? null,
                 'member_code' => $memberCode,
                 'first_name' => $data['first_name'],
                 'last_name' => $data['last_name'],

@@ -4,7 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\Branch;
 use App\Models\Member;
+use App\Models\MemberPayment;
 use App\Models\MemberPtPackage;
+use App\Models\Membership;
+use App\Models\MembershipPlan;
 use App\Models\Plan;
 use App\Models\PtSession;
 use App\Models\Tenant;
@@ -302,7 +305,7 @@ class TrainerModalDateAndSubmitTest extends TestCase
             'trainer_id' => $trainerA->id,
             'package_name' => '36 sessions PT',
             'total_sessions' => 36,
-            'used_sessions' => 1,
+            'used_sessions' => 2,
             'start_date' => '2026-11-22',
             'end_date' => '2027-02-20',
             'price' => 40000,
@@ -326,6 +329,18 @@ class TrainerModalDateAndSubmitTest extends TestCase
         PtSession::create([
             'tenant_id' => $this->tenant->id,
             'branch_id' => $this->branch->id,
+            'member_id' => $memberA->id,
+            'trainer_id' => $trainerA->id,
+            'member_pt_package_id' => $pkgA->id,
+            'session_date' => '2026-11-26',
+            'start_time' => '21:24:13',
+            'duration_minutes' => 60,
+            'status' => 'COMPLETED',
+        ]);
+
+        PtSession::create([
+            'tenant_id' => $this->tenant->id,
+            'branch_id' => $this->branch->id,
             'member_id' => $memberB->id,
             'trainer_id' => $trainerB->id,
             'session_date' => '2026-11-25',
@@ -342,11 +357,101 @@ class TrainerModalDateAndSubmitTest extends TestCase
         $filteredResponse->assertOk();
         $filteredResponse->assertSee('Nirmal Patel');
         $filteredResponse->assertDontSee('OtherMember');
+        $filteredResponse->assertSee('Session #1 &bull; 35 left / 36', false);
+        $filteredResponse->assertSee('Session #2 &bull; 34 left / 36', false);
 
         $memberResponse = $this->actingAs($this->owner)->get(route('app.members.show', $memberA->id));
         $memberResponse->assertOk();
         $memberResponse->assertSee('36 sessions PT');
-        $memberResponse->assertSee('1 / 36 Sessions Used');
+        $memberResponse->assertSee('2 / 36 Sessions Used');
         $memberResponse->assertSee('24 Nov 2026');
+    }
+
+    public function test_member_registration_edit_and_payments_sync_across_profile_and_user(): void
+    {
+        $trainer = Trainer::create([
+            'tenant_id' => $this->tenant->id,
+            'branch_id' => $this->branch->id,
+            'first_name' => 'Coach',
+            'last_name' => 'Sync',
+            'phone' => '9111222333',
+            'status' => 'ACTIVE',
+        ]);
+
+        $plan = MembershipPlan::create([
+            'tenant_id' => $this->tenant->id,
+            'name' => 'Annual Plan',
+            'price' => 12000,
+            'duration_type' => 'months',
+            'duration_value' => 12,
+            'tax_rate' => 0,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($this->owner)->post(route('app.members.store'), [
+            'mode' => 'new',
+            'first_name' => 'Aarav',
+            'last_name' => 'Mehta',
+            'phone' => '9898981234',
+            'email' => 'aarav@example.com',
+            'branch_id' => $this->branch->id,
+            'trainer_id' => $trainer->id,
+            'membership_plan_id' => $plan->id,
+            'discount' => 500,
+            'paid_now_amount' => 11500,
+            'payment_method' => 'cash',
+            'city' => 'Ahmedabad',
+        ])->assertRedirect();
+
+        $member = Member::where('tenant_id', $this->tenant->id)->where('phone', '9898981234')->firstOrFail();
+        $this->assertSame($trainer->id, $member->trainer_id);
+
+        $portalUser = User::create([
+            'tenant_id' => $this->tenant->id,
+            'name' => $member->full_name,
+            'email' => $member->email,
+            'phone' => $member->phone,
+            'role' => 'member',
+            'status' => 'ACTIVE',
+            'password' => bcrypt('secret123'),
+        ]);
+        $member->update(['user_id' => $portalUser->id]);
+
+        $this->actingAs($this->owner)->post(route('app.members.update', $member->id), [
+            'first_name' => 'Aarav',
+            'last_name' => 'Patel',
+            'phone' => '9898989999',
+            'email' => 'aarav.patel@example.com',
+            'city' => '',
+            'branch_id' => $this->branch->id,
+            'status' => 'ACTIVE',
+        ])->assertRedirect();
+
+        $portalUser->refresh();
+        $member->refresh();
+        $this->assertSame('Aarav Patel', $portalUser->name);
+        $this->assertSame('9898989999', $portalUser->phone);
+        $this->assertSame('aarav.patel@example.com', $portalUser->email);
+        $this->assertNull($member->metadata['city']);
+
+        $this->actingAs($this->owner)->post(route('app.members.toggle-freeze', $member->id))->assertRedirect();
+        $this->assertSame('SUSPENDED', $portalUser->fresh()->status);
+
+        MemberPayment::create([
+            'tenant_id' => $this->tenant->id,
+            'branch_id' => $this->branch->id,
+            'member_id' => $member->id,
+            'membership_id' => null,
+            'invoice_number' => 'PT-SYNC-1001',
+            'amount' => 5000,
+            'payment_date' => now()->toDateString(),
+            'payment_method' => 'upi',
+            'notes' => 'PT Package Standalone Receipt',
+        ]);
+
+        $profileResponse = $this->actingAs($this->owner)->get(route('app.members.show', $member->id));
+        $profileResponse->assertOk();
+        $profileResponse->assertSee('500.00');
+        $profileResponse->assertSee('PT-SYNC-1001');
     }
 }

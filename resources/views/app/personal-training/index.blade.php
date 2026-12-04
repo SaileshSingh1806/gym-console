@@ -1346,9 +1346,13 @@
                                         <!-- PACKAGE & BALANCE -->
                                         <td class="py-2.5 px-3">
                                             <div class="font-semibold text-fg dark:text-white">{{ $sess->memberPtPackage?->package_name ?? 'PT Package' }}</div>
-                                            <div class="text-xs text-fg-muted dark:text-fg-muted">
+                                            <div class="text-xs text-fg-muted dark:text-fg-muted whitespace-nowrap">
                                                 @if($sess->memberPtPackage)
-                                                    <span>{{ $sess->memberPtPackage->remaining_sessions }} left / {{ $sess->memberPtPackage->total_sessions }}</span>
+                                                    @if(isset($sessionSequenceMap[$sess->id]))
+                                                        <span>Session #{{ $sessionSequenceMap[$sess->id]['number'] }} &bull; {{ $sessionSequenceMap[$sess->id]['remaining'] }} left / {{ $sess->memberPtPackage->total_sessions }}</span>
+                                                    @else
+                                                        <span>{{ $sess->memberPtPackage->remaining_sessions }} left / {{ $sess->memberPtPackage->total_sessions }}</span>
+                                                    @endif
                                                 @else
                                                     <span>-</span>
                                                 @endif

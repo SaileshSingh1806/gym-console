@@ -33,8 +33,14 @@
         }
 
         // Active PT Package & Assigned Locker
-        $activePt = $member?->memberPtPackages?->where('status', 'ACTIVE')->first();
-        $assignedLocker = $member?->serviceBookings?->where('status', 'ACTIVE')->whereNotNull('locker_number')->first();
+        $activePt = $member?->memberPtPackages
+            ?->where('status', 'ACTIVE')
+            ->filter(fn ($pkg) => ! $pkg->end_date || $pkg->end_date->endOfDay()->gte(now()))
+            ->sortByDesc('id')
+            ->first();
+        $assignedLocker = $member?->serviceBookings
+            ?->first(fn ($b) => strtolower((string) ($b->status ?? '')) === 'active' && ! empty($b->locker_number));
+        $metaLockerNumber = $member?->metadata['locker_number'] ?? null;
         $gymLogoRaw = $tenant?->logo_url;
         $resolvedGymLogo = $gymLogoRaw ? (\Illuminate\Support\Str::startsWith($gymLogoRaw, ['http://', 'https://', '/']) ? $gymLogoRaw : asset('storage/' . $gymLogoRaw)) : null;
         $gymName = $tenant?->name ?? 'GymDeskHub';
@@ -833,13 +839,13 @@
 
 
                 <!-- Assigned Locker (If assigned) -->
-                @if($assignedLocker)
+                @if($assignedLocker || !empty($metaLockerNumber))
                     <div class="p-4 rounded-[10px] bg-[#141518] border border-[#26282D] flex items-center justify-between text-xs ">
                         <div class="flex items-center gap-3">
                             <div class="w-9 h-9 rounded-[10px] bg-[#F5A524]/15 text-[#F5A524] flex items-center justify-center text-lg font-semibold border border-[#F5A524]/20"><svg aria-hidden="true" class="w-5 h-5 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>
                             <div>
                                 <span class="text-xs font-semibold uppercase tracking-wider text-[#F5A524] block">Assigned Gym Locker</span>
-                                <span class="font-semibold text-slate-900 dark:text-white font-mono text-base">Locker #{{ $assignedLocker->locker_number }}</span>
+                                <span class="font-semibold text-slate-900 dark:text-white font-mono text-base">Locker #{{ $assignedLocker?->locker_number ?? $metaLockerNumber }}</span>
                             </div>
                         </div>
                         <span class="px-2.5 py-1 rounded-[10px] text-xs font-semibold uppercase tracking-wider bg-[#F5A524]/15 text-[#F5A524] border border-[#F5A524]/30">Active</span>
@@ -2259,9 +2265,16 @@
                         <!-- Coach Profile & Remaining Sessions -->
                         <div class="relative z-10 flex items-center justify-between gap-4 pt-1 flex-wrap sm:flex-nowrap">
                             <div class="flex items-center gap-3.5 min-w-0">
+                                @php
+                                    $coachPhotoRaw = $activePt->trainer?->photo_path ?? ($member->assignedTrainer?->photo_path ?? null);
+                                    $coachPhotoUrl = $coachPhotoRaw ? (\Illuminate\Support\Str::startsWith($coachPhotoRaw, ['https://', 'http://', '/']) ? $coachPhotoRaw : '/storage/' . ltrim($coachPhotoRaw, '/')) : null;
+                                @endphp
                                 <div class="relative shrink-0">
-                                    <div class="w-14 h-14 rounded-[10px] bg-[#F5A524] text-neutral-950 font-semibold text-xl flex items-center justify-center shadow-none  border border-white/10">
-                                        {{ strtoupper(substr($coachName, 0, 1)) }}
+                                    <div class="relative w-14 h-14 rounded-[10px] bg-[#F5A524] text-neutral-950 font-semibold text-xl flex items-center justify-center shadow-none border border-white/10 overflow-hidden">
+                                        <span>{{ strtoupper(substr($coachName, 0, 1)) }}</span>
+                                        @if($coachPhotoUrl)
+                                            <img src="{{ $coachPhotoUrl }}" alt="{{ $coachName }}" loading="lazy" class="absolute inset-0 w-full h-full object-cover object-top" onerror="this.remove()">
+                                        @endif
                                     </div>
                                     <span class="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-emerald-500 ring-2 ring-[#141518] flex items-center justify-center text-xs text-neutral-950 font-semibold">✓</span>
                                 </div>

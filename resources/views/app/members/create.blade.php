@@ -118,7 +118,9 @@
             return this.selectedPlan ? this.selectedPlan.price : 0;
         },
         get finalFee() {
-            return Math.max(0, this.planPrice - Number(this.discountAmount || 0));
+            const taxable = Math.max(0, this.planPrice - Number(this.discountAmount || 0));
+            const taxRate = this.selectedPlan ? Number(this.selectedPlan.tax_rate || 0) : 0;
+            return Math.round((taxable + (taxable * taxRate) / 100) * 100) / 100;
         },
         get remainingBalance() {
             return Math.max(0, this.finalFee - Number(this.paidNowAmount || 0));
@@ -320,7 +322,10 @@
             return this.existingSelectedPlanId && this.plans[this.existingSelectedPlanId] ? this.plans[this.existingSelectedPlanId].price : 0;
         },
         get existingFinalFee() {
-            return Math.max(0, this.existingPlanPrice - Number(this.existingDiscountAmount || 0));
+            const plan = this.existingSelectedPlanId && this.plans[this.existingSelectedPlanId] ? this.plans[this.existingSelectedPlanId] : null;
+            const taxable = Math.max(0, this.existingPlanPrice - Number(this.existingDiscountAmount || 0));
+            const taxRate = plan ? Number(plan.tax_rate || 0) : 0;
+            return Math.round((taxable + (taxable * taxRate) / 100) * 100) / 100;
         },
         onExistingPlanChange() {
             this.existingPaidNowAmount = this.existingFinalFee;
@@ -1009,7 +1014,7 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <fieldset :disabled="!isDuo" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 border-0 p-0 m-0 min-w-0">
                     <div>
                         <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-1.5">First Name <span class="text-rose-500">*</span></label>
                         <input type="text" 
@@ -1063,7 +1068,7 @@
                                placeholder="e.g. Spouse / Friend / Workout Partner / Colleague" 
                                class="w-full px-3.5 py-2.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white placeholder-fg-subtle dark:placeholder-fg-subtle text-xs focus:border-accent focus:outline-none">
                     </div>
-                </div>
+                </fieldset>
             </div>
 
             <!-- 2.2 FAMILY / GROUP PLAN: ADDITIONAL MEMBERS (Appears when Multi-Member Plan selected) -->
@@ -1083,7 +1088,7 @@
                     </div>
                 </div>
 
-                <div class="space-y-4 sm:space-y-6">
+                <fieldset :disabled="maxMembers <= 2" class="space-y-4 sm:space-y-6 border-0 p-0 m-0 min-w-0">
                     @foreach([
                         ['idx' => 0, 'label' => 'Member #2', 'default_rel' => 'Partner / Member'],
                         ['idx' => 1, 'label' => 'Member #3', 'default_rel' => 'Member / Friend'],
@@ -1156,7 +1161,7 @@
                             </div>
                         </div>
                     @endforeach
-                </div>
+                </fieldset>
             </div>
 
             <!-- 3. FITNESS INFORMATION SECTION -->
