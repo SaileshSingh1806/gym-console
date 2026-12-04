@@ -298,8 +298,8 @@
         <!-- ==================== STAFF DIRECTORY LIST / TABLE ==================== -->
         <div class="rounded-xl bg-surface dark:bg-surface border border-line dark:border-line overflow-hidden">
             
-            <!-- Mobile Card View (md:hidden) -->
-            <div class="md:hidden divide-y divide-line dark:divide-line">
+            <!-- Mobile & Tablet Card View (lg:hidden) -->
+            <div class="lg:hidden grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:gap-px bg-line/40 dark:bg-line/40">
                 @forelse($staffMembers as $u)
                     @php
                         $meta = $u->metadata ?? [];
@@ -332,7 +332,7 @@
                         $trainerPhoto = $u->trainerProfile?->photo_path;
                         $staffPhotoUrl = $u->avatar_url ?: ($trainerPhoto ? (\Illuminate\Support\Str::startsWith($trainerPhoto, ['https://', 'http://', '/']) ? $trainerPhoto : '/storage/' . ltrim($trainerPhoto, '/')) : null);
                     @endphp
-                    <div class="p-4 space-y-3">
+                    <div class="p-4 space-y-3 bg-surface dark:bg-surface">
                         <div class="flex items-start justify-between gap-2">
                             <div class="flex items-center gap-3 min-w-0">
                                 <div class="relative w-10 h-10 rounded-full bg-raised dark:bg-raised border border-line dark:border-line flex items-center justify-center font-semibold text-fg-muted dark:text-white text-sm shrink-0 overflow-hidden">
@@ -352,7 +352,7 @@
                                 </div>
                             </div>
                             
-                            <span class="px-2.5 py-0.5 rounded-full border text-[10px] font-semibold tracking-wide shrink-0 {{ $roleBadgeClass }}">
+                            <span class="px-2.5 py-0.5 rounded-full border text-[10px] font-semibold tracking-wide shrink-0 whitespace-nowrap {{ $roleBadgeClass }}">
                                 {{ $roleLabel }}
                             </span>
                         </div>
@@ -447,20 +447,20 @@
                 @endforelse
             </div>
 
-            <!-- Desktop Table View (hidden md:block) -->
-            <div class="hidden md:block overflow-x-auto">
-                <table class="w-full text-left text-xs">
-                    <thead class="bg-raised dark:bg-slate-950/80 border-b border-line dark:border-line text-xs font-semibold text-fg-muted dark:text-fg-muted">
+            <!-- Desktop Table View (hidden lg:block) -->
+            <div class="hidden lg:block overflow-x-auto">
+                <table class="w-full min-w-[920px] text-left text-xs">
+                    <thead class="bg-raised dark:bg-slate-950/80 border-b border-line dark:border-line text-xs font-semibold text-fg-muted dark:text-fg-muted whitespace-nowrap">
                         <tr>
-                            <th class="py-3.5 px-4">NAME</th>
-                            <th class="py-3.5 px-4">EMPLOYEE ID</th>
-                            <th class="py-3.5 px-4">ROLE</th>
-                            <th class="py-3.5 px-4">DESIGNATION</th>
-                            <th class="py-3.5 px-4">PHONE</th>
-                            <th class="py-3.5 px-4">SALARY</th>
-                            <th class="py-3.5 px-4">LOGIN</th>
-                            <th class="py-3.5 px-4">STATUS</th>
-                            <th class="py-3.5 px-4 text-right">ACTIONS</th>
+                            <th class="py-3.5 px-3 xl:px-4">NAME</th>
+                            <th class="py-3.5 px-3 xl:px-4">EMPLOYEE ID</th>
+                            <th class="py-3.5 px-3 xl:px-4">ROLE</th>
+                            <th class="py-3.5 px-3 xl:px-4">DESIGNATION</th>
+                            <th class="py-3.5 px-3 xl:px-4">PHONE</th>
+                            <th class="py-3.5 px-3 xl:px-4">SALARY</th>
+                            <th class="py-3.5 px-3 xl:px-4">LOGIN</th>
+                            <th class="py-3.5 px-3 xl:px-4">STATUS</th>
+                            <th class="py-3.5 px-3 xl:px-4 text-right">ACTIONS</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-line dark:divide-line text-fg-muted dark:text-fg-muted">
@@ -498,7 +498,7 @@
                             @endphp
                             <tr class="hover:bg-raised dark:hover:bg-raised transition-colors">
                                 <!-- NAME -->
-                                <td class="py-3.5 px-4">
+                                <td class="py-3.5 px-3 xl:px-4 min-w-[190px]">
                                     <div class="flex items-center gap-3">
                                         <div class="relative w-8 h-8 rounded-full bg-raised dark:bg-raised border border-line dark:border-line flex items-center justify-center font-semibold text-fg-muted dark:text-white text-xs shrink-0 overflow-hidden">
                                             <span>{{ strtoupper(substr($u->name, 0, 1)) }}</span>
@@ -506,24 +506,24 @@
                                                 <img src="{{ $staffPhotoUrl }}" alt="{{ $u->name }}" loading="lazy" class="absolute inset-0 w-full h-full object-cover object-top" onerror="this.remove()">
                                             @endif
                                         </div>
-                                        <div>
+                                        <div class="min-w-0">
                                             <div class="font-semibold text-fg dark:text-white text-xs flex items-center gap-1.5">
-                                                <span>{{ $u->name }}</span>
+                                                <span class="truncate">{{ $u->name }}</span>
                                                 @if($u->id === auth()->id())
-                                                    <span class="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-400 text-xs font-semibold border border-indigo-200 dark:border-indigo-500/30">You</span>
+                                                    <span class="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-400 text-xs font-semibold border border-indigo-200 dark:border-indigo-500/30 shrink-0">You</span>
                                                 @endif
                                             </div>
                                             @if(!empty($branchList))
-                                                <div class="text-xs text-fg-muted dark:text-fg-muted">{{ $branchList }}</div>
+                                                <div class="text-xs text-fg-muted dark:text-fg-muted truncate">{{ $branchList }}</div>
                                             @endif
                                         </div>
                                     </div>
                                 </td>
 
                                 <!-- EMPLOYEE ID -->
-                                <td class="py-3.5 px-4">
+                                <td class="py-3.5 px-3 xl:px-4 whitespace-nowrap">
                                     @if(!empty($empId))
-                                        <span class="px-2 py-0.5 rounded bg-raised dark:bg-raised border border-line dark:border-line font-mono text-xs font-semibold text-fg-muted dark:text-fg-muted">
+                                        <span class="px-2 py-0.5 rounded bg-raised dark:bg-raised border border-line dark:border-line font-mono text-xs font-semibold text-fg-muted dark:text-fg-muted whitespace-nowrap">
                                             {{ $empId }}
                                         </span>
                                     @else
@@ -532,24 +532,24 @@
                                 </td>
 
                                 <!-- ROLE -->
-                                <td class="py-3.5 px-4">
-                                    <span class="px-2.5 py-0.5 rounded-full border text-[10px] font-semibold tracking-wide {{ $roleBadgeClass }}">
+                                <td class="py-3.5 px-3 xl:px-4 whitespace-nowrap">
+                                    <span class="px-2.5 py-0.5 rounded-full border text-[10px] font-semibold tracking-wide whitespace-nowrap inline-block {{ $roleBadgeClass }}">
                                         {{ $roleLabel }}
                                     </span>
                                 </td>
 
                                 <!-- DESIGNATION -->
-                                <td class="py-3.5 px-4 text-fg-muted dark:text-fg-muted text-xs">
+                                <td class="py-3.5 px-3 xl:px-4 text-fg-muted dark:text-fg-muted text-xs whitespace-nowrap">
                                     {{ $meta['designation'] ?? '—' }}
                                 </td>
 
                                 <!-- PHONE -->
-                                <td class="py-3.5 px-4 text-fg-muted dark:text-fg-muted font-mono text-xs">
+                                <td class="py-3.5 px-3 xl:px-4 text-fg-muted dark:text-fg-muted font-mono text-xs whitespace-nowrap">
                                     {{ $u->phone ?: '—' }}
                                 </td>
 
                                 <!-- SALARY -->
-                                <td class="py-3.5 px-4 font-mono text-xs text-fg dark:text-fg">
+                                <td class="py-3.5 px-3 xl:px-4 font-mono text-xs text-fg dark:text-fg whitespace-nowrap">
                                     @if($salaryVal !== null)
                                         {{ $currency }}{{ number_format($salaryVal, 2) }}
                                     @else
@@ -558,37 +558,37 @@
                                 </td>
 
                                 <!-- LOGIN -->
-                                <td class="py-3.5 px-4">
+                                <td class="py-3.5 px-3 xl:px-4 whitespace-nowrap">
                                     @if($canLogin)
-                                        <span class="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-400 font-semibold text-xs inline-flex items-center gap-1">
+                                        <span class="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-400 font-semibold text-xs inline-flex items-center gap-1 whitespace-nowrap">
                                             ✓ On
                                         </span>
                                     @else
-                                        <span class="px-2 py-0.5 rounded-full bg-raised dark:bg-raised border border-line dark:border-line text-fg-muted dark:text-fg-muted font-semibold text-xs inline-flex items-center gap-1">
+                                        <span class="px-2 py-0.5 rounded-full bg-raised dark:bg-raised border border-line dark:border-line text-fg-muted dark:text-fg-muted font-semibold text-xs inline-flex items-center gap-1 whitespace-nowrap">
                                             ✕ Off
                                         </span>
                                     @endif
                                 </td>
 
                                 <!-- STATUS -->
-                                <td class="py-3.5 px-4">
+                                <td class="py-3.5 px-3 xl:px-4 whitespace-nowrap">
                                     @if($u->status === 'ACTIVE')
-                                        <span class="px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-400 font-semibold text-xs">
+                                        <span class="px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-400 font-semibold text-xs whitespace-nowrap inline-block">
                                             Active
                                         </span>
                                     @elseif($u->status === 'SUSPENDED')
-                                        <span class="px-2.5 py-0.5 rounded-full bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-400 font-semibold text-xs">
+                                        <span class="px-2.5 py-0.5 rounded-full bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-400 font-semibold text-xs whitespace-nowrap inline-block">
                                             Suspended
                                         </span>
                                     @else
-                                        <span class="px-2.5 py-0.5 rounded-full bg-raised dark:bg-raised border border-line dark:border-line text-fg-muted dark:text-fg-muted font-semibold text-xs">
+                                        <span class="px-2.5 py-0.5 rounded-full bg-raised dark:bg-raised border border-line dark:border-line text-fg-muted dark:text-fg-muted font-semibold text-xs whitespace-nowrap inline-block">
                                             Inactive
                                         </span>
                                     @endif
                                 </td>
 
                                 <!-- ACTIONS -->
-                                <td class="py-3.5 px-4 text-right">
+                                <td class="py-3.5 px-3 xl:px-4 text-right whitespace-nowrap">
                                     <div class="flex items-center justify-end gap-1.5">
                                         <!-- Edit Button -->
                                         <button type="button" 
