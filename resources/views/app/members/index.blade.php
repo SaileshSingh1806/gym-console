@@ -59,7 +59,10 @@
             return this.selectedPlanId && this.plans[this.selectedPlanId] ? this.plans[this.selectedPlanId].price : 0;
         },
         get finalFee() {
-            return Math.max(0, this.planPrice - Number(this.discountAmount || 0));
+            const plan = this.selectedPlanId && this.plans[this.selectedPlanId] ? this.plans[this.selectedPlanId] : null;
+            const taxable = Math.max(0, this.planPrice - Number(this.discountAmount || 0));
+            const taxRate = plan ? Number(plan.tax_rate || 0) : 0;
+            return Math.round((taxable + (taxable * taxRate) / 100) * 100) / 100;
         },
         get remainingBalance() {
             return Math.max(0, this.finalFee - Number(this.paidNowAmount || 0));
