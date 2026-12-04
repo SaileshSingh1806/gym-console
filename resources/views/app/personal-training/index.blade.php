@@ -148,6 +148,21 @@
                 this.trainerEditPhotoPreview = URL.createObjectURL(file);
             }
         },
+        formatDateInput(value) {
+            if (!value) return '';
+            const str = String(value).trim();
+            if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+            if (str.includes('T')) {
+                const parsed = new Date(str);
+                if (!Number.isNaN(parsed.getTime())) {
+                    const y = parsed.getFullYear();
+                    const m = String(parsed.getMonth() + 1).padStart(2, '0');
+                    const d = String(parsed.getDate()).padStart(2, '0');
+                    return `${y}-${m}-${d}`;
+                }
+            }
+            return str.substring(0, 10);
+        },
         openEditTrainer(trainer) {
             this.trainerForm = {
                 id: trainer.id,
@@ -162,7 +177,7 @@
                 salary_type: trainer.salary_type || 'Fixed Monthly',
                 commission_percent: (trainer.commission_percent !== null && trainer.commission_percent !== undefined) ? parseFloat(trainer.commission_percent) : 40,
                 salary_pay_day: trainer.salary_pay_day || '1st of every month',
-                joining_date: trainer.joining_date ? trainer.joining_date.substring(0, 10) : '',
+                joining_date: this.formatDateInput(trainer.joining_date),
                 status: trainer.status || 'ACTIVE',
                 is_featured: Boolean(trainer.is_featured),
                 bio: trainer.bio || '',
@@ -2008,7 +2023,7 @@
 
         <!-- ==================== MODAL 4: ADD TRAINER ==================== -->
         <div x-show="showTrainerModal" class="fixed inset-0 z-50 overflow-y-auto bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4" x-cloak>
-            <div class="bg-surface dark:bg-surface border border-line dark:border-line text-fg dark:text-fg rounded-xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-4 sm:p-5 md:p-6 space-y-4" @click.away="showTrainerModal = false">
+            <div class="bg-surface dark:bg-surface border border-line dark:border-line text-fg dark:text-fg rounded-xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-4 sm:p-5 md:p-6 space-y-4" @click.away="if (!window.__imageCropperOpen) showTrainerModal = false">
                 <div class="flex items-center justify-between border-b border-line dark:border-line pb-3">
                     <div>
                         <h3 class="text-sm font-semibold text-fg dark:text-white">Add Fitness Trainer</h3>
@@ -2097,8 +2112,8 @@
                             </select>
                         </div>
                         <div>
-                            <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-1">Profile Photo</label>
-                            <input type="file" name="photo" accept="image/*" class="w-full px-2.5 py-1 rounded-lg bg-raised dark:bg-surface border border-line dark:border-line text-fg-muted dark:text-fg-muted text-xs file:mr-2 file:py-0.5 file:px-2 file:rounded-md file:border-0 file:text-xs file:bg-amber-500 file:text-slate-950 file:font-semibold">
+                            <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-1">Profile Photo (Auto-Crop)</label>
+                            <input type="file" name="photo" accept="image/*" data-crop="true" data-crop-aspect="6:7" class="w-full px-2.5 py-1 rounded-lg bg-raised dark:bg-surface border border-line dark:border-line text-fg-muted dark:text-fg-muted text-xs file:mr-2 file:py-0.5 file:px-2 file:rounded-md file:border-0 file:text-xs file:bg-amber-500 file:text-slate-950 file:font-semibold">
                         </div>
                     </div>
 
@@ -2126,7 +2141,7 @@
 
         <!-- ==================== MODAL 5: EDIT TRAINER & ASSIGN MEMBERS ==================== -->
         <div x-show="showTrainerEditModal" class="fixed inset-0 z-50 overflow-y-auto bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4" x-cloak>
-            <div class="bg-surface dark:bg-surface border border-line dark:border-line text-fg dark:text-fg rounded-xl max-w-3xl w-full max-h-[90vh] overflow-y-auto p-4 sm:p-5 md:p-6 space-y-4" @click.away="showTrainerEditModal = false">
+            <div class="bg-surface dark:bg-surface border border-line dark:border-line text-fg dark:text-fg rounded-xl max-w-3xl w-full max-h-[90vh] overflow-y-auto p-4 sm:p-5 md:p-6 space-y-4" @click.away="if (!window.__imageCropperOpen) showTrainerEditModal = false">
                 
                 <!-- Modal Top Header -->
                 <div class="flex items-center justify-between border-b border-line dark:border-line pb-3">
@@ -2164,10 +2179,10 @@
                             </template>
                         </div>
                         <div>
-                            <input type="file" id="trainer_photo_edit" name="photo" accept="image/*" class="hidden" @change="previewTrainerPhoto($event)">
+                            <input type="file" id="trainer_photo_edit" name="photo" accept="image/*" data-crop="true" data-crop-aspect="6:7" class="hidden" @change="previewTrainerPhoto($event)">
                             <label for="trainer_photo_edit" class="cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-raised hover:bg-slate-200 text-fg-muted border border-line dark:bg-raised dark:hover:bg-slate-700 dark:text-fg text-xs font-semibold dark:border-line transition-colors">
                                 <svg class="w-3.5 h-3.5 text-indigo-500 dark:text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                                <span>Change Photo</span>
+                                <span>Change &amp; Crop Photo</span>
                             </label>
                             <p class="text-xs text-fg-muted dark:text-fg-muted mt-0.5">JPG, PNG or WEBP up to 3MB</p>
                         </div>

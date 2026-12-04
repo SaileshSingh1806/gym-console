@@ -102,6 +102,8 @@ jobs:
             mkdir -p "$WEB_DIR/pwa"
             cp -r "$APP_DIR/public/pwa/." "$WEB_DIR/pwa/"
             cp -f "$APP_DIR/public/pwa-worker.js" "$WEB_DIR/pwa-worker.js"
+            mkdir -p "$WEB_DIR/vendor"
+            cp -r "$APP_DIR/public/vendor/." "$WEB_DIR/vendor/"
 
 
             echo "=== Step 6: Clear and Rebuild Laravel Caches ==="

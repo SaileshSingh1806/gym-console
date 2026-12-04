@@ -41,7 +41,7 @@ class Trainer extends Model
         'salary' => 'decimal:2',
         'commission_percent' => 'decimal:2',
         'is_featured' => 'boolean',
-        'joining_date' => 'date',
+        'joining_date' => 'date:Y-m-d',
     ];
 
     public function getFullNameAttribute(): string

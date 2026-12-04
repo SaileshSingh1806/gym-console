@@ -55,6 +55,8 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <x-tailwind-config />
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="{{ asset('vendor/cropperjs/cropper.min.css') }}">
+    <script src="{{ asset('vendor/cropperjs/cropper.min.js') }}"></script>
     <script defer src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 
@@ -1190,6 +1192,7 @@
     </nav>
 
     <x-confirm-modal />
+    <x-image-cropper />
 
     @if(!empty($platformSettings['custom_footer_scripts']))
         {!! $platformSettings['custom_footer_scripts'] !!}
