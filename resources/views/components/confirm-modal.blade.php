@@ -114,6 +114,36 @@ function confirmModalComponent() {
 }
 
 // Global Form Handling & Double Submit Protection
+function resetSubmittingFormState(form) {
+    if (!form) return;
+    delete form.dataset.submitting;
+    delete form.dataset.confirmed;
+    if (form._submitResetTimer) {
+        clearTimeout(form._submitResetTimer);
+        delete form._submitResetTimer;
+    }
+
+    form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach(function(btn) {
+        btn.disabled = false;
+        btn.classList.remove('opacity-60', 'cursor-not-allowed', 'pointer-events-none');
+        const span = btn.querySelector('span');
+        if (span && span.dataset.originalText) {
+            span.innerText = span.dataset.originalText;
+            delete span.dataset.originalText;
+        } else if (btn.tagName === 'INPUT' && btn.dataset.originalValue) {
+            btn.value = btn.dataset.originalValue;
+            delete btn.dataset.originalValue;
+        } else if (btn.dataset.originalText) {
+            btn.textContent = btn.dataset.originalText;
+            delete btn.dataset.originalText;
+        }
+    });
+}
+
+window.addEventListener('pageshow', function() {
+    document.querySelectorAll('form[data-submitting="true"]').forEach(resetSubmittingFormState);
+});
+
 document.addEventListener('submit', function(e) {
     const form = e.target;
     if (!form || form.tagName !== 'FORM') return;
@@ -155,7 +185,20 @@ document.addEventListener('submit', function(e) {
         if (span && !span.dataset.originalText) {
             span.dataset.originalText = span.innerText;
             span.innerText = 'Processing...';
+        } else if (btn.tagName === 'INPUT' && !btn.dataset.originalValue) {
+            btn.dataset.originalValue = btn.value;
+            btn.value = 'Processing...';
+        } else if (!span && btn.children.length === 0 && !btn.dataset.originalText) {
+            btn.dataset.originalText = btn.textContent;
+            btn.textContent = 'Processing...';
         }
     });
+
+    if (form._submitResetTimer) {
+        clearTimeout(form._submitResetTimer);
+    }
+    form._submitResetTimer = setTimeout(function() {
+        resetSubmittingFormState(form);
+    }, 25000);
 }, true);
 </script>

@@ -513,6 +513,8 @@
                                    name="photo" 
                                    x-ref="photoInput" 
                                    accept="image/png,image/jpeg,image/webp,image/gif" 
+                                   data-crop="true" 
+                                   data-crop-aspect="1:1" 
                                    class="hidden" 
                                    @change="onPhotoSelected($event)">
 

@@ -128,6 +128,21 @@
             this.trainerMemberSearch = '';
             this.showAssignModal = true;
         },
+        formatDateInput(value) {
+            if (!value) return '';
+            const str = String(value).trim();
+            if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+            if (str.includes('T')) {
+                const parsed = new Date(str);
+                if (!Number.isNaN(parsed.getTime())) {
+                    const y = parsed.getFullYear();
+                    const m = String(parsed.getMonth() + 1).padStart(2, '0');
+                    const d = String(parsed.getDate()).padStart(2, '0');
+                    return `${y}-${m}-${d}`;
+                }
+            }
+            return str.substring(0, 10);
+        },
         openEditTrainer(trainer) {
             this.trainerForm = {
                 id: trainer.id,
@@ -142,7 +157,7 @@
                 salary_type: trainer.salary_type || 'Fixed Monthly',
                 commission_percent: (trainer.commission_percent !== null && trainer.commission_percent !== undefined) ? parseFloat(trainer.commission_percent) : 40,
                 salary_pay_day: trainer.salary_pay_day || '1st of every month',
-                joining_date: trainer.joining_date ? trainer.joining_date.substring(0, 10) : '',
+                joining_date: this.formatDateInput(trainer.joining_date),
                 status: trainer.status || 'ACTIVE',
                 is_featured: Boolean(trainer.is_featured),
                 bio: trainer.bio || '',
@@ -210,6 +225,14 @@
         </div>
 
         <!-- Trainer overview -->
+        @if($errors->any())
+            <div class="p-3.5 sm:p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs space-y-1">
+                @foreach($errors->all() as $error)
+                    <div>{{ $error }}</div>
+                @endforeach
+            </div>
+        @endif
+
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
             @foreach([
                 ['Total trainers', $trainers->count()],
@@ -361,7 +384,7 @@
 
         <!-- ==================== MODAL 1: ADD TRAINER ==================== -->
         <div x-show="showTrainerModal" class="fixed inset-0 z-50 overflow-y-auto bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4" x-cloak>
-            <div class="bg-surface dark:bg-surface border border-line dark:border-line rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-4 sm:p-6 md:p-8 space-y-6" @click.away="showTrainerModal = false">
+            <div class="bg-surface dark:bg-surface border border-line dark:border-line rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-4 sm:p-6 md:p-8 space-y-6" @click.away="if (!window.__imageCropperOpen) showTrainerModal = false">
                 <div class="flex items-center justify-between border-b border-line dark:border-line pb-4">
                     <div>
                         <h3 class="text-lg font-semibold text-fg dark:text-white tracking-tight">Add Fitness Trainer</h3>
@@ -451,7 +474,28 @@
                         </div>
                         <div>
                             <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-1">Profile Photo</label>
-                            <input type="file" name="photo" accept="image/*" class="w-full px-3 py-2 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg-muted dark:text-fg-muted text-xs file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:bg-indigo-600 file:text-white file:font-semibold">
+                            <div class="flex items-center gap-3 p-2.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line">
+                                <template x-if="trainerAddPhotoPreview">
+                                    <img :src="trainerAddPhotoPreview" alt="Trainer preview" class="w-10 h-12 rounded-lg object-cover border border-accent shrink-0">
+                                </template>
+                                <template x-if="!trainerAddPhotoPreview">
+                                    <div class="w-10 h-12 rounded-lg bg-surface dark:bg-raised border border-line flex items-center justify-center text-fg-muted shrink-0">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                                    </div>
+                                </template>
+                                <input type="file" x-ref="trainerAddPhotoInput" name="photo" accept="image/*" data-crop="true" data-crop-aspect="6:7" @change="previewAddTrainerPhoto($event)" class="hidden">
+                                <div class="flex flex-wrap items-center gap-2 min-w-0">
+                                    <button type="button" @click="$refs.trainerAddPhotoInput.click()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold cursor-pointer transition-colors">
+                                        Upload &amp; Crop Photo
+                                    </button>
+                                    <template x-if="trainerAddPhotoPreview">
+                                        <button type="button" @click="window.openImageCropper($refs.trainerAddPhotoInput)" class="px-2.5 py-1.5 rounded-lg bg-surface dark:bg-raised border border-line text-fg text-xs font-semibold hover:border-accent cursor-pointer transition-colors">
+                                            Re-crop
+                                        </button>
+                                    </template>
+                                    <span class="text-[11px] text-fg-muted">Auto-opens cropper (6:7 card fit)</span>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -465,7 +509,7 @@
 
                     <div class="flex justify-end gap-3 pt-3 border-t border-line dark:border-line">
                         <button type="button" @click="showTrainerModal = false" class="px-4 py-2.5 rounded-xl bg-raised dark:bg-raised hover:bg-slate-200 dark:hover:bg-slate-700 text-fg-muted dark:text-fg-muted text-xs font-semibold transition-all cursor-pointer">Cancel</button>
-                        <button type="submit" class="px-6 py-2.5 rounded-xl bg-accent hover:bg-accent text-accent-on font-semibold text-xs transition-all cursor-pointer ops-primary">Save Trainer</button>
+                        <button type="submit" class="px-6 py-2.5 rounded-xl bg-accent hover:bg-accent text-accent-on font-semibold text-xs transition-all cursor-pointer ops-primary"><span>Save Trainer</span></button>
                     </div>
                 </form>
             </div>
@@ -473,7 +517,7 @@
 
         <!-- ==================== MODAL 2: EDIT TRAINER & ASSIGN MEMBERS ==================== -->
         <div x-show="showTrainerEditModal" class="fixed inset-0 z-50 overflow-y-auto bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4" x-cloak>
-            <div class="bg-surface dark:bg-surface border border-line dark:border-line rounded-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-4 sm:p-6 md:p-8 space-y-6" @click.away="showTrainerEditModal = false">
+            <div class="bg-surface dark:bg-surface border border-line dark:border-line rounded-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-4 sm:p-6 md:p-8 space-y-6" @click.away="if (!window.__imageCropperOpen) showTrainerEditModal = false">
                 
                 <div class="flex items-center justify-between border-b border-line dark:border-line pb-4">
                     <div>
@@ -509,12 +553,19 @@
                             </template>
                         </div>
                         <div>
-                            <input type="file" id="trainer_photo_edit" name="photo" accept="image/*" class="hidden" @change="previewTrainerPhoto($event)">
-                            <label for="trainer_photo_edit" class="cursor-pointer inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-surface dark:bg-raised hover:bg-raised dark:hover:bg-slate-700 text-fg-muted dark:text-fg text-xs font-semibold border border-line dark:border-line transition-colors">
-                                <svg class="w-4 h-4 text-indigo-600 dark:text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                                <span>Change Photo</span>
-                            </label>
-                            <p class="text-xs text-fg-muted dark:text-fg-muted mt-1">JPG, PNG or GIF. Click photo or button to change.</p>
+                            <input type="file" id="trainer_photo_edit" x-ref="trainerEditPhotoInput" name="photo" accept="image/*" data-crop="true" data-crop-aspect="6:7" class="hidden" @change="previewTrainerPhoto($event)">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <label for="trainer_photo_edit" class="cursor-pointer inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-surface dark:bg-raised hover:bg-raised dark:hover:bg-slate-700 text-fg-muted dark:text-fg text-xs font-semibold border border-line dark:border-line transition-colors">
+                                    <svg class="w-4 h-4 text-indigo-600 dark:text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                                    <span>Change &amp; Crop Photo</span>
+                                </label>
+                                <template x-if="trainerEditPhotoPreview">
+                                    <button type="button" @click="window.openImageCropper($refs.trainerEditPhotoInput)" class="px-3 py-2 rounded-xl bg-surface dark:bg-raised border border-line text-fg text-xs font-semibold hover:border-accent cursor-pointer transition-colors">
+                                        Re-crop
+                                    </button>
+                                </template>
+                            </div>
+                            <p class="text-xs text-fg-muted dark:text-fg-muted mt-1">JPG, PNG or WEBP. Cropper opens automatically to fit card.</p>
                         </div>
                     </div>
 
