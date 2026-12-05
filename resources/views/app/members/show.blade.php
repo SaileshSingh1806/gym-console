@@ -808,6 +808,7 @@
                         </button>
 
                         <div x-show="showWhatsappMenu" 
+                             x-cloak
                              x-transition 
                              class="absolute right-0 sm:right-0 mt-2 w-56 rounded-xl bg-surface dark:bg-surface border border-line dark:border-line py-2 z-50 text-xs">
                             <a href="https://wa.me/{{ preg_replace('/[^0-9]/', '', $member->phone) }}?text={{ urlencode('Hello ' . $member->first_name . ', greeting from ' . (auth()->user()->tenant->name ?? 'Gym') . '!') }}" 
@@ -1528,7 +1529,7 @@
                 </div>
 
                 <!-- TAB 2: PT PACKAGES -->
-                <div x-show="activeTab === 'pt_packages'" class="rounded-xl bg-surface dark:bg-surface border border-line dark:border-line p-4 sm:p-6 space-y-4">
+                <div x-show="activeTab === 'pt_packages'" x-cloak class="rounded-xl bg-surface dark:bg-surface border border-line dark:border-line p-4 sm:p-6 space-y-4">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-line dark:border-line pb-4">
                         <div>
                             <h3 class="text-base font-semibold text-fg dark:text-white">Personal Training</h3>
@@ -1724,7 +1725,7 @@
                 </div>
 
                 <!-- TAB 3: SERVICES -->
-                <div x-show="activeTab === 'services'" class="rounded-xl bg-surface dark:bg-surface border border-line dark:border-line p-4 sm:p-6 space-y-4 sm:space-y-6">
+                <div x-show="activeTab === 'services'" x-cloak class="rounded-xl bg-surface dark:bg-surface border border-line dark:border-line p-4 sm:p-6 space-y-4 sm:space-y-6">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 border-b border-line dark:border-line pb-4">
                         <div>
                             <h3 class="text-base font-semibold text-fg dark:text-white flex items-center gap-2">
@@ -1915,7 +1916,7 @@
                 </div>
 
                 <!-- TAB 4: INVOICES & PAYMENT TRAIL -->
-                <div x-show="activeTab === 'invoices'" class="rounded-xl bg-surface dark:bg-surface border border-line dark:border-line p-4 sm:p-6 space-y-4 sm:space-y-6">
+                <div x-show="activeTab === 'invoices'" x-cloak class="rounded-xl bg-surface dark:bg-surface border border-line dark:border-line p-4 sm:p-6 space-y-4 sm:space-y-6">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 border-b border-line dark:border-line pb-4">
                         <div>
                             <h3 class="text-base font-semibold text-fg dark:text-white flex items-center gap-2">
@@ -2189,7 +2190,7 @@
                 </div>
 
                 <!-- TAB: DIGITAL AGREEMENT & HEALTH DECLARATION -->
-                <div x-show="activeTab === 'agreement'" class="rounded-xl bg-surface dark:bg-surface border border-line dark:border-line p-4 sm:p-6 space-y-5">
+                <div x-show="activeTab === 'agreement'" x-cloak class="rounded-xl bg-surface dark:bg-surface border border-line dark:border-line p-4 sm:p-6 space-y-5">
                     @php
                         $ag = $latestAgreement ?? $member->latestAgreement;
                     @endphp
@@ -2368,7 +2369,7 @@
                         </div>
                     @endif
                 </div>
-                <div x-show="activeTab === 'workouts'" class="rounded-xl bg-surface dark:bg-surface border border-line dark:border-line p-4 sm:p-6 space-y-4 sm:space-y-6">
+                <div x-show="activeTab === 'workouts'" x-cloak class="rounded-xl bg-surface dark:bg-surface border border-line dark:border-line p-4 sm:p-6 space-y-4 sm:space-y-6">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 border-b border-line dark:border-line pb-4">
                         <div>
                             <h3 class="text-base font-semibold text-fg dark:text-white flex items-center gap-2">
@@ -2567,7 +2568,7 @@
                 </div>
 
                 <!-- TAB 6: DIET PLANS -->
-                <div x-show="activeTab === 'diets'" class="rounded-xl bg-surface dark:bg-surface border border-line dark:border-line p-4 sm:p-6 space-y-4 sm:space-y-6">
+                <div x-show="activeTab === 'diets'" x-cloak class="rounded-xl bg-surface dark:bg-surface border border-line dark:border-line p-4 sm:p-6 space-y-4 sm:space-y-6">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 border-b border-line dark:border-line pb-4">
                         <div>
                             <h3 class="text-base font-semibold text-fg dark:text-white flex items-center gap-2">
@@ -2794,7 +2795,7 @@
                 </div>
 
                 <!-- TAB 7: CLASSES -->
-                <div x-show="activeTab === 'classes'" class="rounded-xl bg-surface dark:bg-surface border border-line dark:border-line p-4 sm:p-6 space-y-4 sm:space-y-6">
+                <div x-show="activeTab === 'classes'" x-cloak class="rounded-xl bg-surface dark:bg-surface border border-line dark:border-line p-4 sm:p-6 space-y-4 sm:space-y-6">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 border-b border-line dark:border-line pb-4">
                         <div>
                             <h3 class="text-base font-semibold text-fg dark:text-white">Enrolled Fitness & Studio Classes</h3>
@@ -2966,7 +2967,7 @@
                 </div>
 
                 <!-- TAB 8: ATTENDANCE HISTORY -->
-                <div x-show="activeTab === 'attendance'" class="rounded-xl bg-surface dark:bg-surface border border-line dark:border-line p-4 sm:p-6 space-y-4">
+                <div x-show="activeTab === 'attendance'" x-cloak class="rounded-xl bg-surface dark:bg-surface border border-line dark:border-line p-4 sm:p-6 space-y-4">
                     <h3 class="text-base font-semibold text-fg dark:text-white">Recent Attendance Logs (Last 30 Check-ins)</h3>
                     <div class="overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0">
                         <table class="w-full text-left text-xs min-w-[420px]">
@@ -2999,7 +3000,8 @@
                 </div>
 
                 <!-- TAB 9: MEASUREMENTS -->
-                <div x-show="activeTab === 'measurements'" 
+                <div x-show="activeTab === 'measurements'"
+                     x-cloak
                      x-data="{
                          measurements: {{ Js::from(array_values($measurementsList)) }},
                          selectedIndex: 0,
@@ -3375,7 +3377,7 @@
                 </div>
 
                 <!-- TAB 10: AUDIT TRAIL -->
-                <div x-show="activeTab === 'audit_trail'" class="rounded-xl bg-surface dark:bg-surface border border-line dark:border-line p-4 sm:p-6 space-y-4 sm:space-y-6">
+                <div x-show="activeTab === 'audit_trail'" x-cloak class="rounded-xl bg-surface dark:bg-surface border border-line dark:border-line p-4 sm:p-6 space-y-4 sm:space-y-6">
                     <div class="flex items-center justify-between border-b border-line dark:border-line pb-4">
                         <div>
                             <h3 class="text-base font-semibold text-fg dark:text-white flex items-center gap-2">
@@ -3519,7 +3521,7 @@
                     </div>
 
                     <!-- Split Mode -->
-                    <div x-show="isSplitPayment" class="p-3.5 rounded-xl bg-raised dark:bg-slate-950/60 border border-line dark:border-line space-y-3">
+                    <div x-show="isSplitPayment" x-cloak class="p-3.5 rounded-xl bg-raised dark:bg-slate-950/60 border border-line dark:border-line space-y-3">
                         <div class="flex items-center justify-between text-xs">
                             <span class="font-semibold text-fg-muted dark:text-fg-muted">Split into 2 Payment Modes</span>
                             <span class="text-fg-muted dark:text-fg-muted text-xs">
@@ -3662,7 +3664,7 @@
                             <option value="full">Full adjustment of selected receipts</option>
                             <option value="partial">Partial adjustment</option>
                         </select>
-                        <div x-show="creditMode !== 'none'" class="space-y-3">
+                        <div x-show="creditMode !== 'none'" x-cloak class="space-y-3">
                             @foreach($creditReceipts as $receipt)
                             <label class="flex items-center gap-2 border-b border-line pb-2">
                                 <input type="checkbox" name="credit_ids[]" value="{{ $receipt['id'] }}" x-model="creditIds" @change="syncCreditPayment()" :disabled="creditMode === 'none'">
