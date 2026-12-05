@@ -881,9 +881,9 @@
                     @if(!empty($latestMeasurement))
                         @php
                             $prevMeasurement = count($measurements) > 1 ? $measurements[1] : null;
-                            $weightDiff = ($latestMeasurement['weight'] && $prevMeasurement && !empty($prevMeasurement['weight'])) ? round((float)$latestMeasurement['weight'] - (float)$prevMeasurement['weight'], 1) : null;
-                            $waistDiff = ($latestMeasurement['waist'] && $prevMeasurement && !empty($prevMeasurement['waist'])) ? round((float)$latestMeasurement['waist'] - (float)$prevMeasurement['waist'], 1) : null;
-                            $fatDiff = ($latestMeasurement['body_fat'] && $prevMeasurement && !empty($prevMeasurement['body_fat'])) ? round((float)$latestMeasurement['body_fat'] - (float)$prevMeasurement['body_fat'], 1) : null;
+                            $weightDiff = (!empty($latestMeasurement['weight']) && $prevMeasurement && !empty($prevMeasurement['weight'])) ? round((float)$latestMeasurement['weight'] - (float)$prevMeasurement['weight'], 1) : null;
+                            $waistDiff = (!empty($latestMeasurement['waist']) && $prevMeasurement && !empty($prevMeasurement['waist'])) ? round((float)$latestMeasurement['waist'] - (float)$prevMeasurement['waist'], 1) : null;
+                            $fatDiff = (!empty($latestMeasurement['body_fat']) && $prevMeasurement && !empty($prevMeasurement['body_fat'])) ? round((float)$latestMeasurement['body_fat'] - (float)$prevMeasurement['body_fat'], 1) : null;
                         @endphp
 
                         <!-- Latest Stats Primary Highlight Card (Athletic Stealth) -->
@@ -902,72 +902,82 @@
                                 </span>
                             </div>
 
-                            <!-- 4 Key Core Metrics Grid -->
-                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
-                                <!-- 1. Weight -->
-                                @if(!empty($latestMeasurement['weight']))
-                                    <div class="p-3 rounded-[10px] bg-white/5 border border-white/10 hover:border-[#F5A524]/40 transition-colors">
-                                        <span class="text-xs uppercase font-semibold text-[#F5A524] tracking-wider block">Weight</span>
-                                        <div class="text-lg sm:text-xl font-semibold text-white mt-0.5 font-mono">{{ $latestMeasurement['weight'] }} <span class="text-xs text-slate-400">kg</span></div>
-                                        @if($weightDiff !== null)
-                                            <span class="inline-block px-1.5 py-0.2 rounded text-xs font-semibold mt-1 {{ $weightDiff <= 0 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-[#F5A524]/20 text-[#F5A524]' }}">
-                                                {{ $weightDiff <= 0 ? ($weightDiff . ' kg') : ('+' . $weightDiff . ' kg') }}
-                                            </span>
-                                        @else
-                                            <span class="text-xs text-slate-400 block mt-1 font-semibold">Bodyweight</span>
-                                        @endif
-                                    </div>
-                                @endif
+                            @php
+                                $latestBicep = $latestMeasurement['bicep'] ?? ($latestMeasurement['bicep_left'] ?? null);
+                                $latestThigh = $latestMeasurement['thighs'] ?? ($latestMeasurement['thigh_left'] ?? null);
+                                $hasBcaMetrics = !empty($latestMeasurement['bmi']) || !empty($latestMeasurement['body_fat']) || !empty($latestMeasurement['visceral_fat']) || !empty($latestMeasurement['resting_metabolism']) || !empty($latestMeasurement['body_age']);
+                            @endphp
 
-                                <!-- 2. Body Fat -->
-                                @if(!empty($latestMeasurement['body_fat']))
-                                    <div class="p-3 rounded-[10px] bg-white/5 border border-white/10 hover:border-[#F5A524]/40 transition-colors">
-                                        <span class="text-xs uppercase font-semibold text-[#F5A524] tracking-wider block">Body Fat</span>
-                                        <div class="text-lg sm:text-xl font-semibold text-white mt-0.5 font-mono">{{ $latestMeasurement['body_fat'] }}%</div>
-                                        @if($fatDiff !== null)
-                                            <span class="inline-block px-1.5 py-0.2 rounded text-xs font-semibold mt-1 {{ $fatDiff <= 0 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300' }}">
-                                                {{ $fatDiff <= 0 ? ($fatDiff . '%') : ('+' . $fatDiff . '%') }}
-                                            </span>
-                                        @else
-                                            <span class="text-xs text-slate-400 block mt-1 font-semibold">Est. Fat %</span>
-                                        @endif
-                                    </div>
-                                @endif
+                            <!-- Section 1: Body Measurements (Key Metrics) -->
+                            <div class="space-y-1.5">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 block">Body Measurements</span>
+                                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
+                                    <!-- 1. Weight -->
+                                    @if(!empty($latestMeasurement['weight']))
+                                        <div class="p-3 rounded-[10px] bg-white/5 border border-white/10 hover:border-[#F5A524]/40 transition-colors">
+                                            <span class="text-xs uppercase font-semibold text-[#F5A524] tracking-wider block">Weight</span>
+                                            <div class="text-lg sm:text-xl font-semibold text-white mt-0.5 font-mono">{{ $latestMeasurement['weight'] }} <span class="text-xs text-slate-400">kg</span></div>
+                                            @if($weightDiff !== null)
+                                                <span class="inline-block px-1.5 py-0.2 rounded text-xs font-semibold mt-1 {{ $weightDiff <= 0 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-[#F5A524]/20 text-[#F5A524]' }}">
+                                                    {{ $weightDiff <= 0 ? ($weightDiff . ' kg') : ('+' . $weightDiff . ' kg') }}
+                                                </span>
+                                            @else
+                                                <span class="text-xs text-slate-400 block mt-1 font-semibold">Bodyweight</span>
+                                            @endif
+                                        </div>
+                                    @endif
 
-                                <!-- 3. Waist -->
-                                @if(!empty($latestMeasurement['waist']))
-                                    <div class="p-3 rounded-[10px] bg-white/5 border border-white/10 hover:border-emerald-500/30 transition-colors">
-                                        <span class="text-xs uppercase font-semibold text-emerald-400 tracking-wider block">Waist</span>
-                                        <div class="text-lg sm:text-xl font-semibold text-white mt-0.5 font-mono">{{ $latestMeasurement['waist'] }} <span class="text-xs text-slate-400">in</span></div>
-                                        @if($waistDiff !== null)
-                                            <span class="inline-block px-1.5 py-0.2 rounded text-xs font-semibold mt-1 {{ $waistDiff <= 0 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300' }}">
-                                                {{ $waistDiff <= 0 ? ($waistDiff . ' in') : ('+' . $waistDiff . ' in') }}
-                                            </span>
-                                        @else
-                                            <span class="text-xs text-slate-400 block mt-1 font-semibold">Midsection</span>
-                                        @endif
-                                    </div>
-                                @endif
+                                    <!-- 2. Height -->
+                                    @if(!empty($latestMeasurement['height']))
+                                        <div class="p-3 rounded-[10px] bg-white/5 border border-white/10 hover:border-[#F5A524]/40 transition-colors">
+                                            <span class="text-xs uppercase font-semibold text-[#F5A524] tracking-wider block">Height</span>
+                                            <div class="text-lg sm:text-xl font-semibold text-white mt-0.5 font-mono">{{ $latestMeasurement['height'] }} <span class="text-xs text-slate-400">cm</span></div>
+                                            <span class="text-xs text-slate-400 block mt-1 font-semibold">Stature</span>
+                                        </div>
+                                    @endif
 
-                                <!-- 4. Arms / Bicep -->
-                                @if(!empty($latestMeasurement['bicep']))
-                                    <div class="p-3 rounded-[10px] bg-white/5 border border-white/10 hover:border-[#F5A524]/30 transition-colors">
-                                        <span class="text-xs uppercase font-semibold text-[#F5A524] tracking-wider block">Arms</span>
-                                        <div class="text-lg sm:text-xl font-semibold text-white mt-0.5 font-mono">{{ $latestMeasurement['bicep'] }} <span class="text-xs text-slate-400">in</span></div>
-                                        <span class="text-xs text-slate-400 block mt-1 font-semibold">Bicep Peak</span>
-                                    </div>
-                                @endif
+                                    <!-- 3. Waist -->
+                                    @if(!empty($latestMeasurement['waist']))
+                                        <div class="p-3 rounded-[10px] bg-white/5 border border-white/10 hover:border-emerald-500/30 transition-colors">
+                                            <span class="text-xs uppercase font-semibold text-emerald-400 tracking-wider block">Waist</span>
+                                            <div class="text-lg sm:text-xl font-semibold text-white mt-0.5 font-mono">{{ $latestMeasurement['waist'] }} <span class="text-xs text-slate-400">in</span></div>
+                                            @if($waistDiff !== null)
+                                                <span class="inline-block px-1.5 py-0.2 rounded text-xs font-semibold mt-1 {{ $waistDiff <= 0 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300' }}">
+                                                    {{ $waistDiff <= 0 ? ($waistDiff . ' in') : ('+' . $waistDiff . ' in') }}
+                                                </span>
+                                            @else
+                                                <span class="text-xs text-slate-400 block mt-1 font-semibold">Midsection</span>
+                                            @endif
+                                        </div>
+                                    @endif
+
+                                    <!-- 4. Arms / Bicep -->
+                                    @if(!empty($latestBicep))
+                                        <div class="p-3 rounded-[10px] bg-white/5 border border-white/10 hover:border-[#F5A524]/30 transition-colors">
+                                            <span class="text-xs uppercase font-semibold text-[#F5A524] tracking-wider block">Arms</span>
+                                            <div class="text-lg sm:text-xl font-semibold text-white mt-0.5 font-mono">{{ $latestBicep }} <span class="text-xs text-slate-400">in</span></div>
+                                            <span class="text-xs text-slate-400 block mt-1 font-semibold">Bicep Peak</span>
+                                        </div>
+                                    @endif
+                                </div>
                             </div>
 
                             <!-- Secondary Tape Measurements Grid -->
                             @php
                                 $tapeMetrics = [];
-                                if (!empty($latestMeasurement['chest'])) $tapeMetrics[] = ['label' => 'Chest', 'val' => $latestMeasurement['chest'] . ' in'];
-                                if (!empty($latestMeasurement['hips'])) $tapeMetrics[] = ['label' => 'Hips', 'val' => $latestMeasurement['hips'] . ' in'];
-                                if (!empty($latestMeasurement['thighs'])) $tapeMetrics[] = ['label' => 'Thighs', 'val' => $latestMeasurement['thighs'] . ' in'];
-                                if (!empty($latestMeasurement['shoulders'])) $tapeMetrics[] = ['label' => 'Shoulders', 'val' => $latestMeasurement['shoulders'] . ' in'];
-                                if (!empty($latestMeasurement['calves'])) $tapeMetrics[] = ['label' => 'Calves', 'val' => $latestMeasurement['calves'] . ' in'];
                                 if (!empty($latestMeasurement['neck'])) $tapeMetrics[] = ['label' => 'Neck', 'val' => $latestMeasurement['neck'] . ' in'];
+                                if (!empty($latestMeasurement['shoulders'])) $tapeMetrics[] = ['label' => 'Shoulder', 'val' => $latestMeasurement['shoulders'] . ' in'];
+                                if (!empty($latestMeasurement['chest'])) $tapeMetrics[] = ['label' => 'Normal Chest', 'val' => $latestMeasurement['chest'] . ' in'];
+                                if (!empty($latestMeasurement['bicep_left'])) $tapeMetrics[] = ['label' => 'Left Bicep', 'val' => $latestMeasurement['bicep_left'] . ' in'];
+                                if (!empty($latestMeasurement['bicep_right'])) $tapeMetrics[] = ['label' => 'Right Bicep', 'val' => $latestMeasurement['bicep_right'] . ' in'];
+                                if (!empty($latestMeasurement['forearm'])) $tapeMetrics[] = ['label' => 'Forearm', 'val' => $latestMeasurement['forearm'] . ' in'];
+                                if (!empty($latestMeasurement['wrist'])) $tapeMetrics[] = ['label' => 'Wrist', 'val' => $latestMeasurement['wrist'] . ' in'];
+                                if (!empty($latestMeasurement['upper_abdomen'])) $tapeMetrics[] = ['label' => 'Upper Abd.', 'val' => $latestMeasurement['upper_abdomen'] . ' in'];
+                                if (!empty($latestMeasurement['lower_abdomen'])) $tapeMetrics[] = ['label' => 'Lower Abd.', 'val' => $latestMeasurement['lower_abdomen'] . ' in'];
+                                if (!empty($latestMeasurement['hips'])) $tapeMetrics[] = ['label' => 'Hips', 'val' => $latestMeasurement['hips'] . ' in'];
+                                if (!empty($latestThigh)) $tapeMetrics[] = ['label' => 'Thigh', 'val' => $latestThigh . ' in'];
+                                if (!empty($latestMeasurement['calves'])) $tapeMetrics[] = ['label' => 'Calf', 'val' => $latestMeasurement['calves'] . ' in'];
+                                if (!empty($latestMeasurement['ankle'])) $tapeMetrics[] = ['label' => 'Ankle', 'val' => $latestMeasurement['ankle'] . ' in'];
                             @endphp
 
                             @if(!empty($tapeMetrics))
@@ -980,6 +990,56 @@
                                                 <span class="text-xs font-semibold text-white font-mono block mt-0.5">{{ $tm['val'] }}</span>
                                             </div>
                                         @endforeach
+                                    </div>
+                                </div>
+                            @endif
+
+                            <!-- Section 2: BCA & BMI Report -->
+                            @if($hasBcaMetrics)
+                                <div class="space-y-2 pt-3 border-t border-white/10">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="text-xs font-semibold uppercase tracking-wider text-[#F5A524] flex items-center gap-1.5">
+                                            <span class="px-1.5 py-0.5 rounded bg-[#F5A524]/15 border border-[#F5A524]/30 text-[10px]">BCA</span>
+                                            <span>BCA &amp; BMI Report</span>
+                                        </span>
+                                        <span class="text-[11px] text-slate-400">Body Composition Analysis</span>
+                                    </div>
+                                    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2 text-center">
+                                        @if(!empty($latestMeasurement['bmi']))
+                                            <div class="p-2.5 rounded-[10px] bg-[#F5A524]/10 border border-[#F5A524]/25">
+                                                <span class="text-[11px] uppercase font-semibold text-[#F5A524] block">B.M.I.</span>
+                                                <div class="text-base font-semibold text-white mt-0.5 font-mono">{{ $latestMeasurement['bmi'] }}</div>
+                                            </div>
+                                        @endif
+                                        @if(!empty($latestMeasurement['body_fat']))
+                                            <div class="p-2.5 rounded-[10px] bg-[#F5A524]/10 border border-[#F5A524]/25">
+                                                <span class="text-[11px] uppercase font-semibold text-[#F5A524] block">Body Fat</span>
+                                                <div class="text-base font-semibold text-white mt-0.5 font-mono">{{ $latestMeasurement['body_fat'] }}%</div>
+                                                @if($fatDiff !== null)
+                                                    <span class="inline-block px-1.5 py-0.2 rounded text-[11px] font-semibold mt-0.5 {{ $fatDiff <= 0 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300' }}">
+                                                        {{ $fatDiff <= 0 ? ($fatDiff . '%') : ('+' . $fatDiff . '%') }}
+                                                    </span>
+                                                @endif
+                                            </div>
+                                        @endif
+                                        @if(!empty($latestMeasurement['visceral_fat']))
+                                            <div class="p-2.5 rounded-[10px] bg-[#F5A524]/10 border border-[#F5A524]/25">
+                                                <span class="text-[11px] uppercase font-semibold text-[#F5A524] block">Visceral Fat</span>
+                                                <div class="text-base font-semibold text-white mt-0.5 font-mono">{{ $latestMeasurement['visceral_fat'] }}</div>
+                                            </div>
+                                        @endif
+                                        @if(!empty($latestMeasurement['resting_metabolism']))
+                                            <div class="p-2.5 rounded-[10px] bg-[#F5A524]/10 border border-[#F5A524]/25">
+                                                <span class="text-[11px] uppercase font-semibold text-[#F5A524] block">Resting Metab.</span>
+                                                <div class="text-base font-semibold text-white mt-0.5 font-mono">{{ $latestMeasurement['resting_metabolism'] }} <span class="text-xs text-slate-400">kcal</span></div>
+                                            </div>
+                                        @endif
+                                        @if(!empty($latestMeasurement['body_age']))
+                                            <div class="p-2.5 rounded-[10px] bg-[#F5A524]/10 border border-[#F5A524]/25">
+                                                <span class="text-[11px] uppercase font-semibold text-[#F5A524] block">Body Age</span>
+                                                <div class="text-base font-semibold text-white mt-0.5 font-mono">{{ $latestMeasurement['body_age'] }} <span class="text-xs text-slate-400">yrs</span></div>
+                                            </div>
+                                        @endif
                                     </div>
                                 </div>
                             @endif
@@ -1032,12 +1092,15 @@
                                         
                                         <!-- Log Header -->
                                         <div class="flex items-center justify-between gap-2 flex-wrap">
-                                            <div class="flex items-center gap-2">
+                                            <div class="flex items-center gap-2 flex-wrap">
                                                 <span class="px-2 py-0.5 rounded-lg bg-[#F5A524]/15 text-[#F5A524] font-semibold font-mono text-xs border border-[#F5A524]/25">
                                                     {{ \Carbon\Carbon::parse($m['date'] ?? now())->format('d M Y') }}
                                                 </span>
                                                 @if(!empty($m['weight']))
                                                     <span class="font-semibold text-white text-xs">⚖️ {{ $m['weight'] }} kg</span>
+                                                @endif
+                                                @if(!empty($m['bmi']))
+                                                    <span class="text-[#F5A524] font-semibold text-xs bg-[#F5A524]/15 border border-[#F5A524]/25 px-2 py-0.5 rounded-lg">BMI {{ $m['bmi'] }}</span>
                                                 @endif
                                                 @if(!empty($m['body_fat']))
                                                     <span class="text-[#F5A524] font-semibold text-xs bg-[#F5A524]/15 border border-[#F5A524]/25 px-2 py-0.5 rounded-lg">{{ $m['body_fat'] }}% Fat</span>
@@ -1048,8 +1111,18 @@
                                             </span>
                                         </div>
 
-                                        <!-- Tape Measurement Mini-Tiles Grid -->
+                                        <!-- Body Measurement Mini-Tiles Grid -->
+                                        @php
+                                            $mBicep = $m['bicep'] ?? ($m['bicep_left'] ?? null);
+                                            $mThigh = $m['thighs'] ?? ($m['thigh_left'] ?? null);
+                                        @endphp
                                         <div class="grid grid-cols-3 sm:grid-cols-4 gap-1.5 text-center">
+                                            @if(!empty($m['height']))
+                                                <div class="p-2 rounded-[10px] bg-[#141518] border border-[#26282D]">
+                                                    <span class="text-[8px] font-semibold uppercase tracking-wider text-slate-400 block">Height</span>
+                                                    <span class="text-xs font-semibold text-white block mt-0.5">{{ $m['height'] }} cm</span>
+                                                </div>
+                                            @endif
                                             @if(!empty($m['waist']))
                                                 <div class="p-2 rounded-[10px] bg-[#141518] border border-[#26282D]">
                                                     <span class="text-[8px] font-semibold uppercase tracking-wider text-slate-400 block">Waist</span>
@@ -1062,10 +1135,10 @@
                                                     <span class="text-xs font-semibold text-white block mt-0.5">{{ $m['chest'] }}"</span>
                                                 </div>
                                             @endif
-                                            @if(!empty($m['bicep']))
+                                            @if(!empty($mBicep))
                                                 <div class="p-2 rounded-[10px] bg-[#141518] border border-[#26282D]">
                                                     <span class="text-[8px] font-semibold uppercase tracking-wider text-slate-400 block">Arms</span>
-                                                    <span class="text-xs font-semibold text-white block mt-0.5">{{ $m['bicep'] }}"</span>
+                                                    <span class="text-xs font-semibold text-white block mt-0.5">{{ $mBicep }}"</span>
                                                 </div>
                                             @endif
                                             @if(!empty($m['hips']))
@@ -1074,10 +1147,10 @@
                                                     <span class="text-xs font-semibold text-white block mt-0.5">{{ $m['hips'] }}"</span>
                                                 </div>
                                             @endif
-                                            @if(!empty($m['thighs']))
+                                            @if(!empty($mThigh))
                                                 <div class="p-2 rounded-[10px] bg-[#141518] border border-[#26282D]">
                                                     <span class="text-[8px] font-semibold uppercase tracking-wider text-slate-400 block">Thighs</span>
-                                                    <span class="text-xs font-semibold text-white block mt-0.5">{{ $m['thighs'] }}"</span>
+                                                    <span class="text-xs font-semibold text-white block mt-0.5">{{ $mThigh }}"</span>
                                                 </div>
                                             @endif
                                             @if(!empty($m['shoulders']))
@@ -1098,7 +1171,52 @@
                                                     <span class="text-xs font-semibold text-white block mt-0.5">{{ $m['neck'] }}"</span>
                                                 </div>
                                             @endif
+                                            @if(!empty($m['forearm']))
+                                                <div class="p-2 rounded-[10px] bg-[#141518] border border-[#26282D]">
+                                                    <span class="text-[8px] font-semibold uppercase tracking-wider text-slate-400 block">Forearm</span>
+                                                    <span class="text-xs font-semibold text-white block mt-0.5">{{ $m['forearm'] }}"</span>
+                                                </div>
+                                            @endif
+                                            @if(!empty($m['wrist']))
+                                                <div class="p-2 rounded-[10px] bg-[#141518] border border-[#26282D]">
+                                                    <span class="text-[8px] font-semibold uppercase tracking-wider text-slate-400 block">Wrist</span>
+                                                    <span class="text-xs font-semibold text-white block mt-0.5">{{ $m['wrist'] }}"</span>
+                                                </div>
+                                            @endif
+                                            @if(!empty($m['upper_abdomen']))
+                                                <div class="p-2 rounded-[10px] bg-[#141518] border border-[#26282D]">
+                                                    <span class="text-[8px] font-semibold uppercase tracking-wider text-slate-400 block">Upper Abd.</span>
+                                                    <span class="text-xs font-semibold text-white block mt-0.5">{{ $m['upper_abdomen'] }}"</span>
+                                                </div>
+                                            @endif
+                                            @if(!empty($m['lower_abdomen']))
+                                                <div class="p-2 rounded-[10px] bg-[#141518] border border-[#26282D]">
+                                                    <span class="text-[8px] font-semibold uppercase tracking-wider text-slate-400 block">Lower Abd.</span>
+                                                    <span class="text-xs font-semibold text-white block mt-0.5">{{ $m['lower_abdomen'] }}"</span>
+                                                </div>
+                                            @endif
+                                            @if(!empty($m['ankle']))
+                                                <div class="p-2 rounded-[10px] bg-[#141518] border border-[#26282D]">
+                                                    <span class="text-[8px] font-semibold uppercase tracking-wider text-slate-400 block">Ankle</span>
+                                                    <span class="text-xs font-semibold text-white block mt-0.5">{{ $m['ankle'] }}"</span>
+                                                </div>
+                                            @endif
                                         </div>
+
+                                        @if(!empty($m['visceral_fat']) || !empty($m['resting_metabolism']) || !empty($m['body_age']))
+                                            <div class="flex items-center gap-1.5 flex-wrap pt-1 border-t border-[#26282D]">
+                                                <span class="text-[10px] uppercase font-semibold tracking-wider text-[#F5A524]">BCA:</span>
+                                                @if(!empty($m['visceral_fat']))
+                                                    <span class="px-2 py-0.5 rounded bg-[#F5A524]/10 border border-[#F5A524]/20 text-[11px] font-semibold text-slate-200">V.F. {{ $m['visceral_fat'] }}</span>
+                                                @endif
+                                                @if(!empty($m['resting_metabolism']))
+                                                    <span class="px-2 py-0.5 rounded bg-[#F5A524]/10 border border-[#F5A524]/20 text-[11px] font-semibold text-slate-200">R.M. {{ $m['resting_metabolism'] }} kcal</span>
+                                                @endif
+                                                @if(!empty($m['body_age']))
+                                                    <span class="px-2 py-0.5 rounded bg-[#F5A524]/10 border border-[#F5A524]/20 text-[11px] font-semibold text-slate-200">Body Age {{ $m['body_age'] }} yrs</span>
+                                                @endif
+                                            </div>
+                                        @endif
 
                                         <!-- Custom Metrics -->
                                         @if(!empty($m['custom_metrics']) && is_array($m['custom_metrics']))

@@ -245,14 +245,7 @@ class AppController extends Controller
                 ->filter()->unique()->values()->all();
         }
 
-        $measurements = $member?->metadata['measurements'] ?? [];
-        if (is_array($measurements)) {
-            usort($measurements, function ($a, $b) {
-                return strcmp($b['date'] ?? '', $a['date'] ?? '');
-            });
-        } else {
-            $measurements = [];
-        }
+        $measurements = $member ? $member->sortedMeasurements() : [];
 
         // Available active class schedules for enrolling or viewing
         $availableClassSchedules = ClassSchedule::where('tenant_id', $tenant->id)
@@ -1952,55 +1945,9 @@ class AppController extends Controller
     {
         $member = Member::findOrFail($id);
 
-        $validated = $request->validate([
-            'date' => 'required|date',
-            'weight' => 'nullable|numeric|min:0',
-            'chest' => 'nullable|numeric|min:0',
-            'shoulders' => 'nullable|numeric|min:0',
-            'waist' => 'nullable|numeric|min:0',
-            'hips' => 'nullable|numeric|min:0',
-            'bicep_left' => 'nullable|numeric|min:0',
-            'bicep_right' => 'nullable|numeric|min:0',
-            'thigh_left' => 'nullable|numeric|min:0',
-            'thigh_right' => 'nullable|numeric|min:0',
-            'calves' => 'nullable|numeric|min:0',
-            'neck' => 'nullable|numeric|min:0',
-            'body_fat' => 'nullable|numeric|min:0',
-            'notes' => 'nullable|string|max:500',
-        ]);
+        $validated = $request->validate(Member::measurementValidationRules(true));
 
-        $meta = $member->metadata ?? [];
-        $measurements = $meta['measurements'] ?? [];
-
-        $newEntry = [
-            'id' => uniqid(),
-            'date' => $validated['date'],
-            'weight' => $validated['weight'] ?? null,
-            'chest' => $validated['chest'] ?? null,
-            'shoulders' => $validated['shoulders'] ?? null,
-            'waist' => $validated['waist'] ?? null,
-            'hips' => $validated['hips'] ?? null,
-            'bicep_left' => $validated['bicep_left'] ?? null,
-            'bicep_right' => $validated['bicep_right'] ?? null,
-            'thigh_left' => $validated['thigh_left'] ?? null,
-            'thigh_right' => $validated['thigh_right'] ?? null,
-            'calves' => $validated['calves'] ?? null,
-            'neck' => $validated['neck'] ?? null,
-            'body_fat' => $validated['body_fat'] ?? null,
-            'notes' => $validated['notes'] ?? null,
-            'logged_by' => auth()->user()->name ?? 'Staff',
-            'created_at' => now()->toDateTimeString(),
-        ];
-
-        array_unshift($measurements, $newEntry);
-        $meta['measurements'] = $measurements;
-
-        if (! empty($validated['weight'])) {
-            $meta['weight'] = $validated['weight'];
-        }
-
-        $member->metadata = $meta;
-        $member->save();
+        $member->recordMeasurement($validated, auth()->user()->name ?? 'Staff');
 
         ActivityLog::log('measurement_logged', "Logged body measurements for member {$member->full_name}", $member);
 

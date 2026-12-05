@@ -9,6 +9,8 @@ class MemberResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
+        $measurements = $this->sortedMeasurements();
+
         return [
             'id' => $this->id,
             'member_code' => $this->member_code,
@@ -27,6 +29,11 @@ class MemberResource extends JsonResource
             ],
             'join_date' => $this->join_date?->toDateString(),
             'status' => $this->status,
+            'weight' => $this->metadata['weight'] ?? null,
+            'height' => $this->metadata['height'] ?? null,
+            'height_unit' => $this->metadata['height_unit'] ?? 'cm',
+            'latest_measurement' => $measurements[0] ?? null,
+            'measurements' => $measurements,
             'branch' => $this->branch ? [
                 'id' => $this->branch->id,
                 'name' => $this->branch->name,

@@ -300,81 +300,18 @@ class TrainerController extends Controller
         $user = auth()->user();
         $member = $this->authorizeTrainerMember($user, $id, $request);
 
-        $validated = $request->validate([
-            'date' => 'nullable|date',
-            'weight' => 'nullable|numeric|min:20|max:500',
-            'body_fat' => 'nullable|numeric|min:1|max:70',
-            'waist' => 'nullable|numeric|min:10|max:200',
-            'chest' => 'nullable|numeric|min:10|max:200',
-            'bicep' => 'nullable|numeric|min:5|max:100',
-            'hips' => 'nullable|numeric|min:10|max:200',
-            'thighs' => 'nullable|numeric|min:5|max:150',
-            'shoulders' => 'nullable|numeric|min:10|max:200',
-            'calves' => 'nullable|numeric|min:5|max:100',
-            'neck' => 'nullable|numeric|min:5|max:100',
-            'custom_metrics' => 'nullable|array',
-            'notes' => 'nullable|string|max:500',
-        ]);
+        $validated = $request->validate(Member::measurementValidationRules(false));
 
-        $meta = $member->metadata ?? [];
-        $measurements = $meta['measurements'] ?? [];
-
-        $customMetrics = [];
-        if (! empty($validated['custom_metrics']) && is_array($validated['custom_metrics'])) {
-            foreach ($validated['custom_metrics'] as $cm) {
-                if (! empty($cm['name']) && isset($cm['value']) && $cm['value'] !== '') {
-                    $customMetrics[] = [
-                        'name' => trim((string) $cm['name']),
-                        'value' => trim((string) $cm['value']),
-                    ];
-                }
-            }
-        }
-
-        $entryDate = $validated['date'] ?? now()->toDateString();
-
-        $entry = [
-            'id' => uniqid(),
-            'date' => $entryDate,
-            'weight' => $validated['weight'] ?? null,
-            'body_fat' => $validated['body_fat'] ?? null,
-            'waist' => $validated['waist'] ?? null,
-            'chest' => $validated['chest'] ?? null,
-            'bicep' => $validated['bicep'] ?? null,
-            'hips' => $validated['hips'] ?? null,
-            'thighs' => $validated['thighs'] ?? null,
-            'shoulders' => $validated['shoulders'] ?? null,
-            'calves' => $validated['calves'] ?? null,
-            'neck' => $validated['neck'] ?? null,
-            'custom_metrics' => $customMetrics,
-            'notes' => $validated['notes'] ?? null,
-            'logged_by' => $user->name,
-            'created_at' => now()->toDateTimeString(),
-        ];
-
-        array_unshift($measurements, $entry);
-
-        // Sort measurements strictly by date descending
-        usort($measurements, function ($a, $b) {
-            return strcmp($b['date'] ?? '', $a['date'] ?? '');
-        });
-
-        // Set latest weight from newest entry
-        if (! empty($measurements[0]['weight'])) {
-            $meta['weight'] = $measurements[0]['weight'];
-        }
-
-        $meta['measurements'] = array_slice($measurements, 0, 50);
-        $member->metadata = $meta;
-        $member->save();
+        $result = $member->recordMeasurement($validated, $user->name);
+        $entryDate = $result['entry']['date'];
 
         ActivityLog::log('measurement_logged', "Logged body measurements for member {$member->full_name} for date {$entryDate}", $member);
 
         return response()->json([
             'success' => true,
             'message' => 'Measurement logged successfully!',
-            'measurement' => $entry,
-            'measurements' => $meta['measurements'],
+            'measurement' => $result['entry'],
+            'measurements' => $result['measurements'],
         ]);
     }
 
