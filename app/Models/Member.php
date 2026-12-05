@@ -183,4 +183,169 @@ class Member extends Model
     {
         return $this->status === 'ACTIVE' && $this->activeMembership()->exists();
     }
+
+    /**
+     * Shared validation rules for Body Measurement & BCA Report submissions.
+     *
+     * @return array<string, string>
+     */
+    public static function measurementValidationRules(bool $requireDate = true): array
+    {
+        return [
+            'date' => ($requireDate ? 'required' : 'nullable').'|date',
+            // Body Measurements (Anthropometry & Tape)
+            'weight' => 'nullable|numeric|min:0|max:500',
+            'height' => 'nullable|numeric|min:0|max:300',
+            'neck' => 'nullable|numeric|min:0|max:100',
+            'shoulders' => 'nullable|numeric|min:0|max:200',
+            'chest' => 'nullable|numeric|min:0|max:200',
+            'bicep' => 'nullable|numeric|min:0|max:100',
+            'bicep_left' => 'nullable|numeric|min:0|max:100',
+            'bicep_right' => 'nullable|numeric|min:0|max:100',
+            'forearm' => 'nullable|numeric|min:0|max:100',
+            'wrist' => 'nullable|numeric|min:0|max:60',
+            'upper_abdomen' => 'nullable|numeric|min:0|max:200',
+            'waist' => 'nullable|numeric|min:0|max:200',
+            'lower_abdomen' => 'nullable|numeric|min:0|max:200',
+            'hips' => 'nullable|numeric|min:0|max:200',
+            'thighs' => 'nullable|numeric|min:0|max:150',
+            'thigh_left' => 'nullable|numeric|min:0|max:150',
+            'thigh_right' => 'nullable|numeric|min:0|max:150',
+            'calves' => 'nullable|numeric|min:0|max:100',
+            'ankle' => 'nullable|numeric|min:0|max:80',
+            // BCA & BMI Report (Body Composition Analysis)
+            'body_fat' => 'nullable|numeric|min:0|max:80',
+            'visceral_fat' => 'nullable|numeric|min:0|max:60',
+            'resting_metabolism' => 'nullable|numeric|min:0|max:10000',
+            'bmi' => 'nullable|numeric|min:0|max:100',
+            'body_age' => 'nullable|numeric|min:0|max:120',
+            // Additional metrics & remarks
+            'custom_metrics' => 'nullable|array',
+            'notes' => 'nullable|string|max:500',
+        ];
+    }
+
+    /**
+     * Normalize, append, and sort a Body Measurement + BCA entry in metadata.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array{entry: array<string, mixed>, measurements: array<int, array<string, mixed>>}
+     */
+    public function recordMeasurement(array $validated, string $loggedBy): array
+    {
+        $meta = $this->metadata ?? [];
+        $measurements = is_array($meta['measurements'] ?? null) ? $meta['measurements'] : [];
+
+        $customMetrics = [];
+        if (! empty($validated['custom_metrics']) && is_array($validated['custom_metrics'])) {
+            foreach ($validated['custom_metrics'] as $cm) {
+                if (! empty($cm['name']) && isset($cm['value']) && $cm['value'] !== '') {
+                    $customMetrics[] = [
+                        'name' => trim((string) $cm['name']),
+                        'value' => trim((string) $cm['value']),
+                    ];
+                }
+            }
+        }
+
+        $weight = $validated['weight'] ?? null;
+        $height = $validated['height'] ?? null;
+        $bmi = $validated['bmi'] ?? null;
+
+        if (($bmi === null || $bmi === '') && is_numeric($weight) && (float) $weight > 0 && is_numeric($height) && (float) $height > 50) {
+            $bmi = round((float) $weight / pow((float) $height / 100, 2), 1);
+        }
+
+        $bicepFallback = $validated['bicep'] ?? $validated['bicep_left'] ?? $validated['bicep_right'] ?? null;
+        $thighFallback = $validated['thighs'] ?? $validated['thigh_left'] ?? $validated['thigh_right'] ?? null;
+        $entryDate = $validated['date'] ?? now()->toDateString();
+
+        $entry = [
+            'id' => uniqid(),
+            'date' => $entryDate,
+            'weight' => $weight,
+            'height' => $height,
+            'neck' => $validated['neck'] ?? null,
+            'shoulders' => $validated['shoulders'] ?? null,
+            'chest' => $validated['chest'] ?? null,
+            'bicep' => $bicepFallback,
+            'bicep_left' => $validated['bicep_left'] ?? null,
+            'bicep_right' => $validated['bicep_right'] ?? null,
+            'forearm' => $validated['forearm'] ?? null,
+            'wrist' => $validated['wrist'] ?? null,
+            'upper_abdomen' => $validated['upper_abdomen'] ?? null,
+            'waist' => $validated['waist'] ?? null,
+            'lower_abdomen' => $validated['lower_abdomen'] ?? null,
+            'hips' => $validated['hips'] ?? null,
+            'thighs' => $thighFallback,
+            'thigh_left' => $validated['thigh_left'] ?? null,
+            'thigh_right' => $validated['thigh_right'] ?? null,
+            'calves' => $validated['calves'] ?? null,
+            'ankle' => $validated['ankle'] ?? null,
+            'body_fat' => $validated['body_fat'] ?? null,
+            'visceral_fat' => $validated['visceral_fat'] ?? null,
+            'resting_metabolism' => $validated['resting_metabolism'] ?? null,
+            'bmi' => $bmi,
+            'body_age' => $validated['body_age'] ?? null,
+            'custom_metrics' => $customMetrics,
+            'notes' => $validated['notes'] ?? null,
+            'logged_by' => $loggedBy,
+            'created_at' => now()->toDateTimeString(),
+        ];
+
+        array_unshift($measurements, $entry);
+
+        usort($measurements, function (array $a, array $b): int {
+            $dateCompare = strcmp($b['date'] ?? '', $a['date'] ?? '');
+            if ($dateCompare !== 0) {
+                return $dateCompare;
+            }
+
+            return strcmp($b['created_at'] ?? '', $a['created_at'] ?? '');
+        });
+
+        $measurements = array_slice($measurements, 0, 50);
+
+        // Keep top-level member metrics synced with the chronologically latest entry.
+        if (! empty($measurements[0]['weight'])) {
+            $meta['weight'] = $measurements[0]['weight'];
+        }
+        if (! empty($measurements[0]['height'])) {
+            $meta['height'] = $measurements[0]['height'];
+            $meta['height_unit'] = 'cm';
+        }
+
+        $meta['measurements'] = $measurements;
+        $this->metadata = $meta;
+        $this->save();
+
+        return [
+            'entry' => $entry,
+            'measurements' => $measurements,
+        ];
+    }
+
+    /**
+     * Return measurement logs sorted chronologically newest-first.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function sortedMeasurements(): array
+    {
+        $measurements = $this->metadata['measurements'] ?? [];
+        if (! is_array($measurements)) {
+            return [];
+        }
+
+        usort($measurements, function (array $a, array $b): int {
+            $dateCompare = strcmp($b['date'] ?? '', $a['date'] ?? '');
+            if ($dateCompare !== 0) {
+                return $dateCompare;
+            }
+
+            return strcmp($b['created_at'] ?? '', $a['created_at'] ?? '');
+        });
+
+        return array_values($measurements);
+    }
 }

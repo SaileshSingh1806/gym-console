@@ -104,18 +104,63 @@
         showMeasurementModal: false,
         measurementSubmitting: false,
         showMeasHistory: false,
+        blankMeasurementForm(weight = '', date = null) {
+            return {
+                date: date || new Date().toISOString().split('T')[0],
+                weight: weight || '',
+                height: '',
+                neck: '',
+                shoulders: '',
+                chest: '',
+                bicep: '',
+                bicep_left: '',
+                bicep_right: '',
+                forearm: '',
+                wrist: '',
+                upper_abdomen: '',
+                waist: '',
+                lower_abdomen: '',
+                hips: '',
+                thighs: '',
+                thigh_left: '',
+                thigh_right: '',
+                calves: '',
+                ankle: '',
+                bmi: '',
+                body_fat: '',
+                visceral_fat: '',
+                resting_metabolism: '',
+                body_age: '',
+                custom_metrics: [],
+                notes: ''
+            };
+        },
         measurementForm: {
             date: '{{ now()->toDateString() }}',
             weight: '',
-            body_fat: '',
-            waist: '',
+            height: '',
+            neck: '',
+            shoulders: '',
             chest: '',
             bicep: '',
+            bicep_left: '',
+            bicep_right: '',
+            forearm: '',
+            wrist: '',
+            upper_abdomen: '',
+            waist: '',
+            lower_abdomen: '',
             hips: '',
             thighs: '',
-            shoulders: '',
+            thigh_left: '',
+            thigh_right: '',
             calves: '',
-            neck: '',
+            ankle: '',
+            bmi: '',
+            body_fat: '',
+            visceral_fat: '',
+            resting_metabolism: '',
+            body_age: '',
             custom_metrics: [],
             notes: ''
         },
@@ -191,8 +236,8 @@
 
         assignedMembersList: {{ Js::from($assignedMembers->map(function($m) use ($initialsOf) {
             $meta = $m->metadata ?? [];
-            $meas = $meta['measurements'] ?? [];
-            $latestWeight = !empty($meas) && isset($meas[0]['weight']) ? $meas[0]['weight'] : null;
+            $meas = $m->sortedMeasurements();
+            $latestWeight = !empty($meas) && isset($meas[0]['weight']) ? $meas[0]['weight'] : ($meta['weight'] ?? null);
             $activePkg = $m->memberPtPackages->first();
             $hasRenewalDue = $activePkg && $activePkg->remaining_sessions <= 2;
 
@@ -607,22 +652,17 @@
 
         openMeasurementModal(member) {
             if (member) this.selectedMember = member;
-            this.measurementForm = {
-                date: new Date().toISOString().split('T')[0],
-                weight: this.selectedMember?.latest_weight || '',
-                body_fat: '',
-                waist: '',
-                chest: '',
-                bicep: '',
-                hips: '',
-                thighs: '',
-                shoulders: '',
-                calves: '',
-                neck: '',
-                custom_metrics: [],
-                notes: ''
-            };
+            this.measurementForm = this.blankMeasurementForm(this.selectedMember?.latest_weight || '');
             this.showMeasurementModal = true;
+        },
+
+        get trainerCalculatedBmi() {
+            const w = parseFloat(this.measurementForm.weight);
+            const h = parseFloat(this.measurementForm.height);
+            if (w > 0 && h > 50) {
+                return (w / Math.pow(h / 100, 2)).toFixed(1);
+            }
+            return '';
         },
 
         addCustomMetric() {
@@ -659,21 +699,7 @@
                         if (this.selectedMember.latest_weight) found.latest_weight = this.selectedMember.latest_weight;
                     }
                     this.showMeasurementModal = false;
-                    this.measurementForm = {
-                        date: new Date().toISOString().split('T')[0],
-                        weight: '',
-                        body_fat: '',
-                        waist: '',
-                        chest: '',
-                        bicep: '',
-                        hips: '',
-                        thighs: '',
-                        shoulders: '',
-                        calves: '',
-                        neck: '',
-                        custom_metrics: [],
-                        notes: ''
-                    };
+                    this.measurementForm = this.blankMeasurementForm();
                     this.notify('Measurements recorded successfully for ' + (data.measurement?.date || 'Today') + '!', 'success');
                 } else {
                     this.notify(data.message || 'Failed to save measurement.', 'error');
@@ -2313,19 +2339,19 @@
                                     </div>
                                     <div class="p-1.5 rounded-lg bg-[#141518] border border-[#26282D]">
                                         <span class="text-[8px] text-slate-400 block font-semibold uppercase">Arms</span>
-                                        <span class="text-xs font-semibold text-neutral-200 block truncate" x-text="selectedMember?.measurements[0]?.bicep ? selectedMember.measurements[0].bicep + ' in' : '--'"></span>
+                                        <span class="text-xs font-semibold text-neutral-200 block truncate" x-text="(selectedMember?.measurements[0]?.bicep || selectedMember?.measurements[0]?.bicep_left) ? (selectedMember.measurements[0].bicep || selectedMember.measurements[0].bicep_left) + ' in' : '--'"></span>
                                     </div>
                                     <div class="p-1.5 rounded-lg bg-[#141518] border border-[#26282D]">
-                                        <span class="text-[8px] text-slate-400 block font-semibold uppercase">Body Fat</span>
+                                        <span class="text-[8px] text-[#F5A524] block font-semibold uppercase">B.M.I.</span>
+                                        <span class="text-xs font-semibold text-neutral-200 block truncate" x-text="selectedMember?.measurements[0]?.bmi || '--'"></span>
+                                    </div>
+                                    <div class="p-1.5 rounded-lg bg-[#141518] border border-[#26282D]">
+                                        <span class="text-[8px] text-[#F5A524] block font-semibold uppercase">Body Fat</span>
                                         <span class="text-xs font-semibold text-neutral-200 block truncate" x-text="selectedMember?.measurements[0]?.body_fat ? selectedMember.measurements[0].body_fat + '%' : '--'"></span>
                                     </div>
                                     <div class="p-1.5 rounded-lg bg-[#141518] border border-[#26282D]">
-                                        <span class="text-[8px] text-slate-400 block font-semibold uppercase">Hips</span>
-                                        <span class="text-xs font-semibold text-neutral-200 block truncate" x-text="selectedMember?.measurements[0]?.hips ? selectedMember.measurements[0].hips + ' in' : '--'"></span>
-                                    </div>
-                                    <div class="p-1.5 rounded-lg bg-[#141518] border border-[#26282D]">
                                         <span class="text-[8px] text-slate-400 block font-semibold uppercase">Thighs</span>
-                                        <span class="text-xs font-semibold text-neutral-200 block truncate" x-text="selectedMember?.measurements[0]?.thighs ? selectedMember.measurements[0].thighs + ' in' : '--'"></span>
+                                        <span class="text-xs font-semibold text-neutral-200 block truncate" x-text="(selectedMember?.measurements[0]?.thighs || selectedMember?.measurements[0]?.thigh_left) ? (selectedMember.measurements[0].thighs || selectedMember.measurements[0].thigh_left) + ' in' : '--'"></span>
                                     </div>
                                 </div>
 
@@ -2368,6 +2394,9 @@
                                                             <span x-text="m.weight + ' kg'"></span>
                                                         </span>
                                                     </template>
+                                                    <template x-if="m.bmi">
+                                                        <span class="px-1.5 py-0.5 rounded-md text-xs font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20 shrink-0" x-text="'BMI ' + m.bmi"></span>
+                                                    </template>
                                                     <template x-if="m.body_fat">
                                                         <span class="px-1.5 py-0.5 rounded-md text-xs font-semibold bg-sky-500/10 text-sky-400 border border-sky-500/20 shrink-0" x-text="m.body_fat + '% Fat'"></span>
                                                     </template>
@@ -2385,6 +2414,12 @@
 
                                             <!-- Body Metrics Grid (Organized cleanly in structured mini-tiles) -->
                                             <div class="grid grid-cols-3 sm:grid-cols-4 gap-1.5 text-center">
+                                                <template x-if="m.height">
+                                                    <div class="p-2 rounded-[10px] bg-[#0D0E10]/90 border border-[#26282D]">
+                                                        <span class="text-[8px] font-semibold uppercase tracking-wider text-slate-400 block">Height</span>
+                                                        <span class="text-xs font-semibold text-slate-800 dark:text-slate-100 block mt-0.5" x-text="m.height + ' cm'"></span>
+                                                    </div>
+                                                </template>
                                                 <template x-if="m.waist">
                                                     <div class="p-2 rounded-[10px] bg-[#0D0E10]/90 border border-[#26282D]">
                                                         <span class="text-[8px] font-semibold uppercase tracking-wider text-slate-400 block">Waist</span>
@@ -2397,10 +2432,34 @@
                                                         <span class="text-xs font-semibold text-slate-800 dark:text-slate-100 block mt-0.5" x-text="m.chest + ' in'"></span>
                                                     </div>
                                                 </template>
-                                                <template x-if="m.bicep">
+                                                <template x-if="m.bicep || m.bicep_left">
                                                     <div class="p-2 rounded-[10px] bg-[#0D0E10]/90 border border-[#26282D]">
                                                         <span class="text-[8px] font-semibold uppercase tracking-wider text-slate-400 block">Arms</span>
-                                                        <span class="text-xs font-semibold text-slate-800 dark:text-slate-100 block mt-0.5" x-text="m.bicep + ' in'"></span>
+                                                        <span class="text-xs font-semibold text-slate-800 dark:text-slate-100 block mt-0.5" x-text="(m.bicep || m.bicep_left) + ' in'"></span>
+                                                    </div>
+                                                </template>
+                                                <template x-if="m.forearm">
+                                                    <div class="p-2 rounded-[10px] bg-[#0D0E10]/90 border border-[#26282D]">
+                                                        <span class="text-[8px] font-semibold uppercase tracking-wider text-slate-400 block">Forearm</span>
+                                                        <span class="text-xs font-semibold text-slate-800 dark:text-slate-100 block mt-0.5" x-text="m.forearm + ' in'"></span>
+                                                    </div>
+                                                </template>
+                                                <template x-if="m.wrist">
+                                                    <div class="p-2 rounded-[10px] bg-[#0D0E10]/90 border border-[#26282D]">
+                                                        <span class="text-[8px] font-semibold uppercase tracking-wider text-slate-400 block">Wrist</span>
+                                                        <span class="text-xs font-semibold text-slate-800 dark:text-slate-100 block mt-0.5" x-text="m.wrist + ' in'"></span>
+                                                    </div>
+                                                </template>
+                                                <template x-if="m.upper_abdomen">
+                                                    <div class="p-2 rounded-[10px] bg-[#0D0E10]/90 border border-[#26282D]">
+                                                        <span class="text-[8px] font-semibold uppercase tracking-wider text-slate-400 block">Upper Abd.</span>
+                                                        <span class="text-xs font-semibold text-slate-800 dark:text-slate-100 block mt-0.5" x-text="m.upper_abdomen + ' in'"></span>
+                                                    </div>
+                                                </template>
+                                                <template x-if="m.lower_abdomen">
+                                                    <div class="p-2 rounded-[10px] bg-[#0D0E10]/90 border border-[#26282D]">
+                                                        <span class="text-[8px] font-semibold uppercase tracking-wider text-slate-400 block">Lower Abd.</span>
+                                                        <span class="text-xs font-semibold text-slate-800 dark:text-slate-100 block mt-0.5" x-text="m.lower_abdomen + ' in'"></span>
                                                     </div>
                                                 </template>
                                                 <template x-if="m.hips">
@@ -2409,10 +2468,10 @@
                                                         <span class="text-xs font-semibold text-slate-800 dark:text-slate-100 block mt-0.5" x-text="m.hips + ' in'"></span>
                                                     </div>
                                                 </template>
-                                                <template x-if="m.thighs">
+                                                <template x-if="m.thighs || m.thigh_left">
                                                     <div class="p-2 rounded-[10px] bg-[#0D0E10]/90 border border-[#26282D]">
                                                         <span class="text-[8px] font-semibold uppercase tracking-wider text-slate-400 block">Thighs</span>
-                                                        <span class="text-xs font-semibold text-slate-800 dark:text-slate-100 block mt-0.5" x-text="m.thighs + ' in'"></span>
+                                                        <span class="text-xs font-semibold text-slate-800 dark:text-slate-100 block mt-0.5" x-text="(m.thighs || m.thigh_left) + ' in'"></span>
                                                     </div>
                                                 </template>
                                                 <template x-if="m.shoulders">
@@ -2433,7 +2492,29 @@
                                                         <span class="text-xs font-semibold text-slate-800 dark:text-slate-100 block mt-0.5" x-text="m.neck + ' in'"></span>
                                                     </div>
                                                 </template>
+                                                <template x-if="m.ankle">
+                                                    <div class="p-2 rounded-[10px] bg-[#0D0E10]/90 border border-[#26282D]">
+                                                        <span class="text-[8px] font-semibold uppercase tracking-wider text-slate-400 block">Ankle</span>
+                                                        <span class="text-xs font-semibold text-slate-800 dark:text-slate-100 block mt-0.5" x-text="m.ankle + ' in'"></span>
+                                                    </div>
+                                                </template>
                                             </div>
+
+                                            <!-- BCA Report Chips -->
+                                            <template x-if="m.visceral_fat || m.resting_metabolism || m.body_age">
+                                                <div class="flex items-center gap-1.5 flex-wrap pt-1 border-t border-[#26282D]">
+                                                    <span class="text-[10px] uppercase font-semibold tracking-wider text-amber-400">BCA:</span>
+                                                    <template x-if="m.visceral_fat">
+                                                        <span class="px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/20 text-[11px] font-semibold text-slate-200" x-text="'V.F. ' + m.visceral_fat"></span>
+                                                    </template>
+                                                    <template x-if="m.resting_metabolism">
+                                                        <span class="px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/20 text-[11px] font-semibold text-slate-200" x-text="'R.M. ' + m.resting_metabolism + ' kcal'"></span>
+                                                    </template>
+                                                    <template x-if="m.body_age">
+                                                        <span class="px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/20 text-[11px] font-semibold text-slate-200" x-text="'Body Age ' + m.body_age + ' yrs'"></span>
+                                                    </template>
+                                                </div>
+                                            </template>
 
                                             <!-- Custom Metrics Tags -->
                                             <template x-if="m.custom_metrics?.length > 0">
@@ -3015,62 +3096,115 @@
                         <input type="date" required x-model="measurementForm.date" class="px-3 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white font-mono font-semibold focus:outline-none focus:border-[#F5A524]">
                     </div>
 
-                    <!-- Core Metrics: Weight & Body Fat -->
-                    <div class="grid grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-xs font-semibold text-neutral-300 mb-1">Weight (kg) *</label>
-                            <input type="number" step="0.1" required x-model="measurementForm.weight" placeholder="e.g. 74.5" class="w-full px-3 py-2 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
+                    <!-- Section 1: Body Measurements -->
+                    <div class="p-3 rounded-[10px] bg-[#0D0E10]/70 border border-[#26282D] space-y-2.5">
+                        <div class="flex items-center justify-between pb-1.5 border-b border-[#26282D]">
+                            <span class="text-xs font-semibold uppercase tracking-wider text-white">Section 1 &bull; Body Measurements</span>
+                            <span class="text-[11px] text-slate-400">kg / cm / in</span>
                         </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-neutral-300 mb-1">Body Fat %</label>
-                            <input type="number" step="0.1" x-model="measurementForm.body_fat" placeholder="e.g. 17.5" class="w-full px-3 py-2 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
-                        </div>
-                    </div>
 
-                    <!-- Upper Body Metrics -->
-                    <div class="space-y-1">
-                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Upper Body (inches)</span>
-                        <div class="grid grid-cols-3 gap-2">
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            <div>
+                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Weight (kg) *</label>
+                                <input type="number" step="0.1" required x-model="measurementForm.weight" placeholder="e.g. 73.3" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Height (cm)</label>
+                                <input type="number" step="0.1" x-model="measurementForm.height" placeholder="e.g. 168" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Neck (in)</label>
+                                <input type="number" step="0.1" x-model="measurementForm.neck" placeholder="e.g. 15.5" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Shoulder (in)</label>
+                                <input type="number" step="0.1" x-model="measurementForm.shoulders" placeholder="e.g. 44" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            <div>
+                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Normal Chest (in)</label>
+                                <input type="number" step="0.1" x-model="measurementForm.chest" placeholder="e.g. 39" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Upper Arm / Bicep (in)</label>
+                                <input type="number" step="0.1" x-model="measurementForm.bicep" placeholder="e.g. 14.5" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Forearm (in)</label>
+                                <input type="number" step="0.1" x-model="measurementForm.forearm" placeholder="e.g. 11" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Wrist (in)</label>
+                                <input type="number" step="0.1" x-model="measurementForm.wrist" placeholder="e.g. 6.5" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            <div>
+                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Upper Abdomen (in)</label>
+                                <input type="number" step="0.1" x-model="measurementForm.upper_abdomen" placeholder="e.g. 31" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
+                            </div>
                             <div>
                                 <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Waist (in)</label>
                                 <input type="number" step="0.1" x-model="measurementForm.waist" placeholder="e.g. 32" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
                             </div>
                             <div>
-                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Chest (in)</label>
-                                <input type="number" step="0.1" x-model="measurementForm.chest" placeholder="e.g. 39" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
+                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Lower Abdomen (in)</label>
+                                <input type="number" step="0.1" x-model="measurementForm.lower_abdomen" placeholder="e.g. 34" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
                             </div>
-                            <div>
-                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Bicep / Arms (in)</label>
-                                <input type="number" step="0.1" x-model="measurementForm.bicep" placeholder="e.g. 14.5" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Hips & Lower Body Metrics -->
-                    <div class="space-y-1">
-                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Hips &amp; Lower Body (inches)</span>
-                        <div class="grid grid-cols-3 gap-2">
                             <div>
                                 <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Hips (in)</label>
                                 <input type="number" step="0.1" x-model="measurementForm.hips" placeholder="e.g. 38" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
                             </div>
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-2">
                             <div>
-                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Thighs (in)</label>
+                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Thigh (in)</label>
                                 <input type="number" step="0.1" x-model="measurementForm.thighs" placeholder="e.g. 23" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
                             </div>
                             <div>
-                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Shoulders (in)</label>
-                                <input type="number" step="0.1" x-model="measurementForm.shoulders" placeholder="e.g. 44" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
-                            </div>
-                        </div>
-                        <div class="grid grid-cols-2 gap-2 pt-1">
-                            <div>
-                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Calves (in)</label>
+                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Calf (in)</label>
                                 <input type="number" step="0.1" x-model="measurementForm.calves" placeholder="e.g. 15" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
                             </div>
                             <div>
-                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Neck (in)</label>
-                                <input type="number" step="0.1" x-model="measurementForm.neck" placeholder="e.g. 15.5" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
+                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Ankle (in)</label>
+                                <input type="number" step="0.1" x-model="measurementForm.ankle" placeholder="e.g. 8.5" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Section 2: BCA & BMI Report -->
+                    <div class="p-3 rounded-[10px] bg-[#F5A524]/5 border border-[#F5A524]/25 space-y-2.5">
+                        <div class="flex items-center justify-between pb-1.5 border-b border-[#F5A524]/20">
+                            <span class="text-xs font-semibold uppercase tracking-wider text-[#F5A524]">Section 2 &bull; BCA &amp; BMI Report</span>
+                            <span x-show="trainerCalculatedBmi && !measurementForm.bmi" class="text-[11px] font-semibold text-[#F5A524]" x-cloak>
+                                Auto BMI: <span x-text="trainerCalculatedBmi"></span>
+                            </span>
+                        </div>
+
+                        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                            <div>
+                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">B.M.I.</label>
+                                <input type="number" step="0.1" x-model="measurementForm.bmi" :placeholder="trainerCalculatedBmi || 'e.g. 30.3'" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">B.F. (%)</label>
+                                <input type="number" step="0.1" x-model="measurementForm.body_fat" placeholder="e.g. 38.6" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">V.F.</label>
+                                <input type="number" step="0.1" x-model="measurementForm.visceral_fat" placeholder="e.g. 12.5" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">R.M. (kcal)</label>
+                                <input type="number" step="1" x-model="measurementForm.resting_metabolism" placeholder="e.g. 1454" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
+                            </div>
+                            <div class="col-span-2 sm:col-span-1">
+                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Body Age</label>
+                                <input type="number" step="1" x-model="measurementForm.body_age" placeholder="e.g. 61" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
                             </div>
                         </div>
                     </div>

@@ -454,4 +454,101 @@ class TrainerModalDateAndSubmitTest extends TestCase
         $profileResponse->assertSee('500.00');
         $profileResponse->assertSee('PT-SYNC-1001');
     }
+
+    public function test_member_measurements_support_two_section_body_and_bca_metrics_with_date_sorting_and_tab_badge_contrast(): void
+    {
+        $member = Member::create([
+            'tenant_id' => $this->tenant->id,
+            'branch_id' => $this->branch->id,
+            'member_code' => 'ARM-MEAS-01',
+            'first_name' => 'Payal',
+            'last_name' => 'Bhavsar',
+            'phone' => '9998808892',
+            'status' => 'ACTIVE',
+            'join_date' => now()->toDateString(),
+        ]);
+
+        // Log newer entry first with explicit BCA values
+        $this->actingAs($this->owner)->post(route('app.members.store-measurement', $member->id), [
+            'date' => '2026-11-23',
+            'weight' => 73.3,
+            'height' => 155.5,
+            'neck' => 13.5,
+            'shoulders' => 41,
+            'chest' => 38,
+            'bicep_left' => 12.5,
+            'bicep_right' => 12.6,
+            'forearm' => 9.8,
+            'wrist' => 6.2,
+            'upper_abdomen' => 32,
+            'waist' => 34,
+            'lower_abdomen' => 36,
+            'hips' => 40,
+            'thigh_left' => 23,
+            'thigh_right' => 23,
+            'calves' => 14.5,
+            'ankle' => 8.5,
+            'body_fat' => 38.6,
+            'visceral_fat' => 12.5,
+            'resting_metabolism' => 1454,
+            'bmi' => 30.3,
+            'body_age' => 61,
+        ])->assertRedirect();
+
+        // Log older backdated entry omitting BMI (should auto-compute and sort behind newer date)
+        $this->actingAs($this->owner)->post(route('app.members.store-measurement', $member->id), [
+            'date' => '2026-11-01',
+            'weight' => 75.0,
+            'height' => 160.0,
+            'body_fat' => 39.2,
+        ])->assertRedirect();
+
+        $member->refresh();
+        $measurements = $member->metadata['measurements'] ?? [];
+
+        $this->assertCount(2, $measurements);
+        $this->assertSame('2026-11-23', $measurements[0]['date']);
+        $this->assertSame(73.3, (float) $member->metadata['weight']);
+        $this->assertSame(12.5, (float) $measurements[0]['visceral_fat']);
+        $this->assertSame(1454, (int) $measurements[0]['resting_metabolism']);
+        $this->assertSame(30.3, (float) $measurements[0]['bmi']);
+        $this->assertSame(61, (int) $measurements[0]['body_age']);
+
+        // Backdated entry auto-calculates BMI: 75 / (1.6^2) = 29.3
+        $this->assertSame('2026-11-01', $measurements[1]['date']);
+        $this->assertSame(29.3, (float) $measurements[1]['bmi']);
+
+        $showResponse = $this->actingAs($this->owner)->get(route('app.members.show', $member->id));
+        $showResponse->assertOk();
+        $showResponse->assertSee('bg-[#16130B]/15 text-[#16130B]', false);
+        $showResponse->assertSee('BCA &amp; BMI Report', false);
+        $showResponse->assertSee('Body Measurements', false);
+        $showResponse->assertSee('1454');
+        $showResponse->assertSee('30.3');
+
+        // Verify Member Portal + REST API MemberResource also sync the two-section Body & BCA data
+        $portalUser = User::create([
+            'tenant_id' => $this->tenant->id,
+            'name' => $member->full_name,
+            'email' => 'payal.sync@example.com',
+            'phone' => $member->phone,
+            'role' => 'member',
+            'status' => 'ACTIVE',
+            'password' => bcrypt('secret123'),
+        ]);
+        $member->update(['user_id' => $portalUser->id]);
+
+        $portalResponse = $this->actingAs($portalUser)->get(route('app.portal'));
+        $portalResponse->assertOk();
+        $portalResponse->assertSee('BCA &amp; BMI Report', false);
+        $portalResponse->assertSee('Body Measurements', false);
+        $portalResponse->assertSee('1454');
+        $portalResponse->assertSee('30.3');
+
+        $apiResponse = $this->actingAs($portalUser)->getJson("/api/v1/members/{$member->id}");
+        $apiResponse->assertOk()
+            ->assertJsonPath('data.latest_measurement.bmi', 30.3)
+            ->assertJsonPath('data.latest_measurement.visceral_fat', 12.5)
+            ->assertJsonPath('data.latest_measurement.resting_metabolism', 1454);
+    }
 }

@@ -22,14 +22,7 @@
         $paidAmt = (float) ($activeMembership?->paid_amount ?? 0);
         $remainingAmt = max(0, $finalAmt - $paidAmt);
 
-        $measurementsList = $member->metadata['measurements'] ?? [];
-        if (is_array($measurementsList)) {
-            usort($measurementsList, function ($a, $b) {
-                return strcmp($b['date'] ?? '', $a['date'] ?? '');
-            });
-        } else {
-            $measurementsList = [];
-        }
+        $measurementsList = $member->sortedMeasurements();
         $latestMeasurement = !empty($measurementsList) ? $measurementsList[0] : null;
         $logoUrl = auth()->user()->tenant?->logo_url ?? ($platformSettings['logo_url'] ?? null);
     @endphp
@@ -1302,7 +1295,7 @@
                                 @click="activeTab = 'audit_trail'; $el.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });"
                                 class="shrink-0 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl transition-all whitespace-nowrap cursor-pointer"
                                 :class="activeTab === 'audit_trail' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/30' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800'">
-                            Audit Trail <span class="px-1.5 py-0.5 rounded-full bg-raised dark:bg-raised text-xs ml-1">{{ $auditLogs->count() }}</span>
+                            Audit Trail <span class="px-1.5 py-0.5 rounded-full text-xs ml-1 font-semibold tabular-nums transition-colors" :class="activeTab === 'audit_trail' ? 'bg-[#16130B]/15 text-[#16130B]' : 'bg-raised dark:bg-raised text-fg dark:text-fg'">{{ $auditLogs->count() }}</span>
                         </button>
                     </div>
 
@@ -3098,101 +3091,212 @@
                                 </div>
                             </div>
 
-                            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2 sm:gap-3">
-                                <!-- Metric 1: Weight -->
-                                <div class="p-2.5 sm:p-3.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-center">
-                                    <span class="text-xs font-semibold text-fg-muted dark:text-fg-muted block">WEIGHT</span>
-                                    <p class="text-base sm:text-lg font-semibold text-fg dark:text-white mt-1">
-                                        <span x-text="current.weight || '—'">{{ $latestMeasurement['weight'] ?? '—' }}</span> <span class="text-xs font-normal text-fg-muted dark:text-fg-muted">kg</span>
-                                    </p>
+                            <div class="space-y-4">
+                                <!-- Section 1: Body Measurements (Anthropometry & Tape) -->
+                                <div class="p-3.5 sm:p-4 rounded-xl bg-raised/60 dark:bg-surface/70 border border-line dark:border-line space-y-3">
+                                    <div class="flex items-center justify-between gap-2 pb-2 border-b border-line dark:border-line">
+                                        <div class="flex items-center gap-2">
+                                            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                                            <h5 class="text-xs font-semibold uppercase tracking-wider text-fg dark:text-white">Body Measurements</h5>
+                                        </div>
+                                        <span class="text-xs text-fg-muted dark:text-fg-muted">Anthropometry &amp; Tape (kg / cm / in)</span>
+                                    </div>
+
+                                    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2 sm:gap-2.5">
+                                        <!-- Weight -->
+                                        <div class="p-2.5 sm:p-3 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-center">
+                                            <span class="text-xs font-semibold text-fg-muted dark:text-fg-muted block">WEIGHT</span>
+                                            <p class="text-base sm:text-lg font-semibold text-fg dark:text-white mt-1">
+                                                <span x-text="current.weight || '—'">{{ $latestMeasurement['weight'] ?? '—' }}</span> <span class="text-xs font-normal text-fg-muted dark:text-fg-muted">kg</span>
+                                            </p>
+                                        </div>
+
+                                        <!-- Height -->
+                                        <div class="p-2.5 sm:p-3 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-center">
+                                            <span class="text-xs font-semibold text-fg-muted dark:text-fg-muted block">HEIGHT</span>
+                                            <p class="text-base sm:text-lg font-semibold text-fg dark:text-white mt-1">
+                                                <span x-text="current.height || '—'">{{ $latestMeasurement['height'] ?? '—' }}</span> <span class="text-xs font-normal text-fg-muted dark:text-fg-muted">cm</span>
+                                            </p>
+                                        </div>
+
+                                        <!-- Neck -->
+                                        <div class="p-2.5 sm:p-3 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-center">
+                                            <span class="text-xs font-semibold text-fg-muted dark:text-fg-muted block">NECK</span>
+                                            <p class="text-base sm:text-lg font-semibold text-fg dark:text-white mt-1">
+                                                <span x-text="current.neck || '—'">{{ $latestMeasurement['neck'] ?? '—' }}</span> <span class="text-xs font-normal text-fg-muted dark:text-fg-muted">in</span>
+                                            </p>
+                                        </div>
+
+                                        <!-- Shoulder -->
+                                        <div class="p-2.5 sm:p-3 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-center">
+                                            <span class="text-xs font-semibold text-fg-muted dark:text-fg-muted block">SHOULDER</span>
+                                            <p class="text-base sm:text-lg font-semibold text-fg dark:text-white mt-1">
+                                                <span x-text="current.shoulders || '—'">{{ $latestMeasurement['shoulders'] ?? '—' }}</span> <span class="text-xs font-normal text-fg-muted dark:text-fg-muted">in</span>
+                                            </p>
+                                        </div>
+
+                                        <!-- Normal Chest -->
+                                        <div class="p-2.5 sm:p-3 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-center">
+                                            <span class="text-xs font-semibold text-fg-muted dark:text-fg-muted block">NORMAL CHEST</span>
+                                            <p class="text-base sm:text-lg font-semibold text-fg dark:text-white mt-1">
+                                                <span x-text="current.chest || '—'">{{ $latestMeasurement['chest'] ?? '—' }}</span> <span class="text-xs font-normal text-fg-muted dark:text-fg-muted">in</span>
+                                            </p>
+                                        </div>
+
+                                        <!-- Left Bicep / Upper Arm -->
+                                        <div class="p-2.5 sm:p-3 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-center">
+                                            <span class="text-xs font-semibold text-fg-muted dark:text-fg-muted block">LEFT BICEP</span>
+                                            <p class="text-base sm:text-lg font-semibold text-fg dark:text-white mt-1">
+                                                <span x-text="current.bicep_left || current.bicep || '—'">{{ $latestMeasurement['bicep_left'] ?? ($latestMeasurement['bicep'] ?? '—') }}</span> <span class="text-xs font-normal text-fg-muted dark:text-fg-muted">in</span>
+                                            </p>
+                                        </div>
+
+                                        <!-- Right Bicep -->
+                                        <div class="p-2.5 sm:p-3 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-center">
+                                            <span class="text-xs font-semibold text-fg-muted dark:text-fg-muted block">RIGHT BICEP</span>
+                                            <p class="text-base sm:text-lg font-semibold text-fg dark:text-white mt-1">
+                                                <span x-text="current.bicep_right || '—'">{{ $latestMeasurement['bicep_right'] ?? '—' }}</span> <span class="text-xs font-normal text-fg-muted dark:text-fg-muted">in</span>
+                                            </p>
+                                        </div>
+
+                                        <!-- Forearm -->
+                                        <div class="p-2.5 sm:p-3 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-center">
+                                            <span class="text-xs font-semibold text-fg-muted dark:text-fg-muted block">FOREARM</span>
+                                            <p class="text-base sm:text-lg font-semibold text-fg dark:text-white mt-1">
+                                                <span x-text="current.forearm || '—'">{{ $latestMeasurement['forearm'] ?? '—' }}</span> <span class="text-xs font-normal text-fg-muted dark:text-fg-muted">in</span>
+                                            </p>
+                                        </div>
+
+                                        <!-- Wrist -->
+                                        <div class="p-2.5 sm:p-3 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-center">
+                                            <span class="text-xs font-semibold text-fg-muted dark:text-fg-muted block">WRIST</span>
+                                            <p class="text-base sm:text-lg font-semibold text-fg dark:text-white mt-1">
+                                                <span x-text="current.wrist || '—'">{{ $latestMeasurement['wrist'] ?? '—' }}</span> <span class="text-xs font-normal text-fg-muted dark:text-fg-muted">in</span>
+                                            </p>
+                                        </div>
+
+                                        <!-- Upper Abdomen -->
+                                        <div class="p-2.5 sm:p-3 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-center">
+                                            <span class="text-xs font-semibold text-fg-muted dark:text-fg-muted block">UPPER ABDOMEN</span>
+                                            <p class="text-base sm:text-lg font-semibold text-fg dark:text-white mt-1">
+                                                <span x-text="current.upper_abdomen || '—'">{{ $latestMeasurement['upper_abdomen'] ?? '—' }}</span> <span class="text-xs font-normal text-fg-muted dark:text-fg-muted">in</span>
+                                            </p>
+                                        </div>
+
+                                        <!-- Waist -->
+                                        <div class="p-2.5 sm:p-3 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-center">
+                                            <span class="text-xs font-semibold text-fg-muted dark:text-fg-muted block">WAIST</span>
+                                            <p class="text-base sm:text-lg font-semibold text-fg dark:text-white mt-1">
+                                                <span x-text="current.waist || '—'">{{ $latestMeasurement['waist'] ?? '—' }}</span> <span class="text-xs font-normal text-fg-muted dark:text-fg-muted">in</span>
+                                            </p>
+                                        </div>
+
+                                        <!-- Lower Abdomen -->
+                                        <div class="p-2.5 sm:p-3 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-center">
+                                            <span class="text-xs font-semibold text-fg-muted dark:text-fg-muted block">LOWER ABDOMEN</span>
+                                            <p class="text-base sm:text-lg font-semibold text-fg dark:text-white mt-1">
+                                                <span x-text="current.lower_abdomen || '—'">{{ $latestMeasurement['lower_abdomen'] ?? '—' }}</span> <span class="text-xs font-normal text-fg-muted dark:text-fg-muted">in</span>
+                                            </p>
+                                        </div>
+
+                                        <!-- Hips -->
+                                        <div class="p-2.5 sm:p-3 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-center">
+                                            <span class="text-xs font-semibold text-fg-muted dark:text-fg-muted block">HIPS</span>
+                                            <p class="text-base sm:text-lg font-semibold text-fg dark:text-white mt-1">
+                                                <span x-text="current.hips || '—'">{{ $latestMeasurement['hips'] ?? '—' }}</span> <span class="text-xs font-normal text-fg-muted dark:text-fg-muted">in</span>
+                                            </p>
+                                        </div>
+
+                                        <!-- Left Thigh -->
+                                        <div class="p-2.5 sm:p-3 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-center">
+                                            <span class="text-xs font-semibold text-fg-muted dark:text-fg-muted block">LEFT THIGH</span>
+                                            <p class="text-base sm:text-lg font-semibold text-fg dark:text-white mt-1">
+                                                <span x-text="current.thigh_left || current.thighs || '—'">{{ $latestMeasurement['thigh_left'] ?? ($latestMeasurement['thighs'] ?? '—') }}</span> <span class="text-xs font-normal text-fg-muted dark:text-fg-muted">in</span>
+                                            </p>
+                                        </div>
+
+                                        <!-- Right Thigh -->
+                                        <div class="p-2.5 sm:p-3 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-center">
+                                            <span class="text-xs font-semibold text-fg-muted dark:text-fg-muted block">RIGHT THIGH</span>
+                                            <p class="text-base sm:text-lg font-semibold text-fg dark:text-white mt-1">
+                                                <span x-text="current.thigh_right || '—'">{{ $latestMeasurement['thigh_right'] ?? '—' }}</span> <span class="text-xs font-normal text-fg-muted dark:text-fg-muted">in</span>
+                                            </p>
+                                        </div>
+
+                                        <!-- Calf -->
+                                        <div class="p-2.5 sm:p-3 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-center">
+                                            <span class="text-xs font-semibold text-fg-muted dark:text-fg-muted block">CALF</span>
+                                            <p class="text-base sm:text-lg font-semibold text-fg dark:text-white mt-1">
+                                                <span x-text="current.calves || '—'">{{ $latestMeasurement['calves'] ?? '—' }}</span> <span class="text-xs font-normal text-fg-muted dark:text-fg-muted">in</span>
+                                            </p>
+                                        </div>
+
+                                        <!-- Ankle -->
+                                        <div class="p-2.5 sm:p-3 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-center">
+                                            <span class="text-xs font-semibold text-fg-muted dark:text-fg-muted block">ANKLE</span>
+                                            <p class="text-base sm:text-lg font-semibold text-fg dark:text-white mt-1">
+                                                <span x-text="current.ankle || '—'">{{ $latestMeasurement['ankle'] ?? '—' }}</span> <span class="text-xs font-normal text-fg-muted dark:text-fg-muted">in</span>
+                                            </p>
+                                        </div>
+                                    </div>
                                 </div>
 
-                                <!-- Metric 2: Body Fat -->
-                                <div class="p-2.5 sm:p-3.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-center">
-                                    <span class="text-xs font-semibold text-fg-muted dark:text-fg-muted block">BODY FAT</span>
-                                    <p class="text-base sm:text-lg font-semibold text-indigo-600 dark:text-indigo-400 mt-1">
-                                        <span x-text="current.body_fat || '—'">{{ $latestMeasurement['body_fat'] ?? '—' }}</span> <span class="text-xs font-normal text-fg-muted dark:text-fg-muted">%</span>
-                                    </p>
-                                </div>
+                                <!-- Section 2: BCA & BMI Report (Body Composition Analysis) -->
+                                <div class="p-3.5 sm:p-4 rounded-xl bg-amber-500/5 border border-amber-500/25 space-y-3">
+                                    <div class="flex items-center justify-between gap-2 pb-2 border-b border-amber-500/20">
+                                        <div class="flex items-center gap-2">
+                                            <span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/30">BCA</span>
+                                            <h5 class="text-xs font-semibold uppercase tracking-wider text-fg dark:text-white">BCA &amp; BMI Report</h5>
+                                        </div>
+                                        <span class="text-xs text-fg-muted dark:text-fg-muted">Body Composition Analysis</span>
+                                    </div>
 
-                                <!-- Metric 3: Chest -->
-                                <div class="p-2.5 sm:p-3.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-center">
-                                    <span class="text-xs font-semibold text-fg-muted dark:text-fg-muted block">CHEST</span>
-                                    <p class="text-base sm:text-lg font-semibold text-fg dark:text-white mt-1">
-                                        <span x-text="current.chest || '—'">{{ $latestMeasurement['chest'] ?? '—' }}</span> <span class="text-xs font-normal text-fg-muted dark:text-fg-muted">in</span>
-                                    </p>
-                                </div>
+                                    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-2.5">
+                                        <!-- B.M.I. -->
+                                        <div class="p-2.5 sm:p-3.5 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-center">
+                                            <span class="text-xs font-semibold text-fg-muted dark:text-fg-muted block">B.M.I.</span>
+                                            <p class="text-base sm:text-lg font-semibold text-indigo-600 dark:text-indigo-400 mt-1">
+                                                <span x-text="current.bmi || '—'">{{ $latestMeasurement['bmi'] ?? '—' }}</span>
+                                            </p>
+                                            <span class="text-[11px] text-fg-muted dark:text-fg-muted block">Body Mass Index</span>
+                                        </div>
 
-                                <!-- Metric 4: Shoulders -->
-                                <div class="p-2.5 sm:p-3.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-center">
-                                    <span class="text-xs font-semibold text-fg-muted dark:text-fg-muted block">SHOULDERS</span>
-                                    <p class="text-base sm:text-lg font-semibold text-fg dark:text-white mt-1">
-                                        <span x-text="current.shoulders || '—'">{{ $latestMeasurement['shoulders'] ?? '—' }}</span> <span class="text-xs font-normal text-fg-muted dark:text-fg-muted">in</span>
-                                    </p>
-                                </div>
+                                        <!-- B.F. (Body Fat %) -->
+                                        <div class="p-2.5 sm:p-3.5 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-center">
+                                            <span class="text-xs font-semibold text-fg-muted dark:text-fg-muted block">B.F. (BODY FAT)</span>
+                                            <p class="text-base sm:text-lg font-semibold text-indigo-600 dark:text-indigo-400 mt-1">
+                                                <span x-text="current.body_fat || '—'">{{ $latestMeasurement['body_fat'] ?? '—' }}</span> <span class="text-xs font-normal text-fg-muted dark:text-fg-muted">%</span>
+                                            </p>
+                                            <span class="text-[11px] text-fg-muted dark:text-fg-muted block">Total Body Fat</span>
+                                        </div>
 
-                                <!-- Metric 5: Waist -->
-                                <div class="p-2.5 sm:p-3.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-center">
-                                    <span class="text-xs font-semibold text-fg-muted dark:text-fg-muted block">WAIST</span>
-                                    <p class="text-base sm:text-lg font-semibold text-fg dark:text-white mt-1">
-                                        <span x-text="current.waist || '—'">{{ $latestMeasurement['waist'] ?? '—' }}</span> <span class="text-xs font-normal text-fg-muted dark:text-fg-muted">in</span>
-                                    </p>
-                                </div>
+                                        <!-- V.F. (Visceral Fat) -->
+                                        <div class="p-2.5 sm:p-3.5 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-center">
+                                            <span class="text-xs font-semibold text-fg-muted dark:text-fg-muted block">V.F. (VISCERAL FAT)</span>
+                                            <p class="text-base sm:text-lg font-semibold text-fg dark:text-white mt-1">
+                                                <span x-text="current.visceral_fat || '—'">{{ $latestMeasurement['visceral_fat'] ?? '—' }}</span>
+                                            </p>
+                                            <span class="text-[11px] text-fg-muted dark:text-fg-muted block">Visceral Rating</span>
+                                        </div>
 
-                                <!-- Metric 6: Hips -->
-                                <div class="p-2.5 sm:p-3.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-center">
-                                    <span class="text-xs font-semibold text-fg-muted dark:text-fg-muted block">HIPS</span>
-                                    <p class="text-base sm:text-lg font-semibold text-fg dark:text-white mt-1">
-                                        <span x-text="current.hips || '—'">{{ $latestMeasurement['hips'] ?? '—' }}</span> <span class="text-xs font-normal text-fg-muted dark:text-fg-muted">in</span>
-                                    </p>
-                                </div>
+                                        <!-- R.M. (Resting Metabolism) -->
+                                        <div class="p-2.5 sm:p-3.5 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-center">
+                                            <span class="text-xs font-semibold text-fg-muted dark:text-fg-muted block">R.M. (METABOLISM)</span>
+                                            <p class="text-base sm:text-lg font-semibold text-fg dark:text-white mt-1">
+                                                <span x-text="current.resting_metabolism || '—'">{{ $latestMeasurement['resting_metabolism'] ?? '—' }}</span> <span class="text-xs font-normal text-fg-muted dark:text-fg-muted">kcal</span>
+                                            </p>
+                                            <span class="text-[11px] text-fg-muted dark:text-fg-muted block">Resting Metabolism</span>
+                                        </div>
 
-                                <!-- Metric 7: Left Bicep -->
-                                <div class="p-2.5 sm:p-3.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-center">
-                                    <span class="text-xs font-semibold text-fg-muted dark:text-fg-muted block">LEFT BICEP</span>
-                                    <p class="text-base sm:text-lg font-semibold text-fg dark:text-white mt-1">
-                                        <span x-text="current.bicep_left || '—'">{{ $latestMeasurement['bicep_left'] ?? '—' }}</span> <span class="text-xs font-normal text-fg-muted dark:text-fg-muted">in</span>
-                                    </p>
-                                </div>
-
-                                <!-- Metric 8: Right Bicep -->
-                                <div class="p-2.5 sm:p-3.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-center">
-                                    <span class="text-xs font-semibold text-fg-muted dark:text-fg-muted block">RIGHT BICEP</span>
-                                    <p class="text-base sm:text-lg font-semibold text-fg dark:text-white mt-1">
-                                        <span x-text="current.bicep_right || '—'">{{ $latestMeasurement['bicep_right'] ?? '—' }}</span> <span class="text-xs font-normal text-fg-muted dark:text-fg-muted">in</span>
-                                    </p>
-                                </div>
-
-                                <!-- Metric 9: Left Thigh -->
-                                <div class="p-2.5 sm:p-3.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-center">
-                                    <span class="text-xs font-semibold text-fg-muted dark:text-fg-muted block">LEFT THIGH</span>
-                                    <p class="text-base sm:text-lg font-semibold text-fg dark:text-white mt-1">
-                                        <span x-text="current.thigh_left || '—'">{{ $latestMeasurement['thigh_left'] ?? '—' }}</span> <span class="text-xs font-normal text-fg-muted dark:text-fg-muted">in</span>
-                                    </p>
-                                </div>
-
-                                <!-- Metric 10: Right Thigh -->
-                                <div class="p-2.5 sm:p-3.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-center">
-                                    <span class="text-xs font-semibold text-fg-muted dark:text-fg-muted block">RIGHT THIGH</span>
-                                    <p class="text-base sm:text-lg font-semibold text-fg dark:text-white mt-1">
-                                        <span x-text="current.thigh_right || '—'">{{ $latestMeasurement['thigh_right'] ?? '—' }}</span> <span class="text-xs font-normal text-fg-muted dark:text-fg-muted">in</span>
-                                    </p>
-                                </div>
-
-                                <!-- Metric 11: Calves -->
-                                <div class="p-2.5 sm:p-3.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-center">
-                                    <span class="text-xs font-semibold text-fg-muted dark:text-fg-muted block">CALVES</span>
-                                    <p class="text-base sm:text-lg font-semibold text-fg dark:text-white mt-1">
-                                        <span x-text="current.calves || '—'">{{ $latestMeasurement['calves'] ?? '—' }}</span> <span class="text-xs font-normal text-fg-muted dark:text-fg-muted">in</span>
-                                    </p>
-                                </div>
-
-                                <!-- Metric 12: Neck -->
-                                <div class="p-2.5 sm:p-3.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-center">
-                                    <span class="text-xs font-semibold text-fg-muted dark:text-fg-muted block">NECK</span>
-                                    <p class="text-base sm:text-lg font-semibold text-fg dark:text-white mt-1">
-                                        <span x-text="current.neck || '—'">{{ $latestMeasurement['neck'] ?? '—' }}</span> <span class="text-xs font-normal text-fg-muted dark:text-fg-muted">in</span>
-                                    </p>
+                                        <!-- B.A. (Body Age) -->
+                                        <div class="p-2.5 sm:p-3.5 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-center col-span-2 sm:col-span-1">
+                                            <span class="text-xs font-semibold text-fg-muted dark:text-fg-muted block">B.A. (BODY AGE)</span>
+                                            <p class="text-base sm:text-lg font-semibold text-fg dark:text-white mt-1">
+                                                <span x-text="current.body_age || '—'">{{ $latestMeasurement['body_age'] ?? '—' }}</span> <span class="text-xs font-normal text-fg-muted dark:text-fg-muted">yrs</span>
+                                            </p>
+                                            <span class="text-[11px] text-fg-muted dark:text-fg-muted block">Metabolic Age</span>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
 
@@ -3210,19 +3314,20 @@
                     <div class="space-y-3 pt-2">
                         <div class="flex items-center justify-between">
                             <h4 class="text-xs font-semibold text-fg dark:text-fg-muted">Measurement History</h4>
-                            <span class="text-xs text-fg-muted dark:text-fg-muted">Click any row to inspect full body metrics</span>
+                            <span class="text-xs text-fg-muted dark:text-fg-muted">Click any row to inspect full Body Measurements &amp; BCA Report</span>
                         </div>
                         
                         <div class="overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0">
-                            <table class="w-full text-left text-xs min-w-[550px]">
+                            <table class="w-full text-left text-xs min-w-[600px]">
                                 <thead class="text-xs text-fg-muted dark:text-fg-muted bg-raised dark:bg-surface border-b border-line dark:border-line">
                                     <tr>
                                         <th class="py-2.5 px-3 font-semibold">Date</th>
                                         <th class="py-2.5 px-3 font-semibold">Weight</th>
+                                        <th class="py-2.5 px-3 font-semibold">BMI</th>
+                                        <th class="py-2.5 px-3 font-semibold">Body Fat</th>
                                         <th class="py-2.5 px-3 font-semibold">Chest</th>
                                         <th class="py-2.5 px-3 font-semibold">Waist</th>
                                         <th class="py-2.5 px-3 font-semibold">Arms (L/R)</th>
-                                        <th class="py-2.5 px-3 font-semibold">Body Fat</th>
                                         <th class="py-2.5 px-3 font-semibold">Logged By</th>
                                         <th class="py-2.5 px-3 font-semibold text-right">Action</th>
                                     </tr>
@@ -3240,11 +3345,12 @@
                                                     @endif
                                                 </div>
                                             </td>
-                                            <td class="py-3 px-3 font-semibold">{{ $m['weight'] ? $m['weight'] . ' kg' : '—' }}</td>
-                                            <td class="py-3 px-3">{{ $m['chest'] ? $m['chest'] . '"' : '—' }}</td>
-                                            <td class="py-3 px-3">{{ $m['waist'] ? $m['waist'] . '"' : '—' }}</td>
-                                            <td class="py-3 px-3">{{ ($m['bicep_left'] ?? '—') . '" / ' . ($m['bicep_right'] ?? '—') . '"' }}</td>
-                                            <td class="py-3 px-3 text-indigo-600 dark:text-indigo-400 font-semibold">{{ $m['body_fat'] ? $m['body_fat'] . '%' : '—' }}</td>
+                                            <td class="py-3 px-3 font-semibold">{{ !empty($m['weight']) ? $m['weight'] . ' kg' : '—' }}</td>
+                                            <td class="py-3 px-3 text-indigo-600 dark:text-indigo-400 font-semibold">{{ !empty($m['bmi']) ? $m['bmi'] : '—' }}</td>
+                                            <td class="py-3 px-3 text-indigo-600 dark:text-indigo-400 font-semibold">{{ !empty($m['body_fat']) ? $m['body_fat'] . '%' : '—' }}</td>
+                                            <td class="py-3 px-3">{{ !empty($m['chest']) ? $m['chest'] . '"' : '—' }}</td>
+                                            <td class="py-3 px-3">{{ !empty($m['waist']) ? $m['waist'] . '"' : '—' }}</td>
+                                            <td class="py-3 px-3">{{ ($m['bicep_left'] ?? ($m['bicep'] ?? '—')) . '" / ' . ($m['bicep_right'] ?? '—') . '"' }}</td>
                                             <td class="py-3 px-3 text-fg-muted dark:text-fg-muted text-xs">{{ $m['logged_by'] ?? 'Staff' }}</td>
                                             <td class="py-3 px-3 text-right">
                                                 <button type="button" 
@@ -3257,7 +3363,7 @@
                                         </tr>
                                     @empty
                                         <tr>
-                                            <td colspan="8" class="py-6 text-center text-fg-muted dark:text-fg-muted text-xs">
+                                            <td colspan="9" class="py-6 text-center text-fg-muted dark:text-fg-muted text-xs">
                                                 No measurement logs recorded yet. Click "+ Log New Measurement" to start tracking.
                                             </td>
                                         </tr>
@@ -4034,78 +4140,160 @@
              x-transition 
              class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 dark:bg-black/80 backdrop-blur-sm" 
              style="display: none;">
-            <div @click.away="showAddMeasurementModal = false" class="w-full max-w-xl rounded-xl sm:rounded-xl bg-surface dark:bg-surface border border-line dark:border-line overflow-hidden p-4 sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto text-fg dark:text-fg">
+            <div @click.away="showAddMeasurementModal = false"
+                 x-data="{
+                     mWeight: '',
+                     mHeight: '{{ ($member->metadata['height_unit'] ?? 'cm') === 'cm' ? ($member->metadata['height'] ?? '') : '' }}',
+                     mBmi: '',
+                     get calculatedBmi() {
+                         const w = parseFloat(this.mWeight);
+                         const h = parseFloat(this.mHeight);
+                         if (w > 0 && h > 50) {
+                             return (w / Math.pow(h / 100, 2)).toFixed(1);
+                         }
+                         return '';
+                     }
+                 }"
+                 class="w-full max-w-2xl rounded-xl sm:rounded-xl bg-surface dark:bg-surface border border-line dark:border-line overflow-hidden p-4 sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto text-fg dark:text-fg">
                 <div class="flex items-center justify-between border-b border-line dark:border-line pb-3">
-                    <h3 class="text-base font-semibold text-fg dark:text-white flex items-center gap-2">
-                        <span>📏</span>
-                        <span>Log Body Measurements</span>
-                    </h3>
-                    <button type="button" @click="showAddMeasurementModal = false" class="text-fg-muted hover:text-fg-muted dark:hover:text-white">✕</button>
+                    <div>
+                        <h3 class="text-base font-semibold text-fg dark:text-white flex items-center gap-2">
+                            <span>📏</span>
+                            <span>Log Body Measurements &amp; BCA Report</span>
+                        </h3>
+                        <p class="text-xs text-fg-muted dark:text-fg-muted mt-0.5">Record anthropometry tape measurements and Body Composition Analysis separately</p>
+                    </div>
+                    <button type="button" @click="showAddMeasurementModal = false" class="text-fg-muted hover:text-fg-muted dark:hover:text-white cursor-pointer">✕</button>
                 </div>
 
                 <form action="{{ route('app.members.store-measurement', $member->id) }}" method="POST" class="space-y-4 text-xs">
                     @csrf
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div>
-                            <label class="block font-semibold text-fg-muted dark:text-fg-muted mb-1">Measurement Date *</label>
-                            <input type="date" name="date" value="{{ date('Y-m-d') }}" required class="w-full px-3 py-2 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white focus:border-accent focus:outline-none">
+                    <div>
+                        <label class="block font-semibold text-fg-muted dark:text-fg-muted mb-1">Measurement Date *</label>
+                        <input type="date" name="date" value="{{ date('Y-m-d') }}" required class="w-full sm:w-56 px-3 py-2 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white focus:border-accent focus:outline-none">
+                    </div>
+
+                    <!-- Section 1: Body Measurements (Anthropometry & Tape) -->
+                    <div class="p-3.5 sm:p-4 rounded-xl bg-raised/60 dark:bg-surface/70 border border-line dark:border-line space-y-3">
+                        <div class="flex items-center justify-between gap-2 pb-2 border-b border-line dark:border-line">
+                            <span class="font-semibold uppercase tracking-wider text-fg dark:text-white">Section 1 &bull; Body Measurements</span>
+                            <span class="text-fg-muted dark:text-fg-muted">Weight (kg), Height (cm), Tape (in)</span>
                         </div>
-                        <div>
-                            <label class="block font-semibold text-fg-muted dark:text-fg-muted mb-1">Weight (kg)</label>
-                            <input type="number" step="0.1" name="weight" placeholder="e.g. 72.5" class="w-full px-3 py-2 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white focus:border-accent focus:outline-none">
+
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                            <div>
+                                <label class="block font-semibold text-fg-muted dark:text-fg-muted mb-1">Weight (kg)</label>
+                                <input type="number" step="0.1" name="weight" x-model="mWeight" placeholder="e.g. 73.3" class="w-full px-3 py-2 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-fg dark:text-white focus:border-accent focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-fg-muted dark:text-fg-muted mb-1">Height (cm)</label>
+                                <input type="number" step="0.1" name="height" x-model="mHeight" placeholder="e.g. 168" class="w-full px-3 py-2 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-fg dark:text-white focus:border-accent focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-fg-muted dark:text-fg-muted mb-1">Neck (in)</label>
+                                <input type="number" step="0.1" name="neck" placeholder="e.g. 15.5" class="w-full px-3 py-2 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-fg dark:text-white focus:border-accent focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-fg-muted dark:text-fg-muted mb-1">Shoulder (in)</label>
+                                <input type="number" step="0.1" name="shoulders" placeholder="e.g. 44" class="w-full px-3 py-2 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-fg dark:text-white focus:border-accent focus:outline-none">
+                            </div>
                         </div>
-                        <div>
-                            <label class="block font-semibold text-fg-muted dark:text-fg-muted mb-1">Body Fat (%)</label>
-                            <input type="number" step="0.1" name="body_fat" placeholder="e.g. 15.5" class="w-full px-3 py-2 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white focus:border-accent focus:outline-none">
+
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                            <div>
+                                <label class="block font-semibold text-fg-muted dark:text-fg-muted mb-1">Normal Chest (in)</label>
+                                <input type="number" step="0.1" name="chest" placeholder="e.g. 38" class="w-full px-3 py-2 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-fg dark:text-white focus:border-accent focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-fg-muted dark:text-fg-muted mb-1">Left Bicep (in)</label>
+                                <input type="number" step="0.1" name="bicep_left" placeholder="e.g. 14" class="w-full px-3 py-2 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-fg dark:text-white focus:border-accent focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-fg-muted dark:text-fg-muted mb-1">Right Bicep (in)</label>
+                                <input type="number" step="0.1" name="bicep_right" placeholder="e.g. 14.2" class="w-full px-3 py-2 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-fg dark:text-white focus:border-accent focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-fg-muted dark:text-fg-muted mb-1">Forearm (in)</label>
+                                <input type="number" step="0.1" name="forearm" placeholder="e.g. 11" class="w-full px-3 py-2 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-fg dark:text-white focus:border-accent focus:outline-none">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                            <div>
+                                <label class="block font-semibold text-fg-muted dark:text-fg-muted mb-1">Wrist (in)</label>
+                                <input type="number" step="0.1" name="wrist" placeholder="e.g. 6.5" class="w-full px-3 py-2 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-fg dark:text-white focus:border-accent focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-fg-muted dark:text-fg-muted mb-1">Upper Abdomen (in)</label>
+                                <input type="number" step="0.1" name="upper_abdomen" placeholder="e.g. 31" class="w-full px-3 py-2 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-fg dark:text-white focus:border-accent focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-fg-muted dark:text-fg-muted mb-1">Waist (in)</label>
+                                <input type="number" step="0.1" name="waist" placeholder="e.g. 32" class="w-full px-3 py-2 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-fg dark:text-white focus:border-accent focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-fg-muted dark:text-fg-muted mb-1">Lower Abdomen (in)</label>
+                                <input type="number" step="0.1" name="lower_abdomen" placeholder="e.g. 34" class="w-full px-3 py-2 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-fg dark:text-white focus:border-accent focus:outline-none">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                            <div>
+                                <label class="block font-semibold text-fg-muted dark:text-fg-muted mb-1">Hips (in)</label>
+                                <input type="number" step="0.1" name="hips" placeholder="e.g. 36" class="w-full px-3 py-2 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-fg dark:text-white focus:border-accent focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-fg-muted dark:text-fg-muted mb-1">Left Thigh (in)</label>
+                                <input type="number" step="0.1" name="thigh_left" placeholder="e.g. 22" class="w-full px-3 py-2 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-fg dark:text-white focus:border-accent focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-fg-muted dark:text-fg-muted mb-1">Right Thigh (in)</label>
+                                <input type="number" step="0.1" name="thigh_right" placeholder="e.g. 22" class="w-full px-3 py-2 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-fg dark:text-white focus:border-accent focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-fg-muted dark:text-fg-muted mb-1">Calf (in)</label>
+                                <input type="number" step="0.1" name="calves" placeholder="e.g. 15" class="w-full px-3 py-2 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-fg dark:text-white focus:border-accent focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-fg-muted dark:text-fg-muted mb-1">Ankle (in)</label>
+                                <input type="number" step="0.1" name="ankle" placeholder="e.g. 8.5" class="w-full px-3 py-2 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-fg dark:text-white focus:border-accent focus:outline-none">
+                            </div>
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                        <div>
-                            <label class="block font-semibold text-fg-muted dark:text-fg-muted mb-1">Chest (in)</label>
-                            <input type="number" step="0.1" name="chest" placeholder="e.g. 38" class="w-full px-3 py-2 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white focus:border-accent focus:outline-none">
+                    <!-- Section 2: BCA & BMI Report (Body Composition Analysis) -->
+                    <div class="p-3.5 sm:p-4 rounded-xl bg-amber-500/5 border border-amber-500/25 space-y-3">
+                        <div class="flex items-center justify-between gap-2 pb-2 border-b border-amber-500/20 flex-wrap">
+                            <div class="flex items-center gap-2">
+                                <span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/30">BCA</span>
+                                <span class="font-semibold uppercase tracking-wider text-fg dark:text-white">Section 2 &bull; BCA &amp; BMI Report</span>
+                            </div>
+                            <span x-show="calculatedBmi && !mBmi" class="text-[11px] font-semibold text-amber-400" x-cloak>
+                                Auto BMI: <span x-text="calculatedBmi"></span>
+                            </span>
                         </div>
-                        <div>
-                            <label class="block font-semibold text-fg-muted dark:text-fg-muted mb-1">Shoulders (in)</label>
-                            <input type="number" step="0.1" name="shoulders" placeholder="e.g. 44" class="w-full px-3 py-2 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white focus:border-accent focus:outline-none">
-                        </div>
-                        <div>
-                            <label class="block font-semibold text-fg-muted dark:text-fg-muted mb-1">Waist (in)</label>
-                            <input type="number" step="0.1" name="waist" placeholder="e.g. 32" class="w-full px-3 py-2 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white focus:border-accent focus:outline-none">
-                        </div>
-                        <div>
-                            <label class="block font-semibold text-fg-muted dark:text-fg-muted mb-1">Hips (in)</label>
-                            <input type="number" step="0.1" name="hips" placeholder="e.g. 36" class="w-full px-3 py-2 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white focus:border-accent focus:outline-none">
-                        </div>
-                    </div>
 
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                        <div>
-                            <label class="block font-semibold text-fg-muted dark:text-fg-muted mb-1">Left Bicep (in)</label>
-                            <input type="number" step="0.1" name="bicep_left" placeholder="e.g. 14" class="w-full px-3 py-2 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white focus:border-accent focus:outline-none">
-                        </div>
-                        <div>
-                            <label class="block font-semibold text-fg-muted dark:text-fg-muted mb-1">Right Bicep (in)</label>
-                            <input type="number" step="0.1" name="bicep_right" placeholder="e.g. 14.2" class="w-full px-3 py-2 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white focus:border-accent focus:outline-none">
-                        </div>
-                        <div>
-                            <label class="block font-semibold text-fg-muted dark:text-fg-muted mb-1">Left Thigh (in)</label>
-                            <input type="number" step="0.1" name="thigh_left" placeholder="e.g. 22" class="w-full px-3 py-2 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white focus:border-accent focus:outline-none">
-                        </div>
-                        <div>
-                            <label class="block font-semibold text-fg-muted dark:text-fg-muted mb-1">Right Thigh (in)</label>
-                            <input type="number" step="0.1" name="thigh_right" placeholder="e.g. 22" class="w-full px-3 py-2 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white focus:border-accent focus:outline-none">
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                            <label class="block font-semibold text-fg-muted dark:text-fg-muted mb-1">Calves (in)</label>
-                            <input type="number" step="0.1" name="calves" placeholder="e.g. 15" class="w-full px-3 py-2 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white focus:border-accent focus:outline-none">
-                        </div>
-                        <div>
-                            <label class="block font-semibold text-fg-muted dark:text-fg-muted mb-1">Neck (in)</label>
-                            <input type="number" step="0.1" name="neck" placeholder="e.g. 15.5" class="w-full px-3 py-2 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white focus:border-accent focus:outline-none">
+                        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                            <div>
+                                <label class="block font-semibold text-fg-muted dark:text-fg-muted mb-1">B.M.I.</label>
+                                <input type="number" step="0.1" name="bmi" x-model="mBmi" :placeholder="calculatedBmi || 'e.g. 30.3'" class="w-full px-3 py-2 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-fg dark:text-white focus:border-accent focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-fg-muted dark:text-fg-muted mb-1">B.F. (Body Fat %)</label>
+                                <input type="number" step="0.1" name="body_fat" placeholder="e.g. 38.6" class="w-full px-3 py-2 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-fg dark:text-white focus:border-accent focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-fg-muted dark:text-fg-muted mb-1">V.F. (Visceral Fat)</label>
+                                <input type="number" step="0.1" name="visceral_fat" placeholder="e.g. 12.5" class="w-full px-3 py-2 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-fg dark:text-white focus:border-accent focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-fg-muted dark:text-fg-muted mb-1">R.M. (kcal)</label>
+                                <input type="number" step="1" name="resting_metabolism" placeholder="e.g. 1454" class="w-full px-3 py-2 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-fg dark:text-white focus:border-accent focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-fg-muted dark:text-fg-muted mb-1">B.A. (Body Age)</label>
+                                <input type="number" step="1" name="body_age" placeholder="e.g. 61" class="w-full px-3 py-2 rounded-xl bg-surface dark:bg-raised border border-line dark:border-line text-fg dark:text-white focus:border-accent focus:outline-none">
+                            </div>
                         </div>
                     </div>
 
