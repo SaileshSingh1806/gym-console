@@ -945,39 +945,57 @@
                                         <span class="font-mono text-fg-muted dark:text-fg-muted text-xs">{{ $device->serial_number }}</span>
                                     </div>
                                     @endif
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-fg-muted dark:text-fg-muted">Last Active / Push:</span>
+                                        <span class="text-fg dark:text-fg text-xs font-medium">
+                                            {{ $device->last_seen_at ? $device->last_seen_at->diffForHumans() : 'Waiting for first push' }}
+                                        </span>
+                                    </div>
                                     <div class="flex items-center justify-between pt-1 border-t border-line dark:border-line">
-                                        <span class="text-fg-muted dark:text-fg-muted">Device Secret:</span>
+                                        <span class="text-fg-muted dark:text-fg-muted">Hikvision Push URL:</span>
                                         <div class="flex items-center gap-1.5">
-                                            <span class="font-mono text-xs text-fg-muted dark:text-fg-muted truncate max-w-[140px]">{{ $device->device_secret }}</span>
-                                            <button type="button" @click="copyText('{{ $device->device_secret }}', 'dev_{{ $device->id }}')"
-                                                    class="px-1.5 py-0.5 rounded bg-slate-200 hover:bg-slate-300 dark:bg-raised dark:hover:bg-slate-700 text-fg-muted dark:text-fg-muted text-xs transition-colors" title="Copy Secret">
-                                                <span x-show="copiedToken !== 'dev_{{ $device->id }}'">Copy</span>
-                                                <span x-show="copiedToken === 'dev_{{ $device->id }}'" class="text-emerald-600 dark:text-emerald-400 font-semibold" x-cloak>✓</span>
+                                            <span class="font-mono text-xs text-fg-muted dark:text-fg-muted truncate max-w-[150px]" title="{{ url('/api/v1/devices/events') }}?device_secret={{ $device->device_secret }}">{{ $device->device_secret }}</span>
+                                            <button type="button" @click="copyText('{{ url('/api/v1/devices/events') }}?device_secret={{ $device->device_secret }}', 'dev_{{ $device->id }}')"
+                                                    class="px-1.5 py-0.5 rounded bg-slate-200 hover:bg-slate-300 dark:bg-raised dark:hover:bg-slate-700 text-fg-muted dark:text-fg-muted text-xs transition-colors" title="Copy Full Webhook URL">
+                                                <span x-show="copiedToken !== 'dev_{{ $device->id }}'">Copy URL</span>
+                                                <span x-show="copiedToken === 'dev_{{ $device->id }}'" class="text-emerald-600 dark:text-emerald-400 font-semibold" x-cloak>✓ Copied</span>
                                             </button>
                                         </div>
                                     </div>
                                 </div>
                             </div>
 
+                            @php
+                                $isPrivateLan = ! empty($device->ip_address)
+                                    && filter_var($device->ip_address, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false;
+                                $isCloudPrivateLan = $isPrivateLan && ! in_array(request()->getHost(), ['localhost', '127.0.0.1'], true);
+                            @endphp
+
                             <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-line dark:border-line">
                                 <form action="{{ route('app.devices.test', $device->id) }}" method="POST" class="flex-1 min-w-[95px]">
                                     @csrf
                                     <button type="submit" class="w-full py-2 px-2.5 rounded-xl bg-raised hover:bg-slate-200 text-fg-muted border border-line dark:bg-raised dark:hover:bg-slate-700 dark:text-fg dark:border-line text-xs font-semibold transition-all cursor-pointer">
-                                        Ping Test
+                                        {{ $isCloudPrivateLan ? 'Check Status' : 'Ping Test' }}
                                     </button>
                                 </form>
                                 @if(in_array($device->type, ['hikvision_facial', 'hikvision_turnstile'], true) && ! empty($device->ip_address))
-                                    <form action="{{ route('app.devices.sync', $device->id) }}" method="POST" class="flex-[2] flex items-center gap-1.5 min-w-[175px]">
-                                        @csrf
-                                        <select name="days" class="py-2 px-2 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-xs text-fg dark:text-white focus:outline-none">
-                                            <option value="1">Today</option>
-                                            <option value="3">3 Days</option>
-                                            <option value="7">7 Days</option>
-                                        </select>
-                                        <button type="submit" class="flex-1 py-2 px-3 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold transition-all cursor-pointer whitespace-nowrap">
-                                            Sync Logs
-                                        </button>
-                                    </form>
+                                    @if($isCloudPrivateLan)
+                                        <span class="flex-[2] py-2 px-3 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-xs font-semibold text-center whitespace-nowrap">
+                                            Direct Cloud Push Mode
+                                        </span>
+                                    @else
+                                        <form action="{{ route('app.devices.sync', $device->id) }}" method="POST" class="flex-[2] flex items-center gap-1.5 min-w-[175px]">
+                                            @csrf
+                                            <select name="days" class="py-2 px-2 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-xs text-fg dark:text-white focus:outline-none">
+                                                <option value="1">Today</option>
+                                                <option value="3">3 Days</option>
+                                                <option value="7">7 Days</option>
+                                            </select>
+                                            <button type="submit" class="flex-1 py-2 px-3 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold transition-all cursor-pointer whitespace-nowrap">
+                                                Sync Logs
+                                            </button>
+                                        </form>
+                                    @endif
                                 @endif
                                 <form action="{{ route('app.devices.delete', $device->id) }}" method="POST" 
                                       data-confirm="Are you sure you want to remove biometric device '{{ addslashes($device->name) }}'? Automated check-in sync from this hardware terminal will be stopped." 
