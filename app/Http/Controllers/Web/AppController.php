@@ -7626,6 +7626,10 @@ class AppController extends Controller
         $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
         $device = Device::where('tenant_id', $tenant->id)->findOrFail($id);
 
+        $isPrivateIp = ! empty($device->ip_address)
+            && filter_var($device->ip_address, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false;
+        $isCloudWeb = ! in_array(request()->getHost(), ['localhost', '127.0.0.1'], true);
+
         $driver = $this->accessControlService->getDriver($device);
         $online = $driver->checkHealth($device);
         $device->refresh();
@@ -7633,14 +7637,20 @@ class AppController extends Controller
         ActivityLog::log('device_pinged', "Tested connection to biometric device '{$device->name}' ({$device->status})", $device);
 
         if (! $online) {
-            $isPrivateIp = ! empty($device->ip_address)
-                && filter_var($device->ip_address, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false;
+            if ($isPrivateIp && $isCloudWeb) {
+                $pushUrl = url('/api/v1/devices/events').'?device_secret='.$device->device_secret;
 
-            $msg = $isPrivateIp
-                ? "Device '{$device->name}' ({$device->ip_address}) is on a private local network and cannot be pinged directly from the cloud server. Run the Local LAN Auto-Sync Bridge on your gym PC — events pushed from the PC will keep this device ONLINE."
-                : "Device '{$device->name}' ping failed ({$device->status}). Please verify IP, port, username, password, and ISAPI access.";
+                return redirect()->route('app.settings.index', ['tab' => 'devices'])
+                    ->with('warning', "Waiting for Cloud Push from '{$device->name}' ({$device->ip_address}). Configure terminal HTTP Listening URL to: {$pushUrl}");
+            }
 
-            return redirect()->route('app.settings.index', ['tab' => 'devices'])->with('error', $msg);
+            return redirect()->route('app.settings.index', ['tab' => 'devices'])
+                ->with('error', "Device '{$device->name}' ping failed ({$device->status}). Please verify IP, port, username, password, and ISAPI access.");
+        }
+
+        if ($isPrivateIp && $isCloudWeb && $device->last_seen_at) {
+            return redirect()->route('app.settings.index', ['tab' => 'devices'])
+                ->with('success', "Device '{$device->name}' is ONLINE via Direct Cloud Push (last active {$device->last_seen_at->diffForHumans()}).");
         }
 
         return redirect()->route('app.settings.index', ['tab' => 'devices'])->with('success', "Device '{$device->name}' ping check passed (ONLINE).");

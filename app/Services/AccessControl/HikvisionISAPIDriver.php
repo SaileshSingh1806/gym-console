@@ -53,6 +53,19 @@ class HikvisionISAPIDriver implements DeviceDriverInterface
             return false;
         }
 
+        $isPrivateIp = filter_var($device->ip_address, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false;
+        $hasRecentPush = $device->last_seen_at !== null && $device->last_seen_at->greaterThanOrEqualTo(now()->subMinutes(5));
+        $isCloudWebRequest = ! app()->runningInConsole()
+            && request()
+            && ! in_array(request()->getHost(), ['localhost', '127.0.0.1'], true);
+
+        // On cloud servers, private LAN IPs (192.168.x.x) cannot be dialed directly; rely on recent push/heartbeat.
+        if ($isPrivateIp && $isCloudWebRequest) {
+            $device->update(['status' => $hasRecentPush ? 'ONLINE' : 'OFFLINE']);
+
+            return $hasRecentPush;
+        }
+
         try {
             $user = $device->username ?: 'admin';
             $pass = (string) ($device->password ?? '');
@@ -88,6 +101,12 @@ class HikvisionISAPIDriver implements DeviceDriverInterface
 
             return $online;
         } catch (\Exception $e) {
+            if ($isPrivateIp && $hasRecentPush) {
+                $device->update(['status' => 'ONLINE']);
+
+                return true;
+            }
+
             Log::warning("Hikvision device [{$device->id}] health check failed: ".$e->getMessage());
             $device->update(['status' => 'OFFLINE']);
 
