@@ -7633,8 +7633,14 @@ class AppController extends Controller
         ActivityLog::log('device_pinged', "Tested connection to biometric device '{$device->name}' ({$device->status})", $device);
 
         if (! $online) {
-            return redirect()->route('app.settings.index', ['tab' => 'devices'])
-                ->with('error', "Device '{$device->name}' ping failed ({$device->status}). Please verify IP, port, username, password, and ISAPI access.");
+            $isPrivateIp = ! empty($device->ip_address)
+                && filter_var($device->ip_address, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false;
+
+            $msg = $isPrivateIp
+                ? "Device '{$device->name}' ({$device->ip_address}) is on a private local network and cannot be pinged directly from the cloud server. Run the Local LAN Auto-Sync Bridge on your gym PC — events pushed from the PC will keep this device ONLINE."
+                : "Device '{$device->name}' ping failed ({$device->status}). Please verify IP, port, username, password, and ISAPI access.";
+
+            return redirect()->route('app.settings.index', ['tab' => 'devices'])->with('error', $msg);
         }
 
         return redirect()->route('app.settings.index', ['tab' => 'devices'])->with('success', "Device '{$device->name}' ping check passed (ONLINE).");
@@ -7654,8 +7660,15 @@ class AppController extends Controller
         $result = $this->accessControlService->syncDeviceEvents($device, $from, now());
 
         if (! $result['success']) {
+            $isPrivateIp = ! empty($device->ip_address)
+                && filter_var($device->ip_address, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false;
+
+            $hint = $isPrivateIp
+                ? "Because {$device->ip_address} is a private gym LAN IP, the cloud server cannot pull logs directly. Use the Local LAN Auto-Sync Bridge on your gym PC to sync attendance to live."
+                : "Ensure this app can reach the machine's LAN IP or run the local sync bridge.";
+
             return redirect()->route('app.settings.index', ['tab' => 'devices'])
-                ->with('error', "Could not sync '{$device->name}' ({$device->ip_address}): {$result['error']}. Ensure this app can reach the machine's LAN IP or run the local sync bridge.");
+                ->with('error', "Could not sync '{$device->name}' ({$device->ip_address}): {$result['error']}. {$hint}");
         }
 
         ActivityLog::log(

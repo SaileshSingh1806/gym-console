@@ -63,6 +63,21 @@ class DeviceWebhookController extends Controller
             TenantContext::setBranch($device->branch);
         }
 
+        $device->update([
+            'status' => 'ONLINE',
+            'last_seen_at' => now(),
+        ]);
+
+        if (! empty($payload['bridge_heartbeat'])) {
+            return response()->json([
+                'success' => true,
+                'result' => [
+                    'heartbeat' => true,
+                    'status' => 'ONLINE',
+                ],
+            ]);
+        }
+
         $result = $this->accessControlService->processDeviceEvent($device, $payload);
 
         return response()->json([
