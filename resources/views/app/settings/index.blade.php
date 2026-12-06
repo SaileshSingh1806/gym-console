@@ -959,13 +959,26 @@
                                 </div>
                             </div>
 
-                            <div class="flex items-center gap-2 pt-2 border-t border-line dark:border-line">
-                                <form action="{{ route('app.devices.test', $device->id) }}" method="POST" class="flex-1">
+                            <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-line dark:border-line">
+                                <form action="{{ route('app.devices.test', $device->id) }}" method="POST" class="flex-1 min-w-[95px]">
                                     @csrf
-                                    <button type="submit" class="w-full py-2 rounded-xl bg-raised hover:bg-slate-200 text-fg-muted border border-line dark:bg-raised dark:hover:bg-slate-700 dark:text-fg dark:border-line text-xs font-semibold transition-all cursor-pointer">
+                                    <button type="submit" class="w-full py-2 px-2.5 rounded-xl bg-raised hover:bg-slate-200 text-fg-muted border border-line dark:bg-raised dark:hover:bg-slate-700 dark:text-fg dark:border-line text-xs font-semibold transition-all cursor-pointer">
                                         Ping Test
                                     </button>
                                 </form>
+                                @if(in_array($device->type, ['hikvision_facial', 'hikvision_turnstile'], true) && ! empty($device->ip_address))
+                                    <form action="{{ route('app.devices.sync', $device->id) }}" method="POST" class="flex-[2] flex items-center gap-1.5 min-w-[175px]">
+                                        @csrf
+                                        <select name="days" class="py-2 px-2 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-xs text-fg dark:text-white focus:outline-none">
+                                            <option value="1">Today</option>
+                                            <option value="3">3 Days</option>
+                                            <option value="7">7 Days</option>
+                                        </select>
+                                        <button type="submit" class="flex-1 py-2 px-3 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold transition-all cursor-pointer whitespace-nowrap">
+                                            Sync Logs
+                                        </button>
+                                    </form>
+                                @endif
                                 <form action="{{ route('app.devices.delete', $device->id) }}" method="POST" 
                                       data-confirm="Are you sure you want to remove biometric device '{{ addslashes($device->name) }}'? Automated check-in sync from this hardware terminal will be stopped." 
                                       data-confirm-title="Remove Biometric Device" 
@@ -1011,16 +1024,47 @@
                         </thead>
                         <tbody class="divide-y divide-line dark:divide-line text-fg-muted dark:text-fg-muted">
                             @forelse($accessLogs as $log)
+                                @php
+                                    $logMeta = is_array($log->metadata) ? $log->metadata : [];
+                                    $machineName = $logMeta['machine_user_name'] ?? null;
+                                    $machineEmpNo = $logMeta['machine_employee_no'] ?? $log->card_or_face_id ?? null;
+                                    $verifyMode = $logMeta['verify_mode'] ?? null;
+                                @endphp
                                 <tr class="hover:bg-raised dark:hover:bg-raised">
-                                    <td class="py-3.5 px-4 text-fg-muted dark:text-fg-muted font-mono text-xs">
+                                    <td class="py-3.5 px-4 text-fg-muted dark:text-fg-muted font-mono text-xs whitespace-nowrap">
                                         {{ $log->event_time ? $log->event_time->format('d M Y, h:i:s A') : '-' }}
                                     </td>
                                     <td class="py-3.5 px-4">
                                         @if($log->member)
                                             <div class="font-semibold text-fg dark:text-white">{{ $log->member->full_name }}</div>
-                                            <div class="text-xs text-fg-muted dark:text-fg-muted font-mono">{{ $log->member->member_code }}</div>
+                                            <div class="text-xs text-fg-muted dark:text-fg-muted font-mono">
+                                                {{ $log->member->member_code }}
+                                                @if($verifyMode)
+                                                    <span class="font-sans text-teal-600 dark:text-teal-400"> &bull; {{ $verifyMode }}</span>
+                                                @endif
+                                            </div>
                                         @else
-                                            <span class="text-fg-muted dark:text-fg-muted font-medium">Guest / Unknown Credential</span>
+                                            <div class="font-semibold text-amber-600 dark:text-amber-400">
+                                                {{ $machineName ?: 'Unknown / Unmapped User' }}
+                                            </div>
+                                            <div class="text-[11px] text-fg-muted font-mono">
+                                                Machine ID: {{ $machineEmpNo ?: '—' }}
+                                                @if($verifyMode)
+                                                    <span class="font-sans"> &bull; {{ $verifyMode }}</span>
+                                                @endif
+                                            </div>
+                                            @if($machineEmpNo && isset($deviceMapMembers) && $deviceMapMembers->isNotEmpty())
+                                                <form action="{{ route('app.devices.logs.link', $log->id) }}" method="POST" class="mt-2 flex items-center gap-1.5 max-w-xs">
+                                                    @csrf
+                                                    <select name="member_id" required class="flex-1 py-1 px-2 rounded-lg bg-raised dark:bg-surface border border-line text-[11px] text-fg dark:text-white">
+                                                        <option value="">Map to CRM member…</option>
+                                                        @foreach($deviceMapMembers as $dm)
+                                                            <option value="{{ $dm->id }}">{{ $dm->first_name }} {{ $dm->last_name }} ({{ $dm->member_code }})</option>
+                                                        @endforeach
+                                                    </select>
+                                                    <button type="submit" class="px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-500 text-white text-[11px] font-semibold cursor-pointer">Map</button>
+                                                </form>
+                                            @endif
                                         @endif
                                     </td>
                                     <td class="py-3.5 px-4 text-fg-muted dark:text-fg-muted">
@@ -1682,7 +1726,6 @@
                             <select name="type" required 
                                     class="w-full px-4 py-2.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs focus:border-teal-500 focus:outline-none cursor-pointer">
                                 <option value="essl_desktop">eSSL Biometric (Desktop Middleware / LAN)</option>
-                                <option value="hikvision_facial">Hikvision Face Terminal (ISAPI)</option>
                                 <option value="hikvision_facial">Hikvision Face Terminal (DS-K1T343 Series / ISAPI)</option>
                                 <option value="hikvision_turnstile">Hikvision Turnstile Barrier Gate</option>
                                 <option value="zkteco_biometric">ZKTeco / Realtime Biometric Push</option>

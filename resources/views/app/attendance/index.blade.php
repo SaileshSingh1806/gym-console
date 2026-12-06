@@ -503,9 +503,9 @@
                                         @if($att->method === 'qr')
                                             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zm7 0v7h-7"/></svg><span>QR Pass</span>
                                         @elseif($att->method === 'facial')
-                                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V4h4m8 0h4v4m0 8v4h-4m-8 0H4v-4M9 10h.01M15 10h.01M9 15q3 3 6 0"/></svg><span>Face Terminal</span>
+                                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V4h4m8 0h4v4m0 8v4h-4m-8 0H4v-4M9 10h.01M15 10h.01M9 15q3 3 6 0"/></svg><span>Face Terminal{{ $att->device ? ' · ' . $att->device->name : '' }}</span>
                                         @elseif($att->method === 'biometric')
-                                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 1 16 0M7 12a5 5 0 1 1 10 0c0 5-1 7-2 9M10 12a2 2 0 1 1 4 0c0 4-1 7-2 9M7 16c0 2-1 4-2 5"/></svg><span>Biometric</span>
+                                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 1 16 0M7 12a5 5 0 1 1 10 0c0 5-1 7-2 9M10 12a2 2 0 1 1 4 0c0 4-1 7-2 9M7 16c0 2-1 4-2 5"/></svg><span>Biometric{{ $att->device ? ' · ' . $att->device->name : '' }}</span>
                                         @else
                                             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18v12H3zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h12"/></svg><span>Front Desk</span>
                                         @endif

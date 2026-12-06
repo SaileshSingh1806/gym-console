@@ -17,35 +17,41 @@ class DeviceWebhookController extends Controller
 
     public function handleEvent(Request $request): JsonResponse
     {
-        // Identify device via Secret Token header or serial number
-        $secret = $request->header('X-Device-Secret') ?? $request->input('device_secret');
-        $serial = $request->header('X-Device-Serial') ?? $request->input('serial_number');
-        // Identify device via Secret Token (Header, query param, or payload body), or serial/MAC
-        $secret = $request->header('X-Device-Secret') 
-            ?? $request->query('device_secret') 
-            ?? $request->input('device_secret');
-            
-        $serial = $request->header('X-Device-Serial') 
-            ?? $request->input('serial_number') 
-            ?? $request->input('macAddress')
-            ?? $request->input('AccessControllerEvent.serialNo');
+        $payload = $request->all();
+
+        foreach (['event_log', 'AccessControllerEvent'] as $jsonKey) {
+            if (isset($payload[$jsonKey]) && is_string($payload[$jsonKey])) {
+                $decoded = json_decode($payload[$jsonKey], true);
+                if (is_array($decoded)) {
+                    $payload = array_merge($payload, $decoded);
+                }
+            }
+        }
+
+        $secret = $request->header('X-Device-Secret')
+            ?? $request->query('device_secret')
+            ?? ($payload['device_secret'] ?? null);
+
+        $identifier = $request->header('X-Device-Serial')
+            ?? ($payload['serial_number'] ?? null)
+            ?? ($payload['macAddress'] ?? null)
+            ?? ($payload['ipAddress'] ?? null)
+            ?? ($payload['AccessControllerEvent']['serialNo'] ?? null);
 
         $device = null;
 
         if ($secret) {
             $device = Device::withoutGlobalScopes()->where('device_secret', $secret)->first();
-        } elseif ($serial) {
-            $device = Device::withoutGlobalScopes()->where('serial_number', $serial)->first();
-            $device = Device::withoutGlobalScopes()->where(function ($q) use ($serial) {
-                $q->where('serial_number', $serial)
-                  ->orWhere('ip_address', $serial);
+        } elseif ($identifier) {
+            $device = Device::withoutGlobalScopes()->where(function ($q) use ($identifier) {
+                $q->where('serial_number', $identifier)
+                    ->orWhere('ip_address', $identifier);
             })->first();
         }
 
         if (! $device) {
             return response()->json([
                 'success' => false,
-                'message' => 'Unauthorized device or unknown device identifier.',
                 'message' => 'Unauthorized device or unknown device identifier. Pass X-Device-Secret header or ?device_secret= query parameter.',
             ], 401);
         }
@@ -57,7 +63,7 @@ class DeviceWebhookController extends Controller
             TenantContext::setBranch($device->branch);
         }
 
-        $result = $this->accessControlService->processDeviceEvent($device, $request->all());
+        $result = $this->accessControlService->processDeviceEvent($device, $payload);
 
         return response()->json([
             'success' => true,
