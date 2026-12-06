@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Http\Controllers\Web\AppController;
 use App\Models\AccessLog;
+use App\Models\Attendance;
 use App\Models\Device;
 use App\Models\Member;
 use App\Models\MembershipPlan;
@@ -421,5 +422,102 @@ class HikvisionAccessControlTest extends TestCase
             'device_id' => $device->id,
             'status' => 'PRESENT',
         ]);
+    }
+
+    public function test_multiple_biometric_scans_across_doors_create_single_daily_attendance(): void
+    {
+        $plan = Plan::where('slug', 'pro')->first();
+        $tenantService = app(TenantService::class);
+        $membershipService = app(MembershipService::class);
+        $accessControlService = app(AccessControlService::class);
+        $rand = Str::random(6);
+
+        $registration = $tenantService->registerGym([
+            'gym_name' => "Single Att Gym {$rand}",
+            'email' => "single_{$rand}@gym.com",
+            'owner_name' => 'Owner',
+            'password' => 'password',
+        ], $plan);
+
+        $tenant = $registration['tenant'];
+        $branch = $registration['branch'];
+        TenantContext::setTenant($tenant);
+        TenantContext::setBranch($branch);
+
+        $mainDoor = Device::create([
+            'tenant_id' => $tenant->id,
+            'branch_id' => $branch->id,
+            'name' => 'Main Entrance',
+            'type' => 'hikvision_facial',
+            'ip_address' => '192.168.31.250',
+            'direction' => 'in',
+            'status' => 'ONLINE',
+        ]);
+
+        $strengthDoor = Device::create([
+            'tenant_id' => $tenant->id,
+            'branch_id' => $branch->id,
+            'name' => 'Strength Room',
+            'type' => 'hikvision_facial',
+            'ip_address' => '192.168.31.251',
+            'direction' => 'in',
+            'status' => 'ONLINE',
+        ]);
+
+        $mPlan = MembershipPlan::create([
+            'tenant_id' => $tenant->id,
+            'name' => 'Annual',
+            'duration_type' => 'months',
+            'duration_value' => 12,
+            'price' => 12000.00,
+        ]);
+
+        $member = Member::create([
+            'tenant_id' => $tenant->id,
+            'branch_id' => $branch->id,
+            'member_code' => "SING{$rand}",
+            'first_name' => 'Kaushal',
+            'last_name' => 'Dave',
+            'phone' => '9998887776',
+            'join_date' => now()->toDateString(),
+            'status' => 'ACTIVE',
+        ]);
+        $membershipService->assignMembership($member, $mPlan);
+
+        $today = now()->toDateString();
+
+        // 1. Scan at Strength Room at 13:14, then simulate auto-checkout
+        $accessControlService->processDeviceEvent($strengthDoor, [
+            'member_code' => "SING{$rand}",
+            'serialNo' => 7001,
+            'dateTime' => "{$today} 13:14:24",
+        ], unlockDoor: false);
+
+        Attendance::where('member_id', $member->id)->update([
+            'check_out' => "{$today} 14:14:24",
+            'status' => 'AUTO_CHECKOUT',
+        ]);
+
+        // 2. Main Entrance backlog arrives out-of-order: 13:13:43 and 14:16:27
+        $accessControlService->processDeviceEvent($mainDoor, [
+            'member_code' => "SING{$rand}",
+            'serialNo' => 7002,
+            'dateTime' => "{$today} 13:13:43",
+        ], unlockDoor: false);
+
+        $accessControlService->processDeviceEvent($mainDoor, [
+            'member_code' => "SING{$rand}",
+            'serialNo' => 7003,
+            'dateTime' => "{$today} 14:16:27",
+        ], unlockDoor: false);
+
+        $rows = Attendance::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->id)
+            ->where('member_id', $member->id)
+            ->where('date', $today)
+            ->get();
+
+        $this->assertCount(1, $rows);
+        $this->assertSame('13:13:43', $rows->first()->check_in->format('H:i:s'));
     }
 }

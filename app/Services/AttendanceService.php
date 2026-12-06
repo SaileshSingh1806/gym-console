@@ -137,14 +137,42 @@ class AttendanceService
     public function recordBiometricAttendance(Member $member, Device $device, Carbon $eventTime, string $eventType): Attendance
     {
         $method = in_array($device->type, ['hikvision_facial']) ? 'facial' : 'biometric';
+        $date = $eventTime->toDateString();
 
-        if ($eventType === 'EXIT') {
-            $att = $this->checkOut($member, $eventTime);
+        return DB::transaction(function () use ($member, $device, $eventTime, $eventType, $method, $date): Attendance {
+            $existingForDay = Attendance::withoutGlobalScopes()
+                ->where('tenant_id', $member->tenant_id)
+                ->where('member_id', $member->id)
+                ->where('date', $date)
+                ->orderBy('check_in')
+                ->orderBy('id')
+                ->first();
 
-            return $att ?? $this->checkIn($member, $method, $device, $eventTime);
-        }
+            if ($existingForDay) {
+                $existingCheckIn = $existingForDay->check_in ? Carbon::parse($existingForDay->check_in) : null;
 
-        return $this->checkIn($member, $method, $device, $eventTime);
+                // Keep earliest arrival time if an earlier offline/queued event syncs afterwards
+                if ($existingCheckIn === null || $eventTime->lt($existingCheckIn)) {
+                    $updates = [
+                        'check_in' => $eventTime,
+                        'device_id' => $device->id,
+                        'method' => $method,
+                    ];
+
+                    if ($existingForDay->status === 'AUTO_CHECKOUT') {
+                        $updates['check_out'] = $eventTime->copy()->addMinutes(60);
+                    }
+
+                    $existingForDay->update($updates);
+                } elseif ($eventType === 'EXIT' && empty($existingForDay->check_out)) {
+                    $existingForDay->update(['check_out' => $eventTime]);
+                }
+
+                return $existingForDay;
+            }
+
+            return $this->checkIn($member, $method, $device, $eventTime);
+        });
     }
 
     public function getTodaySummary(?int $branchId = null, ?int $tenantId = null): array
