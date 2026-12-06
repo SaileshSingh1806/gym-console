@@ -8,6 +8,7 @@ use App\Models\ClassSchedule;
 use App\Models\DietPlan;
 use App\Models\GymClass;
 use App\Models\Member;
+use App\Models\MemberAgreement;
 use App\Models\MemberPtPackage;
 use App\Models\Membership;
 use App\Models\MembershipPlan;
@@ -18,6 +19,7 @@ use App\Models\Tenant;
 use App\Models\Trainer;
 use App\Models\User;
 use App\Models\WorkoutPlan;
+use App\Services\MemberAgreementService;
 use App\Services\SubscriptionService;
 use App\Services\TenantService;
 use Database\Seeders\PermissionSeeder;
@@ -594,5 +596,49 @@ class Phase9TrainerAccessibleSystemsTest extends TestCase
         $this->post(route('app.schedule-requests.review',$other->id),['status'=>'REJECTED'])->assertSessionHasErrors('comment');
         $this->trainerUser1->update(['metadata'=>array_merge($this->trainerUser1->metadata??[],['can_review_staff_schedule'=>false])]);
         $this->actingAs($this->trainerUser1->fresh())->get(route('app.schedule-requests.index'))->assertForbidden();
+    }
+
+    public function test_trainer_workspace_displays_assigned_member_health_declaration_and_isolates_unassigned_clients(): void
+    {
+        $agreementService = app(MemberAgreementService::class);
+
+        $assignedAgreement = $agreementService->getOrCreateAgreementForMember($this->assignedMemberA);
+        $assignedAgreement->update([
+            'status' => MemberAgreement::STATUS_MEDICAL_REVIEW,
+            'has_medical_conditions' => true,
+            'health_declaration_accepted_at' => now(),
+            'medical_review_notes' => 'Avoid heavy Valsalva maneuver during squats.',
+            'health_declaration_answers' => [
+                'heart_condition' => [
+                    'answer' => 'yes',
+                    'explanation' => 'BP 140 to 145 with Medicine',
+                ],
+                'injuries_surgery' => [
+                    'answer' => 'no',
+                    'explanation' => null,
+                ],
+            ],
+        ]);
+
+        $unassignedAgreement = $agreementService->getOrCreateAgreementForMember($this->unassignedMemberA);
+        $unassignedAgreement->update([
+            'status' => MemberAgreement::STATUS_MEDICAL_REVIEW,
+            'has_medical_conditions' => true,
+            'health_declaration_accepted_at' => now(),
+            'health_declaration_answers' => [
+                'other_conditions' => [
+                    'answer' => 'yes',
+                    'explanation' => 'UNASSIGNED_SECRET_CONDITION',
+                ],
+            ],
+        ]);
+
+        $this->actingAs($this->trainerUser1)
+            ->get(route('trainer.workspace', ['tab' => 'members']))
+            ->assertOk()
+            ->assertSee('Medical Alert (1)')
+            ->assertSee('BP 140 to 145 with Medicine')
+            ->assertSee('Avoid heavy Valsalva maneuver during squats.')
+            ->assertDontSee('UNASSIGNED_SECRET_CONDITION');
     }
 }
