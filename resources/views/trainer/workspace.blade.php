@@ -171,6 +171,7 @@
         planSubmitting: false,
         showWorkoutDetails: false,
         showDietDetails: false,
+        showAllHealthAnswers: false,
 
         exerciseLibrary: {{ Js::from(\App\Services\ExerciseDatabase::all()) }},
         workoutPresets: {{ Js::from($workoutPresets ?? []) }},
@@ -234,75 +235,7 @@
             }, { calories: 0, protein: 0, carbs: 0, fat: 0 });
         },
 
-        assignedMembersList: {{ Js::from($assignedMembers->map(function($m) use ($initialsOf) {
-            $meta = $m->metadata ?? [];
-            $meas = $m->sortedMeasurements();
-            $latestWeight = !empty($meas) && isset($meas[0]['weight']) ? $meas[0]['weight'] : ($meta['weight'] ?? null);
-            $activePkg = $m->memberPtPackages->first();
-            $hasRenewalDue = $activePkg && $activePkg->remaining_sessions <= 2;
-
-            return [
-                'id' => $m->id,
-                'name' => $m->full_name,
-                'initials' => $initialsOf($m->first_name, $m->last_name ?? ''),
-                'phone' => !empty($m->phone) ? substr($m->phone, 0, 3) . ' •••• ' . substr($m->phone, -3) : '',
-                'raw_phone' => preg_replace('/[^0-9]/', '', (string)$m->phone),
-                'code' => $m->member_code,
-                'branch' => $m->branch?->name ?? '',
-                'has_renewal_due' => $hasRenewalDue,
-                'latest_weight' => $latestWeight,
-                'active_workout' => $m->activeWorkoutPlan ? [
-                    'id' => $m->activeWorkoutPlan->id,
-                    'title' => $m->activeWorkoutPlan->title,
-                    'goal' => $m->activeWorkoutPlan->goal ?? 'general_fitness',
-                    'level' => $m->activeWorkoutPlan->level ?? 'intermediate',
-                    'exercises_count' => $m->activeWorkoutPlan->exercises ? $m->activeWorkoutPlan->exercises->count() : 0,
-                    'exercises' => $m->activeWorkoutPlan->exercises ? $m->activeWorkoutPlan->exercises->map(fn($e) => [
-                        'day' => $e->day,
-                        'name' => $e->exercise_name,
-                        'sets' => $e->sets, 'tracking_type' => $e->tracking_type ?? 'reps', 'duration_seconds' => $e->duration_seconds, 'video_url' => $e->video_url,
-                        'reps' => $e->reps,
-                        'rest' => $e->rest_seconds,
-                    ]) : [],
-                ] : null,
-                'active_diet' => $m->activeDietPlan ? [
-                    'id' => $m->activeDietPlan->id,
-                    'title' => $m->activeDietPlan->title,
-                    'calories' => $m->activeDietPlan->daily_calories,
-                    'protein' => $m->activeDietPlan->protein_grams,
-                    'carbs' => $m->activeDietPlan->carbs_grams,
-                    'fat' => $m->activeDietPlan->fat_grams,
-                    'guidelines' => $m->activeDietPlan->guidelines,
-                    'meals_count' => $m->activeDietPlan->meals ? $m->activeDietPlan->meals->count() : 0,
-                    'meals' => $m->activeDietPlan->meals ? $m->activeDietPlan->meals->map(fn($ml) => [
-                        'type' => $ml->meal_type,
-                        'time' => $ml->recommended_time ? substr((string)$ml->recommended_time, 0, 5) : '',
-                        'name' => $ml->meal_name,
-                        'description' => $ml->items_description,
-                        'calories' => $ml->calories,
-                        'protein' => $ml->protein_grams,
-                        'carbs' => $ml->carbs_grams,
-                        'fat' => $ml->fat_grams,
-                    ]) : [],
-                ] : null,
-                'measurements' => array_slice($meas, 0, 25),
-                'active_packages' => $m->memberPtPackages->map(fn($p) => [
-                    'id' => $p->id,
-                    'name' => $p->package_name,
-                    'total' => $p->total_sessions,
-                    'used' => $p->used_sessions,
-                    'remaining' => $p->remaining_sessions,
-                    'days_remaining' => $p->days_remaining,
-                    'end_date' => $p->end_date ? $p->end_date->format('d M Y') : '',
-                ]),
-                'recent_sessions' => $m->ptSessions->map(fn($s) => [
-                    'date' => $s->session_date ? $s->session_date->format('d M Y') : '',
-                    'duration' => $s->duration_minutes,
-                    'focus' => $s->focus_area ?? 'PT Workout',
-                    'status' => $s->status,
-                ])
-            ];
-        })) }},
+        assignedMembersList: {{ Js::from(array_values($memberPayloads ?? [])) }},
 
         setTab(newTab) {
             this.tab = newTab;
@@ -319,6 +252,7 @@
 
         openMemberDetail(member) {
             this.selectedMember = member;
+            this.showAllHealthAnswers = false;
             this.showMemberSheet = true;
         },
 
@@ -1766,75 +1700,13 @@
                             $total = max(1, $activePkg?->total_sessions ?? 1);
                             $pkgPct = min(100, round(($used / $total) * 100));
 
-                            $meta = $member->metadata ?? [];
-                            $meas = $meta['measurements'] ?? [];
-                            $latestWeight = !empty($meas) && isset($meas[0]['weight']) ? $meas[0]['weight'] : null;
-
-                            $memberPayload = [
-                                'id' => $member->id,
-                                'name' => $member->full_name,
-                                'initials' => $initialsOf($member->first_name, $member->last_name ?? ''),
-                                'code' => $member->member_code,
-                                'phone' => !empty($member->phone) ? substr($member->phone, 0, 3) . ' •••• ' . substr($member->phone, -3) : '',
-                                'raw_phone' => preg_replace('/[^0-9]/', '', (string)$member->phone),
-                                'branch' => $member->branch?->name ?? 'Main Branch',
-                                'has_renewal_due' => $hasRenewalDue,
-                                'latest_weight' => $latestWeight,
-                                'active_workout' => $member->activeWorkoutPlan ? [
-                                    'id' => $member->activeWorkoutPlan->id,
-                                    'title' => $member->activeWorkoutPlan->title,
-                                    'goal' => $member->activeWorkoutPlan->goal ?? 'general_fitness',
-                                    'level' => $member->activeWorkoutPlan->level ?? 'intermediate',
-                                    'exercises_count' => $member->activeWorkoutPlan->exercises ? $member->activeWorkoutPlan->exercises->count() : 0,
-                                    'exercises' => $member->activeWorkoutPlan->exercises ? $member->activeWorkoutPlan->exercises->map(fn($e) => [
-                                        'day' => $e->day,
-                                        'name' => $e->exercise_name,
-                                        'sets' => $e->sets, 'tracking_type' => $e->tracking_type ?? 'reps', 'duration_seconds' => $e->duration_seconds, 'video_url' => $e->video_url,
-                                        'reps' => $e->reps,
-                                        'rest' => $e->rest_seconds,
-                                    ]) : [],
-                                ] : null,
-                                'active_diet' => $member->activeDietPlan ? [
-                                    'id' => $member->activeDietPlan->id,
-                                    'title' => $member->activeDietPlan->title,
-                                    'calories' => $member->activeDietPlan->daily_calories,
-                                    'protein' => $member->activeDietPlan->protein_grams,
-                                    'carbs' => $member->activeDietPlan->carbs_grams,
-                                    'fat' => $member->activeDietPlan->fat_grams,
-                                    'guidelines' => $member->activeDietPlan->guidelines,
-                                    'meals_count' => $member->activeDietPlan->meals ? $member->activeDietPlan->meals->count() : 0,
-                                    'meals' => $member->activeDietPlan->meals ? $member->activeDietPlan->meals->map(fn($ml) => [
-                                        'type' => $ml->meal_type,
-                                        'time' => $ml->recommended_time ? substr((string)$ml->recommended_time, 0, 5) : '',
-                                        'name' => $ml->meal_name,
-                                        'description' => $ml->items_description,
-                                        'calories' => $ml->calories,
-                                        'protein' => $ml->protein_grams,
-                                        'carbs' => $ml->carbs_grams,
-                                        'fat' => $ml->fat_grams,
-                                    ]) : [],
-                                ] : null,
-                                'measurements' => array_slice($meas, 0, 25),
-                                'active_packages' => $member->memberPtPackages->map(fn($p) => [
-                                    'id' => $p->id,
-                                    'name' => $p->package_name,
-                                    'total' => $p->total_sessions,
-                                    'used' => $p->used_sessions,
-                                    'remaining' => $p->remaining_sessions,
-                                    'days_remaining' => $p->days_remaining,
-                                    'end_date' => $p->end_date ? $p->end_date->format('d M Y') : '',
-                                ]),
-                                'recent_sessions' => $member->ptSessions->map(fn($s) => [
-                                    'date' => $s->session_date ? $s->session_date->format('d M Y') : '',
-                                    'duration' => $s->duration_minutes,
-                                    'focus' => $s->focus_area ?? 'PT Workout',
-                                    'status' => $s->status,
-                                ])
-                            ];
+                            $memberPayload = $memberPayloads[$member->id] ?? [];
+                            $latestWeight = $memberPayload['latest_weight'] ?? null;
+                            $healthDecl = $memberPayload['health_declaration'] ?? [];
                         @endphp
                         <div x-show="(!memberSearch || {{ Js::from(mb_strtolower($member->full_name . ' ' . $member->member_code)) }}.includes(memberSearch.toLowerCase().trim())) && (memberFilter === 'all' || (memberFilter === 'pt' && @js((bool) $activePkg)) || (memberFilter === 'renewal' && @js((bool) $hasRenewalDue)))" 
                              class="p-4 rounded-[10px] bg-[#141518] border border-[#26282D]  space-y-3 hover:border-[#F5A524]/40 transition-all cursor-pointer"
-                             @click="openMemberDetail({{ Js::from($memberPayload) }})">
+                             @click="openMemberDetail(assignedMembersList.find(m => m.id === {{ $member->id }}) || {{ Js::from($memberPayload) }})">
                             
                             <!-- Member Header Row -->
                             <div class="flex items-center justify-between gap-3">
@@ -1851,6 +1723,15 @@
                                             @endif
                                             @if($latestWeight)
                                                 <span class="px-1.5 py-0.5 rounded text-xs sm:text-xs font-semibold bg-[#0D0E10] text-slate-300">{{ $latestWeight }}kg</span>
+                                            @endif
+                                            @if(!empty($healthDecl['has_medical_conditions']))
+                                                <span class="px-1.5 py-0.5 rounded text-xs sm:text-xs font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/30">
+                                                    Medical Alert{{ !empty($healthDecl['flagged_count']) ? ' (' . $healthDecl['flagged_count'] . ')' : '' }}
+                                                </span>
+                                            @elseif(!empty($healthDecl['medical_history']))
+                                                <span class="px-1.5 py-0.5 rounded text-xs sm:text-xs font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/30">Medical Note</span>
+                                            @elseif(!empty($healthDecl['accepted_at']))
+                                                <span class="px-1.5 py-0.5 rounded text-xs sm:text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">Health Clear</span>
                                             @endif
                                         </div>
                                         <p class="text-xs sm:text-[13px] text-slate-400 mt-0.5 truncate">
@@ -1909,6 +1790,13 @@
                                     @if($member->activeDietPlan)
                                         <span class="px-2.5 py-1 rounded-lg bg-[#1B1D21] text-slate-300 border border-[#26282D] truncate max-w-[165px] sm:max-w-[230px]">{{ $member->activeDietPlan->title }}</span>
                                     @endif
+                                </div>
+                            @endif
+
+                            @if(!empty($healthDecl['flagged_summary']) || !empty($healthDecl['medical_history']))
+                                <div class="px-2.5 py-1.5 rounded-lg bg-rose-500/10 border border-rose-500/25 text-xs text-rose-300 flex items-center gap-1.5 truncate">
+                                    <svg class="w-3.5 h-3.5 text-rose-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M5.07 19h13.86c1.54 0 2.5-1.67 1.73-3L13.73 4c-.77-1.33-2.69-1.33-3.46 0L3.34 16c-.77 1.33.19 3 1.73 3z"/></svg>
+                                    <span class="truncate">{{ $healthDecl['flagged_summary'] ?? $healthDecl['medical_history'] }}</span>
                                 </div>
                             @endif
 
@@ -2288,6 +2176,97 @@
                     <template x-if="!selectedMember?.active_packages?.length">
                         <p class="text-xs sm:text-sm text-slate-400 italic">No active PT package.</p>
                     </template>
+                </div>
+
+                <!-- Health Declaration (PAR-Q) & Medical History -->
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Health Declaration (PAR-Q)</span>
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <template x-if="selectedMember?.health_declaration?.has_medical_conditions">
+                                <span class="px-2 py-0.5 rounded text-xs font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/30">
+                                    Medical Conditions Flagged
+                                </span>
+                            </template>
+                            <template x-if="!selectedMember?.health_declaration?.has_medical_conditions && selectedMember?.health_declaration?.accepted_at">
+                                <span class="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                                    Medically Clear
+                                </span>
+                            </template>
+                            <template x-if="!selectedMember?.health_declaration?.has_medical_conditions && !selectedMember?.health_declaration?.accepted_at && selectedMember?.health_declaration?.medical_history">
+                                <span class="px-2 py-0.5 rounded text-xs font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                                    Medical Note Recorded
+                                </span>
+                            </template>
+                            <template x-if="selectedMember?.health_declaration?.answers?.length > 0">
+                                <button type="button"
+                                        @click="showAllHealthAnswers = !showAllHealthAnswers"
+                                        class="px-2.5 py-1 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-300 text-xs font-semibold transition-all cursor-pointer">
+                                    <span x-text="showAllHealthAnswers ? 'Hide Full PAR-Q' : 'View All (' + selectedMember.health_declaration.answers.length + ')'"></span>
+                                </button>
+                            </template>
+                        </div>
+                    </div>
+
+                    <div class="p-3.5 rounded-[10px] bg-[#0D0E10] border space-y-2.5"
+                         :class="selectedMember?.health_declaration?.has_medical_conditions ? 'border-rose-500/35' : 'border-[#26282D]'">
+                        <template x-if="selectedMember?.health_declaration?.accepted_at || selectedMember?.health_declaration?.signed_at">
+                            <div class="flex items-center justify-between gap-2 text-xs text-slate-400 flex-wrap">
+                                <span x-text="selectedMember.health_declaration.accepted_at ? 'PAR-Q submitted ' + selectedMember.health_declaration.accepted_at : 'Agreement created'"></span>
+                                <template x-if="selectedMember?.health_declaration?.signed_at">
+                                    <span class="text-emerald-400 font-medium" x-text="'Signed ' + selectedMember.health_declaration.signed_at"></span>
+                                </template>
+                            </div>
+                        </template>
+
+                        <!-- Profile Medical History Note (set on member profile) -->
+                        <template x-if="selectedMember?.health_declaration?.medical_history">
+                            <div class="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/25 text-xs text-amber-200 space-y-0.5">
+                                <span class="text-[10px] font-semibold uppercase tracking-wider text-amber-400 block">Profile Medical History</span>
+                                <p x-text="selectedMember.health_declaration.medical_history"></p>
+                            </div>
+                        </template>
+
+                        <!-- Admin / Medical Review Notes -->
+                        <template x-if="selectedMember?.health_declaration?.medical_review_notes">
+                            <div class="p-2.5 rounded-lg bg-sky-500/10 border border-sky-500/25 text-xs text-sky-200 space-y-0.5">
+                                <span class="text-[10px] font-semibold uppercase tracking-wider text-sky-400 block">Medical Review Notes</span>
+                                <p x-text="selectedMember.health_declaration.medical_review_notes"></p>
+                            </div>
+                        </template>
+
+                        <!-- Always surface YES disclosures immediately; full questionnaire expands on click -->
+                        <template x-if="selectedMember?.health_declaration?.answers?.length > 0">
+                            <div class="space-y-2">
+                                <template x-for="item in (showAllHealthAnswers ? selectedMember.health_declaration.answers : selectedMember.health_declaration.answers.filter(a => a.is_yes))" :key="item.id">
+                                    <div class="p-2.5 rounded-lg border text-xs space-y-1.5"
+                                         :class="item.is_yes ? 'bg-rose-500/10 border-rose-500/30' : 'bg-[#141518] border-[#26282D]'">
+                                        <div class="flex items-start justify-between gap-2">
+                                            <div class="min-w-0">
+                                                <span class="text-[10px] font-semibold uppercase tracking-wider block"
+                                                      :class="item.is_yes ? 'text-rose-400' : 'text-slate-400'"
+                                                      x-text="item.category"></span>
+                                                <p class="font-medium text-neutral-200 leading-snug mt-0.5" x-text="item.question"></p>
+                                            </div>
+                                            <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase shrink-0"
+                                                  :class="item.is_yes ? 'bg-rose-600 text-white' : 'bg-neutral-800 text-slate-300'"
+                                                  x-text="item.answer"></span>
+                                        </div>
+                                        <template x-if="item.is_yes && item.explanation">
+                                            <div class="p-2 rounded bg-[#0D0E10]/80 border border-rose-500/20 text-xs text-rose-200">
+                                                <span class="font-semibold text-rose-400">Details:</span>
+                                                <span x-text="item.explanation"></span>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
+                            </div>
+                        </template>
+
+                        <template x-if="!selectedMember?.health_declaration?.answers?.length && !selectedMember?.health_declaration?.medical_history && !selectedMember?.health_declaration?.medical_review_notes">
+                            <p class="text-xs text-slate-400 italic">No health declaration submitted by this member yet.</p>
+                        </template>
+                    </div>
                 </div>
 
                 <!-- Body Measurements & Weight Tracker Card -->

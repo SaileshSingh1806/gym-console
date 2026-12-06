@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\DietPlan;
 use App\Models\Member;
+use App\Models\MemberAgreement;
 use App\Models\MemberPtPackage;
 use App\Models\PtSession;
+use App\Models\TenantAgreementTemplate;
 use App\Models\Trainer;
 use App\Models\User;
 use App\Models\WorkoutPlan;
@@ -45,12 +47,20 @@ class TrainerController extends Controller
                 'branch',
                 'activeWorkoutPlan.exercises',
                 'activeDietPlan.meals',
+                'agreements' => fn ($q) => $q->latest('id')->with('template'),
                 'memberPtPackages' => fn ($q) => $q->where(function ($sub) use ($trainer) {
                     $sub->where('trainer_id', $trainer->id)->orWhereNull('trainer_id');
                 })->where('status', 'ACTIVE')->where('end_date', '>=', now()->toDateString())->with('ptPlan'),
                 'ptSessions' => fn ($q) => $q->where('trainer_id', $trainer->id)->latest('session_date')->latest('start_time')->take(5),
             ])
             ->get() : collect();
+
+        $defaultHealthQuestions = collect(TenantAgreementTemplate::getDefaultHealthQuestions())->keyBy('id');
+        $memberPayloads = $assignedMembers->mapWithKeys(
+            fn (Member $member): array => [
+                $member->id => $this->formatAssignedMemberPayload($member, $defaultHealthQuestions),
+            ]
+        )->all();
 
         // 1. Screen "Today": Today's scheduled PT sessions
         $todaySessions = $trainer ? PtSession::where('tenant_id', $tenant->id)
@@ -219,6 +229,7 @@ class TrainerController extends Controller
             'trainer',
             'activeTab',
             'assignedMembers',
+            'memberPayloads',
             'todaySessions',
             'upcomingScheduledSessions',
             'pendingSessions',
@@ -277,6 +288,161 @@ class TrainerController extends Controller
                 ->where('trainer_id', $trainer->id)
                 ->where('status', 'ACTIVE')
                 ->where('end_date', '>=', now()->toDateString()));
+    }
+
+    /**
+     * Format an assigned PT member for the Trainer Workspace Alpine state and cards.
+     *
+     * @param  \Illuminate\Support\Collection<string, array<string, mixed>>  $defaultHealthQuestions
+     * @return array<string, mixed>
+     */
+    protected function formatAssignedMemberPayload(Member $member, \Illuminate\Support\Collection $defaultHealthQuestions): array
+    {
+        $meta = $member->metadata ?? [];
+        $measurements = $member->sortedMeasurements();
+        $latestWeight = ! empty($measurements) && isset($measurements[0]['weight'])
+            ? $measurements[0]['weight']
+            : ($meta['weight'] ?? null);
+        $activePkg = $member->memberPtPackages->first();
+        $hasRenewalDue = $activePkg && $activePkg->remaining_sessions <= 2;
+        $initials = strtoupper(
+            mb_substr((string) $member->first_name, 0, 1).mb_substr((string) ($member->last_name ?? ''), 0, 1)
+        );
+
+        return [
+            'id' => $member->id,
+            'name' => $member->full_name,
+            'initials' => $initials,
+            'code' => $member->member_code,
+            'phone' => ! empty($member->phone) ? substr((string) $member->phone, 0, 3).' •••• '.substr((string) $member->phone, -3) : '',
+            'raw_phone' => preg_replace('/[^0-9]/', '', (string) $member->phone),
+            'branch' => $member->branch?->name ?? 'Main Branch',
+            'has_renewal_due' => $hasRenewalDue,
+            'latest_weight' => $latestWeight,
+            'health_declaration' => $this->formatMemberHealthDeclaration($member, $defaultHealthQuestions),
+            'active_workout' => $member->activeWorkoutPlan ? [
+                'id' => $member->activeWorkoutPlan->id,
+                'title' => $member->activeWorkoutPlan->title,
+                'goal' => $member->activeWorkoutPlan->goal ?? 'general_fitness',
+                'level' => $member->activeWorkoutPlan->level ?? 'intermediate',
+                'exercises_count' => $member->activeWorkoutPlan->exercises ? $member->activeWorkoutPlan->exercises->count() : 0,
+                'exercises' => $member->activeWorkoutPlan->exercises ? $member->activeWorkoutPlan->exercises->map(fn ($e): array => [
+                    'day' => $e->day,
+                    'name' => $e->exercise_name,
+                    'sets' => $e->sets,
+                    'tracking_type' => $e->tracking_type ?? 'reps',
+                    'duration_seconds' => $e->duration_seconds,
+                    'video_url' => $e->video_url,
+                    'reps' => $e->reps,
+                    'rest' => $e->rest_seconds,
+                ])->values()->all() : [],
+            ] : null,
+            'active_diet' => $member->activeDietPlan ? [
+                'id' => $member->activeDietPlan->id,
+                'title' => $member->activeDietPlan->title,
+                'calories' => $member->activeDietPlan->daily_calories,
+                'protein' => $member->activeDietPlan->protein_grams,
+                'carbs' => $member->activeDietPlan->carbs_grams,
+                'fat' => $member->activeDietPlan->fat_grams,
+                'guidelines' => $member->activeDietPlan->guidelines,
+                'meals_count' => $member->activeDietPlan->meals ? $member->activeDietPlan->meals->count() : 0,
+                'meals' => $member->activeDietPlan->meals ? $member->activeDietPlan->meals->map(fn ($ml): array => [
+                    'type' => $ml->meal_type,
+                    'time' => $ml->recommended_time ? substr((string) $ml->recommended_time, 0, 5) : '',
+                    'name' => $ml->meal_name,
+                    'description' => $ml->items_description,
+                    'calories' => $ml->calories,
+                    'protein' => $ml->protein_grams,
+                    'carbs' => $ml->carbs_grams,
+                    'fat' => $ml->fat_grams,
+                ])->values()->all() : [],
+            ] : null,
+            'measurements' => array_slice($measurements, 0, 25),
+            'active_packages' => $member->memberPtPackages->map(fn ($p): array => [
+                'id' => $p->id,
+                'name' => $p->package_name,
+                'total' => $p->total_sessions,
+                'used' => $p->used_sessions,
+                'remaining' => $p->remaining_sessions,
+                'days_remaining' => $p->days_remaining,
+                'end_date' => $p->end_date ? $p->end_date->format('d M Y') : '',
+            ])->values()->all(),
+            'recent_sessions' => $member->ptSessions->map(fn ($s): array => [
+                'date' => $s->session_date ? $s->session_date->format('d M Y') : '',
+                'duration' => $s->duration_minutes,
+                'focus' => $s->focus_area ?? 'PT Workout',
+                'status' => $s->status,
+            ])->values()->all(),
+        ];
+    }
+
+    /**
+     * Format member PAR-Q health declaration and medical history for trainer coaching safety.
+     *
+     * @param  \Illuminate\Support\Collection<string, array<string, mixed>>  $defaultHealthQuestions
+     * @return array<string, mixed>
+     */
+    protected function formatMemberHealthDeclaration(Member $member, \Illuminate\Support\Collection $defaultHealthQuestions): array
+    {
+        $agreements = $member->relationLoaded('agreements') ? $member->agreements : collect();
+        /** @var MemberAgreement|null $agreement */
+        $agreement = $agreements->first(
+            fn (MemberAgreement $ag): bool => $ag->health_declaration_accepted_at !== null || ! empty($ag->health_declaration_answers)
+        ) ?? $agreements->first();
+
+        $templateQuestions = collect($agreement?->template?->health_questions ?? [])->keyBy('id');
+        $questionLookup = $defaultHealthQuestions->merge($templateQuestions);
+
+        $formattedAnswers = [];
+        $flaggedCount = 0;
+
+        if ($agreement && is_array($agreement->health_declaration_answers)) {
+            foreach ($agreement->health_declaration_answers as $questionId => $answerData) {
+                $answerValue = strtolower((string) ($answerData['answer'] ?? 'no'));
+                $isYes = $answerValue === 'yes';
+                if ($isYes) {
+                    $flaggedCount++;
+                }
+
+                $questionMeta = $questionLookup->get($questionId, []);
+                $explanation = $answerData['explanation'] ?? $answerData['details'] ?? null;
+
+                $formattedAnswers[] = [
+                    'id' => (string) $questionId,
+                    'question' => (string) ($answerData['question'] ?? $questionMeta['question'] ?? ucfirst(str_replace('_', ' ', (string) $questionId))),
+                    'category' => (string) ($questionMeta['category'] ?? 'Health Check'),
+                    'answer' => $answerValue,
+                    'is_yes' => $isYes,
+                    'explanation' => $explanation !== null && trim((string) $explanation) !== '' ? trim((string) $explanation) : null,
+                ];
+            }
+        }
+
+        // Surface flagged disclosures first so trainers see medical risks immediately.
+        usort($formattedAnswers, fn (array $a, array $b): int => (int) $b['is_yes'] <=> (int) $a['is_yes']);
+
+        $meta = $member->metadata ?? [];
+        $medicalHistory = ! empty($meta['medical_history']) ? trim((string) $meta['medical_history']) : null;
+        $hasConditions = (bool) ($agreement?->has_medical_conditions || $flaggedCount > 0);
+        $flaggedSummary = collect($formattedAnswers)
+            ->filter(fn (array $item): bool => $item['is_yes'])
+            ->map(fn (array $item): string => $item['explanation'] ?: $item['category'])
+            ->values()
+            ->implode(' • ');
+
+        return [
+            'has_agreement' => (bool) $agreement,
+            'status' => $agreement?->status,
+            'has_medical_conditions' => $hasConditions,
+            'requires_medical_review' => $agreement ? $agreement->requiresMedicalReview() : false,
+            'accepted_at' => $agreement?->health_declaration_accepted_at?->format('d M Y'),
+            'signed_at' => $agreement?->signed_at?->format('d M Y'),
+            'medical_review_notes' => ! empty($agreement?->medical_review_notes) ? trim((string) $agreement->medical_review_notes) : null,
+            'medical_history' => $medicalHistory,
+            'flagged_count' => $flaggedCount,
+            'flagged_summary' => $flaggedSummary !== '' ? $flaggedSummary : null,
+            'answers' => $formattedAnswers,
+        ];
     }
 
     protected function authorizeTrainerMember(User $user, int $memberId, ?Request $request = null): Member
