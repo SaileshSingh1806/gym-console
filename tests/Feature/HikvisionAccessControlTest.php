@@ -519,5 +519,16 @@ class HikvisionAccessControlTest extends TestCase
 
         $this->assertCount(1, $rows);
         $this->assertSame('13:13:43', $rows->first()->check_in->format('H:i:s'));
+
+        // Old historical backlog event prior to cutoff must be skipped without DB bloat
+        $mainDoor->update(['configuration' => ['ignore_before' => "{$today} 00:00:00"]]);
+        $oldResult = $accessControlService->processDeviceEvent($mainDoor->fresh(), [
+            'member_code' => "SING{$rand}",
+            'serialNo' => 7004,
+            'dateTime' => now()->subDays(10)->toDateTimeString(),
+        ], unlockDoor: false);
+
+        $this->assertFalse($oldResult['granted']);
+        $this->assertTrue($oldResult['skipped']);
     }
 }

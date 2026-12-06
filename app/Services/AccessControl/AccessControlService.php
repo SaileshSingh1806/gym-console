@@ -123,6 +123,11 @@ class AccessControlService
             ? Carbon::parse($parsed['event_time'])->timezone(config('app.timezone'))
             : now();
 
+        $ignoreBefore = is_array($device->configuration) ? ($device->configuration['ignore_before'] ?? null) : null;
+        if (! empty($ignoreBefore) && $eventTime->lt(Carbon::parse($ignoreBefore, config('app.timezone')))) {
+            return ['granted' => false, 'skipped' => true, 'reason' => 'Ignored historical event prior to cutoff'];
+        }
+
         if ($this->isDuplicateEvent($device, $eventTime, $parsed)) {
             return ['granted' => false, 'duplicate' => true, 'reason' => 'Event already logged'];
         }

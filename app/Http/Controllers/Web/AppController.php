@@ -7612,6 +7612,9 @@ class AppController extends Controller
             'last_seen_at' => now(),
             'configuration' => [
                 'sync_mode' => in_array($validated['type'], ['essl_desktop', 'zkteco_biometric']) ? 'desktop_agent_push' : 'direct_webhook',
+                'ignore_before' => in_array($validated['type'], ['hikvision_facial', 'hikvision_turnstile'], true)
+                    ? now()->startOfDay()->toDateTimeString()
+                    : null,
                 'created_by' => auth()->id(),
             ],
         ]);
