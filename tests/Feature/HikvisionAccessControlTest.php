@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Http\Controllers\Web\AppController;
+use App\Models\AccessLog;
 use App\Models\Device;
 use App\Models\Member;
 use App\Models\MembershipPlan;
@@ -13,6 +14,7 @@ use App\Services\SubscriptionService;
 use App\Services\TenantContext;
 use App\Services\TenantService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -238,6 +240,186 @@ class HikvisionAccessControlTest extends TestCase
         $deleteResponse->assertRedirect(route('app.settings.index', ['tab' => 'devices']));
         $this->assertDatabaseMissing('devices', [
             'id' => $device->id,
+        ]);
+    }
+
+    public function test_hikvision_acs_event_sync_pulls_matched_and_unmapped_scans_with_dedup_and_mapping(): void
+    {
+        $plan = Plan::where('slug', 'pro')->first();
+        $tenantService = app(TenantService::class);
+        $membershipService = app(MembershipService::class);
+        $subscriptionService = app(SubscriptionService::class);
+        $rand = Str::random(6);
+
+        $registration = $tenantService->registerGym([
+            'gym_name' => "Armour Sync Test {$rand}",
+            'email' => "sync_{$rand}@gym.com",
+            'owner_name' => 'Owner',
+            'password' => 'password',
+        ], $plan);
+
+        $tenant = $registration['tenant'];
+        $user = $registration['owner'];
+        $branch = $registration['branch'];
+        $subscriptionService->activateSubscription($tenant, $plan, 'monthly', 'manual', "TXN_SYNC_{$rand}", 1000.0);
+        $user->unsetRelation('tenant');
+        $user->refresh();
+
+        TenantContext::setTenant($tenant);
+        TenantContext::setBranch($branch);
+        $this->actingAs($user);
+
+        $device = Device::create([
+            'tenant_id' => $tenant->id,
+            'branch_id' => $branch->id,
+            'name' => 'Strength Room',
+            'model' => 'DS-K1T343EFWX',
+            'type' => 'hikvision_facial',
+            'ip_address' => '192.168.31.251',
+            'port' => 80,
+            'username' => 'admin',
+            'password' => 'secret123',
+            'direction' => 'in',
+            'status' => 'ONLINE',
+        ]);
+
+        $mPlan = MembershipPlan::create([
+            'tenant_id' => $tenant->id,
+            'name' => 'Annual',
+            'duration_type' => 'months',
+            'duration_value' => 12,
+            'price' => 12000.00,
+        ]);
+
+        $matchedMember = Member::create([
+            'tenant_id' => $tenant->id,
+            'branch_id' => $branch->id,
+            'member_code' => "ARM{$rand}",
+            'first_name' => 'Meet',
+            'last_name' => 'Desai',
+            'phone' => '9876543210',
+            'join_date' => now()->toDateString(),
+            'status' => 'ACTIVE',
+        ]);
+        $membershipService->assignMembership($matchedMember, $mPlan);
+
+        $unmappedMember = Member::create([
+            'tenant_id' => $tenant->id,
+            'branch_id' => $branch->id,
+            'member_code' => "UNMAP{$rand}",
+            'first_name' => 'Rohan',
+            'last_name' => 'Patel',
+            'phone' => '9123456789',
+            'join_date' => now()->toDateString(),
+            'status' => 'ACTIVE',
+        ]);
+        $membershipService->assignMembership($unmappedMember, $mPlan);
+
+        $scan1Time = now()->subHours(2)->format('Y-m-d\TH:i:s+05:30');
+        $scan2Time = now()->subHour()->format('Y-m-d\TH:i:s+05:30');
+        $doorNoiseTime = now()->subMinutes(30)->format('Y-m-d\TH:i:s+05:30');
+
+        Http::fake([
+            'http://192.168.31.251:80/ISAPI/AccessControl/AcsEvent*' => Http::response([
+                'AcsEvent' => [
+                    'searchID' => '1',
+                    'responseStatusStrg' => 'OK',
+                    'numOfMatches' => 3,
+                    'InfoList' => [
+                        [
+                            'major' => 5,
+                            'minor' => 75,
+                            'serialNo' => 9001,
+                            'time' => $scan1Time,
+                            'employeeNoString' => "ARM{$rand}",
+                            'name' => 'Meet Desai',
+                            'currentVerifyMode' => 'face',
+                        ],
+                        [
+                            'major' => 5,
+                            'minor' => 38,
+                            'serialNo' => 9002,
+                            'time' => $scan2Time,
+                            'employeeNoString' => '402',
+                            'name' => 'Rohan Patel',
+                            'currentVerifyMode' => 'fp',
+                        ],
+                        [
+                            'major' => 5,
+                            'minor' => 21,
+                            'serialNo' => 9003,
+                            'time' => $doorNoiseTime,
+                        ],
+                    ],
+                ],
+            ], 200),
+        ]);
+
+        // 1. Trigger UI sync route
+        $syncResponse = $this->post(route('app.devices.sync', $device->id), ['days' => 1]);
+        $syncResponse->assertRedirect(route('app.settings.index', ['tab' => 'devices']));
+        $syncResponse->assertSessionHas('success');
+
+        $this->assertDatabaseHas('access_logs', [
+            'tenant_id' => $tenant->id,
+            'device_id' => $device->id,
+            'member_id' => $matchedMember->id,
+            'access_status' => 'GRANTED',
+        ]);
+
+        $this->assertDatabaseHas('attendance', [
+            'tenant_id' => $tenant->id,
+            'member_id' => $matchedMember->id,
+            'device_id' => $device->id,
+            'method' => 'facial',
+            'status' => 'PRESENT',
+        ]);
+
+        // Unmapped scan is logged with machine details and NOT skipped
+        $unmappedLog = AccessLog::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->id)
+            ->where('device_id', $device->id)
+            ->whereNull('member_id')
+            ->first();
+
+        $this->assertNotNull($unmappedLog);
+        $this->assertSame('DENIED_UNRECOGNIZED', $unmappedLog->access_status);
+        $this->assertSame('Rohan Patel', $unmappedLog->metadata['machine_user_name']);
+        $this->assertSame('402', $unmappedLog->metadata['machine_employee_no']);
+        $this->assertSame('Fingerprint', $unmappedLog->metadata['verify_mode']);
+
+        // Door unlocked status noise (serialNo 9003 without credentials) is NOT logged
+        $this->assertSame(
+            2,
+            AccessLog::withoutGlobalScopes()->where('device_id', $device->id)->count()
+        );
+
+        // 2. Second sync deduplicates existing serial numbers cleanly
+        $this->post(route('app.devices.sync', $device->id), ['days' => 1])
+            ->assertSessionHas('success');
+        $this->assertSame(
+            2,
+            AccessLog::withoutGlobalScopes()->where('device_id', $device->id)->count()
+        );
+
+        // 3. Map the unmapped machine user onto CRM member -> retroactively grants log & marks attendance
+        $mapResponse = $this->post(route('app.devices.logs.link', $unmappedLog->id), [
+            'member_id' => $unmappedMember->id,
+        ]);
+        $mapResponse->assertRedirect(route('app.settings.index', ['tab' => 'devices']));
+        $mapResponse->assertSessionHas('success');
+
+        $unmappedLog->refresh();
+        $unmappedMember->refresh();
+        $this->assertSame($unmappedMember->id, $unmappedLog->member_id);
+        $this->assertSame('GRANTED', $unmappedLog->access_status);
+        $this->assertSame('402', $unmappedMember->metadata['biometric_id']);
+
+        $this->assertDatabaseHas('attendance', [
+            'tenant_id' => $tenant->id,
+            'member_id' => $unmappedMember->id,
+            'device_id' => $device->id,
+            'status' => 'PRESENT',
         ]);
     }
 }

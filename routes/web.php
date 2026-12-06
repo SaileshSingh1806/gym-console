@@ -411,6 +411,8 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
         Route::get('/devices', [AppController::class, 'devices'])->name('app.devices.index')->middleware('permission:devices.view');
         Route::post('/devices', [AppController::class, 'storeDevice'])->name('app.devices.store')->middleware('permission:devices.manage');
         Route::post('/devices/{id}/test', [AppController::class, 'testDevice'])->name('app.devices.test')->whereNumber('id')->middleware('permission:devices.manage');
+        Route::post('/devices/{id}/sync', [AppController::class, 'syncDevice'])->name('app.devices.sync')->whereNumber('id')->middleware('permission:devices.manage');
+        Route::post('/devices/logs/{logId}/link-member', [AppController::class, 'linkDeviceLogMember'])->name('app.devices.logs.link')->whereNumber('logId')->middleware('permission:devices.manage');
         Route::delete('/devices/{id}', [AppController::class, 'deleteDevice'])->name('app.devices.delete')->whereNumber('id')->middleware('permission:devices.manage');
     });
 

@@ -7553,9 +7553,12 @@ class AppController extends Controller
         $branchQuota = $this->featureGateService->checkQuota($tenant, 'branches');
         $allowedBranchIds = $this->featureGateService->getAllowedBranches($tenant)->pluck('id')->all();
         $devices = Device::where('tenant_id', $tenant->id)->with('branch')->latest()->get();
-        $accessLogs = AccessLog::where('tenant_id', $tenant->id)->with(['member', 'device'])->latest('event_time')->take(20)->get();
+        $accessLogs = AccessLog::where('tenant_id', $tenant->id)->with(['member', 'device'])->latest('event_time')->take(50)->get();
+        $deviceMapMembers = Member::where('tenant_id', $tenant->id)
+            ->orderBy('first_name')
+            ->get(['id', 'member_code', 'first_name', 'last_name', 'phone']);
 
-        return view('app.settings.index', compact('tenant', 'branches', 'branchQuota', 'allowedBranchIds', 'devices', 'accessLogs'));
+        return view('app.settings.index', compact('tenant', 'branches', 'branchQuota', 'allowedBranchIds', 'devices', 'accessLogs', 'deviceMapMembers'));
     }
 
     public function branches(Request $request): View
@@ -7635,6 +7638,57 @@ class AppController extends Controller
         }
 
         return redirect()->route('app.settings.index', ['tab' => 'devices'])->with('success', "Device '{$device->name}' ping check passed (ONLINE).");
+    }
+
+    public function syncDevice(Request $request, int $id): RedirectResponse
+    {
+        $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
+        $device = Device::where('tenant_id', $tenant->id)->findOrFail($id);
+
+        $validated = $request->validate([
+            'days' => 'nullable|integer|min:1|max:30',
+        ]);
+        $days = (int) ($validated['days'] ?? 1);
+
+        $from = now()->subDays($days - 1)->startOfDay();
+        $result = $this->accessControlService->syncDeviceEvents($device, $from, now());
+
+        if (! $result['success']) {
+            return redirect()->route('app.settings.index', ['tab' => 'devices'])
+                ->with('error', "Could not sync '{$device->name}' ({$device->ip_address}): {$result['error']}. Ensure this app can reach the machine's LAN IP or run the local sync bridge.");
+        }
+
+        ActivityLog::log(
+            'device_synced',
+            "Synced {$result['synced']} scans from '{$device->name}' ({$result['granted']} granted, {$result['unmapped']} unmapped)",
+            $device
+        );
+
+        $summary = "Synced '{$device->name}': {$result['fetched']} fetched, {$result['synced']} new ({$result['granted']} attendance marked, {$result['unmapped']} unmapped, {$result['skipped_duplicates']} already synced).";
+
+        return redirect()->route('app.settings.index', ['tab' => 'devices'])->with('success', $summary);
+    }
+
+    public function linkDeviceLogMember(Request $request, int $logId): RedirectResponse
+    {
+        $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
+        $log = AccessLog::where('tenant_id', $tenant->id)->with('device')->findOrFail($logId);
+
+        $validated = $request->validate([
+            'member_id' => 'required|integer|exists:members,id',
+        ]);
+
+        $member = Member::where('tenant_id', $tenant->id)->findOrFail((int) $validated['member_id']);
+        $result = $this->accessControlService->linkLogToMember($log, $member);
+
+        ActivityLog::log(
+            'device_member_mapped',
+            "Mapped biometric credential to member '{$member->full_name}' ({$member->member_code}); updated {$result['updated_logs']} logs",
+            $member
+        );
+
+        return redirect()->route('app.settings.index', ['tab' => 'devices'])
+            ->with('success', "Mapped credential to {$member->full_name} ({$member->member_code}). Updated {$result['updated_logs']} log(s) and marked {$result['marked_attendance']} attendance record(s).");
     }
 
     public function deleteDevice(int $id): RedirectResponse
