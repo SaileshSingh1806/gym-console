@@ -273,4 +273,22 @@
 @media(max-width:900px){.marketing-site .mh-bento{padding-block:64px 48px}.mh-bento-copy{padding:24px 20px}.mh-bento-window{margin-inline:14px}}
 @media(max-width:640px){.mh-bento-grid{grid-template-columns:1fr}.mh-bento-wide,.mh-bento-narrow,.mh-bento-half{grid-column:1}.mh-bento-footer{flex-direction:column;align-items:flex-start}.mh-bento-lead{font-size:16px}.mh-bento-window{min-height:200px}}
 @media(prefers-reduced-motion:reduce){.mh-bento-motion{transform:none!important}}
+
+/* Homepage integration network: conceptual, not live telemetry. */
+.marketing-site .mh-integrations{background:#0c0c0c;color:#fff;padding:104px 0 96px}
+.marketing-site .mh-integrations .mh-wrap{max-width:1280px!important}
+.mh-integrations .mh-kicker{color:#aaa;letter-spacing:.15em;margin-bottom:24px}
+.marketing-site main .mh-integrations h2{font-size:clamp(40px,6.6vw,88px);font-weight:800;letter-spacing:-.065em;line-height:1.04;margin:0;color:#fff}
+.mh-integrations h2 span{display:block;color:#929292}
+.mh-integrations-lead{font-size:18px;line-height:1.7;color:#aaa;max-width:60ch;margin:26px 0 42px}
+.mh-integration-network{background:radial-gradient(ellipse at center,#242424,transparent 68%);border:1px solid #292929;border-radius:12px;padding:clamp(12px,3vw,36px);margin:0 0 48px}
+.mh-integration-network svg{display:block;width:100%;max-width:1000px;height:auto;margin:auto;font-family:inherit}
+.mh-integration-details{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px}
+.mh-integration-details article{border-top:1px solid #444;padding-top:24px}
+.marketing-site main .mh-integration-details h3{font-size:clamp(24px,3vw,34px);font-weight:750;letter-spacing:-.045em;line-height:1.15;color:#fff;margin:0 0 14px}
+.mh-integration-details p{font-size:16px;line-height:1.7;color:#aaa;margin:0}
+.marketing-site .mh-integration-cta{display:inline-flex;margin-top:36px;background:#fff;color:#111;border-color:#fff}
+.marketing-site .mh-integration-cta:hover{background:#ddd;color:#111}
+@media(max-width:760px){.marketing-site .mh-integrations{padding:64px 0}.mh-integrations-lead{font-size:16px}.mh-integration-details{grid-template-columns:1fr;gap:24px}.mh-integration-network{margin-bottom:32px;overflow-x:auto}.mh-integration-network svg{min-width:480px}}
+@media(prefers-reduced-motion:reduce){.mh-integration-pulses{display:none}}
 </style>
