@@ -49,19 +49,39 @@
             </div>
         </div>
     </section>
-    <section class="mh-wrap mh-features">
-        <div class="mh-feature-heading"><div><p class="mh-kicker">Key features</p><h2>Everything you need to run your gym.</h2></div><a href="{{ route('features') }}">View All Features →</a></div>
-        <div class="mh-feature-grid">
+    <section class="mh-wrap mh-bento">
+        <p class="mh-kicker">Built for your business</p>
+        <h2>Powerful features.<span>Effortless operations.</span></h2>
+        <p class="mh-bento-lead">Everything you need to manage your gym, deliver a better member experience and build a stronger fitness business.</p>
+        <div class="mh-bento-grid">
             @foreach([
-                ['users','Memberships','Manage member records, plans and renewals in one place.'],
-                ['card','Billing & Payments','Track collections, invoices and outstanding payments.'],
-                ['scan','Attendance','Monitor check-ins and member activity.'],
-                ['gym','Trainer Workspace','Give trainers a dedicated space to manage assigned members.'],
-                ['chart','Business Insights','Understand performance with clear reports and analytics.'],
-                ['building','Multiple Locations','Keep your fitness business organized as it grows.'],
-            ] as [$icon,$heading,$description])
-                <article class="mh-feature"><x-marketing-icon :name="$icon"/><div><h3>{{ $heading }}</h3><p>{{ $description }}</p></div></article>
+                ['01','Memberships','Every member. One place.','Manage memberships, renewals and member records without the paperwork.','members','members','wide',false],
+                ['02','Payments','Take control of your revenue.','Track payments, invoices and outstanding balances.','phone-payment','payment','narrow',true],
+                ['03','Attendance','Smarter member check-ins.','Track attendance with connected biometric access systems.','biometric-entry','biometric','narrow',false],
+                ['04','Business insights','Know your numbers. Make better decisions.','Understand revenue, attendance and membership performance at a glance.','hero-dashboard','dashboard','wide',true],
+                ['05','Trainer workspace','Empower your team.','Give trainers a dedicated workspace for assigned members and coaching.','trainer-tablet','trainer','half',false],
+                ['06','Multiple locations','Built to scale with you.','Keep your fitness business organized as your operations expand.','locations','locations','half',false],
+            ] as [$number,$label,$heading,$description,$image,$kind,$size,$dark])
+                <article class="mh-bento-tile mh-bento-{{ $size }} {{ $dark ? 'mh-bento-dark' : '' }}">
+                    <div class="mh-bento-copy">
+                        <p class="mh-bento-label">{{ $number }} / {{ $label }}</p>
+                        <h3>{{ $heading }}</h3><p>{{ $description }}</p>
+                    </div>
+                    <div class="mh-bento-window">
+                        <div class="mh-bento-motion" data-marketing-parallax>
+                            @if($kind === 'locations' && !file_exists(public_path('assets/img/locations.webp')))
+                                <div class="mh-bento-locations"><strong>Your locations</strong><p>Illustrative product preview</p><div>Main branch <span>Active</span></div><div>Second branch <span>Active</span></div></div>
+                            @else
+                                <x-marketing-visual :image="$image" :kind="$kind" :alt="$label.' product preview'"/>
+                            @endif
+                        </div>
+                    </div>
+                </article>
             @endforeach
+        </div>
+        <div class="mh-bento-footer">
+            <div><h3>One platform.<span>More possibilities.</span></h3><p>Discover everything GymDesk Hub has to offer.</p></div>
+            <a class="mh-button" href="{{ route('features') }}">Explore All Features ↗</a>
         </div>
     </section>
     <section class="mh-wrap mh-cta-wrap"><div class="mh-cta"><div><h2>Ready to streamline your gym operations?</h2><p>See how GymDesk Hub can work for your business.</p></div><a class="mh-button" href="{{ route('contact') }}">Book a Demo ↗</a></div></section>
