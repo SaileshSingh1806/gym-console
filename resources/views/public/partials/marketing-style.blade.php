@@ -291,4 +291,41 @@
 .marketing-site .mh-integration-cta:hover{background:#ddd;color:#111}
 @media(max-width:760px){.marketing-site .mh-integrations{padding:64px 0}.mh-integrations-lead{font-size:16px}.mh-integration-details{grid-template-columns:1fr;gap:24px}.mh-integration-network{margin-bottom:32px;overflow-x:auto}.mh-integration-network svg{min-width:480px}}
 @media(prefers-reduced-motion:reduce){.mh-integration-pulses{display:none}}
+
+.marketing-site .mh-analytics{background:#f7f7f7;color:#111;padding:104px 0 96px}
+.marketing-site .mh-analytics .mh-wrap{max-width:1280px!important}
+.mh-analytics .mh-kicker{color:#666;letter-spacing:.15em;margin-bottom:24px}
+.marketing-site main .mh-analytics h2{font-size:clamp(40px,6.6vw,88px);font-weight:800;letter-spacing:-.065em;line-height:1.04;margin:0;color:#111}
+.mh-analytics h2 span{display:block;color:#737373}
+.mh-analytics-lead{font-size:18px;line-height:1.7;color:#666;max-width:60ch;margin:26px 0 42px}
+.mh-analytics-stage{background:radial-gradient(ellipse at top,#333,#0c0c0c 75%);border-radius:12px;padding:48px 5% 0;overflow:hidden}
+.mh-analytics-dashboard{background:#181818;color:#fff;border:1px solid #444;border-radius:10px 10px 0 0;box-shadow:0 0 0 6px #ffffff08;overflow:hidden;transform:translate3d(0,var(--marketing-offset,0px),0)}
+.mh-analytics-bar{padding:14px 20px;border-bottom:1px solid #333;color:#888;font-size:11px}
+.mh-analytics-bar span{margin-left:12px;color:#aaa}
+.mh-analytics-body{display:grid;grid-template-columns:160px minmax(0,1fr)}
+.mh-analytics-body aside{padding:24px 16px;border-right:1px solid #333;color:#aaa;font-size:13px}
+.mh-analytics-body aside strong{display:block;color:#fff;margin-bottom:20px}
+.mh-analytics-body aside span{display:block;padding:12px 8px;margin:4px 0}
+.mh-analytics-selected{background:#333;color:#fff;border-radius:4px}
+.mh-analytics-main{padding:clamp(14px,3vw,36px);min-width:0}
+.mh-analytics-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;color:#fff}
+.mh-analytics-heading strong{font-size:clamp(14px,2vw,24px);letter-spacing:-.03em}
+.mh-analytics-heading span,.mh-analytics-note{font-size:12px;color:#aaa}
+.mh-analytics-note{margin:8px 0}
+.mh-analytics-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:20px 0}
+.mh-analytics-metrics>div,.mh-analytics-chart{background:#222;border:1px solid #383838;border-radius:7px;padding:clamp(10px,2vw,22px)}
+.mh-analytics-metrics small{display:block;font-size:12px;color:#aaa}
+.mh-analytics-metrics strong{display:block;font-size:clamp(17px,3vw,38px);letter-spacing:-.045em;margin:10px 0;color:#fff}
+.mh-analytics-chart svg{display:block;width:100%;height:auto;margin-top:16px}
+.mh-analytics-trend{stroke-dasharray:1;stroke-dashoffset:0}
+@supports(animation-timeline:view()){.mh-analytics-trend{animation:mhAnalyticsDraw linear both;animation-timeline:view();animation-range:entry 0% entry 100%}}
+@keyframes mhAnalyticsDraw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.mh-analytics-details{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px;margin-top:48px}
+.mh-analytics-details article{border-top:1px solid #bbb;padding-top:24px}
+.mh-analytics-details article>span{font-size:11px;text-transform:uppercase;color:#666}
+.marketing-site main .mh-analytics-details h3{font-size:clamp(24px,3vw,34px);font-weight:800;letter-spacing:-.045em;line-height:1.15;margin:12px 0;color:#111}
+.mh-analytics-details p{font-size:16px;line-height:1.65;color:#666;margin:0}
+.marketing-site .mh-analytics-cta{display:inline-flex;margin-top:32px;background:#111;color:#fff;border-color:#111}
+@media(max-width:760px){.marketing-site .mh-analytics{padding:64px 0}.mh-analytics-body{grid-template-columns:1fr}.mh-analytics-body aside{display:none}.mh-analytics-details{grid-template-columns:1fr;gap:24px}.mh-analytics-stage{padding:24px 3% 0}.mh-analytics-metrics{gap:6px}.mh-analytics-metrics small{font-size:10px}.mh-analytics-lead{font-size:16px}}
+@media(prefers-reduced-motion:reduce){.mh-analytics-dashboard{transform:none!important}.mh-analytics-trend{animation:none!important;stroke-dashoffset:0}}
 </style>
