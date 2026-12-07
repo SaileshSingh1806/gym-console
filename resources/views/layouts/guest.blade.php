@@ -337,6 +337,9 @@
 
     <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:bg-white focus:text-black focus:p-3">Skip to content</a>
     @if(!($hideNav ?? false))
+    @if($editorialPage && auth()->guest())
+        @include('public.partials.marketing-nav')
+    @else
     <!-- ═══════════════════════════════════════════════════
          CLEAN SAAS NAVIGATION HEADER
     ═══════════════════════════════════════════════════ -->
@@ -449,6 +452,7 @@
             </div>
         </div>
     </header>
+    @endif
     @endif
 
     <!-- Main Content -->
