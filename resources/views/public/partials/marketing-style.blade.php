@@ -206,4 +206,36 @@
 @media(max-width:900px){.marketing-site .mh-hero.mh-hero-editorial{padding:48px 0 0!important}.mh-hero-dashboard .gd-demo{min-height:300px}}
 @media(max-width:560px){.marketing-site main .mh-hero-editorial h1{font-size:clamp(35px,9.2vw,48px);letter-spacing:-.055em}.mh-desktop-break{display:none}.mh-hero-editorial .mh-actions{gap:8px}.mh-hero-editorial .mh-button{padding:10px 14px;font-size:13px}.mh-hero-stage{height:230px}.mh-hero-motion{width:145%;left:6%;top:58px}.mh-hero-dashboard .gd-demo{min-height:230px}}
 @media(prefers-reduced-motion:reduce){.mh-hero-motion{transform:none!important}}
+
+/* Homepage client strip and editorial product introduction. */
+.marketing-site .mh-client-strip{background:#fff;color:#171717;border-bottom:1px solid #e5e5e5;padding:48px 0 52px}
+.mh-client-strip p{text-align:center;color:#666;font-size:14px;font-weight:500;margin:0 0 32px}
+.mh-client-logos{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;gap:32px}
+.mh-client-logos img{display:block;width:100%;max-width:180px;height:84px;object-fit:contain;margin:auto;filter:grayscale(1);transition:filter .2s ease}
+.mh-client-logos img:hover{filter:none}
+.marketing-site .mh-platform{background:#f7f7f7;color:#111;padding:104px 0 88px}
+.marketing-site .mh-platform .mh-wrap{max-width:1280px!important}
+.mh-platform .mh-kicker{color:#666;letter-spacing:.15em;margin-bottom:24px}
+.marketing-site main .mh-platform h2{font-size:clamp(42px,6.6vw,88px);font-weight:800;line-height:1.04;letter-spacing:-.065em;margin:0;color:#111}
+.mh-platform h2 span{display:block;color:#737373}
+.mh-platform-lead{max-width:58ch;font-size:18px;line-height:1.65;color:#666;margin:26px 0 42px}
+.mh-platform-showcase{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);min-height:440px;background:#0c0c0c;color:#fff;border-radius:12px;overflow:hidden}
+.mh-platform-copy{align-self:center;padding:clamp(28px,4vw,60px);position:relative;z-index:1}
+.marketing-site main .mh-platform-copy h3{font-size:clamp(30px,4vw,52px);font-weight:800;line-height:1.08;letter-spacing:-.055em;color:#fff;margin:0 0 20px}
+.mh-platform-copy p{font-size:16px;line-height:1.7;color:#a1a1aa}
+.mh-platform-copy a{display:inline-block;color:#fff;font-size:14px;font-weight:600;margin-top:24px;border-bottom:1px solid #666;padding-bottom:8px}
+.mh-platform-window{position:relative;min-height:380px;overflow:hidden}
+.mh-platform-motion{position:absolute;top:48px;left:18px;width:118%;transform:translate3d(0,var(--marketing-offset,0px),0)}
+.mh-platform-screen{transform:rotate(-5deg);transform-origin:left top;filter:grayscale(1);border:1px solid #444;border-radius:10px;overflow:hidden;background:#181818;box-shadow:0 0 0 6px #ffffff07}
+.mh-platform-screen .gd-frame{margin:0;border:0;border-radius:0;background:#181818;color:#eee}
+.mh-platform-screen img{display:block;width:100%;height:auto}
+.mh-platform-screen .gd-demo{min-height:360px}
+.mh-platform-details{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px;margin-top:48px}
+.mh-platform-details article{border-top:1px solid #bbb;padding-top:22px}
+.mh-platform-details article>span{font-size:13px;color:#666}
+.marketing-site main .mh-platform-details h3{font-size:clamp(24px,3vw,36px);font-weight:750;letter-spacing:-.045em;margin:10px 0;color:#111}
+.mh-platform-details p{font-size:15px;line-height:1.6;color:#666;margin:0}
+@media(max-width:760px){.marketing-site .mh-platform{padding:64px 0}.mh-client-logos{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}.mh-client-logos img{height:64px}.mh-platform-showcase{grid-template-columns:1fr}.mh-platform-window{min-height:300px}.mh-platform-motion{top:28px;width:110%}.mh-platform-details{gap:20px}}
+@media(max-width:480px){.mh-client-logos{grid-template-columns:repeat(2,minmax(0,1fr))}.mh-platform-details{grid-template-columns:1fr}.mh-platform-lead{font-size:16px}.mh-platform-window{min-height:250px}.mh-platform-screen .gd-demo{min-height:250px}}
+@media(prefers-reduced-motion:reduce){.mh-platform-motion{transform:none!important}.mh-client-logos img{transition:none}}
 </style>
