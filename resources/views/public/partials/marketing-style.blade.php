@@ -173,4 +173,16 @@
 @media(max-width:900px){.mh-hero-grid,.mh-benefits{grid-template-columns:minmax(0,1fr);gap:28px}.marketing-site .mh-wrap{padding-inline:22px!important}.mh-hero{padding-block:42px!important}.mh-feature-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.mh-audience-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.mh-audience-grid strong{grid-column:1/-1;border:0;text-align:center}.mh-cta{padding:26px}}
 @media(max-width:560px){.marketing-site .mh-wrap{padding-inline:18px!important}.mh-feature-grid{grid-template-columns:1fr}.mh-feature-heading,.mh-cta{align-items:flex-start;flex-direction:column}.mh-actions{display:grid;grid-template-columns:1fr}.mh-audience-grid{gap:10px}.mh-audience-grid span{flex-direction:column;text-align:center;font-size:12px}.mh-laptop{padding:5px;margin-inline:4%}.mh-laptop .gd-demo{min-height:160px}.mh-photo{aspect-ratio:1.6}.mh-cta .mh-button{width:100%}}
 @media(prefers-reduced-motion:reduce){.mh-laptop-motion,.mh-photo img{transform:none!important}}
+
+.marketing-site .mh-nav{color:#fff;border-bottom:0}
+.marketing-site .mh-nav .mh-nav-row{display:flex;align-items:center;justify-content:space-between;gap:24px;height:68px}
+.mh-brand{display:flex;align-items:center;gap:8px;font-size:20px;font-weight:700;white-space:nowrap;color:#fff}
+.mh-brand svg{width:30px;height:30px}
+.mh-desktop-nav,.mh-nav-actions{display:flex;align-items:center;gap:24px;font-size:13px;font-weight:600}
+.mh-nav details{position:relative}.mh-nav summary{cursor:pointer;list-style:none}.mh-nav summary::-webkit-details-marker{display:none}
+.mh-nav details summary:after{content:" ⌄"}
+.mh-nav details>div,.mh-mobile-nav nav{position:absolute;top:calc(100% + 12px);right:0;min-width:180px;background:#181818;border:1px solid #444;border-radius:8px;padding:12px;display:grid;gap:12px}
+.mh-nav .mh-button{min-height:40px;padding:9px 18px;color:#111}
+.mh-mobile-nav{display:none}
+@media(max-width:1000px){.mh-desktop-nav,.mh-nav-actions{display:none}.mh-mobile-nav{display:block}.mh-mobile-nav nav{width:min(280px,85vw)}}
 </style>
