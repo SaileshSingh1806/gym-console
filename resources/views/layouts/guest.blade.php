@@ -465,16 +465,14 @@
          PROFESSIONAL B2B FOOTER
     ═══════════════════════════════════════════════════ -->
     @if($marketingPage)
-<footer class="border-t border-slate-800 bg-[#141518]">
-<div class="max-w-[1200px] mx-auto px-5 lg:px-8 py-12">
-<a href="{{ route('home') }}" class="inline-block mb-8"><img src="{{ asset('images/gymdeskhub-official-dark.svg') }}?v=5" alt="GymDeskHub" class="h-9 w-auto"></a>
-<div class="grid grid-cols-2 lg:grid-cols-4 gap-8 text-sm">
-@foreach(['Product'=>['features'=>'Features','pricing'=>'Pricing','register'=>'Start free','login'=>'Log in'],'Company'=>['about'=>'About','contact'=>'Contact'],'Legal'=>['terms'=>'Terms & conditions','privacy'=>'Privacy policy','refund-policy'=>'Refund & cancellation','shipping-policy'=>'Shipping & delivery']] as $heading=>$links)
-<div><h4 class="font-semibold text-white mb-4">{{ $heading }}</h4><ul class="space-y-3">@foreach($links as $route=>$label)<li><a href="{{ route($route) }}" class="text-slate-400 hover:text-white hover:underline">{{ $label }}</a></li>@endforeach</ul></div>
+<footer class="mh-footer"><div class="mh-wrap">
+<div class="mh-footer-grid">
+<div class="mh-footer-brand"><a href="{{ route('home') }}"><img src="{{ asset('images/gymdeskhub-official-dark.svg') }}?v=5" alt="GymDeskHub"></a><p>One connected workspace for your fitness business.</p><ul><li><a href="mailto:support@gymdeskhub.in">support@gymdeskhub.in</a></li><li><a href="mailto:grievance@gymdeskhub.in">Grievance contact</a></li><li>Ahmedabad, India</li></ul></div>
+@foreach(['Product'=>['features'=>'Features','pricing'=>'Pricing','register'=>'Start free','login'=>'Log in'],'Company'=>['about'=>'About','contact'=>'Contact & support'],'Legal'=>['terms'=>'Terms & conditions','privacy'=>'Privacy policy','refund-policy'=>'Refund & cancellation','shipping-policy'=>'Shipping & delivery']] as $heading=>$links)
+<div><h4>{{ $heading }}</h4><ul>@foreach($links as $route=>$label)<li><a href="{{ route($route) }}">{{ $label }}</a></li>@endforeach</ul></div>
 @endforeach
-<div><h4 class="font-semibold text-white mb-4">Contact</h4><ul class="space-y-3 text-slate-400"><li><a href="{{ route('contact') }}" class="hover:underline">WhatsApp &amp; phone</a></li><li><a href="mailto:support@gymdeskhub.in" class="break-all hover:underline">support@gymdeskhub.in</a></li><li><a href="mailto:grievance@gymdeskhub.in" class="hover:underline">Grievance contact</a></li><li>Ahmedabad, India</li></ul></div>
 </div>
-<div class="mt-10 pt-6 border-t border-slate-800 text-xs text-slate-400 space-y-2"><p>{{ $platformSettings['footer_copyright'] ?? ('© '.date('Y').' GymDeskHub. All rights reserved.') }}</p><p>GymDeskHub is an individual enterprise owned and operated by Sailesh Singh.</p></div>
+<div class="mh-footer-bottom"><p>{{ $platformSettings['footer_copyright'] ?? ('© '.date('Y').' GymDeskHub. All rights reserved.') }}</p><p>GymDeskHub is an individual enterprise owned and operated by Sailesh Singh.</p></div>
 </div></footer>
 @else
 <footer class="bg-[#070a10] border-t border-slate-800/80">
