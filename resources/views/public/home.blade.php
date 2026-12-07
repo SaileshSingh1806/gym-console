@@ -116,5 +116,46 @@
             <a class="mh-button mh-integration-cta" href="{{ route('features') }}">Explore Integrations ↗</a>
         </div>
     </section>
+    <section class="mh-analytics">
+        <div class="mh-wrap">
+            <p class="mh-kicker">Business intelligence</p>
+            <h2>Clarity in numbers.<span>Confidence in decisions.</span></h2>
+            <p class="mh-analytics-lead">Understand how your fitness business is performing with meaningful insights into revenue, memberships and attendance. Make every decision count.</p>
+            <div class="mh-analytics-stage">
+                <div class="mh-analytics-dashboard" data-marketing-parallax>
+                    <div class="mh-analytics-bar">● ● ● <span>GymDesk Hub / Analytics</span></div>
+                    <div class="mh-analytics-body">
+                        <aside><strong>GymDesk Hub</strong>@foreach(['Overview','Members','Attendance','Payments','Analytics','Reports'] as $item)<span class="{{ $item === 'Analytics' ? 'mh-analytics-selected' : '' }}">{{ $item }}</span>@endforeach</aside>
+                        <div class="mh-analytics-main">
+                            <div class="mh-analytics-heading"><strong>Business performance</strong><span>Last 6 months</span></div>
+                            <p class="mh-analytics-note">Illustrative product preview · Sample data</p>
+                            <div class="mh-analytics-metrics">
+                                @foreach([['Total revenue','₹4.82L','Collections'],['Active members','428','Memberships'],['Attendance','8,240','Check-ins']] as [$label,$value,$detail])
+                                    <div><small>{{ $label }}</small><strong>{{ $value }}</strong><small>{{ $detail }}</small></div>
+                                @endforeach
+                            </div>
+                            <div class="mh-analytics-chart">
+                                <div class="mh-analytics-heading"><strong>Revenue performance</strong><span>Monthly</span></div>
+                                <svg viewBox="0 0 400 170" role="img" aria-label="Illustrative monthly revenue trend">
+                                    <defs><linearGradient id="mh-analytics-fill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".17"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+                                    <path d="M30 20H400M30 55H400M30 90H400M30 125H400" stroke="#383838" stroke-dasharray="3 4"/>
+                                    <g fill="#aaa" font-size="9"><text x="0" y="23">120k</text><text x="0" y="58">90k</text><text x="0" y="93">60k</text><text x="0" y="128">30k</text></g>
+                                    <path d="M30 120C55 120 65 85 90 95S130 110 155 70S200 90 220 50S265 65 290 38S335 55 360 20L395 10V140H30Z" fill="url(#mh-analytics-fill)"/>
+                                    <path class="mh-analytics-trend" pathLength="1" d="M30 120C55 120 65 85 90 95S130 110 155 70S200 90 220 50S265 65 290 38S335 55 360 20L395 10" fill="none" stroke="#fff" stroke-width="2.5"/>
+                                    <g fill="#aaa" font-size="10" text-anchor="middle"><text x="40" y="160">Jan</text><text x="110" y="160">Feb</text><text x="180" y="160">Mar</text><text x="250" y="160">Apr</text><text x="320" y="160">May</text><text x="385" y="160">Jun</text></g>
+                                </svg>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="mh-analytics-details">
+                @foreach([['01 / Financial insights','Know your revenue.','Understand collections, outstanding payments and financial performance.'],['02 / Membership insights','Understand your members.','Stay informed about membership activity, renewals and attendance patterns.'],['03 / Business reports','Make informed decisions.','Turn everyday operational data into meaningful business insights.']] as [$label,$heading,$description])
+                    <article><span>{{ $label }}</span><h3>{{ $heading }}</h3><p>{{ $description }}</p></article>
+                @endforeach
+            </div>
+            <a class="mh-button mh-analytics-cta" href="{{ route('features') }}">Explore Reporting ↗</a>
+        </div>
+    </section>
     <section class="mh-wrap mh-cta-wrap"><div class="mh-cta"><div><h2>Ready to streamline your gym operations?</h2><p>See how GymDesk Hub can work for your business.</p></div><a class="mh-button" href="{{ route('contact') }}">Book a Demo ↗</a></div></section>
 </x-guest-layout>
