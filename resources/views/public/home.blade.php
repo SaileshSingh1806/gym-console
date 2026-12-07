@@ -84,5 +84,37 @@
             <a class="mh-button" href="{{ route('features') }}">Explore All Features ↗</a>
         </div>
     </section>
+    <section class="mh-integrations">
+        <div class="mh-wrap">
+            <p class="mh-kicker">Connected by design</p>
+            <h2>Everything works.<span>Better together.</span></h2>
+            <p class="mh-integrations-lead">Connect your gym’s essential systems to one intelligent workspace. From biometric access to payments, keep your operations in sync.</p>
+            <div class="mh-integration-network">
+                <svg viewBox="0 0 680 340" role="img" aria-label="Conceptual diagram connecting biometric access, payment systems, member check-ins and business reports to GymDesk Hub">
+                    <defs><linearGradient id="mh-integration-line"><stop stop-color="#444"/><stop offset=".5" stop-color="#ccc"/><stop offset="1" stop-color="#444"/></linearGradient></defs>
+                    <g fill="none" stroke="url(#mh-integration-line)" stroke-width="1.5"><path d="M190 75H225Q245 75 245 100V145H275"/><path d="M190 265H225Q245 265 245 240V195H275"/><path d="M490 75H455Q435 75 435 100V145H405"/><path d="M490 265H455Q435 265 435 240V195H405"/></g>
+                    <g fill="#181818" stroke="#444"><rect x="10" y="22" width="180" height="106" rx="10"/><rect x="490" y="22" width="180" height="106" rx="10"/><rect x="10" y="212" width="180" height="106" rx="10"/><rect x="490" y="212" width="180" height="106" rx="10"/></g>
+                    <g stroke="#ddd" fill="none" stroke-width="2" stroke-linecap="round"><rect x="86" y="39" width="28" height="36" rx="4"/><rect x="91" y="44" width="18" height="14" rx="2"/><circle cx="100" cy="67" r="3"/><rect x="566" y="43" width="30" height="23" rx="4"/><path d="M566 51H596M572 60H580"/><circle cx="100" cy="246" r="14"/><path d="M93 246L98 251L107 241"/><rect x="565" y="232" width="30" height="26" rx="4"/><path d="M572 250V243M580 250V237M588 250V240"/></g>
+                    <g fill="#eee" font-size="13" font-weight="600" text-anchor="middle"><text x="100" y="94">Biometric Access</text><text x="580" y="94">Payment Systems</text><text x="100" y="284">Member Check-ins</text><text x="580" y="284">Business Reports</text></g>
+                    <g fill="#aaa" font-size="10" text-anchor="middle"><text x="100" y="111">Connected devices</text><text x="580" y="111">Digital collections</text><text x="100" y="301">Attendance records</text><text x="580" y="301">Operational insights</text></g>
+                    <rect x="267" y="112" width="146" height="116" rx="18" fill="#ffffff08" stroke="#555"/><rect x="275" y="120" width="130" height="100" rx="12" fill="#eee"/>
+                    <g stroke="#111" stroke-width="5" stroke-linecap="round"><path d="M321 155H359M325 145V165M355 145V165M318 150V160M362 150V160"/></g>
+                    <text x="340" y="191" fill="#111" text-anchor="middle" font-weight="800" font-size="15" letter-spacing="-.6">GymDesk Hub</text>
+                    <g class="mh-integration-pulses" fill="#fff">
+                        <circle r="3"><animateMotion dur="3s" repeatCount="indefinite" path="M190 75H225Q245 75 245 100V145H275"/></circle>
+                        <circle r="3"><animateMotion dur="3.5s" repeatCount="indefinite" path="M405 145H435V100Q435 75 455 75H490"/></circle>
+                        <circle r="3"><animateMotion dur="4s" repeatCount="indefinite" path="M190 265H225Q245 265 245 240V195H275"/></circle>
+                        <circle r="3"><animateMotion dur="3s" repeatCount="indefinite" path="M405 195H435V240Q435 265 455 265H490"/></circle>
+                    </g>
+                </svg>
+            </div>
+            <div class="mh-integration-details">
+                <article><h3>Connected access.</h3><p>Connect compatible biometric devices with your gym management workspace.</p></article>
+                <article><h3>Simplified payments.</h3><p>Keep collections and membership payment records organized.</p></article>
+                <article><h3>Less manual work.</h3><p>Bring attendance, member records and business insights together.</p></article>
+            </div>
+            <a class="mh-button mh-integration-cta" href="{{ route('features') }}">Explore Integrations ↗</a>
+        </div>
+    </section>
     <section class="mh-wrap mh-cta-wrap"><div class="mh-cta"><div><h2>Ready to streamline your gym operations?</h2><p>See how GymDesk Hub can work for your business.</p></div><a class="mh-button" href="{{ route('contact') }}">Book a Demo ↗</a></div></section>
 </x-guest-layout>
