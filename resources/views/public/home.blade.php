@@ -1,19 +1,16 @@
 <x-guest-layout title="GymDeskHub | Gym management software for Indian gyms" meta-description="Manage memberships, payments, attendance and trainers in one connected workspace. Book a GymDeskHub demo.">
-    <section class="mh-hero">
-        <div class="mh-wrap mh-hero-grid">
-            <div>
-                <p class="mh-kicker">Gym management software</p>
-                <h1>Run Your Gym<br>Like a Business.</h1>
-                <p class="mh-lead">From memberships and payments to trainers and daily operations. Manage your entire fitness business with GymDesk Hub.</p>
-                <div class="mh-actions">
-                    <a class="mh-button" href="{{ route('contact') }}">Book a Demo ↗</a>
-                    <a class="mh-button mh-outline" href="{{ route('features') }}">Explore Features</a>
-                </div>
-                <ul class="mh-proof"><li>✓ Easy to use</li><li>✓ Built for gyms</li><li>✓ Connected workspace</li></ul>
+    <section class="mh-hero mh-hero-editorial">
+        <div class="mh-wrap mh-hero-copy">
+            <h1>Run your gym.<span>Build your business.</span></h1>
+            <p class="mh-lead">One intelligent platform for memberships, payments,<br class="mh-desktop-break"> attendance and everyday gym operations.</p>
+            <div class="mh-actions">
+                <a class="mh-button" href="{{ route('contact') }}">Book a Demo ↗</a>
+                <a class="mh-button mh-outline" href="{{ route('features') }}">Explore Platform</a>
             </div>
-            <div class="mh-laptop-motion" data-marketing-parallax>
-                <div class="mh-laptop"><x-marketing-visual image="hero-dashboard" alt="GymDeskHub owner workspace preview" :eager="true"/></div>
-                <div class="mh-laptop-base" aria-hidden="true"></div>
+        </div>
+        <div class="mh-hero-stage">
+            <div class="mh-hero-motion" data-marketing-parallax>
+                <div class="mh-hero-dashboard"><x-marketing-visual image="hero-dashboard" alt="GymDeskHub owner workspace preview" :eager="true"/></div>
             </div>
         </div>
     </section>
