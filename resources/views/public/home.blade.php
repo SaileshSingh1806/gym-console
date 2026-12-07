@@ -14,25 +14,39 @@
             </div>
         </div>
     </section>
-    <section class="mh-audience" aria-label="Who we serve">
-        <div class="mh-wrap mh-audience-grid">
-            <strong>Built for fitness businesses</strong>
-            <span><x-marketing-icon name="gym"/> Independent Gyms</span>
-            <span><x-marketing-icon name="layers"/> Fitness Studios</span>
-            <span><x-marketing-icon name="building"/> Gym Chains</span>
+    <section class="mh-client-strip" aria-label="Fitness brands">
+        <div class="mh-wrap">
+            <p>Built for forward-thinking fitness businesses</p>
+            {{-- Publish only brands whose customer relationship and logo permission are confirmed. --}}
+            <div class="mh-client-logos">
+                @foreach(['armour-gym'=>'Armour Gym','alpha-fitness-studio'=>'Alpha Fitness Studio','avengers-the-gym'=>'Avengers The Gym','origin-gym'=>'Origin Gym','pulse-fitness'=>'Pulse Fitness'] as $logo => $name)
+                    <img src="{{ asset('images/brands/'.$logo.'.png') }}" alt="{{ $name }}" width="180" height="80" loading="lazy" decoding="async">
+                @endforeach
+            </div>
         </div>
     </section>
-    <section class="mh-wrap mh-benefits">
-        <div class="mh-photo"><img data-marketing-parallax src="{{ file_exists(public_path('assets/img/marketing-gym.webp')) ? asset('assets/img/marketing-gym.webp') : 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=1200&q=80' }}" alt="Gym interior with strength training equipment" width="1200" height="600" loading="lazy" decoding="async"></div>
-        <div>
-            <p class="mh-kicker">Why GymDesk Hub</p>
-            <h2>Focus on your members.<br>We’ll simplify the management.</h2>
-            <p>Replace scattered records and repetitive work with a connected gym management platform.</p>
-            <ul class="mh-benefit-list">
-                <li>Keep member information organized</li>
-                <li>Give your team a shared workspace</li>
-                <li>Stay informed with clear reports and insights</li>
-            </ul>
+    <section class="mh-platform">
+        <div class="mh-wrap">
+            <p class="mh-kicker">The platform</p>
+            <h2>Less administration.<span>More room to grow.</span></h2>
+            <p class="mh-platform-lead">A connected workspace for every part of your fitness business. From the first member check-in to your next business milestone.</p>
+            <div class="mh-platform-showcase">
+                <div class="mh-platform-copy">
+                    <h3>Everything in your control.</h3>
+                    <p>Manage your entire gym from a single workspace, designed around the way your business operates.</p>
+                    <a href="{{ route('features') }}">Discover the platform ↗</a>
+                </div>
+                <div class="mh-platform-window">
+                    <div class="mh-platform-motion" data-marketing-parallax>
+                        <div class="mh-platform-screen"><x-marketing-visual image="hero-dashboard" alt="GymDeskHub business overview"/></div>
+                    </div>
+                </div>
+            </div>
+            <div class="mh-platform-details">
+                @foreach([['01','Manage.','Memberships, renewals and daily operations.'],['02','Automate.','Attendance, billing and repetitive tasks.'],['03','Grow.','Business insights that support better decisions.']] as [$number,$heading,$description])
+                    <article><span>{{ $number }} /</span><h3>{{ $heading }}</h3><p>{{ $description }}</p></article>
+                @endforeach
+            </div>
         </div>
     </section>
     <section class="mh-wrap mh-features">
