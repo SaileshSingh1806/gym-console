@@ -253,9 +253,15 @@ class AppController extends Controller
             ->with(['gymClass.instructor', 'trainer'])
             ->get();
 
-        $pendingPtSessions = $member ? PtSession::where('tenant_id', $tenant->id)
+        $canConfirmPt = $user->isMember() && $member && (int) $member->user_id === (int) $user->id;
+
+        $pendingPtSessions = $canConfirmPt ? PtSession::where('tenant_id', $tenant->id)
             ->where('member_id', $member->id)
             ->where('status', 'PENDING')
+            ->where(function ($q) {
+                $q->whereNull('token_expires_at')
+                    ->orWhere('token_expires_at', '>', now());
+            })
             ->with(['trainer', 'memberPtPackage'])
             ->latest()
             ->get() : collect();
@@ -331,7 +337,8 @@ class AppController extends Controller
             'upcomingPtSessions',
             'exerciseVideoMatches',
             'attendanceStats',
-            'publishedDietDocuments'
+            'publishedDietDocuments',
+            'canConfirmPt'
         ));
     }
 
@@ -1504,26 +1511,39 @@ class AppController extends Controller
         ));
     }
 
+    /**
+     * Enforce ownership for member invoice viewing and granular permissions for staff.
+     *
+     * @param  array<int, string>  $staffPermissions
+     */
+    protected function authorizeInvoiceAccess(User $user, ?Member $member, array $staffPermissions): void
+    {
+        if ($user->isMember()) {
+            $isOwnInvoice = $member && (
+                ($member->user_id && (int) $member->user_id === (int) $user->id)
+                || (! $member->user_id && (
+                    (! empty($user->phone) && $member->phone === $user->phone)
+                    || (! empty($user->email) && $member->email === $user->email)
+                ))
+            );
+
+            abort_unless($isOwnInvoice, 403, 'Unauthorized to view this invoice.');
+
+            return;
+        }
+
+        if (! $user->isSuperAdmin() && ! $user->isGymOwner() && ! $user->hasAnyPermission($staffPermissions)) {
+            abort(403, 'Unauthorized to view invoices.');
+        }
+    }
+
     public function showInvoice(int $id): View
     {
         $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
-        $payment = MemberPayment::with(['member.branch', 'membership.plan', 'receivedBy'])->findOrFail($id);
-        $user = auth()->user();
-
-        if ($user->role === 'member') {
-            $isOwnInvoice = ($payment->member?->user_id === $user->id)
-                || (! empty($user->phone) && $payment->member?->phone === $user->phone)
-                || (! empty($user->email) && $payment->member?->email === $user->email);
-
-            if (! $isOwnInvoice) {
-                abort(403, 'Unauthorized to view this invoice.');
-            }
-        }
-
-        if (in_array($user->role, ['trainer', 'staff']) && ! $user->hasAnyPermission(['payments.invoice_view', 'payments.view'])) {
-            // Unless staff user is admin/receptionist/accountant/manager/owner or has payment permissions, deny invoice access
-            abort(403, 'Unauthorized to view invoices.');
-        }
+        $payment = MemberPayment::where('tenant_id', $tenant->id)
+            ->with(['member.branch', 'membership.plan', 'receivedBy'])
+            ->findOrFail($id);
+        $this->authorizeInvoiceAccess(auth()->user(), $payment->member, ['payments.invoice_view', 'payments.view']);
 
         $member = $payment->member;
         $membership = $payment->membership ?? $member->activeMembership ?? $member->memberships()->latest()->first();
@@ -1549,21 +1569,7 @@ class AppController extends Controller
             ->findOrFail($id);
 
         $member = $ptPackage->member;
-        $user = auth()->user();
-
-        if ($user->role === 'member') {
-            $isOwnInvoice = ($member->user_id === $user->id)
-                || (! empty($user->phone) && $member->phone === $user->phone)
-                || (! empty($user->email) && $member->email === $user->email);
-
-            if (! $isOwnInvoice) {
-                abort(403, 'Unauthorized to view this invoice.');
-            }
-        }
-
-        if (in_array($user->role, ['trainer', 'staff']) && ! $user->hasAnyPermission(['payments.invoice_view', 'payments.view', 'pt.view'])) {
-            abort(403, 'Unauthorized to view invoices.');
-        }
+        $this->authorizeInvoiceAccess(auth()->user(), $member, ['payments.invoice_view', 'payments.view', 'pt.view']);
 
         $payment = MemberPayment::where('tenant_id', $tenant->id)
             ->where('member_id', $member->id)
@@ -2453,11 +2459,12 @@ class AppController extends Controller
             $lockedPackage = MemberPtPackage::where('tenant_id', $tenant->id)
                 ->where('member_id', $member->id)->whereKey($lockedSession->member_pt_package_id)
                 ->lockForUpdate()->first();
+            $assignedTrainerId = $lockedPackage?->trainer_id ?? $member->trainer_id;
             if (! $lockedPackage || $lockedPackage->status !== 'ACTIVE'
                 || ($lockedPackage->end_date && $lockedPackage->end_date->lt(today()))
                 || $lockedPackage->remaining_sessions <= 0
                 || ! $lockedSession->trainer_id
-                || (int) ($lockedPackage->trainer_id ?? $member->trainer_id) !== (int) $lockedSession->trainer_id) {
+                || ($assignedTrainerId !== null && (int) $assignedTrainerId !== (int) $lockedSession->trainer_id)) {
                 return false;
             }
 
@@ -9667,6 +9674,7 @@ class AppController extends Controller
      */
     public function updateMemberFeedbackStatus(Request $request, int $id): RedirectResponse
     {
+        abort_if(auth()->user()->isMember() || auth()->user()->isTrainer(), 403);
         $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
         $feedback = CrmFeedback::where('tenant_id', $tenant->id)->findOrFail($id);
 
@@ -9696,6 +9704,7 @@ class AppController extends Controller
      */
     public function deleteMemberFeedback(int $id): RedirectResponse
     {
+        abort_if(auth()->user()->isMember() || auth()->user()->isTrainer(), 403);
         $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
         $feedback = CrmFeedback::where('tenant_id', $tenant->id)->findOrFail($id);
         $feedback->delete();

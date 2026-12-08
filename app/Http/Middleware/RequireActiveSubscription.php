@@ -40,6 +40,10 @@ class RequireActiveSubscription
                 ], 402);
             }
 
+            if ($user->isMember() || $user->isTrainer()) {
+                abort(403, 'This gym account subscription is currently inactive. Please contact gym reception.');
+            }
+
             if ($tenant->status === 'PENDING_PAYMENT' || ! $tenant->activeSubscription) {
                 return redirect()->route('auth.checkout')->with('warning', 'Please complete your subscription payment to access your gym dashboard.');
             }

@@ -177,7 +177,7 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
         Route::post('/payments/{id}/update-method', [AppController::class, 'updatePaymentMethod'])->name('app.payments.update-method')->middleware('permission:payments.edit_method');
         Route::post('/payments/{id}/send-email', [AppController::class, 'sendPaymentReceipt'])->name('app.payments.send-email')->middleware('permission:payments.view,payments.record');
     });
-    Route::middleware(['feature:payments_pos', 'permission:payments.invoice_view,payments.view'])->get('/invoices/{id}', [AppController::class, 'showInvoice'])->name('app.invoices.show');
+    Route::middleware(['feature:payments_pos'])->get('/invoices/{id}', [AppController::class, 'showInvoice'])->name('app.invoices.show')->whereNumber('id');
 
     // 4. Attendance
     Route::middleware('feature:attendance_checkin')->group(function () {
@@ -196,7 +196,7 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
         Route::post('/pt-plans/{id}/toggle', [AppController::class, 'togglePtPlan'])->name('app.pt-plans.toggle')->middleware('permission:pt.plans.manage');
         Route::delete('/pt-plans/{id}', [AppController::class, 'deletePtPlan'])->name('app.pt-plans.delete')->middleware('permission:pt.plans.manage');
         Route::post('/pt-packages', [AppController::class, 'assignPtPackage'])->name('app.pt-packages.store')->middleware('permission:pt.create');
-        Route::get('/pt-packages/{id}/invoice', [AppController::class, 'showPtPackageInvoice'])->name('app.pt-packages.invoice')->middleware('permission:pt.view,payments.invoice_view');
+        Route::get('/pt-packages/{id}/invoice', [AppController::class, 'showPtPackageInvoice'])->name('app.pt-packages.invoice')->whereNumber('id');
         Route::post('/pt-packages/{id}/log-session', [AppController::class, 'logPtSession'])->name('app.pt-packages.log-session')->middleware('permission:pt.sessions_manage');
         Route::post('/pt-packages/{id}/cancel', [AppController::class, 'cancelPtPackage'])->name('app.pt-packages.cancel')->middleware('permission:pt.delete');
         Route::post('/pt-sessions', [AppController::class, 'storePtSession'])->name('app.pt-sessions.store')->middleware('permission:pt.sessions_manage');
@@ -451,8 +451,8 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
     // Gym Member Feedback & Suggestions Desk (Member to Gym Owner)
     Route::get('/feedback', [AppController::class, 'memberFeedback'])->name('app.feedback.index');
     Route::post('/feedback', [AppController::class, 'storeMemberFeedback'])->name('app.feedback.store');
-    Route::post('/feedback/{id}/status', [AppController::class, 'updateMemberFeedbackStatus'])->name('app.feedback.status')->whereNumber('id');
-    Route::delete('/feedback/{id}', [AppController::class, 'deleteMemberFeedback'])->name('app.feedback.delete')->whereNumber('id');
+    Route::post('/feedback/{id}/status', [AppController::class, 'updateMemberFeedbackStatus'])->middleware('role:gym_manager,staff')->name('app.feedback.status')->whereNumber('id');
+    Route::delete('/feedback/{id}', [AppController::class, 'deleteMemberFeedback'])->middleware('role:gym_manager,staff')->name('app.feedback.delete')->whereNumber('id');
 
     // In-App Notification Center
     Route::get('/notifications/feed', [AppController::class, 'notificationFeed'])->name('app.notifications.feed');
