@@ -144,6 +144,10 @@
                     </div>
 
                 @else
+                    @guest
+                        <p class="text-sm text-white">Sign in with your linked member account to record attendance.</p>
+                        <a class="checkin-button checkin-primary w-full" href="{{ route('login', ['role' => 'member', 'redirect' => url()->current()]) }}">Member sign in</a>
+                    @else
                     <!-- Member check-in form -->
                     <form action="{{ route('gym.checkin.process', ['slug' => $slug]) }}" method="POST" @submit="submitting = true" class="space-y-4">
                         @csrf
@@ -175,6 +179,7 @@
                             </button>
                         </div>
                     </form>
+                    @endguest
                 @endif
 
             </div>
