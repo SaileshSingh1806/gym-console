@@ -149,4 +149,21 @@ class AttendanceManagementTest extends TestCase
         ]);
     }
 
+
+    public function test_unlinked_member_cannot_confirm_pt_session(): void
+    {
+        $this->user->update(['role' => 'member']);
+        $this->member->update(['user_id' => null]);
+        $this->actingAs($this->user)->postJson(route('app.portal.confirm-pt-session'), [
+            'otp_code' => '123456',
+        ])->assertForbidden();
+    }
+
+    public function test_guest_cannot_confirm_public_pt_session(): void
+    {
+        $this->postJson(route('pt-session.confirm.submit', ['token' => 'example-token']), [
+            'otp_code' => '123456',
+        ])->assertForbidden();
+    }
+
 }

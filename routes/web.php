@@ -48,7 +48,7 @@ Route::post('/gym/{slug}/checkin', [PublicController::class, 'processGymCheckin'
 
 // PT Session Member QR Confirmation (Scan with Phone Camera)
 Route::get('/pt-session/confirm/{token}', [AppController::class, 'showPtSessionConfirm'])->name('pt-session.confirm');
-Route::post('/pt-session/confirm/{token}', [AppController::class, 'submitPtSessionConfirm'])->name('pt-session.confirm.submit');
+Route::post('/pt-session/confirm/{token}', [AppController::class, 'submitPtSessionConfirm'])->name('pt-session.confirm.submit')->middleware('throttle:5,1');
 Route::post('/pt-session/confirm/{token}/issue', [AppController::class, 'submitPtSessionIssue'])->name('pt-session.confirm.issue');
 
 // Digital Member Agreement & Health Declaration (Mobile-First Signing)
@@ -95,7 +95,7 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
     Route::get('/portal', [AppController::class, 'memberPortal'])->name('app.portal');
     Route::post('/portal/scan-checkin', [AppController::class, 'portalScanCheckin'])->name('app.portal.scan-checkin');
     Route::get('/portal/pending-pt-sessions', [AppController::class, 'portalPendingPtSessions'])->name('app.portal.pending-pt-sessions');
-    Route::post('/portal/confirm-pt-session', [AppController::class, 'portalConfirmPtSession'])->name('app.portal.confirm-pt-session');
+    Route::post('/portal/confirm-pt-session', [AppController::class, 'portalConfirmPtSession'])->name('app.portal.confirm-pt-session')->middleware('throttle:5,1');
 
     Route::get('/trainer/schedule-requests', [\App\Http\Controllers\Web\StaffScheduleRequestController::class,'mine'])->middleware('role:trainer')->name('trainer.schedule-requests.index');
     Route::post('/trainer/schedule-requests', [\App\Http\Controllers\Web\StaffScheduleRequestController::class,'store'])->middleware(['role:trainer','throttle:10,1'])->name('trainer.schedule-requests.store');

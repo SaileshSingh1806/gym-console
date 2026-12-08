@@ -2316,23 +2316,9 @@ class AppController extends Controller
             return response()->json(['pending' => []]);
         }
 
-        $member = Member::where('tenant_id', $tenant->id)
-            ->where(function ($q) use ($user) {
-                $q->where('user_id', $user->id)
-                  ->orWhere('email', $user->email);
-                if (! empty($user->phone)) {
-                    $cleanPhone = preg_replace('/[^0-9]/', '', $user->phone);
-                    $suffix10 = strlen($cleanPhone) >= 10 ? substr($cleanPhone, -10) : $cleanPhone;
-                    $q->orWhere('phone', $user->phone);
-                    if (! empty($suffix10)) {
-                        $q->orWhere('phone', 'like', "%{$suffix10}");
-                    }
-                }
-            })->first();
-
-        if (! $member && in_array($user->role, ['super_admin', 'gym_owner', 'gym_manager'])) {
-            $member = Member::where('tenant_id', $tenant->id)->latest()->first();
-        }
+        $member = $user->role === 'member'
+            ? Member::where('tenant_id', $tenant->id)->where('user_id', $user->id)->first()
+            : null;
 
         if (! $member) {
             return response()->json(['pending' => []]);
@@ -2373,22 +2359,12 @@ class AppController extends Controller
             return response()->json(['success' => false, 'message' => 'Gym session expired. Please refresh.'], 404);
         }
 
-        $member = Member::where('tenant_id', $tenant->id)
-            ->where(function ($q) use ($user) {
-                $q->where('user_id', $user->id)
-                  ->orWhere('email', $user->email);
-                if (! empty($user->phone)) {
-                    $cleanPhone = preg_replace('/[^0-9]/', '', $user->phone);
-                    $suffix10 = strlen($cleanPhone) >= 10 ? substr($cleanPhone, -10) : $cleanPhone;
-                    $q->orWhere('phone', $user->phone);
-                    if (! empty($suffix10)) {
-                        $q->orWhere('phone', 'like', "%{$suffix10}");
-                    }
-                }
-            })->first();
+        $member = $user->role === 'member'
+            ? Member::where('tenant_id', $tenant->id)->where('user_id', $user->id)->first()
+            : null;
 
-        if (! $member && in_array($user->role, ['super_admin', 'gym_owner', 'gym_manager'])) {
-            $member = Member::where('tenant_id', $tenant->id)->latest()->first();
+        if (! $member) {
+            return response()->json(['success' => false, 'message' => 'Sign in with the assigned member account.'], 403);
         }
 
         $token = trim((string) $request->input('token', ''));
@@ -2402,7 +2378,7 @@ class AppController extends Controller
         }
 
         $query = PtSession::with(['tenant', 'member.user', 'trainer', 'memberPtPackage'])
-            ->where('tenant_id', $tenant->id);
+            ->where('tenant_id', $tenant->id)->where('member_id', $member->id);
 
         if (! empty($sessionId)) {
             $query->where('id', $sessionId);
@@ -2420,13 +2396,6 @@ class AppController extends Controller
             return response()->json(['success' => false, 'message' => 'No active pending session found for code ' . ($otpCode ?: $token) . '. Please ask your trainer to refresh the QR.'], 404);
         }
 
-        // Security check: If authenticated user is a regular member, verify this session belongs to them
-        if ($member && ! in_array($user->role, ['super_admin', 'gym_owner', 'gym_manager'])) {
-            if ((int) $session->member_id !== (int) $member->id) {
-                return response()->json(['success' => false, 'message' => 'Access Denied: This PT session was logged for another member.'], 403);
-            }
-        }
-
         $package = $session->memberPtPackage;
         $remainingCount = $package ? max(0, (int) $package->total_sessions - (int) $package->used_sessions) : 0;
 
@@ -2439,7 +2408,7 @@ class AppController extends Controller
             ]);
         }
 
-        if ($session->token_expires_at && $session->token_expires_at->isPast() && $session->status === 'PENDING') {
+        if ((! $session->token_expires_at || $session->token_expires_at->isPast()) && $session->status === 'PENDING') {
             return response()->json(['success' => false, 'message' => 'This session confirmation QR code has expired. Please ask your trainer to refresh the QR code.'], 422);
         }
 
@@ -2452,24 +2421,33 @@ class AppController extends Controller
         $feedbackInput = substr(trim((string) $request->input('feedback', '')), 0, 255) ?: null;
 
         // Atomic transaction with row locking
-        DB::transaction(function () use ($session, $rating, $feedbackInput, &$remainingCount) {
-            $lockedSession = PtSession::where('id', $session->id)->lockForUpdate()->first();
-            if (! $lockedSession || $lockedSession->status !== 'PENDING') {
-                return;
+        $confirmed = DB::transaction(function () use ($session, $rating, $feedbackInput, &$remainingCount, $member, $tenant) {
+            $lockedSession = PtSession::where('tenant_id', $tenant->id)->where('member_id', $member->id)
+                ->whereKey($session->id)->lockForUpdate()->first();
+            if (! $lockedSession || $lockedSession->status !== 'PENDING'
+                || ! $lockedSession->token_expires_at || $lockedSession->token_expires_at->isPast()
+                || $lockedSession->confirmation_token !== $session->confirmation_token
+                || $lockedSession->otp_code !== $session->otp_code) {
+                return false;
             }
 
-            if ($lockedSession->member_pt_package_id) {
-                $lockedPackage = MemberPtPackage::where('id', $lockedSession->member_pt_package_id)->lockForUpdate()->first();
-                if ($lockedPackage && $lockedPackage->status === 'ACTIVE') {
-                    $newUsed = min((int) $lockedPackage->total_sessions, (int) $lockedPackage->used_sessions + 1);
-                    $update = ['used_sessions' => $newUsed];
-                    if ($newUsed >= (int) $lockedPackage->total_sessions) {
-                        $update['status'] = 'COMPLETED';
-                    }
-                    $lockedPackage->update($update);
-                    $remainingCount = max(0, (int) $lockedPackage->total_sessions - $newUsed);
-                }
+            $lockedPackage = MemberPtPackage::where('tenant_id', $tenant->id)
+                ->where('member_id', $member->id)->whereKey($lockedSession->member_pt_package_id)
+                ->lockForUpdate()->first();
+            if (! $lockedPackage || $lockedPackage->status !== 'ACTIVE'
+                || ($lockedPackage->end_date && $lockedPackage->end_date->lt(today()))
+                || $lockedPackage->remaining_sessions <= 0
+                || ! $lockedSession->trainer_id
+                || (int) ($lockedPackage->trainer_id ?? $member->trainer_id) !== (int) $lockedSession->trainer_id) {
+                return false;
             }
+
+            $newUsed = (int) $lockedPackage->used_sessions + 1;
+            $lockedPackage->update([
+                'used_sessions' => $newUsed,
+                'status' => $newUsed >= (int) $lockedPackage->total_sessions ? 'COMPLETED' : 'ACTIVE',
+            ]);
+            $remainingCount = max(0, (int) $lockedPackage->total_sessions - $newUsed);
 
             $lockedSession->update([
                 'status' => 'CONFIRMED',
@@ -2481,7 +2459,12 @@ class AppController extends Controller
             ]);
 
             ActivityLog::log('pt_session_confirmed', "Member {$session->member?->full_name} confirmed PT session with {$session->trainer?->full_name} via Member App", $lockedSession);
+            return true;
         });
+
+        if (! $confirmed) {
+            return response()->json(['success' => false, 'message' => 'Session or assigned PT package is no longer eligible. Please contact your gym.'], 422);
+        }
 
         return response()->json([
             'success' => true,
@@ -3648,7 +3631,12 @@ class AppController extends Controller
             ], 422);
         }
 
-        $trainerId = $validated['trainer_id'] ?? $package->trainer_id ?? auth()->user()->trainerProfile?->id ?? $member->trainer_id;
+        $trainerId = $package->trainer_id ?? $member->trainer_id;
+        if (! $trainerId || ! Trainer::where('tenant_id', $tenant->id)->whereKey($trainerId)->exists()
+            || (isset($validated['trainer_id']) && (int) $validated['trainer_id'] !== (int) $trainerId)
+            || (auth()->user()->role === 'trainer' && (int) auth()->user()->trainerProfile?->id !== (int) $trainerId)) {
+            return response()->json(['success' => false, 'message' => 'Only the assigned trainer may log this PT session.'], 403);
+        }
 
         $token = Str::random(48);
         do {
@@ -3806,16 +3794,10 @@ class AppController extends Controller
         $wrongUserLoggedIn = false;
 
         if ($currentUser) {
-            $isSameUser = $member->user_id && $currentUser->id === $member->user_id;
-            $cleanUserPhone = preg_replace('/[^0-9]/', '', (string) $currentUser->phone);
-            $cleanMemberPhone = preg_replace('/[^0-9]/', '', (string) $member->phone);
-            $isSamePhone = ! empty($cleanUserPhone) && ! empty($cleanMemberPhone) && substr($cleanUserPhone, -10) === substr($cleanMemberPhone, -10);
-
-            if ($isSameUser || $isSamePhone || $currentUser->isGymOwner() || $currentUser->isSuperAdmin()) {
-                $isAssignedMember = true;
-            } else {
-                $wrongUserLoggedIn = true;
-            }
+            $isAssignedMember = $currentUser->role === 'member'
+                && (int) $currentUser->tenant_id === (int) $session->tenant_id
+                && $member?->user_id && (int) $currentUser->id === (int) $member->user_id;
+            $wrongUserLoggedIn = ! $isAssignedMember;
         }
 
         return view('public.pt_session_confirm', compact(
@@ -3833,153 +3815,21 @@ class AppController extends Controller
 
     public function submitPtSessionConfirm(Request $request, string $token): JsonResponse|RedirectResponse
     {
-        $session = PtSession::with(['tenant', 'member.user', 'trainer', 'memberPtPackage'])
-            ->where('confirmation_token', $token)
-            ->firstOrFail();
-
-        // Expired check
-        if ($session->token_expires_at && $session->token_expires_at->isPast() && $session->status === 'PENDING') {
-            $errorMsg = 'This session confirmation QR code has expired. Please ask your trainer to refresh the QR code.';
-            if ($request->expectsJson()) {
-                return response()->json(['success' => false, 'message' => $errorMsg], 422);
-            }
-
-            return back()->with('error', $errorMsg);
+        if (! auth()->user() || auth()->user()->role !== 'member') {
+            $message = 'Please sign in with the assigned member account to confirm your PT session.';
+            return $request->expectsJson()
+                ? response()->json(['success' => false, 'message' => $message], 403)
+                : back()->with('error', $message);
         }
 
-        // Already confirmed check (idempotent / prevents duplicate deduction)
-        if (in_array($session->status, ['CONFIRMED', 'COMPLETED'])) {
-            $msg = 'This session was already confirmed on '.($session->confirmed_at?->format('d M Y, h:i A') ?? 'an earlier time').'!';
-            if ($request->expectsJson()) {
-                return response()->json([
-                    'success' => true,
-                    'already_confirmed' => true,
-                    'message' => $msg,
-                    'remaining_sessions' => $session->memberPtPackage?->remaining_sessions ?? 0,
-                ]);
-            }
-
-            return back()->with('info', $msg);
-        }
-
-        if ($session->status === 'ISSUE_REPORTED') {
-            $msg = 'An issue was already reported for this session.';
-            if ($request->expectsJson()) {
-                return response()->json(['success' => false, 'message' => $msg], 422);
-            }
-
-            return back()->with('error', $msg);
-        }
-
-        if ($session->status !== 'PENDING') {
-            $msg = "This session cannot be confirmed because its status is {$session->status}.";
-            if ($request->expectsJson()) {
-                return response()->json(['success' => false, 'message' => $msg], 422);
-            }
-
-            return back()->with('error', $msg);
-        }
-
-        // Security / Verification: Only assigned member or authorized owner/manager
-        $currentUser = auth()->user();
-        $member = $session->member;
-
-        if ($currentUser) {
-            $isSameUser = $member->user_id && $currentUser->id === $member->user_id;
-            $cleanUserPhone = preg_replace('/[^0-9]/', '', (string) $currentUser->phone);
-            $cleanMemberPhone = preg_replace('/[^0-9]/', '', (string) $member->phone);
-            $isSamePhone = ! empty($cleanUserPhone) && ! empty($cleanMemberPhone) && substr($cleanUserPhone, -10) === substr($cleanMemberPhone, -10);
-
-            if (! $isSameUser && ! $isSamePhone && ! in_array($currentUser->role, ['super_admin', 'gym_owner', 'gym_manager'])) {
-                $err = "Access Denied: You are logged in as {$currentUser->name}, but this session is assigned to {$member->full_name}.";
-                if ($request->expectsJson()) {
-                    return response()->json(['success' => false, 'message' => $err], 403);
-                }
-
-                return back()->with('error', $err);
-            }
-        } else {
-            $phoneInput = trim((string) $request->input('phone_verification', ''));
-            $otpInput = trim((string) $request->input('otp_code', ''));
-
-            if (! empty($phoneInput)) {
-                $cleanInput = preg_replace('/[^0-9]/', '', $phoneInput);
-                $cleanMemberPhone = preg_replace('/[^0-9]/', '', (string) $member->phone);
-                if (substr($cleanInput, -10) !== substr($cleanMemberPhone, -10)) {
-                    $err = 'The phone number entered does not match the member registered for this session.';
-                    if ($request->expectsJson()) {
-                        return response()->json(['success' => false, 'message' => $err], 422);
-                    }
-
-                    return back()->with('error', $err);
-                }
-            } elseif (! empty($otpInput)) {
-                if ($session->otp_code && $otpInput !== $session->otp_code) {
-                    $err = 'Invalid 6-digit confirmation code.';
-                    if ($request->expectsJson()) {
-                        return response()->json(['success' => false, 'message' => $err], 422);
-                    }
-
-                    return back()->with('error', $err);
-                }
-            }
-        }
-
-        // Atomic transaction with row locking
-        DB::transaction(function () use ($session) {
-            $lockedSession = PtSession::where('id', $session->id)->lockForUpdate()->first();
-            if ($lockedSession->status !== 'PENDING') {
-                return;
-            }
-
-            $lockedPackage = MemberPtPackage::where('id', $lockedSession->member_pt_package_id)->lockForUpdate()->first();
-            if ($lockedPackage && $lockedPackage->status === 'ACTIVE') {
-                $newUsed = min($lockedPackage->total_sessions, $lockedPackage->used_sessions + 1);
-                $update = ['used_sessions' => $newUsed];
-                if ($newUsed >= $lockedPackage->total_sessions) {
-                    $update['status'] = 'COMPLETED';
-                }
-                $lockedPackage->update($update);
-            }
-
-            $ratingInput = $request->input('rating');
-            $rating = is_numeric($ratingInput) ? max(1, min(5, (int) $ratingInput)) : null;
-            $feedbackInput = substr(trim((string) $request->input('member_feedback', '')), 0, 255) ?: null;
-
-            $lockedSession->update([
-                'status' => 'CONFIRMED',
-                'completed_at' => now(),
-                'confirmed_at' => now(),
-                'confirmed_by_member_id' => $lockedSession->member_id,
-                'rating' => $rating,
-                'member_feedback' => $feedbackInput,
-            ]);
-
-            ActivityLog::log(
-                'pt_session_confirmed',
-                "PT Session confirmed by member {$lockedSession->member?->full_name} with trainer {$lockedSession->trainer?->full_name} via QR scan",
-                $lockedSession
-            );
-        });
-
-        $session->refresh()->load('memberPtPackage');
-        $remaining = $session->memberPtPackage?->remaining_sessions ?? 0;
-
-        $successMsg = "Session confirmed successfully! 1 session deducted. You have {$remaining} sessions remaining.";
-
+        $request->merge(['session_id' => null, 'token' => $token, 'otp_code' => null, 'feedback' => $request->input('member_feedback')]);
+        $response = $this->portalConfirmPtSession($request);
         if ($request->expectsJson()) {
-            return response()->json([
-                'success' => true,
-                'message' => $successMsg,
-                'status' => 'CONFIRMED',
-                'confirmed_at' => $session->confirmed_at?->format('h:i A, d M Y'),
-                'remaining_sessions' => $remaining,
-                'used_sessions' => $session->memberPtPackage?->used_sessions ?? 0,
-                'total_sessions' => $session->memberPtPackage?->total_sessions ?? 0,
-            ]);
+            return $response;
         }
 
-        return back()->with('success', $successMsg);
+        $data = $response->getData(true);
+        return back()->with($data['success'] ? 'success' : 'error', $data['message']);
     }
 
     public function submitPtSessionIssue(Request $request, string $token): JsonResponse|RedirectResponse
@@ -3988,7 +3838,12 @@ class AppController extends Controller
             ->where('confirmation_token', $token)
             ->firstOrFail();
 
-        if (in_array($session->status, ['CONFIRMED', 'COMPLETED'])) {
+        abort_unless(auth()->user()?->role === 'member'
+            && (int) auth()->user()->tenant_id === (int) $session->tenant_id
+            && $session->member?->user_id
+            && (int) auth()->id() === (int) $session->member->user_id, 403);
+
+        if ($session->status !== 'PENDING' || $session->isExpired()) {
             return back()->with('error', 'This session has already been confirmed.');
         }
 

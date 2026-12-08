@@ -285,7 +285,7 @@
                         <div class="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs space-y-1.5">
                             <p class="font-semibold">Logged in as: {{ $currentUser->name }}</p>
                             <p class="text-xs text-slate-300 leading-tight">
-                                This session is assigned to <strong class="text-white">{{ $member->full_name }}</strong>. Please log in with the correct account or confirm with your phone number below.
+                                This session is assigned to <strong class="text-white">{{ $member->full_name }}</strong>. Please log in with the assigned member account.
                             </p>
                             <a href="{{ route('login', ['redirect' => url()->current()]) }}" class="inline-block text-xs text-amber-400 font-semibold underline">
                                 Switch Account &rarr;
@@ -297,19 +297,10 @@
                             <span>Verified as <strong class="text-white">{{ $member->full_name }}</strong></span>
                         </div>
                     @else
-                        <!-- Fast Phone Verification for guests -->
-                        <div class="space-y-1.5">
-                            <label class="block text-xs font-semibold text-slate-300">
-                                Confirm Your Registered Phone Number:
-                            </label>
-                            <input type="tel" 
-                                   x-model="phoneInput" 
-                                   placeholder="e.g. {{ substr($member->phone, 0, 2) }}******{{ substr($member->phone, -2) }}" 
-                                   class="w-full px-3.5 py-2 rounded-xl bg-[#1B1D21] border border-[#373A41] text-white text-xs placeholder:text-[#A0A4AB] focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500">
-                            <p class="text-xs text-[#A0A4AB]">Use the verification details provided by your trainer.</p>
-                        </div>
+                        <a href="{{ route('login', ['role' => 'member', 'redirect' => url()->current()]) }}" class="text-amber-400 font-semibold">Sign in to confirm your PT session</a>
                     @endif
 
+                    @if($isAssignedMember)
                     <!-- Quick Coach Rating & Feedback (1-Tap) -->
                     <div class="p-3.5 rounded-xl bg-[#0D0E10] border border-[#26282D] space-y-2 text-center">
                         <div class="flex items-center justify-between">
@@ -389,6 +380,7 @@
                         @csrf
                         <input type="hidden" name="notes" :value="issueText">
                     </form>
+                    @endif
                 </div>
 
                 <!-- Footer Security Stamp -->
