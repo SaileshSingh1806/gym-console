@@ -2227,19 +2227,14 @@ class AppController extends Controller
         if ($memberId) {
             $member = Member::where('tenant_id', $tenant->id)->find($memberId);
         } elseif (! empty($token)) {
-            $cleanDigits = preg_replace('/[^0-9]/', '', $token);
-            $suffix10 = strlen($cleanDigits) >= 10 ? substr($cleanDigits, -10) : $cleanDigits;
-
-            $member = Member::where('tenant_id', $tenant->id)
-                ->where(function ($q) use ($token, $suffix10) {
-                    $q->where('qr_code_token', $token)
-                      ->orWhere('member_code', $token)
-                      ->orWhere('email', $token);
-                    if (! empty($suffix10)) {
-                        $q->orWhere('phone', $token)
-                          ->orWhere('phone', 'like', "%{$suffix10}");
-                    }
-                })->first();
+            $matches = Member::where('tenant_id', $tenant->id)->where(function ($q) use ($token) {
+                $q->where('qr_code_token', $token)->orWhere('member_code', $token)
+                    ->orWhere('email', $token)->orWhere('phone', $token);
+            })->limit(2)->get();
+            if ($matches->count() > 1) {
+                return response()->json(['success' => false, 'message' => 'Multiple matching members. Use a unique member QR.'], 422);
+            }
+            $member = $matches->first();
         } else {
             return response()->json(['success' => false, 'message' => 'Please provide a valid member ID, phone, or QR code.'], 422);
         }
@@ -2305,19 +2300,17 @@ class AppController extends Controller
         $user = auth()->user();
         $tenant = $this->resolveTenant();
 
-        $member = Member::where('tenant_id', $tenant->id)
-            ->where(function ($q) use ($user) {
-                $q->where('user_id', $user->id)
-                  ->orWhere('email', $user->email);
-                if (! empty($user->phone)) {
-                    $cleanPhone = preg_replace('/[^0-9]/', '', $user->phone);
-                    $suffix10 = strlen($cleanPhone) >= 10 ? substr($cleanPhone, -10) : $cleanPhone;
-                    $q->orWhere('phone', $user->phone);
-                    if (! empty($suffix10)) {
-                        $q->orWhere('phone', 'like', "%{$suffix10}");
-                    }
-                }
-            })->first();
+        if (! $tenant) {
+            return response()->json(['success' => false, 'message' => 'Gym session expired.'], 404);
+        }
+        $token = $request->input('token');
+        $urls = [route('gym.checkin', ['slug' => $tenant->slug]), route('gym.checkin', ['slug' => $tenant->id])];
+        if (! is_string($token) || ! in_array(trim($token), $urls, true)) {
+            return response()->json(['success' => false, 'message' => 'Scan the entrance QR displayed at your gym.'], 422);
+        }
+
+        $linked = Member::where('tenant_id', $tenant->id)->where('user_id', $user->id)->limit(2)->get();
+        $member = $linked->count() === 1 ? $linked->first() : null;
 
         if (! $member) {
             return response()->json(['success' => false, 'message' => 'Member profile not found.'], 404);
@@ -2349,19 +2342,8 @@ class AppController extends Controller
             return response()->json(['pending' => []]);
         }
 
-        $member = Member::where('tenant_id', $tenant->id)
-            ->where(function ($q) use ($user) {
-                $q->where('user_id', $user->id)
-                  ->orWhere('email', $user->email);
-                if (! empty($user->phone)) {
-                    $cleanPhone = preg_replace('/[^0-9]/', '', $user->phone);
-                    $suffix10 = strlen($cleanPhone) >= 10 ? substr($cleanPhone, -10) : $cleanPhone;
-                    $q->orWhere('phone', $user->phone);
-                    if (! empty($suffix10)) {
-                        $q->orWhere('phone', 'like', "%{$suffix10}");
-                    }
-                }
-            })->first();
+        $linked = Member::where('tenant_id', $tenant->id)->where('user_id', $user->id)->limit(2)->get();
+        $member = $linked->count() === 1 ? $linked->first() : null;
 
         if (! $member && in_array($user->role, ['super_admin', 'gym_owner', 'gym_manager'])) {
             $member = Member::where('tenant_id', $tenant->id)->latest()->first();
@@ -2406,19 +2388,8 @@ class AppController extends Controller
             return response()->json(['success' => false, 'message' => 'Gym session expired. Please refresh.'], 404);
         }
 
-        $member = Member::where('tenant_id', $tenant->id)
-            ->where(function ($q) use ($user) {
-                $q->where('user_id', $user->id)
-                  ->orWhere('email', $user->email);
-                if (! empty($user->phone)) {
-                    $cleanPhone = preg_replace('/[^0-9]/', '', $user->phone);
-                    $suffix10 = strlen($cleanPhone) >= 10 ? substr($cleanPhone, -10) : $cleanPhone;
-                    $q->orWhere('phone', $user->phone);
-                    if (! empty($suffix10)) {
-                        $q->orWhere('phone', 'like', "%{$suffix10}");
-                    }
-                }
-            })->first();
+        $linked = Member::where('tenant_id', $tenant->id)->where('user_id', $user->id)->limit(2)->get();
+        $member = $linked->count() === 1 ? $linked->first() : null;
 
         if (! $member && in_array($user->role, ['super_admin', 'gym_owner', 'gym_manager'])) {
             $member = Member::where('tenant_id', $tenant->id)->latest()->first();
@@ -2454,8 +2425,8 @@ class AppController extends Controller
         }
 
         // Security check: If authenticated user is a regular member, verify this session belongs to them
-        if ($member && ! in_array($user->role, ['super_admin', 'gym_owner', 'gym_manager'])) {
-            if ((int) $session->member_id !== (int) $member->id) {
+        if (! in_array($user->role, ['super_admin', 'gym_owner', 'gym_manager'])) {
+            if (! $member || (int) $session->member_id !== (int) $member->id) {
                 return response()->json(['success' => false, 'message' => 'Access Denied: This PT session was logged for another member.'], 403);
             }
         }
@@ -3913,53 +3884,20 @@ class AppController extends Controller
             return back()->with('error', $msg);
         }
 
-        // Security / Verification: Only assigned member or authorized owner/manager
+        // Require the assigned authenticated member or a matching confirmation code.
         $currentUser = auth()->user();
         $member = $session->member;
-
-        if ($currentUser) {
-            $isSameUser = $member->user_id && $currentUser->id === $member->user_id;
-            $cleanUserPhone = preg_replace('/[^0-9]/', '', (string) $currentUser->phone);
-            $cleanMemberPhone = preg_replace('/[^0-9]/', '', (string) $member->phone);
-            $isSamePhone = ! empty($cleanUserPhone) && ! empty($cleanMemberPhone) && substr($cleanUserPhone, -10) === substr($cleanMemberPhone, -10);
-
-            if (! $isSameUser && ! $isSamePhone && ! in_array($currentUser->role, ['super_admin', 'gym_owner', 'gym_manager'])) {
-                $err = "Access Denied: You are logged in as {$currentUser->name}, but this session is assigned to {$member->full_name}.";
-                if ($request->expectsJson()) {
-                    return response()->json(['success' => false, 'message' => $err], 403);
-                }
-
-                return back()->with('error', $err);
-            }
-        } else {
-            $phoneInput = trim((string) $request->input('phone_verification', ''));
-            $otpInput = trim((string) $request->input('otp_code', ''));
-
-            if (! empty($phoneInput)) {
-                $cleanInput = preg_replace('/[^0-9]/', '', $phoneInput);
-                $cleanMemberPhone = preg_replace('/[^0-9]/', '', (string) $member->phone);
-                if (substr($cleanInput, -10) !== substr($cleanMemberPhone, -10)) {
-                    $err = 'The phone number entered does not match the member registered for this session.';
-                    if ($request->expectsJson()) {
-                        return response()->json(['success' => false, 'message' => $err], 422);
-                    }
-
-                    return back()->with('error', $err);
-                }
-            } elseif (! empty($otpInput)) {
-                if ($session->otp_code && $otpInput !== $session->otp_code) {
-                    $err = 'Invalid 6-digit confirmation code.';
-                    if ($request->expectsJson()) {
-                        return response()->json(['success' => false, 'message' => $err], 422);
-                    }
-
-                    return back()->with('error', $err);
-                }
-            }
+        $otp = $request->input('otp_code');
+        $ownsSession = $currentUser && $member->user_id && (int) $currentUser->id === (int) $member->user_id;
+        $authorizedStaff = $currentUser && ($currentUser->role === 'super_admin' ||
+            (in_array($currentUser->role, ['gym_owner', 'gym_manager']) && (int) $currentUser->tenant_id === (int) $session->tenant_id));
+        if (! $ownsSession && ! $authorizedStaff && ($currentUser || ! is_string($otp) || ! preg_match('/^[0-9]{6}$/D', $otp) || ! $session->otp_code || ! hash_equals((string) $session->otp_code, $otp))) {
+            $err = 'Member verification required. Enter the valid confirmation code or sign in.';
+            return $request->expectsJson() ? response()->json(['success' => false, 'message' => $err], 403) : back()->with('error', $err);
         }
 
         // Atomic transaction with row locking
-        DB::transaction(function () use ($session) {
+        DB::transaction(function () use ($session, $request) {
             $lockedSession = PtSession::where('id', $session->id)->lockForUpdate()->first();
             if ($lockedSession->status !== 'PENDING') {
                 return;
