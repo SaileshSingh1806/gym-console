@@ -388,10 +388,8 @@
 .mh-hero-motion,.mh-platform-motion,.mh-bento-motion,.mh-analytics-dashboard{transform:translate3d(0,var(--marketing-offset,0px),0) perspective(1200px) rotateX(var(--mh-tilt-x,0deg)) rotateY(var(--mh-tilt-y,0deg))}
 .mh-bento-motion{transform:translate3d(var(--mh-swipe-offset,0px),var(--marketing-offset,0px),0) perspective(1200px) rotateX(var(--mh-tilt-x,0deg)) rotateY(var(--mh-tilt-y,0deg))}
 .mh-client-logos img{transform:translateX(var(--mh-swipe-offset,0px))}
-.mh-motion-toggle[hidden]{display:none!important}
-.mh-motion-toggle{display:block;margin:8px auto 0;background:transparent;color:#ddd;border:1px solid #555;border-radius:6px;padding:10px 16px;min-height:44px;font-size:12px;cursor:pointer}
 .mh-swipe-hint{display:none}
-[data-mh-swipe]:focus-visible,.mh-motion-toggle:focus-visible{outline:2px solid #777;outline-offset:4px}
+[data-mh-swipe]:focus-visible{outline:2px solid #777;outline-offset:4px}
 .mh-reveal{opacity:0;translate:0 22px;transition:opacity .65s ease,translate .65s cubic-bezier(.2,.7,.2,1),clip-path .8s cubic-bezier(.2,.7,.2,1)}
 .mh-why-photo.mh-reveal,.mh-platform-showcase.mh-reveal,.mh-analytics-stage.mh-reveal{clip-path:inset(0 0 12% 0 round 12px)}
 .mh-reveal.mh-revealed,.mh-reveal:focus-within{opacity:1;translate:0 0;clip-path:inset(0)}
@@ -423,4 +421,19 @@
 .mh-hero-motion,.mh-platform-motion,.mh-bento-motion,.mh-analytics-dashboard,.mh-client-logos img{transform:none!important}
 .mh-client-logos,.mh-bento-grid{scroll-behavior:auto}
 }
+
+/* Refined, understated homepage motion and touch presentation. */
+.mh-reveal{translate:0 14px;transition-duration:.55s,.65s,.75s}
+.mh-why-photo.mh-reveal,.mh-platform-showcase.mh-reveal,.mh-analytics-stage.mh-reveal{clip-path:inset(0 0 7% 0 round 12px)}
+.mh-reveal.mh-revealed,.mh-reveal:focus-within{translate:0 0;clip-path:inset(0)}
+@media(max-width:760px){
+.marketing-site:has(.mh-hero-editorial) header.mh-nav{background:#0c0c0cf5!important;border-bottom:1px solid #ffffff14;backdrop-filter:blur(12px)}
+.mh-client-logos,.mh-bento-grid{gap:16px;scrollbar-width:thin;scrollbar-color:#aaa transparent}
+.mh-bento-grid{grid-auto-columns:min(90%,440px)}
+.mh-swipe-hint{font-size:11px;letter-spacing:.015em;text-align:right;margin-top:6px}
+.mh-hero-editorial .mh-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+.mh-hero-editorial .mh-actions .mh-button{justify-content:center;text-align:center;min-width:0}
+}
+@media(max-width:360px){.mh-hero-editorial .mh-actions{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.mh-reveal,.mh-reveal.mh-revealed{translate:none!important;clip-path:none!important;transition:none!important}}
 </style>
