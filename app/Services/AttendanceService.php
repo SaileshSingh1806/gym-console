@@ -189,9 +189,10 @@ class AttendanceService
             $query->where('branch_id', $branchId);
         }
 
-        $totalCheckedIn = (clone $query)->count();
-        $currentlyInside = (clone $query)->whereNull('check_out')->count();
-        $checkedOut = (clone $query)->whereNotNull('check_out')->count();
+        // Count distinct members: a member who leaves and re-enters has several rows today.
+        $totalCheckedIn = (clone $query)->distinct()->count('member_id');
+        $currentlyInside = (clone $query)->whereNull('check_out')->distinct()->count('member_id');
+        $checkedOut = max(0, $totalCheckedIn - $currentlyInside);
 
         return [
             'total_present' => $totalCheckedIn,

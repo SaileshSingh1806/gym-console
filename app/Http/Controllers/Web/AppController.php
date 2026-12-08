@@ -2227,19 +2227,33 @@ class AppController extends Controller
         if ($memberId) {
             $member = Member::where('tenant_id', $tenant->id)->find($memberId);
         } elseif (! empty($token)) {
-            $cleanDigits = preg_replace('/[^0-9]/', '', $token);
-            $suffix10 = strlen($cleanDigits) >= 10 ? substr($cleanDigits, -10) : $cleanDigits;
+            // Exact identifiers only. The old `phone LIKE %digits` also ran for short digit
+            // strings (e.g. member code GYM0004 -> '%0004'), so it could check in the WRONG member.
+            $members = Member::where('tenant_id', $tenant->id)->where('qr_code_token', $token)->limit(2)->get();
 
-            $member = Member::where('tenant_id', $tenant->id)
-                ->where(function ($q) use ($token, $suffix10) {
-                    $q->where('qr_code_token', $token)
-                      ->orWhere('member_code', $token)
-                      ->orWhere('email', $token);
-                    if (! empty($suffix10)) {
-                        $q->orWhere('phone', $token)
-                          ->orWhere('phone', 'like', "%{$suffix10}");
-                    }
-                })->first();
+            if ($members->isEmpty()) {
+                $members = Member::where('tenant_id', $tenant->id)->where('member_code', $token)->limit(2)->get();
+            }
+
+            if ($members->isEmpty() && filter_var($token, FILTER_VALIDATE_EMAIL)) {
+                $members = Member::where('tenant_id', $tenant->id)->where('email', $token)->limit(2)->get();
+            }
+
+            if ($members->isEmpty() && preg_match('/^[+0-9 ()-]+$/D', $token)) {
+                $digits = preg_replace('/[^0-9]/', '', $token);
+                if (strlen($digits) >= 10 && strlen($digits) <= 15) {
+                    $local = substr($digits, -10);
+                    $members = Member::where('tenant_id', $tenant->id)
+                        ->whereIn('phone', array_unique([$token, $digits, $local, '+'.$digits, '91'.$local, '+91'.$local]))
+                        ->limit(2)->get();
+                }
+            }
+
+            if ($members->count() > 1) {
+                return response()->json(['success' => false, 'message' => 'Multiple members match. Please use the unique member code.'], 422);
+            }
+
+            $member = $members->first();
         } else {
             return response()->json(['success' => false, 'message' => 'Please provide a valid member ID, phone, or QR code.'], 422);
         }
@@ -2300,24 +2314,61 @@ class AppController extends Controller
         ]);
     }
 
+    /**
+     * True when the scanned text is this tenant's gym entrance check-in QR
+     * (the /gym/{slug}/checkin URL rendered on the attendance standee).
+     */
+    protected function isGymEntranceQr(string $scanned, Tenant $tenant): bool
+    {
+        $path = parse_url($scanned, PHP_URL_PATH);
+        if (! is_string($path) || ! preg_match('#^/gym/([^/]+)/checkin/?$#', $path, $m)) {
+            return false;
+        }
+
+        $slug = urldecode($m[1]);
+        $allowed = array_filter([(string) $tenant->slug, (string) $tenant->id], fn ($v) => $v !== '');
+
+        return in_array($slug, $allowed, true);
+    }
+
     public function portalScanCheckin(Request $request): JsonResponse
     {
         $user = auth()->user();
         $tenant = $this->resolveTenant();
 
-        $member = Member::where('tenant_id', $tenant->id)
-            ->where(function ($q) use ($user) {
-                $q->where('user_id', $user->id)
-                  ->orWhere('email', $user->email);
-                if (! empty($user->phone)) {
-                    $cleanPhone = preg_replace('/[^0-9]/', '', $user->phone);
-                    $suffix10 = strlen($cleanPhone) >= 10 ? substr($cleanPhone, -10) : $cleanPhone;
-                    $q->orWhere('phone', $user->phone);
-                    if (! empty($suffix10)) {
-                        $q->orWhere('phone', 'like', "%{$suffix10}");
-                    }
-                }
-            })->first();
+        if (! $tenant) {
+            return response()->json(['success' => false, 'message' => 'Gym session expired. Please refresh.'], 404);
+        }
+
+        // The scanned QR must be THIS gym's entrance QR. Previously the request was ignored,
+        // so scanning any QR code (or sending an empty body) marked attendance.
+        $scanned = trim((string) $request->input('token', ''));
+        if ($scanned === '' || ! $this->isGymEntranceQr($scanned, $tenant)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'This is not the gym entrance QR code. Please scan the QR displayed at the gym front desk.',
+            ], 422);
+        }
+
+        // Prefer the explicit user link; fall back to email / exact phone only (no LIKE matching).
+        $member = Member::where('tenant_id', $tenant->id)->where('user_id', $user->id)->first();
+
+        if (! $member && ! empty($user->email)) {
+            $byEmail = Member::where('tenant_id', $tenant->id)->where('email', $user->email)->limit(2)->get();
+            $member = $byEmail->count() === 1 ? $byEmail->first() : null;
+        }
+
+        if (! $member && ! empty($user->phone)) {
+            $digits = preg_replace('/[^0-9]/', '', (string) $user->phone);
+            if (strlen($digits) >= 10) {
+                $local = substr($digits, -10);
+                $byPhone = Member::where('tenant_id', $tenant->id)
+                    ->whereIn('phone', array_unique([$user->phone, $digits, $local, '+'.$digits, '91'.$local, '+91'.$local]))
+                    ->limit(2)->get();
+                // A shared family phone number must never silently pick one profile.
+                $member = $byPhone->count() === 1 ? $byPhone->first() : null;
+            }
+        }
 
         if (! $member) {
             return response()->json(['success' => false, 'message' => 'Member profile not found.'], 404);
@@ -2453,9 +2504,10 @@ class AppController extends Controller
             return response()->json(['success' => false, 'message' => 'No active pending session found for code ' . ($otpCode ?: $token) . '. Please ask your trainer to refresh the QR.'], 404);
         }
 
-        // Security check: If authenticated user is a regular member, verify this session belongs to them
-        if ($member && ! in_array($user->role, ['super_admin', 'gym_owner', 'gym_manager'])) {
-            if ((int) $session->member_id !== (int) $member->id) {
+        // Security check: a non-admin must be a linked member AND own this session.
+        // (Previously the check was skipped entirely when no member profile was found.)
+        if (! in_array($user->role, ['super_admin', 'gym_owner', 'gym_manager'])) {
+            if (! $member || (int) $session->member_id !== (int) $member->id) {
                 return response()->json(['success' => false, 'message' => 'Access Denied: This PT session was logged for another member.'], 403);
             }
         }
@@ -3946,9 +3998,11 @@ class AppController extends Controller
 
                     return back()->with('error', $err);
                 }
-            } elseif (! empty($otpInput)) {
-                if ($session->otp_code && $otpInput !== $session->otp_code) {
-                    $err = 'Invalid 6-digit confirmation code.';
+            } else {
+                // Guests must prove they are the member: matching 6-digit code is mandatory.
+                // Previously an empty form (or a session without otp_code) confirmed the session.
+                if ($otpInput === '' || empty($session->otp_code) || ! hash_equals((string) $session->otp_code, $otpInput)) {
+                    $err = 'Enter the 6-digit confirmation code or your registered phone number.';
                     if ($request->expectsJson()) {
                         return response()->json(['success' => false, 'message' => $err], 422);
                     }
