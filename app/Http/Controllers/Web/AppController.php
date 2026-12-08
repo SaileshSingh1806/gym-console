@@ -304,6 +304,19 @@ class AppController extends Controller
             }
         }
 
+        // Match the document controller's ownership rules, never the legacy phone fallback.
+        $publishedDietDocuments = collect();
+        if ($user->isMember() && strtoupper((string) $user->status) === 'ACTIVE'
+            && (int) $user->tenant_id === (int) $tenant->id
+            && $member && (int) $member->user_id === (int) $user->id
+            && $user->hasFeature('diet_nutrition')) {
+            $publishedDietDocuments = \App\Models\CustomDietPlan::where('tenant_id', $tenant->id)
+                ->where('member_id', $member->id)
+                ->whereNotNull('published_at')
+                ->orderByDesc('plan_date')->orderByDesc('id')
+                ->get(['id', 'title', 'plan_date', 'published_at', 'pdf_path']);
+        }
+
         return view('app.portal.index', compact(
             'tenant',
             'user',
@@ -317,7 +330,8 @@ class AppController extends Controller
             'ptSessionsHistory',
             'upcomingPtSessions',
             'exerciseVideoMatches',
-            'attendanceStats'
+            'attendanceStats',
+            'publishedDietDocuments'
         ));
     }
 
