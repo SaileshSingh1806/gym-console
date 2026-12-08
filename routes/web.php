@@ -44,11 +44,11 @@ Route::get('/receipt/{id}/{hash}', [AppController::class, 'showPublicInvoice'])-
 
 // Public Gym Entrance QR Check-in (Scan with Phone Camera)
 Route::get('/gym/{slug}/checkin', [PublicController::class, 'gymCheckin'])->name('gym.checkin');
-Route::post('/gym/{slug}/checkin', [PublicController::class, 'processGymCheckin'])->name('gym.checkin.process');
+Route::post('/gym/{slug}/checkin', [PublicController::class, 'processGymCheckin'])->middleware('throttle:15,1')->name('gym.checkin.process');
 
 // PT Session Member QR Confirmation (Scan with Phone Camera)
 Route::get('/pt-session/confirm/{token}', [AppController::class, 'showPtSessionConfirm'])->name('pt-session.confirm');
-Route::post('/pt-session/confirm/{token}', [AppController::class, 'submitPtSessionConfirm'])->name('pt-session.confirm.submit');
+Route::post('/pt-session/confirm/{token}', [AppController::class, 'submitPtSessionConfirm'])->middleware('throttle:10,1')->name('pt-session.confirm.submit');
 Route::post('/pt-session/confirm/{token}/issue', [AppController::class, 'submitPtSessionIssue'])->name('pt-session.confirm.issue');
 
 // Digital Member Agreement & Health Declaration (Mobile-First Signing)
@@ -93,9 +93,9 @@ Route::middleware('auth')->group(function () {
 Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->group(function () {
     Route::get('/dashboard', [AppController::class, 'dashboard'])->name('app.dashboard');
     Route::get('/portal', [AppController::class, 'memberPortal'])->name('app.portal');
-    Route::post('/portal/scan-checkin', [AppController::class, 'portalScanCheckin'])->name('app.portal.scan-checkin');
+    Route::post('/portal/scan-checkin', [AppController::class, 'portalScanCheckin'])->middleware('throttle:20,1')->name('app.portal.scan-checkin');
     Route::get('/portal/pending-pt-sessions', [AppController::class, 'portalPendingPtSessions'])->name('app.portal.pending-pt-sessions');
-    Route::post('/portal/confirm-pt-session', [AppController::class, 'portalConfirmPtSession'])->name('app.portal.confirm-pt-session');
+    Route::post('/portal/confirm-pt-session', [AppController::class, 'portalConfirmPtSession'])->middleware('throttle:10,1')->name('app.portal.confirm-pt-session');
 
     Route::get('/trainer/schedule-requests', [\App\Http\Controllers\Web\StaffScheduleRequestController::class,'mine'])->middleware('role:trainer')->name('trainer.schedule-requests.index');
     Route::post('/trainer/schedule-requests', [\App\Http\Controllers\Web\StaffScheduleRequestController::class,'store'])->middleware(['role:trainer','throttle:10,1'])->name('trainer.schedule-requests.store');
