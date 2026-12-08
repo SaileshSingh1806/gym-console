@@ -216,6 +216,12 @@ class PublicController extends Controller
             return back()->with('error', "No member profile found for '{$input}' at {$tenant->name}. Please contact reception.")->withInput();
         }
 
+        // Knowing a member identifier is not proof of identity.
+        $user = auth()->user();
+        if (! $user || ! $member->user_id || (int) $member->user_id !== (int) $user->id) {
+            return back()->with('error', 'Sign in with your linked member account or ask reception to record attendance.');
+        }
+
         if ($action === 'check_out') {
             $record = $attendanceService->checkOut($member);
             if (! $record) {
