@@ -33,7 +33,6 @@
             confirmed: {{ in_array($session->status, ['CONFIRMED', 'COMPLETED']) ? 'true' : 'false' }},
             issueReported: {{ $session->status === 'ISSUE_REPORTED' ? 'true' : 'false' }},
             issueText: '',
-            phoneInput: '',
             otpInput: '',
             rating: 5,
             memberFeedback: '',
@@ -54,7 +53,6 @@
                             'Content-Type': 'application/json'
                         },
                         body: JSON.stringify({
-                            phone_verification: this.phoneInput,
                             otp_code: this.otpInput,
                             rating: this.rating,
                             member_feedback: this.memberFeedback
@@ -285,7 +283,7 @@
                         <div class="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs space-y-1.5">
                             <p class="font-semibold">Logged in as: {{ $currentUser->name }}</p>
                             <p class="text-xs text-slate-300 leading-tight">
-                                This session is assigned to <strong class="text-white">{{ $member->full_name }}</strong>. Please log in with the correct account or confirm with your phone number below.
+                                This session is assigned to <strong class="text-white">{{ $member->full_name }}</strong>. Please log in with the correct account to confirm this session.
                             </p>
                             <a href="{{ route('login', ['redirect' => url()->current()]) }}" class="inline-block text-xs text-amber-400 font-semibold underline">
                                 Switch Account &rarr;
@@ -300,11 +298,11 @@
                         <!-- Fast Phone Verification for guests -->
                         <div class="space-y-1.5">
                             <label class="block text-xs font-semibold text-slate-300">
-                                Confirm Your Registered Phone Number:
+                                Enter the 6-digit confirmation code:
                             </label>
-                            <input type="tel" 
-                                   x-model="phoneInput" 
-                                   placeholder="e.g. {{ substr($member->phone, 0, 2) }}******{{ substr($member->phone, -2) }}" 
+                            <input type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code"
+                                   x-model="otpInput"
+                                   placeholder="6-digit code" 
                                    class="w-full px-3.5 py-2 rounded-xl bg-[#1B1D21] border border-[#373A41] text-white text-xs placeholder:text-[#A0A4AB] focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500">
                             <p class="text-xs text-[#A0A4AB]">Use the verification details provided by your trainer.</p>
                         </div>
@@ -382,7 +380,6 @@
                     <!-- Hidden Fallback Forms for non-JS browsers -->
                     <form x-ref="fallbackConfirmForm" action="{{ route('pt-session.confirm.submit', ['token' => $session->confirmation_token]) }}" method="POST" class="hidden">
                         @csrf
-                        <input type="hidden" name="phone_verification" :value="phoneInput">
                         <input type="hidden" name="otp_code" :value="otpInput">
                     </form>
                     <form x-ref="fallbackIssueForm" action="{{ route('pt-session.confirm.issue', ['token' => $session->confirmation_token]) }}" method="POST" class="hidden">
