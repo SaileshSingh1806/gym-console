@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, copyFileSync, rmSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, copyFileSync, cpSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 const target = resolve('public/build/pdf-lib-1.17.1.min.js');
@@ -11,4 +11,12 @@ try {
     mkdirSync(resolve('public/build'),{recursive:true});
     copyFileSync(join(temp,'package/dist/pdf-lib.min.js'),target);
     if(!existsSync(target)) throw new Error('PDF library installation failed');
+    const version = '5.4.624';
+    execFileSync(npm, ['pack','pdfjs-dist@'+version,'--ignore-scripts','--pack-destination',temp], {stdio:'inherit', shell:process.platform === 'win32'});
+    execFileSync('tar', ['-xf',join(temp,'pdfjs-dist-'+version+'.tgz'),'-C',temp], {stdio:'inherit'});
+    const viewer = resolve('public/build/pdfjs-'+version);
+    mkdirSync(viewer,{recursive:true});
+    for (const file of ['pdf.mjs','pdf.worker.mjs']) copyFileSync(join(temp,'package/legacy/build',file),join(viewer,file));
+    for (const dir of ['cmaps','standard_fonts','wasm']) cpSync(join(temp,'package',dir),join(viewer,dir),{recursive:true});
+    copyFileSync(join(temp,'package/LICENSE'),join(viewer,'LICENSE'));
 } finally { rmSync(temp,{recursive:true,force:true}); }
