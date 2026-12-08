@@ -312,8 +312,15 @@
                 return;
             }
 
-            // Default: Gym attendance check-in
-            this.submitPortalCheckin(trimmed);
+            // Unknown QR codes are never treated as attendance.
+            try {
+                const url = new URL(trimmed);
+                if (url.origin === window.location.origin && /^\/gym\/[^/]+\/checkin$/.test(url.pathname)) {
+                    this.submitPortalCheckin(trimmed);
+                    return;
+                }
+            } catch (e) {}
+            this.portalScanMsg = 'Invalid QR. Scan your gym entrance QR or a PT session code.';
         },
 
         async submitPinConfirm() {
