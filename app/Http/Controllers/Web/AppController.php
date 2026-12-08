@@ -2152,7 +2152,12 @@ class AppController extends Controller
             $query->where('branch_id', $branchId);
         }
 
-        $attendance = $query->latest('check_in')->latest('id')->paginate(25);
+        $validated = $request->validate(['date' => 'nullable|date_format:Y-m-d']);
+        $selectedDate = $validated['date'] ?? now()->toDateString();
+        $isToday = $selectedDate === now()->toDateString();
+        $query->where('date', $selectedDate);
+        $selectedMemberCount = (clone $query)->distinct()->count('member_id');
+        $attendance = $query->latest('check_in')->latest('id')->paginate(25)->withQueryString();
 
         $membersQuery = Member::with(['activeMembership.plan'])->where('status', 'ACTIVE');
         if ($tenant) {
@@ -2182,7 +2187,7 @@ class AppController extends Controller
 
         $summary = $this->attendanceService->getTodaySummary($branchId, $tenant?->id);
 
-        return view('app.attendance.index', compact('attendance', 'members', 'membersJson', 'currentlyInsideMemberIds', 'summary'));
+        return view('app.attendance.index', compact('attendance', 'members', 'membersJson', 'currentlyInsideMemberIds', 'summary', 'selectedDate', 'isToday', 'selectedMemberCount'));
     }
 
     public function storeCheckin(Request $request): RedirectResponse
