@@ -48,7 +48,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const clamp = (v, n) => Math.max(-n, Math.min(n, v));
     const visible = new Set();
     const layers = [...root.querySelectorAll('[data-marketing-parallax]')];
-    const toggle = root.querySelector('[data-mh-tilt]');
     let tilt = false, baseline = null, x = 0, y = 0, frame = 0;
     const render = () => {
       frame = 0;
@@ -79,34 +78,29 @@ document.addEventListener('DOMContentLoaded', () => {
     const orientation = e => {
       if (!tilt || motion.matches || e.beta == null || e.gamma == null) return;
       if (!baseline) baseline = [e.beta,e.gamma];
-      x = clamp((e.beta-baseline[0])*.12, 3);
-      y = clamp((e.gamma-baseline[1])*.12, 3);
+      x = clamp((e.beta-baseline[0])*.08, 2);
+      y = clamp((e.gamma-baseline[1])*.08, 2);
       queue();
     };
     const stop = () => {
       tilt = false; baseline = null; x = y = 0;
       removeEventListener('deviceorientation',orientation);
-      if (toggle) {toggle.setAttribute('aria-pressed','false');toggle.textContent='Enable motion effects';}
       layers.forEach(el => {el.style.setProperty('--mh-tilt-x','0deg');el.style.setProperty('--mh-tilt-y','0deg');});
     };
-    if (toggle && window.isSecureContext && 'DeviceOrientationEvent' in window && matchMedia('(pointer: coarse)').matches) {
-      toggle.hidden = motion.matches;
-      toggle.addEventListener('click', async () => {
-        if (tilt) {stop();return;}
-        try {
-          if (typeof DeviceOrientationEvent.requestPermission === 'function' && await DeviceOrientationEvent.requestPermission() !== 'granted') {toggle.textContent='Motion permission denied';return;}
-          if (motion.matches) return;
-          tilt = true; baseline = null;
-          addEventListener('deviceorientation',orientation,{passive:true});
-          toggle.setAttribute('aria-pressed','true');toggle.textContent='Disable motion effects';
-        } catch {toggle.textContent='Motion unavailable';}
-      });
-    }
+    // Automatic tilt only where no explicit permission gesture is required.
+    const startTilt = () => {
+      if (tilt || motion.matches || document.hidden || !window.isSecureContext ||
+          !('DeviceOrientationEvent' in window) || !matchMedia('(pointer: coarse)').matches ||
+          typeof DeviceOrientationEvent.requestPermission === 'function') return;
+      tilt = true; baseline = null;
+      addEventListener('deviceorientation',orientation,{passive:true});
+    };
+    startTilt();
     motion.addEventListener('change', () => {
       if (motion.matches) {stop();root.querySelectorAll('.mh-reveal').forEach(el=>el.classList.add('mh-revealed'));}
-      if (toggle && window.isSecureContext && 'DeviceOrientationEvent' in window && matchMedia('(pointer: coarse)').matches) toggle.hidden=motion.matches;
+      else startTilt();
     });
-    document.addEventListener('visibilitychange',()=>{if(document.hidden) stop();});
+    document.addEventListener('visibilitychange',()=>{if(document.hidden) stop();else startTilt();});
     addEventListener('orientationchange',()=>{baseline=null;x=y=0;queue();});
     root.querySelectorAll('[data-mh-swipe]').forEach(track => {
       let scheduled = false;
