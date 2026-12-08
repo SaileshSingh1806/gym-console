@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AccessLog;
 use App\Models\ActivityLog;
 use App\Models\Attendance;
 use App\Models\Device;
@@ -14,10 +15,15 @@ class AttendanceService
     public function autoCheckoutStaleCheckins(?int $tenantId = null): int
     {
         $cutoff = now()->subMinutes(60);
+        $biometricCutoff = now()->subMinutes(90);
 
         $query = Attendance::withoutGlobalScopes()
             ->whereNull('check_out')
-            ->where('check_in', '<=', $cutoff);
+            ->where(function ($query) use ($cutoff, $biometricCutoff) {
+                $query->where(function ($q) use ($cutoff) {
+                    $q->whereNull('last_seen_at')->where('check_in', '<=', $cutoff);
+                })->orWhere('last_seen_at', '<=', $biometricCutoff);
+            });
 
         if ($tenantId) {
             $query->where('tenant_id', $tenantId);
@@ -27,12 +33,17 @@ class AttendanceService
         $count = 0;
 
         foreach ($records as $record) {
-            $checkInTime = Carbon::parse($record->check_in);
-            $record->update([
-                'check_out' => $checkInTime->copy()->addMinutes(60),
-                'status' => 'AUTO_CHECKOUT',
-            ]);
-            $count++;
+            $lastActivity = $record->last_seen_at ?? $record->check_in;
+            // Conditional update prevents a concurrent scan from being overwritten.
+            $count += Attendance::withoutGlobalScopes()->whereKey($record->id)
+                ->where('tenant_id', $record->tenant_id)
+                ->whereNull('check_out')
+                ->where('last_seen_at', $record->last_seen_at)
+                ->where('check_in', $record->check_in)
+                ->update([
+                    'check_out' => $lastActivity->copy()->addMinutes($record->last_seen_at ? 90 : 60),
+                    'status' => 'AUTO_CHECKOUT',
+                ]);
         }
 
         return $count;
@@ -140,44 +151,96 @@ class AttendanceService
         $date = $eventTime->toDateString();
 
         return DB::transaction(function () use ($member, $device, $eventTime, $eventType, $method, $date): Attendance {
-            $existingForDay = Attendance::withoutGlobalScopes()
+            // Serialize visits for the same member, including the first scan on two devices.
+            Member::withoutGlobalScopes()->where('tenant_id', $member->tenant_id)
+                ->whereKey($member->id)->lockForUpdate()->firstOrFail();
+
+            $rows = Attendance::withoutGlobalScopes()
                 ->where('tenant_id', $member->tenant_id)
                 ->where('member_id', $member->id)
                 ->where('date', $date)
                 ->orderBy('check_in')
                 ->orderBy('id')
-                ->first();
+                ->lockForUpdate()
+                ->get();
 
-            if ($existingForDay) {
-                $existingCheckIn = $existingForDay->check_in ? Carbon::parse($existingForDay->check_in) : null;
+            $latest = $rows->last();
+            if ($latest) {
+                $lastSeen = $latest->last_seen_at ?? $latest->check_in;
+                // Existing rows predate last_seen_at. Recover the previous granted scan
+                // when available, without rewriting historical attendance on migration.
+                if (! $latest->last_seen_at) {
+                    $previous = AccessLog::withoutGlobalScopes()
+                        ->where('tenant_id', $member->tenant_id)
+                        ->where('member_id', $member->id)
+                        ->where('access_status', 'GRANTED')
+                        ->where('event_type', 'ENTRY')
+                        ->where('event_time', '>=', $latest->check_in)
+                        ->where('event_time', '<', $eventTime)
+                        ->latest('event_time')->value('event_time');
 
-                // Keep earliest arrival time if an earlier offline/queued event syncs afterwards
-                if ($existingCheckIn === null || $eventTime->lt($existingCheckIn)) {
-                    $updates = [
-                        'check_in' => $eventTime,
-                        'device_id' => $device->id,
-                        'method' => $method,
-                    ];
-
-                    if ($existingForDay->status === 'AUTO_CHECKOUT') {
-                        $updates['check_out'] = $eventTime->copy()->addMinutes(60);
+                    if ($previous) {
+                        $lastSeen = Carbon::parse($previous);
                     }
-
-                    $existingForDay->update($updates);
-                } elseif ($eventType === 'EXIT' && empty($existingForDay->check_out)) {
-                    $existingForDay->update(['check_out' => $eventTime]);
                 }
 
-                return $existingForDay;
+                // Late events must not create a new visit or move the latest activity backwards.
+                if ($eventTime->lt($lastSeen)) {
+                    $historical = $rows->last(fn ($row) => $row->check_in->lte($eventTime)) ?? $rows->first();
+                    if ($eventType === 'ENTRY' && $eventTime->lt($historical->check_in)) {
+                        $historical->update(['check_in' => $eventTime, 'device_id' => $device->id, 'method' => $method]);
+                    }
+                    return $historical;
+                }
+
+                if ($eventType === 'EXIT') {
+                    $latest->update(['check_out' => $eventTime, 'status' => 'PRESENT']);
+                    return $latest;
+                }
+
+                if ($eventTime->lt($lastSeen->copy()->addHours(5))) {
+                    $updates = ['last_seen_at' => $eventTime];
+                    // An identical replay cannot reopen a closed visit.
+                    if ($eventTime->gt($lastSeen)) {
+                        $updates += ['check_out' => null, 'status' => 'PRESENT'];
+                    }
+                    $latest->update($updates);
+                    return $latest;
+                }
+
+                if (! $latest->check_out) {
+                    $latest->update([
+                        'check_out' => $lastSeen->copy()->addMinutes(90),
+                        'status' => 'AUTO_CHECKOUT',
+                    ]);
+                }
             }
 
-            return $this->checkIn($member, $method, $device, $eventTime);
+            $attendance = Attendance::create([
+                'tenant_id' => $member->tenant_id,
+                'branch_id' => $member->branch_id,
+                'member_id' => $member->id,
+                'device_id' => $device->id,
+                'date' => $date,
+                'check_in' => $eventTime,
+                'last_seen_at' => $eventTime,
+                'check_out' => $eventType === 'EXIT' ? $eventTime : null,
+                'method' => $method,
+                'status' => 'PRESENT',
+            ]);
+
+            ActivityLog::log('member_checkin', "Member {$member->full_name} checked in via {$method}", $attendance);
+
+            return $attendance;
         });
     }
 
     public function getTodaySummary(?int $branchId = null, ?int $tenantId = null): array
     {
-        $this->autoCheckoutStaleCheckins($tenantId);
+        $tenantId = $tenantId ?? TenantContext::tenantId();
+        if ($tenantId !== null) {
+            $this->autoCheckoutStaleCheckins($tenantId);
+        }
 
         $query = Attendance::where('date', now()->toDateString());
 
@@ -189,12 +252,13 @@ class AttendanceService
             $query->where('branch_id', $branchId);
         }
 
-        $totalCheckedIn = (clone $query)->count();
-        $currentlyInside = (clone $query)->whereNull('check_out')->count();
-        $checkedOut = (clone $query)->whereNotNull('check_out')->count();
+        $totalCheckedIn = (clone $query)->distinct()->count('member_id');
+        $currentlyInside = (clone $query)->whereNull('check_out')->distinct()->count('member_id');
+        $checkedOut = $totalCheckedIn - $currentlyInside;
 
         return [
             'total_present' => $totalCheckedIn,
+            'total_visits' => (clone $query)->count(),
             'currently_inside' => $currentlyInside,
             'checked_out' => $checkedOut,
         ];

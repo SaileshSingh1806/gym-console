@@ -22,6 +22,7 @@ class Attendance extends Model
         'date',
         'check_in',
         'check_out',
+        'last_seen_at',
         'method',
         'status',
         'notes',
@@ -31,6 +32,7 @@ class Attendance extends Model
         'date' => 'date',
         'check_in' => 'datetime',
         'check_out' => 'datetime',
+        'last_seen_at' => 'datetime',
     ];
 
     public function member(): BelongsTo

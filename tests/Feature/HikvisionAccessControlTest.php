@@ -520,6 +520,41 @@ class HikvisionAccessControlTest extends TestCase
         $this->assertCount(1, $rows);
         $this->assertSame('13:13:43', $rows->first()->check_in->format('H:i:s'));
 
+        $this->assertNull($rows->first()->check_out);
+        $this->assertSame('14:16:27', $rows->first()->last_seen_at->format('H:i:s'));
+
+        // Four hours since the last scan is still the same visit, across devices.
+        $accessControlService->processDeviceEvent($strengthDoor, [
+            'member_code' => "SING{$rand}",
+            'serialNo' => 7005,
+            'dateTime' => "{$today} 18:16:27",
+        ], unlockDoor: false);
+        $this->assertSame(1, Attendance::where('member_id', $member->id)->count());
+
+        // Exactly five hours since the latest scan begins a second visit.
+        $accessControlService->processDeviceEvent($mainDoor, [
+            'member_code' => "SING{$rand}",
+            'serialNo' => 7006,
+            'dateTime' => "{$today} 23:16:27",
+        ], unlockDoor: false);
+
+        // A delayed scan cannot create a third visit or rewind the latest visit.
+        $accessControlService->processDeviceEvent($strengthDoor, [
+            'member_code' => "SING{$rand}",
+            'serialNo' => 7007,
+            'dateTime' => "{$today} 18:15:00",
+        ], unlockDoor: false);
+
+        $visits = Attendance::where('member_id', $member->id)->orderBy('check_in')->get();
+        $this->assertCount(2, $visits);
+        $this->assertSame('13:13:43', $visits->first()->check_in->format('H:i:s'));
+        $this->assertSame('18:16:27', $visits->first()->last_seen_at->format('H:i:s'));
+        $this->assertSame('23:16:27', $visits->last()->check_in->format('H:i:s'));
+        $this->assertSame('23:16:27', $visits->last()->last_seen_at->format('H:i:s'));
+        $summary = app(\App\Services\AttendanceService::class)->getTodaySummary($branch->id, $tenant->id);
+        $this->assertSame(1, $summary['total_present']);
+        $this->assertSame(2, $summary['total_visits']);
+
         // Old historical backlog event prior to cutoff must be skipped without DB bloat
         $mainDoor->update(['configuration' => ['ignore_before' => "{$today} 00:00:00"]]);
         $oldResult = $accessControlService->processDeviceEvent($mainDoor->fresh(), [
