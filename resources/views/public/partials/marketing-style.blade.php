@@ -480,4 +480,15 @@
 @media(prefers-reduced-motion:reduce){.mh-nav *{transition:none!important}}
 /* Official dark-background logo is already white; never invert it. */
 .marketing-site.wp-editorial header.mh-nav .mh-brand img{filter:grayscale(1) brightness(0) invert(1);opacity:1}
+
+/* Client artwork: preserve original colours and give light artwork a dark surface. */
+.marketing-site .mh-client-strip{padding:42px 0 46px;background:#fff}
+.mh-client-strip p{font-size:13px;letter-spacing:.025em;font-weight:600;color:#525252;margin-bottom:24px}
+.mh-client-strip .mh-client-logos{gap:12px;align-items:stretch}
+.mh-client-strip .mh-client-logo{display:flex;align-items:center;justify-content:center;min-width:0;height:112px;padding:16px 20px;border:1px solid #e9e9e9;border-radius:8px;background:#fafafa;scroll-snap-align:center}
+.mh-client-strip .mh-client-logo-dark{background:#181818;border-color:#181818}
+.mh-client-strip .mh-client-logo img{width:100%;max-width:158px;height:78px;object-fit:contain;filter:none;opacity:1;transform:none;transition:none}
+.mh-client-strip .mh-client-logo-dark img{filter:none}
+@media(min-width:761px) and (max-width:1100px){.mh-client-strip .mh-client-logo{padding:12px;height:100px}.mh-client-strip .mh-client-logo img{height:70px}}
+@media(max-width:760px){.marketing-site .mh-client-strip{padding:30px 0 28px}.mh-client-strip p{font-size:12px;margin-bottom:18px}.mh-client-strip .mh-client-logos{grid-auto-columns:clamp(136px,43vw,190px);gap:10px;padding:2px 2px 12px}.mh-client-strip .mh-client-logo{height:94px;padding:12px}.mh-client-strip .mh-client-logo img{height:68px}}
 </style>
