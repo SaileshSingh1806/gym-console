@@ -2767,22 +2767,19 @@
                     @if($member->attendance->isNotEmpty())
                         <div class="divide-y divide-neutral-800">
                             @foreach($member->attendance as $att)
-                                <div class="py-3 flex items-center justify-between text-xs">
+                                <div class="py-3.5 flex items-center justify-between gap-3">
                                     <div class="flex items-center gap-3">
                                         <div class="w-2.5 h-2.5 rounded-full bg-[#F5A524] shrink-0"></div>
                                         <div>
-                                            <div class="font-semibold text-white">
+                                            <div class="text-sm font-semibold leading-snug text-white">
                                                 {{ $att->date ? $att->date->format('l, d M Y') : ($att->check_in ? $att->check_in->format('l, d M Y') : 'Recent Visit') }}
                                             </div>
-                                            <div class="text-xs text-slate-400 font-mono mt-0.5">
+                                            <div class="text-xs sm:text-sm text-slate-400 font-medium tabular-nums mt-1">
                                                 In: {{ $att->check_in ? $att->check_in->format('h:i A') : '—' }}
-                                                @if($att->check_out)
-                                                    • Out: {{ $att->check_out->format('h:i A') }}
-                                                @endif
                                             </div>
                                         </div>
                                     </div>
-                                    <span class="px-2.5 py-0.5 rounded text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shrink-0">
+                                    <span class="px-2.5 py-1 rounded-md text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shrink-0">
                                         Visited
                                     </span>
                                 </div>
