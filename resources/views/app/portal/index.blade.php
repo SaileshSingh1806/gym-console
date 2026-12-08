@@ -52,7 +52,6 @@
         showPortalScanner: false,
         scannerMode: 'camera',
         manualOtpCode: '',
-        portalScanning: false,
         portalScanMsg: '',
         portalQrReader: null,
         cameraStarting: false,
@@ -312,8 +311,7 @@
                 return;
             }
 
-            // Default: Gym attendance check-in
-            this.submitPortalCheckin(trimmed);
+            this.portalScanMsg = 'Please scan your trainer’s PT session QR. Attendance is recorded at the gym biometric device.';
         },
 
         async submitPinConfirm() {
@@ -417,30 +415,7 @@
             }
         },
 
-        submitPortalCheckin(scannedText) {
-            this.portalScanning = true;
-            fetch('{{ route('app.portal.scan-checkin') }}', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': '{{ csrf_token() }}',
-                    'Accept': 'application/json'
-                },
-                body: JSON.stringify({ token: scannedText })
-            })
-            .then(res => res.json())
-            .then(data => {
-                this.portalScanning = false;
-                alert(data.message || (data.success ? 'Attendance check-in confirmed!' : 'Could not record attendance.'));
-                if (data.success) {
-                    window.location.reload();
-                }
-            })
-            .catch(err => {
-                this.portalScanning = false;
-                alert('Check-in error: ' + err.message);
-            });
-        }
+
     }" 
     x-on:switch-portal-tab.window="tab = $event.detail; if (tab === 'attendance') membershipSection = 'visits'; if (tab === 'memberships') membershipSection = 'plan'"
     class="member-portal max-w-xl md:max-w-3xl mx-auto space-y-4 pb-24 sm:pb-16 pt-1 min-w-0">
@@ -538,7 +513,7 @@
                                 @click="startPortalScanner('camera')" 
                                 class="min-h-11 py-2.5 px-3 rounded-[10px] bg-[#141518] hover:bg-[#1B1D21] text-white font-semibold text-xs border border-slate-700 flex items-center justify-center gap-1.5 cursor-pointer transition-all ">
                             <svg class="w-4 h-4 text-[#F5A524] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                            <span>Scan QR Code</span>
+                            <span>Scan PT QR Code</span>
                         </button>
                     </div>
                 </div>
@@ -603,13 +578,13 @@
                     </div>
                 @endif
 
-                <!-- Check-in action -->
+                <!-- PT verification action -->
                 <div class="relative z-10 grid grid-cols-1 gap-2.5 pt-1">
                     <button type="button" 
                             @click="startPortalScanner('camera')" 
                             class="min-h-11 py-3 px-3 rounded-[10px] bg-[#F5A524] hover:bg-[#E09414]  text-neutral-950 font-semibold text-xs shadow-none  flex items-center justify-center gap-2 transition-all cursor-pointer">
                         <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                        <span>Check-in / PT</span>
+                        <span>Verify PT Session</span>
                     </button>
 
                 </div>
@@ -2693,13 +2668,13 @@
                         </div>
                     @endif
 
-                    <!-- Check-in action -->
+                    <!-- PT verification action -->
                     <div class="relative z-10 grid grid-cols-1 gap-2.5 pt-1">
                         <button type="button" 
                                 @click="startPortalScanner()" 
                                 class="min-h-11 py-3 px-3 rounded-[10px] bg-[#F5A524] hover:bg-[#E09414]  text-neutral-950 font-semibold text-xs shadow-none  flex items-center justify-center gap-2 transition-all cursor-pointer">
                             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                            <span>Check-in / PT</span>
+                            <span>Verify PT Session</span>
                         </button>
 
                     </div>
@@ -2855,9 +2830,9 @@
                     <template x-if="!pinSuccess">
                         <div class="space-y-4">
                             <div>
-                                <span class="px-3 py-1 rounded-full bg-[#F5A524]/15 text-[#F5A524] border border-[#F5A524]/30 text-xs font-semibold uppercase tracking-wider">Gym &amp; PT Scanner</span>
+                                <span class="px-3 py-1 rounded-full bg-[#F5A524]/15 text-[#F5A524] border border-[#F5A524]/30 text-xs font-semibold uppercase tracking-wider">PT Session Verification</span>
                                 <h3 class="text-base sm:text-lg font-semibold text-white mt-1.5">Scan QR or Enter PIN</h3>
-                                <p class="text-xs text-slate-400 mt-0.5">Point camera at Trainer's QR or Front Desk Standee</p>
+                                <p class="text-xs text-slate-400 mt-0.5">Scan your trainer's session QR or enter the session PIN.</p>
                             </div>
 
                             <!-- Dual Toggle Tabs: Camera vs Session PIN -->

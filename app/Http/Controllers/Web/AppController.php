@@ -2302,43 +2302,10 @@ class AppController extends Controller
 
     public function portalScanCheckin(Request $request): JsonResponse
     {
-        $user = auth()->user();
-        $tenant = $this->resolveTenant();
-
-        $member = Member::where('tenant_id', $tenant->id)
-            ->where(function ($q) use ($user) {
-                $q->where('user_id', $user->id)
-                  ->orWhere('email', $user->email);
-                if (! empty($user->phone)) {
-                    $cleanPhone = preg_replace('/[^0-9]/', '', $user->phone);
-                    $suffix10 = strlen($cleanPhone) >= 10 ? substr($cleanPhone, -10) : $cleanPhone;
-                    $q->orWhere('phone', $user->phone);
-                    if (! empty($suffix10)) {
-                        $q->orWhere('phone', 'like', "%{$suffix10}");
-                    }
-                }
-            })->first();
-
-        if (! $member) {
-            return response()->json(['success' => false, 'message' => 'Member profile not found.'], 404);
-        }
-
-        if (! $member->isMembershipActive()) {
-            return response()->json(['success' => false, 'message' => 'Your membership is inactive or expired. Please renew at the front desk.'], 403);
-        }
-
-        $record = $this->attendanceService->checkIn($member, 'qr');
-
         return response()->json([
-            'success' => true,
-            'message' => "Attendance recorded successfully! Welcome to {$tenant->name}.",
-            'time' => now()->format('h:i A'),
-            'member' => [
-                'name' => $member->full_name,
-                'code' => $member->member_code,
-                'plan' => $member->activeMembership?->plan?->name ?? 'Standard',
-            ],
-        ]);
+            'success' => false,
+            'message' => 'App attendance check-in is disabled. Please use the gym biometric device.',
+        ], 410);
     }
 
     public function portalPendingPtSessions(Request $request): JsonResponse
