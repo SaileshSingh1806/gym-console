@@ -380,4 +380,47 @@
 .mh-footer-bottom{border-top:1px solid #333;margin-top:48px;padding-top:24px;font-size:12px;line-height:1.7}
 @media(max-width:760px){.marketing-site .mh-finish{padding-block:64px}.mh-why-grid,.mh-faq-grid,.mh-customer-grid{grid-template-columns:1fr;gap:24px}.mh-why-photo{min-height:350px}.mh-finish-end{align-items:flex-start;flex-direction:column}.marketing-site .mh-final-cta{padding:80px 0}.mh-footer-grid{grid-template-columns:1fr 1fr}.mh-footer-brand{grid-column:1/-1}.mh-finish-lead{font-size:16px}}
 @media(prefers-reduced-motion:reduce){.mh-why-photo img{transform:none!important}}
+
+/* Homepage-only responsive motion. Native scrolling remains available. */
+.marketing-site:has(.mh-hero-editorial){overflow-x:clip!important}
+.marketing-site:has(.mh-hero-editorial) header.mh-nav{position:sticky!important;top:0;z-index:60}
+.marketing-site:has(.mh-hero-editorial) main{min-width:0;overflow-x:clip}
+.mh-hero-motion,.mh-platform-motion,.mh-bento-motion,.mh-analytics-dashboard{transform:translate3d(0,var(--marketing-offset,0px),0) perspective(1200px) rotateX(var(--mh-tilt-x,0deg)) rotateY(var(--mh-tilt-y,0deg))}
+.mh-bento-motion{transform:translate3d(var(--mh-swipe-offset,0px),var(--marketing-offset,0px),0) perspective(1200px) rotateX(var(--mh-tilt-x,0deg)) rotateY(var(--mh-tilt-y,0deg))}
+.mh-client-logos img{transform:translateX(var(--mh-swipe-offset,0px))}
+.mh-motion-toggle[hidden]{display:none!important}
+.mh-motion-toggle{display:block;margin:8px auto 0;background:transparent;color:#ddd;border:1px solid #555;border-radius:6px;padding:10px 16px;min-height:44px;font-size:12px;cursor:pointer}
+.mh-swipe-hint{display:none}
+[data-mh-swipe]:focus-visible,.mh-motion-toggle:focus-visible{outline:2px solid #777;outline-offset:4px}
+.mh-reveal{opacity:0;translate:0 22px;transition:opacity .65s ease,translate .65s cubic-bezier(.2,.7,.2,1),clip-path .8s cubic-bezier(.2,.7,.2,1)}
+.mh-why-photo.mh-reveal,.mh-platform-showcase.mh-reveal,.mh-analytics-stage.mh-reveal{clip-path:inset(0 0 12% 0 round 12px)}
+.mh-reveal.mh-revealed,.mh-reveal:focus-within{opacity:1;translate:0 0;clip-path:inset(0)}
+.marketing-site:has(.mh-hero-editorial) .mh-button{min-height:44px}
+@media(min-width:1100px) and (min-height:700px){.mh-why-photo{position:sticky;top:90px;align-self:start;height:480px}}
+@media(min-width:1600px){.marketing-site:has(.mh-hero-editorial) .mh-wrap{max-width:1440px!important;padding-inline:48px!important}.mh-hero-stage{height:560px}}
+@media(max-width:1000px){.marketing-site .mh-nav .mh-nav-row{height:64px;gap:12px}.mh-mobile-nav nav{max-height:calc(100dvh - 90px);overflow-y:auto}.mh-bento-tile,.mh-analytics-main,.mh-platform-copy,.mh-faq-grid>div{min-width:0}.mh-why-grid{gap:28px}}
+@media(max-width:760px){
+.mh-client-logos,.mh-bento-grid{display:grid;grid-auto-flow:column;grid-template-columns:none;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-inline:contain;scroll-padding-inline:4px;padding:4px 4px 16px;gap:14px}
+.mh-client-logos{grid-auto-columns:clamp(120px,36vw,180px)}
+.mh-client-logos img{scroll-snap-align:center;width:100%;height:72px}
+.mh-bento-grid{grid-auto-columns:min(88%,440px)}
+.mh-bento-grid .mh-bento-tile{grid-column:auto;scroll-snap-align:start;min-width:0}
+.mh-swipe-hint{display:block;font-size:12px;color:#666;margin:8px 0 0}
+.mh-integration-network{scroll-snap-type:x proximity}
+.mh-analytics-metrics strong{overflow-wrap:anywhere}
+.mh-footer-grid>div{min-width:0}
+}
+@media(max-width:380px){
+.marketing-site .mh-wrap{padding-inline:14px!important}
+.marketing-site main .mh-hero-editorial h1{font-size:clamp(29px,9vw,35px)}
+.marketing-site main :is(.mh-finish,.mh-analytics,.mh-integrations,.mh-final-cta,.mh-platform,.mh-bento) h2{font-size:clamp(30px,9vw,38px);overflow-wrap:anywhere}
+.mh-analytics-metrics{grid-template-columns:1fr}
+.mh-footer-grid{grid-template-columns:1fr}
+.mh-hero-stage{height:200px}
+}
+@media(prefers-reduced-motion:reduce){
+.mh-reveal,.mh-reveal.mh-revealed{opacity:1!important;translate:none!important;clip-path:none!important;transition:none!important}
+.mh-hero-motion,.mh-platform-motion,.mh-bento-motion,.mh-analytics-dashboard,.mh-client-logos img{transform:none!important}
+.mh-client-logos,.mh-bento-grid{scroll-behavior:auto}
+}
 </style>
