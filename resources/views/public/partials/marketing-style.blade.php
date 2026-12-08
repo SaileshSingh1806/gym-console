@@ -478,4 +478,6 @@
 .mh-nav .mh-mobile-nav nav{left:12px;right:12px;width:auto}
 }
 @media(prefers-reduced-motion:reduce){.mh-nav *{transition:none!important}}
+/* Official dark-background logo is already white; never invert it. */
+.marketing-site.wp-editorial header.mh-nav .mh-brand img{filter:grayscale(1) brightness(0) invert(1);opacity:1}
 </style>
