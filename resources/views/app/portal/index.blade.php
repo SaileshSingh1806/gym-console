@@ -63,6 +63,7 @@
         showMeasurementModal: false,
 
         // PT Session Confirmation State
+        canConfirmPt: @js($canConfirmPt ?? false),
         showPtConfirmModal: false,
         ptConfirmLoading: false,
         activePendingPt: {{ Js::from($pendingPtSessions->first() ? [
@@ -128,6 +129,7 @@
         },
 
         init() {
+            if (!this.canConfirmPt) return;
             // Live background polling for pending PT sessions every 6 seconds
             setInterval(() => {
                 this.checkPendingPtSessions();
@@ -202,10 +204,13 @@
                 }
 
                 if (this.portalQrReader) {
-                    try {
-                        this.portalQrReader.stop().catch(() => {});
-                    } catch (e) {}
+                    const prevReader = this.portalQrReader;
                     this.portalQrReader = null;
+                    try {
+                        prevReader.stop().catch(() => {}).finally(() => {
+                            try { prevReader.clear(); } catch (e) {}
+                        });
+                    } catch (e) {}
                 }
 
                 try {
@@ -242,25 +247,31 @@
             }, 250);
         },
 
-        scanQrFile(e) {
+        async scanQrFile(e) {
             const file = e.target.files && e.target.files[0];
+            if (e.target) {
+                e.target.value = '';
+            }
             if (!file) return;
             if (typeof Html5Qrcode === 'undefined') {
                 alert('Scanner library is loading. Please enter the Session PIN.');
                 return;
             }
+            if (this.portalQrReader) {
+                const prevReader = this.portalQrReader;
+                this.portalQrReader = null;
+                try {
+                    await prevReader.stop().catch(() => {});
+                    prevReader.clear();
+                } catch (err) {}
+            }
             try {
-                const scanner = new Html5Qrcode('portal-camera-reader');
-                scanner.scanFile(file, true)
-                    .then(decodedText => {
-                        this.stopPortalScanner();
-                        this.handleScannedCode(decodedText);
-                    })
-                    .catch(err => {
-                        alert('Could not detect QR code in this photo. Please try again or use the 6-digit Session PIN.');
-                    });
+                this.portalQrReader = new Html5Qrcode('portal-camera-reader');
+                const decodedText = await this.portalQrReader.scanFile(file, true);
+                this.stopPortalScanner();
+                this.handleScannedCode(decodedText);
             } catch (err) {
-                alert('Photo scan error: ' + err.message);
+                alert('Could not detect QR code in this photo. Please try again or use the 6-digit Session PIN.');
             }
         },
 
@@ -279,10 +290,14 @@
 
         stopPortalScanner() {
             if (this.portalQrReader) {
+                const activeReader = this.portalQrReader;
+                this.portalQrReader = null;
                 try {
-                    this.portalQrReader.stop().then(() => {
-                        try { this.portalQrReader.clear(); } catch(e) {}
-                    }).catch(() => {});
+                    activeReader.stop().then(() => {
+                        try { activeReader.clear(); } catch(e) {}
+                    }).catch(() => {
+                        try { activeReader.clear(); } catch(e) {}
+                    });
                 } catch (e) {}
             }
             this.showPortalScanner = false;
@@ -361,11 +376,35 @@
 
         openPtConfirmModal(data = {}) {
             if (data.token) {
-                this.activePendingPt = Object.assign(this.activePendingPt || {}, { token: data.token, id: null });
+                const sameToken = this.activePendingPt && this.activePendingPt.token === data.token;
+                this.activePendingPt = sameToken
+                    ? Object.assign({}, this.activePendingPt, data)
+                    : {
+                        id: null,
+                        token: data.token,
+                        otp_code: null,
+                        trainer_name: data.trainer_name || 'Your Coach',
+                        package_name: data.package_name || 'Personal Training',
+                        remaining_sessions: data.remaining_sessions,
+                        duration_minutes: data.duration_minutes || 60,
+                        focus_area: data.focus_area || 'Strength Training',
+                    };
             } else if (data.otp_code) {
-                this.activePendingPt = Object.assign(this.activePendingPt || {}, { otp_code: data.otp_code, id: null });
+                const sameOtp = this.activePendingPt && this.activePendingPt.otp_code === data.otp_code;
+                this.activePendingPt = sameOtp
+                    ? Object.assign({}, this.activePendingPt, data)
+                    : {
+                        id: null,
+                        token: null,
+                        otp_code: data.otp_code,
+                        trainer_name: data.trainer_name || 'Your Coach',
+                        package_name: data.package_name || 'Personal Training',
+                        remaining_sessions: data.remaining_sessions,
+                        duration_minutes: data.duration_minutes || 60,
+                        focus_area: data.focus_area || 'Strength Training',
+                    };
             } else if (data.id) {
-                this.activePendingPt = Object.assign(this.activePendingPt || {}, data);
+                this.activePendingPt = Object.assign({}, this.activePendingPt || {}, data);
             }
             this.ptRating = 5;
             this.ptFeedback = '';
@@ -578,6 +617,7 @@
                     </div>
                 @endif
 
+                @if($canConfirmPt && ($activePt || $pendingPtSessions->isNotEmpty()))
                 <!-- PT verification action -->
                 <div class="relative z-10 grid grid-cols-1 gap-2.5 pt-1">
                     <button type="button" 
@@ -588,6 +628,7 @@
                     </button>
 
                 </div>
+                @endif
             </div>
 
             <!-- TODAY'S CHECK-IN STATUS STRIP -->
@@ -2443,12 +2484,18 @@
 
                         <!-- Instant Session Verify Button CTA -->
                         <div class="relative z-10 pt-1">
-                            <button type="button" 
-                                    @click="startPortalScanner('code')" 
-                                    class="min-h-11 w-full py-3.5 px-4 rounded-[10px] bg-[#F5A524] hover:bg-[#E09414]  text-neutral-950 font-semibold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 shadow-none  cursor-pointer">
-                                <span>Verify session</span>
-                                <span>&rarr;</span>
-                            </button>
+                            @if($canConfirmPt)
+                                <button type="button" 
+                                        @click="startPortalScanner('code')" 
+                                        class="min-h-11 w-full py-3.5 px-4 rounded-[10px] bg-[#F5A524] hover:bg-[#E09414]  text-neutral-950 font-semibold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 shadow-none  cursor-pointer">
+                                    <span>Verify session</span>
+                                    <span>&rarr;</span>
+                                </button>
+                            @elseif($user->isMember())
+                                <div class="p-3 rounded-[10px] bg-amber-500/10 border border-amber-500/25 text-xs text-amber-300 text-center">
+                                    Your member login isn&rsquo;t linked yet for PT session confirmation. Ask the front desk to link or reset your portal access.
+                                </div>
+                            @endif
                         </div>
                     </div>
 
@@ -2707,6 +2754,7 @@
                         </div>
                     @endif
 
+                    @if($canConfirmPt && ($activePt || $pendingPtSessions->isNotEmpty()))
                     <!-- PT verification action -->
                     <div class="relative z-10 grid grid-cols-1 gap-2.5 pt-1">
                         <button type="button" 
@@ -2717,6 +2765,7 @@
                         </button>
 
                     </div>
+                    @endif
                 </div>
 
                 <!-- Plan Summary Card -->

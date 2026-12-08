@@ -583,4 +583,110 @@ class Phase10CustomerMemberAccessibleSystemsTest extends TestCase
             ->getJson('/api/v1/diets');
         $respDApi->assertOk();
     }
+
+    public function test_member_invoice_access_pt_confirm_and_feedback_isolation_fixes(): void
+    {
+        // 1. Linked member can view own invoice (200), but NOT another member's invoice (403)
+        $this->actingAs($this->customerUser1)
+            ->get(route('app.invoices.show', $this->payment1->id))
+            ->assertOk();
+
+        $this->actingAs($this->customerUser1)
+            ->get(route('app.invoices.show', $this->payment2->id))
+            ->assertForbidden();
+
+        // 2. Member is blocked from staff feedback moderation actions (403)
+        $feedback = \App\Models\CrmFeedback::create([
+            'tenant_id' => $this->tenantA->id,
+            'branch_id' => $this->branchA->id,
+            'member_id' => $this->customerMember1->id,
+            'user_id' => $this->customerUser1->id,
+            'member_name' => $this->customerMember1->full_name,
+            'category' => 'equipment',
+            'comments' => 'Check treadmill belt',
+            'status' => 'new',
+        ]);
+
+        $this->actingAs($this->customerUser1)
+            ->post(route('app.feedback.status', $feedback->id), ['status' => 'resolved'])
+            ->assertForbidden();
+
+        $this->actingAs($this->customerUser1)
+            ->delete(route('app.feedback.delete', $feedback->id))
+            ->assertForbidden();
+
+        // 3. PT confirmation succeeds even when PT package has null trainer_id
+        $trainer = \App\Models\Trainer::create([
+            'tenant_id' => $this->tenantA->id,
+            'branch_id' => $this->branchA->id,
+            'first_name' => 'Unassigned',
+            'last_name' => 'Coach',
+            'phone' => '9898989898',
+            'status' => 'ACTIVE',
+        ]);
+        $ptPlan = \App\Models\PtPlan::create([
+            'tenant_id' => $this->tenantA->id,
+            'branch_id' => $this->branchA->id,
+            'name' => 'Open Coach PT',
+            'sessions_count' => 10,
+            'duration_days' => 30,
+            'price' => 5000,
+            'is_active' => true,
+        ]);
+        $pkg = \App\Models\MemberPtPackage::create([
+            'tenant_id' => $this->tenantA->id,
+            'branch_id' => $this->branchA->id,
+            'member_id' => $this->customerMember1->id,
+            'trainer_id' => null,
+            'pt_plan_id' => $ptPlan->id,
+            'package_name' => 'Open Coach PT',
+            'total_sessions' => 10,
+            'used_sessions' => 0,
+            'remaining_sessions' => 10,
+            'price' => 5000,
+            'paid_amount' => 5000,
+            'start_date' => now()->toDateString(),
+            'end_date' => now()->addDays(30)->toDateString(),
+            'status' => 'ACTIVE',
+        ]);
+        $session = \App\Models\PtSession::create([
+            'tenant_id' => $this->tenantA->id,
+            'branch_id' => $this->branchA->id,
+            'member_id' => $this->customerMember1->id,
+            'trainer_id' => $trainer->id,
+            'member_pt_package_id' => $pkg->id,
+            'session_date' => now()->toDateString(),
+            'status' => 'PENDING',
+            'confirmation_token' => 'pts_' . Str::random(24),
+            'otp_code' => '654321',
+            'token_expires_at' => now()->addMinutes(15),
+        ]);
+
+        $this->actingAs($this->customerUser1)
+            ->postJson(route('app.portal.confirm-pt-session'), ['otp_code' => '654321'])
+            ->assertOk()
+            ->assertJson(['success' => true, 'remaining_sessions' => 9]);
+
+        // 4. Unlinked phone-fallback member does not see actionable Coach Waiting banner
+        $this->customerMember2->update(['user_id' => null]);
+        $this->customerUser2->update(['phone' => $this->customerMember2->phone]);
+        \App\Models\PtSession::create([
+            'tenant_id' => $this->tenantA->id,
+            'branch_id' => $this->branchA->id,
+            'member_id' => $this->customerMember2->id,
+            'trainer_id' => $trainer->id,
+            'member_pt_package_id' => $pkg->id,
+            'session_date' => now()->toDateString(),
+            'status' => 'PENDING',
+            'confirmation_token' => 'pts_' . Str::random(24),
+            'otp_code' => '778899',
+            'token_expires_at' => now()->addMinutes(15),
+        ]);
+
+        $this->actingAs($this->customerUser2)
+            ->get(route('app.portal'))
+            ->assertOk()
+            ->assertSee('activePendingPt: null', false)
+            ->assertDontSee('Verify PT Session');
+    }
 }

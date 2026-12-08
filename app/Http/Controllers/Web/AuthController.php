@@ -69,7 +69,12 @@ class AuthController extends Controller
             })->get());
         }
         $matches = $candidateUsers->unique('id')->filter(fn($u) => $u->status === 'ACTIVE' && Hash::check($password, $u->password))->values();
-        $user = $matches->count() === 1 ? $matches->first() : null;
+        if ($matches->count() > 1) {
+            return back()->withErrors([
+                'email' => 'Multiple accounts match this mobile number. Please sign in using your Member Code (e.g. ARM001) or Email address.',
+            ])->onlyInput('email');
+        }
+        $user = $matches->first();
 
         // 5. Authenticate User if found
         if ($user) {
@@ -333,17 +338,17 @@ class AuthController extends Controller
 
     public function showMemberPasswordSetup(string $token): View|RedirectResponse
     {
-        return redirect()->route('login')->withErrors(['email'=>'Please contact your gym to enable portal access.']);
+        return redirect()->route('login')->withErrors(['email' => 'Self-service setup links are disabled. Please sign in or ask your gym front desk for your portal login credentials.']);
     }
 
     public function saveMemberPasswordSetup(string $token, Request $request): RedirectResponse
     {
-        return redirect()->route('login')->withErrors(['email'=>'Please contact your gym to enable portal access.']);
+        return redirect()->route('login')->withErrors(['email' => 'Self-service setup links are disabled. Please sign in or ask your gym front desk for your portal login credentials.']);
     }
 
     public function requestMemberSetupLink(Request $request): JsonResponse|RedirectResponse
     {
-        $message = 'Please contact your gym to enable portal access.';
-        return $request->expectsJson() ? response()->json(['success'=>false,'message'=>$message],410) : back()->withErrors(['email'=>$message]);
+        $message = 'Self-service setup links are disabled. Please sign in or ask your gym front desk for your portal login credentials.';
+        return $request->expectsJson() ? response()->json(['success' => false, 'message' => $message], 410) : back()->withErrors(['email' => $message]);
     }
 }
