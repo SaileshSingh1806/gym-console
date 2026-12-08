@@ -131,4 +131,39 @@ class AttendanceManagementTest extends TestCase
         $att->refresh();
         $this->assertNotNull($att->check_out);
     }
+
+    public function test_member_portal_qr_attendance_is_disabled(): void
+    {
+        $this->user->update(['role' => 'member']);
+        $this->member->update(['user_id' => $this->user->id]);
+
+        foreach (['unrelated-qr', route('gym.checkin', ['slug' => $this->tenant->slug]), ''] as $token) {
+            $this->actingAs($this->user)->postJson(route('app.portal.scan-checkin'), [
+                'token' => $token,
+            ])->assertStatus(410)->assertJson(['success' => false]);
+        }
+
+        $this->assertDatabaseMissing('attendance', [
+            'tenant_id' => $this->tenant->id,
+            'member_id' => $this->member->id,
+        ]);
+    }
+
+
+    public function test_unlinked_member_cannot_confirm_pt_session(): void
+    {
+        $this->user->update(['role' => 'member']);
+        $this->member->update(['user_id' => null]);
+        $this->actingAs($this->user)->postJson(route('app.portal.confirm-pt-session'), [
+            'otp_code' => '123456',
+        ])->assertForbidden();
+    }
+
+    public function test_guest_cannot_confirm_public_pt_session(): void
+    {
+        $this->postJson(route('pt-session.confirm.submit', ['token' => 'example-token']), [
+            'otp_code' => '123456',
+        ])->assertForbidden();
+    }
+
 }
