@@ -8,6 +8,7 @@
                 <a class="mh-button mh-outline" href="{{ route('features') }}">Explore Platform</a>
             </div>
         </div>
+        <button type="button" class="mh-motion-toggle" data-mh-tilt hidden aria-pressed="false">Enable motion effects</button>
         <div class="mh-hero-stage">
             <div class="mh-hero-motion" data-marketing-parallax>
                 <div class="mh-hero-dashboard"><x-marketing-visual image="hero-dashboard" alt="GymDeskHub owner workspace preview" :eager="true"/></div>
@@ -18,7 +19,7 @@
         <div class="mh-wrap">
             <p>Built for forward-thinking fitness businesses</p>
             {{-- Publish only brands whose customer relationship and logo permission are confirmed. --}}
-            <div class="mh-client-logos">
+            <div class="mh-client-logos" data-mh-swipe tabindex="0" role="region" aria-label="Fitness brand logos, swipe to browse">
                 @foreach(['armour-gym'=>'Armour Gym','alpha-fitness-studio'=>'Alpha Fitness Studio','avengers-the-gym'=>'Avengers The Gym','origin-gym'=>'Origin Gym','pulse-fitness'=>'Pulse Fitness'] as $logo => $name)
                     <img src="{{ asset('images/brands/'.$logo.'.png') }}" alt="{{ $name }}" width="180" height="80" loading="lazy" decoding="async">
                 @endforeach
@@ -53,7 +54,7 @@
         <p class="mh-kicker">Built for your business</p>
         <h2>Powerful features.<span>Effortless operations.</span></h2>
         <p class="mh-bento-lead">Everything you need to manage your gym, deliver a better member experience and build a stronger fitness business.</p>
-        <div class="mh-bento-grid">
+        <div class="mh-bento-grid" data-mh-swipe tabindex="0" role="region" aria-label="Platform features, swipe to browse">
             @foreach([
                 ['01','Memberships','Every member. One place.','Manage memberships, renewals and member records without the paperwork.','members','members','wide',false],
                 ['02','Payments','Take control of your revenue.','Track payments, invoices and outstanding balances.','phone-payment','payment','narrow',true],
@@ -79,6 +80,7 @@
                 </article>
             @endforeach
         </div>
+        <p class="mh-swipe-hint">Swipe to explore all six features ↔</p>
         <div class="mh-bento-footer">
             <div><h3>One platform.<span>More possibilities.</span></h3><p>Discover everything GymDesk Hub has to offer.</p></div>
             <a class="mh-button" href="{{ route('features') }}">Explore All Features ↗</a>
