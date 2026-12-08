@@ -20,7 +20,9 @@
             {{-- Publish only brands whose customer relationship and logo permission are confirmed. --}}
             <div class="mh-client-logos" data-mh-swipe tabindex="0" role="region" aria-label="Fitness brand logos, swipe to browse">
                 @foreach(['armour-gym'=>'Armour Gym','alpha-fitness-studio'=>'Alpha Fitness Studio','avengers-the-gym'=>'Avengers The Gym','origin-gym'=>'Origin Gym','pulse-fitness'=>'Pulse Fitness'] as $logo => $name)
-                    <img src="{{ asset('images/brands/'.$logo.'.png') }}" alt="{{ $name }}" width="180" height="80" loading="lazy" decoding="async">
+                    <div class="mh-client-logo {{ $logo === 'armour-gym' ? 'mh-client-logo-dark' : '' }}">
+                        <img src="{{ asset('images/brands/'.$logo.'.png') }}" alt="{{ $name }}" width="180" height="80" loading="lazy" decoding="async">
+                    </div>
                 @endforeach
             </div>
         </div>
