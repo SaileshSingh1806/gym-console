@@ -1706,11 +1706,50 @@
             </div>
 
             <!-- TAB 3: DIET & MEAL PLAN (REFINED PROFESSIONAL MEMBER INTERFACE) -->
-            <div x-show="tab === 'diets'" x-cloak class="space-y-6">
-                <h1 class="text-2xl font-semibold text-white tracking-tight">Nutrition</h1>
-                @if(auth()->user()->hasFeature('diet_nutrition'))<a href="{{ route('custom-diets.mine') }}" class="block rounded-lg border border-[#26282D] bg-[#141518] p-4 text-white text-sm font-semibold">Custom diet documents →</a>@endif
-                @if($member->dietPlans->isNotEmpty())
-                    @foreach($member->dietPlans as $diet)
+            <div x-show="tab === 'diets'" x-cloak class="space-y-4" x-data="{ nutritionTab: 'current' }">
+                @php
+                    $dietDocuments = $publishedDietDocuments ?? collect();
+                    $orderedMealPlans = $member->dietPlans->sortByDesc('id')->values();
+                    $currentMealPlan = $orderedMealPlans->first();
+                    $previousPlanCount = max(0, $orderedMealPlans->count() - 1) + max(0, $dietDocuments->count() - 1);
+                @endphp
+                <div class="space-y-1">
+                    <h1 class="text-2xl font-semibold text-white tracking-tight">Nutrition</h1>
+                    <p class="text-sm text-slate-400">Your personalized nutrition plans</p>
+                </div>
+                <div class="grid grid-cols-2 gap-1 rounded-[10px] border border-[#26282D] bg-[#141518] p-1">
+                    <button type="button" @click="nutritionTab = 'current'" :aria-pressed="nutritionTab === 'current'" :class="nutritionTab === 'current' ? 'bg-[#F5A524] text-neutral-950' : 'text-slate-400'" class="min-h-11 rounded-lg px-2 text-sm font-semibold">My Plans</button>
+                    <button type="button" @click="nutritionTab = 'previous'" :aria-pressed="nutritionTab === 'previous'" :class="nutritionTab === 'previous' ? 'bg-[#F5A524] text-neutral-950' : 'text-slate-400'" class="min-h-11 rounded-lg px-2 text-sm font-semibold">Previous Plans</button>
+                </div>
+                @foreach($dietDocuments as $document)
+                    <section x-show="nutritionTab === '{{ $loop->first ? 'current' : 'previous' }}'" class="rounded-[10px] border border-[#26282D] bg-[#141518] p-4 space-y-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-11 h-11 rounded-lg bg-[#F5A524]/10 text-[#F5A524] flex items-center justify-center shrink-0">
+                                <svg aria-hidden="true" class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h6"/></svg>
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <p class="text-xs font-medium text-slate-400">{{ $document->pdf_path ? 'PDF Plan' : 'Nutrition Plan' }}</p>
+                                <h2 class="text-base font-semibold text-white break-words">{{ $document->title }}</h2>
+                            </div>
+                            @if($loop->first)<span class="text-xs font-medium text-emerald-400 shrink-0">Latest Plan</span>@endif
+                        </div>
+                        <p class="text-xs text-slate-400">Plan date: {{ $document->plan_date?->format('d M Y') ?? 'Not specified' }}</p>
+                        <div class="flex gap-2">
+                            <a href="{{ route('custom-diets.document', $document->id) }}" class="min-h-11 flex-1 flex items-center justify-center rounded-lg bg-[#F5A524] px-3 text-sm font-semibold text-neutral-950">View Diet Plan</a>
+                            @if($document->pdf_path)
+                                <a href="{{ route('custom-diets.pdf', $document->id) }}" aria-label="Download diet PDF" class="min-h-11 flex items-center justify-center gap-1 rounded-lg border border-[#373A41] px-3 text-xs font-medium text-white">
+                                    <svg aria-hidden="true" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/></svg>
+                                    PDF
+                                </a>
+                            @endif
+                        </div>
+                    </section>
+                @endforeach
+                @if($previousPlanCount === 0)
+                    <div x-show="nutritionTab === 'previous'" class="rounded-[10px] border border-[#26282D] bg-[#141518] p-6 text-center text-sm text-slate-400">No previous plans yet.</div>
+                @endif
+                @if($orderedMealPlans->isNotEmpty())
+                    @foreach($orderedMealPlans as $diet)
                         @php
                             $targetCals = (int) ($diet->daily_calories ?? 2000);
                             $pGrams = (int) ($diet->protein_grams ?? 0);
@@ -1824,7 +1863,7 @@
                             }
                         @endphp
 
-                        <div class="rounded-[10px] bg-[#141518] border border-[#26282D] p-4 sm:p-6 shadow-none space-y-6"
+                        <div x-show="nutritionTab === '{{ $loop->first ? 'current' : 'previous' }}'" class="rounded-[10px] bg-[#141518] border border-[#26282D] p-4 sm:p-6 shadow-none space-y-6"
                              x-data="{
                                 dateOffset: 0,
                                 eatenMap: {},
@@ -1918,7 +1957,7 @@
                                     <div class="flex items-center gap-2.5 flex-wrap">
                                         <h3 class="text-xl sm:text-2xl font-semibold text-white tracking-tight truncate">{{ $diet->title }}</h3>
                                         <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wider bg-[#F5A524]/15 text-[#F5A524] border border-[#F5A524]/30 shrink-0">
-                                            Active Plan
+                                            {{ $loop->first ? 'Latest Plan' : 'Previous Plan' }}
                                         </span>
                                     </div>
                                     <p class="text-xs text-slate-400 mt-1 flex items-center gap-2">
@@ -2301,8 +2340,8 @@
                             </div>
                         </div>
                     @endforeach
-                @else
-                    <div class="p-12 rounded-[10px] bg-[#141518] border border-[#26282D] text-center space-y-3">
+                @elseif($dietDocuments->isEmpty())
+                    <div x-show="nutritionTab === 'current'" class="p-12 rounded-[10px] bg-[#141518] border border-[#26282D] text-center space-y-3">
                         <div class="w-14 h-14 rounded-[10px] bg-[#F5A524]/15 text-[#F5A524] flex items-center justify-center mx-auto text-2xl border border-[#F5A524]/30 shadow-none">
                             <svg aria-hidden="true" class="w-5 h-5 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18a9 9 0 0 1-18 0zm9-2V3m0 6 5-5M12 9 7 4"/></svg>
                         </div>
