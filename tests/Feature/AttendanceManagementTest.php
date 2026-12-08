@@ -166,4 +166,32 @@ class AttendanceManagementTest extends TestCase
         ])->assertForbidden();
     }
 
+
+    public function test_attendance_history_filters_by_date_and_counts_unique_members(): void
+    {
+        $today = now()->toDateString();
+        $yesterday = now()->subDay()->toDateString();
+
+        foreach ([$today, $today, $yesterday] as $index => $date) {
+            Attendance::create([
+                'tenant_id' => $this->tenant->id,
+                'branch_id' => $this->branch->id,
+                'member_id' => $this->member->id,
+                'date' => $date,
+                'check_in' => $date.' 0'.($index + 6).':00:00',
+                'check_out' => $date.' 0'.($index + 7).':00:00',
+                'method' => 'manual',
+                'status' => 'PRESENT',
+            ]);
+        }
+
+        foreach ([$today => 2, $yesterday => 1] as $date => $expected) {
+            $response = $this->actingAs($this->user)->get(route('app.attendance.index', ['date' => $date]));
+            $response->assertOk()->assertViewHas('selectedDate', $date);
+            $rows = $response->viewData('attendance')->getCollection()->where('member_id', $this->member->id);
+            $this->assertCount($expected, $rows);
+            $this->assertTrue($response->viewData('attendance')->getCollection()->every(fn ($row) => $row->date->toDateString() === $date));
+        }
+    }
+
 }

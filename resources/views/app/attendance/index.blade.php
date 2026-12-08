@@ -201,17 +201,17 @@
             <div class="attendance-kpi" style="--kpi-tone:var(--c-success)">
                 <div class="attendance-kpi-label">Currently inside <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m16 0v-2a4 4 0 0 0-3-3.87M14 3.13a4 4 0 0 1 0 7.75M14 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"/></svg></div>
                 <div class="attendance-kpi-value">{{ $summary['currently_inside'] }}</div>
-                <div class="attendance-kpi-caption">Members on the gym floor</div>
+                <div class="attendance-kpi-caption">Estimated current occupancy</div>
             </div>
             <div class="attendance-kpi">
-                <div class="attendance-kpi-label">Check-ins today <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m10-9h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg></div>
+                <div class="attendance-kpi-label">Members visited today <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m10-9h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg></div>
                 <div class="attendance-kpi-value">{{ $summary['total_present'] }}</div>
                 <div class="attendance-kpi-caption">{{ now()->format('l, d M Y') }}</div>
             </div>
             <div class="attendance-kpi">
-                <div class="attendance-kpi-label">Completed workouts <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 12l2 2 4-4m7 2a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z"/></svg></div>
+                <div class="attendance-kpi-label">Checked out today <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 12l2 2 4-4m7 2a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z"/></svg></div>
                 <div class="attendance-kpi-value">{{ $summary['checked_out'] }}</div>
-                <div class="attendance-kpi-caption">Sessions ended</div>
+                <div class="attendance-kpi-caption">Members with no open visit</div>
             </div>
         </section>
 
@@ -353,18 +353,24 @@
         <div class="attendance-panel">
             <div class="attendance-panel-heading">
                 <div>
-                    <div class="flex items-center gap-2"><h2 class="ds-heading">Today's attendance</h2><span class="ds-badge ds-badge-neutral">{{ $attendance->total() }}</span></div>
-                    <p class="ds-caption mt-1">Track member arrivals and departures.</p>
+                    <div class="flex items-center gap-2"><h2 class="ds-heading">{{ $isToday ? "Today's attendance" : 'Attendance history' }}</h2><span class="ds-badge ds-badge-neutral">{{ $selectedMemberCount }} members</span></div>
+                    <p class="ds-caption mt-1">{{ $attendance->total() }} recorded visits · {{ \Carbon\Carbon::parse($selectedDate)->format('D, d M Y') }}</p>
                 </div>
-                <span class="attendance-access"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v15H4zM8 3v6m8-6v6M4 11h16"/></svg> {{ now()->format('D, d M Y') }}</span>
+                <form method="GET" action="{{ route('app.attendance.index') }}" class="flex flex-wrap items-center gap-2">
+                    <a href="{{ route('app.attendance.index', ['date' => now()->toDateString()]) }}" class="min-h-10 inline-flex items-center rounded-lg border border-line px-3 text-sm {{ $isToday ? 'bg-raised font-semibold text-fg' : 'text-fg-muted' }}">Today</a>
+                    <a href="{{ route('app.attendance.index', ['date' => now()->subDay()->toDateString()]) }}" class="min-h-10 inline-flex items-center rounded-lg border border-line px-3 text-sm {{ $selectedDate === now()->subDay()->toDateString() ? 'bg-raised font-semibold text-fg' : 'text-fg-muted' }}">Yesterday</a>
+                    <label for="attendance-date" class="sr-only">Attendance date</label>
+                    <input id="attendance-date" type="date" name="date" value="{{ $selectedDate }}" class="min-h-10 rounded-lg border border-line bg-surface px-3 text-sm text-fg">
+                    <button type="submit" class="min-h-10 rounded-lg px-3 text-sm font-semibold" style="background:#F5A524;color:#16130B">Apply</button>
+                </form>
             </div>
             <!-- Mobile View: Clean Card Stream -->
             <div class="block md:hidden divide-y divide-line">
                 @forelse($attendance as $att)
                     @php
                         $checkInTime = $att->check_in ? \Carbon\Carbon::parse($att->check_in) : null;
-                        $autoExitTime = $checkInTime ? $checkInTime->copy()->addMinutes(60) : null;
-                        $isInsideNow = empty($att->check_out);
+                        $autoExitTime = $att->last_seen_at ? $att->last_seen_at->copy()->addMinutes(90) : ($checkInTime ? $checkInTime->copy()->addMinutes(60) : null);
+                        $isInsideNow = $isToday && empty($att->check_out);
                     @endphp
                     <div class="p-4 space-y-3">
                         <div class="flex items-start justify-between gap-3">
@@ -419,7 +425,7 @@
                         @endif
                     </div>
                 @empty
-                    <div class="p-8 text-center text-fg-muted text-xs">No attendance records found for today.</div>
+                    <div class="p-8 text-center text-fg-muted text-xs">No attendance records found for this date.</div>
                 @endforelse
             </div>
 
@@ -440,8 +446,8 @@
                         @forelse($attendance as $att)
                             @php
                                 $checkInTime = $att->check_in ? \Carbon\Carbon::parse($att->check_in) : null;
-                                $autoExitTime = $checkInTime ? $checkInTime->copy()->addMinutes(60) : null;
-                                $isInsideNow = empty($att->check_out);
+                                $autoExitTime = $att->last_seen_at ? $att->last_seen_at->copy()->addMinutes(90) : ($checkInTime ? $checkInTime->copy()->addMinutes(60) : null);
+                                $isInsideNow = $isToday && empty($att->check_out);
                             @endphp
                             <tr class="hover:bg-raised transition-colors">
                                 
@@ -484,7 +490,7 @@
                                                 {{ \Carbon\Carbon::parse($att->check_out)->format('h:i:s A') }}
                                             </span>
                                             <span class="px-1.5 py-0.5 rounded text-xs bg-raised text-fg-muted font-mono">
-                                                {{ $att->status === 'AUTO_CHECKOUT' ? 'Auto (1 hr)' : 'Manual' }}
+                                                {{ $att->status === 'AUTO_CHECKOUT' ? 'Estimated' : 'Recorded' }}
                                             </span>
                                         </div>
                                     @else
@@ -533,7 +539,7 @@
                                         <form action="{{ route('app.attendance.checkout', $att->id) }}" method="POST" class="inline-block">
                                             @csrf
                                             <button type="submit" 
-                                                    title="Member leaving before 1 hr" 
+                                                    title="Record member checkout" 
                                                     class="attendance-checkout">
                                                 <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 7l5 5-5 5m5-5H7M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5"/></svg><span>Check out</span>
                                             </button>
@@ -551,8 +557,8 @@
                                 <td colspan="6" class="py-12 text-center text-fg-muted">
                                     <div class="max-w-xs mx-auto space-y-2">
                                         <div class="flex justify-center text-fg-muted"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v15H4zM8 3v6m8-6v6M4 11h16"/></svg></div>
-                                        <div class="font-semibold text-fg text-sm">No attendance logged today</div>
-                                        <p class="text-xs text-fg-muted">Scan member passes or search active members above to start recording.</p>
+                                        <div class="font-semibold text-fg text-sm">No attendance logged for this date</div>
+                                        <p class="text-xs text-fg-muted">{{ $isToday ? 'Attendance will appear here when members check in.' : 'Choose another date to view attendance.' }}</p>
                                     </div>
                                 </td>
                             </tr>
