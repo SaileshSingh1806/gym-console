@@ -36,7 +36,7 @@
 
     // Canonical URL
     $resolvedCanonical = $canonicalUrl ?? url()->current();
-    $faviconUrl = asset('images/gymdeskhub-official-icon.svg').'?v=5';
+    $faviconUrl = asset('images/gymdeskhub-marketing-favicon.svg').'?v=6';
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="dark h-full bg-[#090d16] text-slate-100">
