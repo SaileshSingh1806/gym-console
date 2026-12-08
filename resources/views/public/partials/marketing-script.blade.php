@@ -35,6 +35,19 @@ document.addEventListener('DOMContentLoaded', () => {
   function schedule() { if (!pending) { pending = true; requestAnimationFrame(update); } }
   addEventListener('scroll', schedule, {passive:true});
   addEventListener('resize', schedule, {passive:true});
+  const headerMenus = [...root.querySelectorAll('.mh-nav details')];
+  document.addEventListener('click', event => {
+    headerMenus.forEach(menu => { if (menu.open && !menu.contains(event.target)) menu.open = false; });
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    headerMenus.forEach(menu => {
+      if (menu.open) { menu.open = false; menu.querySelector('summary')?.focus(); }
+    });
+  });
+  matchMedia('(max-width: 1120px)').addEventListener('change', () => {
+    headerMenus.forEach(menu => { menu.open = false; });
+  });
   root.querySelectorAll('details').forEach(el => {
     const summary = el.querySelector('summary');
     if (!summary) return;

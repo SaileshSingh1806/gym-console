@@ -436,4 +436,46 @@
 }
 @media(max-width:360px){.mh-hero-editorial .mh-actions{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.mh-reveal,.mh-reveal.mh-revealed{translate:none!important;clip-path:none!important;transition:none!important}}
+
+/* Shared public header: official brand artwork, balanced navigation and touch menu. */
+.marketing-site header.mh-nav,.marketing-site:has(.mh-hero-editorial) header.mh-nav{position:sticky!important;top:0;z-index:60;background:#0c0c0cf7!important;border-bottom:1px solid #ffffff16;color:#fff;backdrop-filter:blur(16px)}
+.marketing-site .mh-nav .mh-nav-row{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;height:82px;gap:24px}
+.mh-nav .mh-brand{justify-self:start;min-width:0;display:flex;align-items:center}
+.mh-nav .mh-brand img{display:block;width:126px;height:58px;object-fit:contain}
+.mh-nav .mh-desktop-nav,.mh-nav .mh-nav-actions{gap:clamp(16px,2vw,30px);font-size:13px;font-weight:500;white-space:nowrap}
+.mh-nav .mh-nav-actions{justify-self:end}
+.mh-nav a:not(.mh-button):not(.mh-brand){color:#c4c4c4;transition:color .18s ease}
+.mh-nav a:not(.mh-button):hover,.mh-nav a[aria-current=page]{color:#fff}
+.mh-nav a[aria-current=page]{text-decoration:underline;text-underline-offset:7px}
+.mh-nav .mh-resources summary{display:flex;align-items:center;gap:5px;color:#c4c4c4}
+.mh-nav details summary:after{content:none}
+.mh-nav .mh-resources[open] summary svg{transform:rotate(180deg)}
+.mh-nav .mh-resources>div{top:calc(100% + 24px);min-width:210px;padding:16px;border-color:#ffffff20;box-shadow:0 16px 40px #0005}
+.mh-nav .mh-button{display:inline-flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:#111;border-radius:7px;font-weight:650;min-height:44px;padding:10px 16px}
+.mh-nav .mh-compact-actions{display:none}
+.mh-nav :is(a,summary):focus-visible{outline:2px solid #fff;outline-offset:4px}
+@media(max-width:1120px){
+.marketing-site .mh-nav .mh-nav-row{grid-template-columns:1fr auto;height:76px;gap:12px}
+.mh-nav .mh-desktop-nav,.mh-nav .mh-nav-actions{display:none}
+.mh-nav .mh-compact-actions{display:flex;align-items:center;gap:12px}
+.mh-nav .mh-compact-demo{display:inline-flex;align-items:center;gap:8px;border:1px solid #ffffff35;border-radius:7px;padding:10px 14px;min-height:44px;font-size:12px;font-weight:600;color:#fff!important}
+.mh-nav .mh-mobile-nav{display:block;position:static}
+.mh-nav .mh-mobile-nav summary{display:grid;place-items:center;width:46px;height:46px;border:1px solid #ffffff25;border-radius:8px;color:#fff}
+.mh-nav .mh-menu-close,.mh-nav .mh-mobile-nav[open] .mh-menu-open{display:none}
+.mh-nav .mh-mobile-nav[open] .mh-menu-close{display:block}
+.mh-nav .mh-mobile-nav nav{position:absolute;top:calc(100% + 8px);right:clamp(12px,4vw,48px);width:min(380px,calc(100vw - 24px));max-height:calc(100dvh - 96px);overflow:auto;gap:0;padding:20px;background:#151515;border:1px solid #ffffff20;border-radius:12px;box-shadow:0 24px 64px #0007}
+.mh-nav .mh-menu-label{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#a1a1aa;padding:4px 0 12px}
+.mh-nav .mh-mobile-nav nav>a:not(.mh-button){display:flex;align-items:center;justify-content:space-between;min-height:49px;border-top:1px solid #ffffff12;font-size:16px;font-weight:500}
+.mh-nav .mh-mobile-nav nav>a>span{font-size:13px;color:#a1a1aa}
+.mh-nav .mh-menu-account{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0 10px}
+.mh-nav .mh-menu-account a{display:grid;place-items:center;border:1px solid #ffffff25;border-radius:7px;min-height:44px;font-size:13px}
+}
+@media(max-width:560px){
+.marketing-site .mh-nav .mh-nav-row{height:68px;padding-inline:16px}
+.mh-nav .mh-brand img{width:108px;height:50px}
+.mh-nav .mh-compact-actions{gap:8px}
+.mh-nav .mh-compact-demo{display:none}
+.mh-nav .mh-mobile-nav nav{left:12px;right:12px;width:auto}
+}
+@media(prefers-reduced-motion:reduce){.mh-nav *{transition:none!important}}
 </style>
