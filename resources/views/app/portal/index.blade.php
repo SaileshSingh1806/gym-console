@@ -2782,8 +2782,8 @@
                                             </div>
                                         </div>
                                     </div>
-                                    <span class="px-2.5 py-0.5 rounded text-xs font-semibold uppercase bg-[#F5A524]/15 text-[#F5A524] border border-[#F5A524]/30 shrink-0">
-                                        {{ $att->status ?? 'Present' }}
+                                    <span class="px-2.5 py-0.5 rounded text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shrink-0">
+                                        Visited
                                     </span>
                                 </div>
                             @endforeach
