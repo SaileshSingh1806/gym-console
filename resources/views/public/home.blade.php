@@ -8,7 +8,6 @@
                 <a class="mh-button mh-outline" href="{{ route('features') }}">Explore Platform</a>
             </div>
         </div>
-        <button type="button" class="mh-motion-toggle" data-mh-tilt hidden aria-pressed="false">Enable motion effects</button>
         <div class="mh-hero-stage">
             <div class="mh-hero-motion" data-marketing-parallax>
                 <div class="mh-hero-dashboard"><x-marketing-visual image="hero-dashboard" alt="GymDeskHub owner workspace preview" :eager="true"/></div>
