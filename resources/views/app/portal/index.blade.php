@@ -875,4 +875,10 @@
         @endif
 
     </div>
+    <script>
+        // A browser back/forward snapshot can restore pre-cancellation HTML.
+        window.addEventListener('pageshow', function (event) {
+            if (event.persisted) window.location.reload();
+        });
+    </script>
 </x-app-layout>

@@ -90,7 +90,7 @@ class MemberSessionController extends Controller
             ->whereDate('start_date', '<=', $today->toDateString())
             ->whereDate('end_date', '>=', $today->toDateString())->max('end_date');
         return response()->view('app.portal.sessions', compact('member','schedules','mine','history','date','today','now','category','sessionView','membershipEnd'))
-            ->header('Cache-Control', 'private, no-store');
+            ->header('Cache-Control', 'private, no-store, max-age=0, must-revalidate');
     }
 
     public function store(Request $request, int $id)
