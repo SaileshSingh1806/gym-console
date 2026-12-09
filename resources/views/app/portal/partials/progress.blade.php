@@ -451,6 +451,8 @@
             </section>
 
 
+                @include('app.portal.partials.attendance-calendar')
+
                 <!-- GYM ATTENDANCE & VISITS HISTORY LOG -->
                 <div class="rounded-[10px] bg-[#141518] border border-[#26282D] p-4 sm:p-5 space-y-3">
                     <div class="flex items-start justify-between gap-3">
