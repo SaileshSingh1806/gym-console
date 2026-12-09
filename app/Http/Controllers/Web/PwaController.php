@@ -259,8 +259,12 @@ class PwaController extends Controller
             'pwa_short_name' => 'nullable|string|max:24',
             'pwa_icon' => 'nullable|image|mimes:png,jpg,jpeg,webp|max:10240|dimensions:min_width=512,min_height=512,max_width=4096,max_height=4096',
             'remove_pwa_icon' => 'nullable|boolean',
+            'member_accent_color' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/D'],
         ]);
         $settings = $tenant->settings ?? [];
+        if (array_key_exists('member_accent_color', $data)) {
+            $settings['member_accent_color'] = $data['member_accent_color'] ?? '#F5A524';
+        }
         $settings['pwa_name'] = trim($data['pwa_name'] ?? '') ?: $tenant->name;
         $settings['pwa_short_name'] = trim($data['pwa_short_name'] ?? '') ?: $settings['pwa_name'];
         $old = $settings['pwa_icon_path'] ?? null;

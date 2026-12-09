@@ -1,4 +1,4 @@
-<div x-show="tab === 'overview'" x-cloak class="space-y-4">
+<div x-show="tab === 'overview'" x-cloak class="member-screen member-screen-home space-y-4">
                 <div class="flex items-center justify-between gap-3 px-0.5">
                     <div class="flex items-center gap-3 min-w-0">
                         @if($member->avatar_url)
@@ -8,13 +8,13 @@
                         @endif
                         <div class="min-w-0">
                             <p class="text-xs text-slate-300">Welcome back</p>
-                            <h1 class="text-lg sm:text-xl font-semibold text-white break-words">{{ $member->full_name }}</h1>
+                            <h1 class="text-xl sm:text-2xl font-semibold tracking-tight text-white break-words">{{ $member->full_name }}</h1>
                         </div>
                     </div>
 <span class="text-xs text-slate-300">{{ ucfirst(strtolower($member->status)) }}</span></div>
 <section class="rounded-xl border border-[#26282D] bg-[#141518] p-4 space-y-3"><h2 class="text-base font-semibold text-white">{{ $activeMembership?->plan?->name ?? 'No active plan' }}</h2><div class="grid grid-cols-2 gap-3"><div><p class="text-xs text-slate-300">Days left</p><p class="text-2xl text-white font-semibold">{{ $daysLeft ?? '—' }}</p></div><div class="text-right"><p class="text-xs text-slate-300">Amount due</p><p class="text-xl font-semibold {{ $remainingAmt > 0 ? 'text-amber-300' : 'text-emerald-400' }}">{{ $currency }}{{ number_format($remainingAmt,2) }}</p></div></div>
 @if($remainingAmt > 0 || ($daysLeft !== null && $daysLeft <= 7))<button type="button" @click="setPortalTab('memberships'); $nextTick(() => document.getElementById('member-contact')?.scrollIntoView({block:'start'}))" class="min-h-11 w-full rounded-[10px] bg-[#F5A524] text-neutral-950 font-semibold">{{ $remainingAmt > 0 ? 'Pay at desk' : 'Renew membership' }}</button>@endif</section>
-<section class="rounded-xl border border-[#26282D] bg-[#141518] p-3 space-y-3"><h2 class="font-semibold text-white">Attendance · This week</h2><div class="grid grid-cols-7 gap-1 text-center">@foreach($currentWeekDays as $day)<div class="space-y-1"><span class="text-xs text-slate-300">{{ $day['day'] }}</span><span class="mx-auto flex items-center justify-center w-7 h-7 rounded-full border {{ $day['attended'] ? 'text-emerald-400 border-emerald-500/30' : 'text-slate-300 border-[#26282D]' }}">{{ $day['attended'] ? '✓' : $day['date'] }}</span></div>@endforeach</div><div class="flex justify-between items-center text-sm"><span class="text-white">{{ $thisMonthCheckins }} visits this month</span><button type="button" @click="setPortalTab('attendance'); window.dispatchEvent(new CustomEvent('portal-attendance'))" class="min-h-11 text-[#F5A524]">View attendance →</button></div></section>
+<section class="rounded-xl border border-[#26282D] bg-[#141518] p-4 space-y-3"><h2 class="text-base font-semibold text-white flex items-center gap-2"><svg aria-hidden="true" class="w-5 h-5 text-[#F5A524]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4m8-4v4M3 10h18m-13 5 2 2 4-4"/></svg>Attendance · This week</h2><div class="grid grid-cols-7 gap-1 text-center">@foreach($currentWeekDays as $day)<div class="space-y-1"><span class="text-xs text-slate-300">{{ $day['day'] }}</span><span class="mx-auto flex items-center justify-center w-8 h-8 rounded-full border {{ $day['attended'] ? 'text-emerald-400 border-emerald-500/30' : 'text-slate-300 border-[#26282D]' }}">{{ $day['attended'] ? '✓' : $day['date'] }}</span></div>@endforeach</div><div class="flex justify-between items-center text-sm"><span class="text-white">{{ $thisMonthCheckins }} visits this month</span><button type="button" @click="setPortalTab('attendance'); window.dispatchEvent(new CustomEvent('portal-attendance'))" class="min-h-11 text-[#F5A524]">View attendance →</button></div></section>
                 @if($activeWorkout || $activeDiet || $publishedDietDocuments->isNotEmpty())
                     <section class="space-y-2">
                         <h2 class="text-lg font-semibold text-white">Today's Plan</h2>

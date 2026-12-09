@@ -229,7 +229,7 @@ class AppController extends Controller
         $isMembershipExpired = $member && $user->isMember() && $member->hasExpiredMembership($activeMembership);
 
         // Keep the recent history bounded, but calculate dashboard metrics from the full relationship.
-        $attendanceStats = ['today' => null, 'month' => 0, 'total' => 0, 'week_dates' => []];
+        $attendanceStats = ['today' => null, 'month' => 0, 'total' => 0, 'week_dates' => [], 'month_dates' => []];
         if ($member) {
             $attendance = $member->attendance();
             $attendanceStats['total'] = (clone $attendance)->count();
@@ -241,7 +241,11 @@ class AppController extends Controller
                 });
             };
             $attendanceStats['today'] = $dateRange(clone $attendance, now(), now())->latest('check_in')->first();
-            $attendanceStats['month'] = $dateRange(clone $attendance, now()->startOfMonth(), now()->endOfMonth())->count();
+            $monthVisits = $dateRange(clone $attendance, now()->startOfMonth(), now()->endOfMonth())->get(['date', 'check_in']);
+            $attendanceStats['month'] = $monthVisits->count();
+            $attendanceStats['month_dates'] = $monthVisits
+                ->map(fn ($visit) => ($visit->date ?? $visit->check_in)?->toDateString())
+                ->filter()->unique()->values()->all();
             $attendanceStats['week_dates'] = $dateRange(clone $attendance, now()->startOfWeek(), now()->endOfWeek())
                 ->get(['date', 'check_in'])
                 ->map(fn ($visit) => ($visit->date ?? $visit->check_in)?->toDateString())

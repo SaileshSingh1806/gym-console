@@ -1,6 +1,6 @@
-<div x-show="['workouts','diets'].includes(tab)" x-cloak class="space-y-4"><h1 class="text-2xl font-semibold text-white">Train</h1><nav class="grid grid-cols-3 gap-1 rounded-xl border border-[#26282D] bg-[#141518] p-1"><button type="button" @click="setPortalTab('workouts')" :class="tab === 'workouts' ? 'bg-[#26282D] text-[#F5A524]' : 'text-slate-300'" class="min-h-11 rounded-lg">Workout</button><button type="button" @click="setPortalTab('diets')" :class="tab === 'diets' ? 'bg-[#26282D] text-[#F5A524]' : 'text-slate-300'" class="min-h-11 rounded-lg">Diet</button>@if($canBookSessions)<a href="{{ route('app.portal.sessions') }}" class="min-h-11 flex items-center justify-center text-slate-300">Classes</a>@endif</nav>
+<div x-show="['workouts','diets'].includes(tab)" x-cloak class="member-screen member-screen-train space-y-4"><h1 class="text-2xl font-semibold text-white">Train</h1><nav class="member-segment grid {{ $canBookSessions ? 'grid-cols-3' : 'grid-cols-2' }} gap-1 rounded-xl border border-[#26282D] bg-[#141518] p-1"><button type="button" @click="setPortalTab('workouts')" :class="tab === 'workouts' ? 'bg-[#26282D] text-[#F5A524]' : 'text-slate-300'" class="min-h-11 rounded-lg">Workout</button><button type="button" @click="setPortalTab('diets')" :class="tab === 'diets' ? 'bg-[#26282D] text-[#F5A524]' : 'text-slate-300'" class="min-h-11 rounded-lg">Diet</button>@if($canBookSessions)<a href="{{ route('app.portal.sessions') }}" class="min-h-11 flex items-center justify-center text-slate-300">Classes</a>@endif</nav>
             <div x-show="tab === 'workouts'" x-cloak class="space-y-5">
-                <h1 class="text-2xl font-semibold text-white tracking-tight">Workout</h1>
+                <h2 class="text-lg font-semibold text-white tracking-tight">Workout</h2>
                 @if($member->workoutPlans->isNotEmpty())
                     @foreach($member->workoutPlans as $plan)
                         @php
@@ -470,7 +470,7 @@
                     $previousPlanCount = max(0, $orderedMealPlans->count() - 1) + max(0, $dietDocuments->count() - 1);
                 @endphp
                 <div class="space-y-1">
-                    <h1 class="text-2xl font-semibold text-white tracking-tight">Nutrition</h1>
+                    <h2 class="text-lg font-semibold text-white tracking-tight">Nutrition</h2>
                     <p class="text-sm text-slate-300">Your personalized nutrition plans</p>
                 </div>
                 <div class="grid grid-cols-2 gap-1 rounded-[10px] border border-[#26282D] bg-[#141518] p-1">

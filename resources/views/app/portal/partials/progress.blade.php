@@ -1,4 +1,4 @@
-<div x-show="tab === 'attendance'" x-cloak class="space-y-4" x-data="{ progressSection: 'body' }" @portal-attendance.window="progressSection = 'attendance'"><h1 class="text-2xl text-white font-semibold">Progress</h1><div class="grid grid-cols-2 gap-1 rounded-xl border border-[#26282D] bg-[#141518] p-1">@foreach(['body'=>'Body','attendance'=>'Attendance'] as $key=>$label)<button type="button" @click="progressSection = @js($key)" :class="progressSection === @js($key) ? 'bg-[#26282D] text-[#F5A524]' : 'text-slate-300'" class="min-h-11 rounded-lg">{{ $label }}</button>@endforeach</div><div x-show="progressSection === 'body'" class="space-y-3">
+<div x-show="tab === 'attendance'" x-cloak class="member-screen member-screen-progress space-y-4" x-data="{ progressSection: 'body' }" @portal-attendance.window="progressSection = 'attendance'"><h1 class="text-2xl text-white font-semibold">Progress</h1><div class="member-segment grid grid-cols-2 gap-1 rounded-xl border border-[#26282D] bg-[#141518] p-1">@foreach(['body'=>'Body','attendance'=>'Attendance'] as $key=>$label)<button type="button" @click="progressSection = @js($key)" :class="progressSection === @js($key) ? 'bg-[#26282D] text-[#F5A524]' : 'text-slate-300'" class="min-h-11 rounded-lg">{{ $label }}</button>@endforeach</div><div x-show="progressSection === 'body'" class="space-y-3">
                 <details open class="rounded-xl bg-[#141518] border border-[#26282D] p-3 space-y-3" x-data="{ showAllMeasurements: true }">
                     <summary class="flex items-center justify-between gap-3 cursor-pointer list-none">
                         <div class="flex items-center gap-3 min-w-0">
@@ -6,7 +6,7 @@
                                 ⚖️
                             </div>
                             <div class="min-w-0">
-                                <h3 class="text-sm sm:text-base font-semibold text-white tracking-tight truncate">Body Measurements &amp; Progress</h3>
+                                <h3 class="text-sm sm:text-base font-semibold text-white tracking-tight truncate">Body measurements</h3>
                                 <p class="text-xs font-medium text-slate-300 truncate">
                                     @if(!empty($latestMeasurement))
                                         Latest check-in: {{ \Carbon\Carbon::parse($latestMeasurement['date'] ?? now())->format('d M Y') }}
@@ -262,7 +262,7 @@
                                             $mBicep = $m['bicep'] ?? ($m['bicep_left'] ?? null);
                                             $mThigh = $m['thighs'] ?? ($m['thigh_left'] ?? null);
                                         @endphp
-                                        <div class="grid grid-cols-3 sm:grid-cols-4 gap-1.5 text-center">
+                                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
                                             @if(!empty($m['height']))
                                                 <div class="p-2 rounded-[10px] bg-[#141518] border border-[#26282D]">
                                                     <span class="text-xs font-semibold uppercase tracking-wider text-slate-300 block">Height</span>
@@ -287,6 +287,14 @@
                                                     <span class="text-xs font-semibold text-white block mt-0.5">{{ $mBicep }}"</span>
                                                 </div>
                                             @endif
+                                            @foreach(['bicep_left' => 'Left Bicep', 'bicep_right' => 'Right Bicep', 'thigh_left' => 'Left Thigh', 'thigh_right' => 'Right Thigh'] as $metricKey => $metricLabel)
+                                                @if(isset($m[$metricKey]) && $m[$metricKey] !== '')
+                                                    <div class="p-2 rounded-[10px] bg-[#141518] border border-[#26282D]">
+                                                        <span class="text-xs font-semibold text-slate-300 block">{{ $metricLabel }}</span>
+                                                        <span class="text-xs font-semibold text-white block mt-0.5">{{ $m[$metricKey] }} in</span>
+                                                    </div>
+                                                @endif
+                                            @endforeach
                                             @if(!empty($m['hips']))
                                                 <div class="p-2 rounded-[10px] bg-[#141518] border border-[#26282D]">
                                                     <span class="text-xs font-semibold uppercase tracking-wider text-slate-300 block">Hips</span>
@@ -450,6 +458,8 @@
                 </div>
             </section>
 
+
+                @include('app.portal.partials.attendance-calendar')
 
                 <!-- GYM ATTENDANCE & VISITS HISTORY LOG -->
                 <div class="rounded-[10px] bg-[#141518] border border-[#26282D] p-4 sm:p-5 space-y-3">
