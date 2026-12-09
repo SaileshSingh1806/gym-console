@@ -639,6 +639,7 @@
                                     <select name="class_type" x-model="classForm.class_type" class="w-full px-3.5 py-2.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs focus:border-accent focus:outline-none">
                                         <option value="Yoga">Yoga</option>
                                         <option value="Zumba">Zumba</option>
+                                        <option value="Steam">Steam / Recovery</option>
                                         <option value="HIIT">HIIT</option>
                                         <option value="CrossFit">CrossFit</option>
                                         <option value="Pilates">Pilates</option>
@@ -887,6 +888,7 @@
                                     <select name="class_type" x-model="classForm.class_type" class="w-full px-3.5 py-2.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs focus:border-accent focus:outline-none">
                                         <option value="Yoga">Yoga</option>
                                         <option value="Zumba">Zumba</option>
+                                        <option value="Steam">Steam / Recovery</option>
                                         <option value="HIIT">HIIT</option>
                                         <option value="CrossFit">CrossFit</option>
                                         <option value="Pilates">Pilates</option>

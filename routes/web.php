@@ -93,6 +93,11 @@ Route::middleware('auth')->group(function () {
 Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->group(function () {
     Route::get('/dashboard', [AppController::class, 'dashboard'])->name('app.dashboard');
     Route::get('/portal', [AppController::class, 'memberPortal'])->name('app.portal');
+    Route::middleware('feature:group_classes')->prefix('portal/sessions')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Web\MemberSessionController::class, 'index'])->name('app.portal.sessions');
+        Route::post('/{id}/book', [\App\Http\Controllers\Web\MemberSessionController::class, 'store'])->whereNumber('id')->middleware('throttle:20,1')->name('app.portal.sessions.store');
+        Route::post('/{id}/cancel', [\App\Http\Controllers\Web\MemberSessionController::class, 'cancel'])->whereNumber('id')->middleware('throttle:20,1')->name('app.portal.sessions.cancel');
+    });
     Route::post('/portal/scan-checkin', [AppController::class, 'portalScanCheckin'])->name('app.portal.scan-checkin');
     Route::get('/portal/pending-pt-sessions', [AppController::class, 'portalPendingPtSessions'])->name('app.portal.pending-pt-sessions');
     Route::post('/portal/confirm-pt-session', [AppController::class, 'portalConfirmPtSession'])->name('app.portal.confirm-pt-session')->middleware('throttle:5,1');
