@@ -1,5 +1,5 @@
-<div x-show="tab === 'memberships'" x-cloak class="space-y-4"><h1 class="text-2xl font-semibold text-white">Me</h1>
-                <div class="relative overflow-hidden rounded-[10px] bg-[#141518] border border-[#26282D] p-4 sm:p-6 text-white space-y-5">
+<div x-show="tab === 'memberships'" x-cloak class="member-screen member-screen-me space-y-4"><h1 class="text-2xl font-semibold text-white">Me</h1>
+                <div class="relative overflow-hidden rounded-2xl bg-[#141518] border border-[#26282D] p-4 sm:p-6 text-white space-y-5">
                     
                     
 
@@ -25,7 +25,7 @@
 
                         <div class="min-w-0 flex-1 space-y-1">
                             <div class="flex items-center gap-2 flex-wrap">
-                                <h2 class="text-xl sm:text-2xl font-semibold text-white tracking-tight truncate">{{ $member->full_name }}</h2>
+                                <h2 class="text-xl sm:text-2xl font-semibold text-white tracking-tight break-words">{{ $member->full_name }}</h2>
                                 <span class="px-2 py-0.5 rounded-md bg-white/10 text-slate-200 text-xs font-mono font-semibold border border-white/10">
                                     {{ $member->member_code }}
                                 </span>
