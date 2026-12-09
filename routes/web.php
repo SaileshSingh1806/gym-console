@@ -450,7 +450,7 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
 
     // Gym Member Feedback & Suggestions Desk (Member to Gym Owner)
     Route::get('/feedback', [AppController::class, 'memberFeedback'])->name('app.feedback.index');
-    Route::post('/feedback', [AppController::class, 'storeMemberFeedback'])->name('app.feedback.store');
+    Route::post('/feedback', [AppController::class, 'storeMemberFeedback'])->middleware('throttle:10,1')->name('app.feedback.store');
     Route::post('/feedback/{id}/status', [AppController::class, 'updateMemberFeedbackStatus'])->middleware('role:gym_manager,staff')->name('app.feedback.status')->whereNumber('id');
     Route::delete('/feedback/{id}', [AppController::class, 'deleteMemberFeedback'])->middleware('role:gym_manager,staff')->name('app.feedback.delete')->whereNumber('id');
 

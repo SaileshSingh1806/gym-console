@@ -688,5 +688,28 @@ class Phase10CustomerMemberAccessibleSystemsTest extends TestCase
             ->assertOk()
             ->assertSee('activePendingPt: null', false)
             ->assertDontSee('Verify PT Session');
+
+        // 5. Expired membership shows ONLY Membership Expired screen & hides portal tabs/nav
+        $this->membership1->update([
+            'status' => 'EXPIRED',
+            'end_date' => now()->subDays(2)->toDateString(),
+        ]);
+        $this->customerMember1->update(['status' => 'EXPIRED']);
+
+        $this->actingAs($this->customerUser1)
+            ->get(route('app.portal'))
+            ->assertOk()
+            ->assertSee('Your Membership Has Expired')
+            ->assertDontSee('Today\'s plan', false)
+            ->assertDontSee('Workout Routine')
+            ->assertDontSee('Personal Training');
+
+        $this->actingAs($this->customerUser1)
+            ->get(route('app.feedback.index'))
+            ->assertRedirect(route('app.portal'));
+
+        $this->actingAs($this->customerUser1)
+            ->postJson(route('app.portal.confirm-pt-session'), ['otp_code' => '654321'])
+            ->assertForbidden();
     }
 }

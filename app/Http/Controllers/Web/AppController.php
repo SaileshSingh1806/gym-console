@@ -222,8 +222,9 @@ class AppController extends Controller
             ])->where('tenant_id', $tenant->id)->latest()->first();
         }
 
-        $activeMembership = $member?->activeMembership ?? $member?->memberships()->latest()->first();
+        $activeMembership = $member?->activeMembership ?? $member?->memberships()->latest('end_date')->latest('id')->first();
         $daysLeft = $activeMembership && $activeMembership->end_date ? (int) now()->startOfDay()->diffInDays($activeMembership->end_date->startOfDay(), false) : null;
+        $isMembershipExpired = $member && $user->isMember() && $member->hasExpiredMembership($activeMembership);
 
         // Keep the recent history bounded, but calculate dashboard metrics from the full relationship.
         $attendanceStats = ['today' => null, 'month' => 0, 'total' => 0, 'week_dates' => []];
@@ -253,7 +254,7 @@ class AppController extends Controller
             ->with(['gymClass.instructor', 'trainer'])
             ->get();
 
-        $canConfirmPt = $user->isMember() && $member && (int) $member->user_id === (int) $user->id;
+        $canConfirmPt = ! $isMembershipExpired && $user->isMember() && $member && (int) $member->user_id === (int) $user->id;
 
         $pendingPtSessions = $canConfirmPt ? PtSession::where('tenant_id', $tenant->id)
             ->where('member_id', $member->id)
@@ -338,7 +339,8 @@ class AppController extends Controller
             'exerciseVideoMatches',
             'attendanceStats',
             'publishedDietDocuments',
-            'canConfirmPt'
+            'canConfirmPt',
+            'isMembershipExpired'
         ));
     }
 
@@ -2345,7 +2347,7 @@ class AppController extends Controller
             ? Member::where('tenant_id', $tenant->id)->where('user_id', $user->id)->first()
             : null;
 
-        if (! $member) {
+        if (! $member || $member->hasExpiredMembership()) {
             return response()->json(['pending' => []]);
         }
 
@@ -2390,6 +2392,10 @@ class AppController extends Controller
 
         if (! $member) {
             return response()->json(['success' => false, 'message' => 'Sign in with the assigned member account.'], 403);
+        }
+
+        if ($member->hasExpiredMembership()) {
+            return response()->json(['success' => false, 'message' => 'Your gym membership has expired. Please renew at the front desk.'], 403);
         }
 
         $token = trim((string) $request->input('token', ''));
@@ -9559,21 +9565,35 @@ class AppController extends Controller
     }
 
     /**
+     * Resolve the member profile for feedback actions without matching another user's linked record.
+     */
+    protected function resolveFeedbackMember(User $user, int $tenantId): ?Member
+    {
+        return Member::where('tenant_id', $tenantId)
+            ->where(function ($q) use ($user) {
+                $q->where('user_id', $user->id);
+                if (! empty($user->phone)) {
+                    $q->orWhere(function ($unlinked) use ($user) {
+                        $unlinked->whereNull('user_id')->where('phone', $user->phone);
+                    });
+                }
+            })
+            ->first();
+    }
+
+    /**
      * Display member feedbacks / suggestions (Gym Member view or Owner Management view).
      */
-    public function memberFeedback(Request $request): View
+    public function memberFeedback(Request $request): View|RedirectResponse
     {
         $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
         $user = auth()->user();
 
         if ($user->isMember()) {
-            $member = Member::where('tenant_id', $tenant->id)
-                ->where(function ($q) use ($user) {
-                    $q->where('user_id', $user->id);
-                    if (! empty($user->phone)) {
-                        $q->orWhere('phone', $user->phone);
-                    }
-                })->first();
+            $member = $this->resolveFeedbackMember($user, (int) $tenant->id);
+            if ($member && $member->hasExpiredMembership()) {
+                return redirect()->route('app.portal');
+            }
 
             $myFeedbacks = CrmFeedback::where('tenant_id', $tenant->id)
                 ->where(function ($q) use ($user, $member) {
@@ -9640,13 +9660,10 @@ class AppController extends Controller
             'is_anonymous' => 'nullable|boolean',
         ]);
 
-        $member = Member::where('tenant_id', $tenant->id)
-            ->where(function ($q) use ($user) {
-                $q->where('user_id', $user->id);
-                if (! empty($user->phone)) {
-                    $q->orWhere('phone', $user->phone);
-                }
-            })->first();
+        $member = $this->resolveFeedbackMember($user, (int) $tenant->id);
+        if ($user->isMember() && $member && $member->hasExpiredMembership()) {
+            return redirect()->route('app.portal');
+        }
 
         $isAnon = $request->boolean('is_anonymous');
 
