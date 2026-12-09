@@ -18,7 +18,7 @@
                 @if($activeWorkout || $activeDiet || $publishedDietDocuments->isNotEmpty())
                     <section class="space-y-2">
                         <h2 class="text-lg font-semibold text-white">Today's Plan</h2>
-                        <div class="grid grid-cols-2 gap-3">
+                        <div class="grid {{ $activeWorkout && ($activeDiet || $publishedDietDocuments->isNotEmpty()) ? 'grid-cols-2' : 'grid-cols-1' }} gap-3">
                             @if($activeWorkout)
                                 <button type="button" @click="setPortalTab('workouts')" class="rounded-xl border border-[#26282D] bg-[#141518] p-3 text-left space-y-2">
                                     <svg aria-hidden="true" class="w-6 h-6 text-[#F5A524]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 9v6m3-8v10m12-10v10m3-8v6M6 12h12"/></svg>
@@ -34,7 +34,6 @@
                         </div>
                     </section>
                 @endif
-@if(!$activeWorkout && !$activeDiet && $publishedDietDocuments->isEmpty())<section class="rounded-xl border border-[#26282D] bg-[#141518] p-4 text-sm text-slate-300">Your coach has not assigned a plan yet. <button type="button" class="min-h-11 text-[#F5A524]" @click="setPortalTab('memberships')">Contact gym</button></section>@endif
             @if($canBookSessions)
                 @if($upcomingGroupSessions->isNotEmpty())
                     <section class="space-y-2">
