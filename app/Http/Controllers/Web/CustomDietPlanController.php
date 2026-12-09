@@ -71,6 +71,7 @@ class CustomDietPlanController extends Controller
     public function storeUpload(Request $request){
         $member=$this->members($request,'diets.create')->findOrFail($request->validate(['member_id'=>'required|integer'])['member_id']);
         $data=$request->validate(['title'=>'required|string|max:160','plan_date'=>'required|date_format:Y-m-d','action'=>'required|in:draft,publish','pdf'=>'required|file|mimes:pdf|max:20480']);
+        if ($data['action'] === 'publish') \App\Services\NutritionAccess::requirePersonalized($member);
         $file=$request->file('pdf');
         abort_unless(file_get_contents($file->getRealPath(),false,null,0,5)==='%PDF-',422,'Invalid PDF.');
         $path=$file->store('custom-diets/'.$member->tenant_id,'local');
@@ -108,11 +109,13 @@ class CustomDietPlanController extends Controller
         abort_unless($plan->pdf_path && str_starts_with($plan->pdf_path,'custom-diets/'.$plan->tenant_id.'/'),404);
         $disk=\Illuminate\Support\Facades\Storage::disk('local');
         abort_unless($disk->exists($plan->pdf_path),404);
-        return $disk->download($plan->pdf_path,'diet-plan-'.$plan->id.'.pdf',['Content-Type'=>'application/pdf','Cache-Control'=>'private, no-store, max-age=0','X-Content-Type-Options'=>'nosniff']);
+        $headers=['Content-Type'=>'application/pdf','Cache-Control'=>'private, no-store, max-age=0','X-Content-Type-Options'=>'nosniff'];
+        return $request->boolean('inline') ? $disk->response($plan->pdf_path,'diet-plan-'.$plan->id.'.pdf',$headers,'inline') : $disk->download($plan->pdf_path,'diet-plan-'.$plan->id.'.pdf',$headers);
     }
     public function publishUpload(Request $request,int $id){
         $plan=$this->plans($request,'diets.edit')->findOrFail($id);
         abort_unless($plan->pdf_path,404);
+        if ($request->boolean('publish')) \App\Services\NutritionAccess::requirePersonalized($plan->member);
         $plan->update(['published_at'=>$request->boolean('publish')?now():null]);
         return back();
     }
@@ -130,12 +133,14 @@ class CustomDietPlanController extends Controller
     }
     public function store(Request $request){
         $member=$this->members($request,'diets.create')->findOrFail($request->validate(['member_id'=>'required|integer'])['member_id']);
-        $plan=CustomDietPlan::create($this->data($request)+['tenant_id'=>$member->tenant_id,'member_id'=>$member->id,'created_by'=>$request->user()->id]);
+        $data=$this->data($request);
+        if ($data['published_at']) \App\Services\NutritionAccess::requirePersonalized($member);
+        $plan=CustomDietPlan::create($data+['tenant_id'=>$member->tenant_id,'member_id'=>$member->id,'created_by'=>$request->user()->id]);
         return redirect()->route('custom-diets.document',$plan->id)->with('success','Custom diet plan saved.');
     }
     public function update(Request $request,int $id){
         $data=$this->data($request);
-        DB::transaction(function()use($request,$id,$data){$plan=$this->plans($request,'diets.edit')->lockForUpdate()->findOrFail($id);abort_if($plan->pdf_path,409);$plan->update($data);});
+        DB::transaction(function()use($request,$id,$data){$plan=$this->plans($request,'diets.edit')->lockForUpdate()->findOrFail($id);abort_if($plan->pdf_path,409);if($data['published_at'])\App\Services\NutritionAccess::requirePersonalized($plan->member);$plan->update($data);});
         return redirect()->route('custom-diets.document',$id)->with('success','Custom diet plan updated.');
     }
     public function duplicate(Request $request,int $id){

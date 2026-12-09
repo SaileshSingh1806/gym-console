@@ -330,17 +330,13 @@ class AppController extends Controller
             && (int) $user->tenant_id === (int) $tenant->id
             && strtoupper((string) $user->status) === 'ACTIVE' && $user->hasFeature('diet_nutrition');
         if ($nutritionLinked) {
-            $personalizedNutrition = $member->memberPtPackages()->where('tenant_id', $tenant->id)
-                ->where('status', 'ACTIVE')->whereDate('end_date', '>=', today())
-                ->whereDate('start_date', '<=', today())->whereColumn('used_sessions', '<', 'total_sessions')->exists()
-                || DB::table('nutrition_entitlements')->where('tenant_id', $tenant->id)
-                    ->where('member_id', $member->id)->whereDate('ends_on', '>=', today())->exists();
+            $personalizedNutrition = \App\Services\NutritionAccess::personalized($member);
             if ($member->isMembershipActive()) {
                 $slots = DB::table('nutrition_library_slots')->where('tenant_id', $tenant->id)->get();
                 $templates = DietPlan::where('tenant_id', $tenant->id)->where('is_template', true)
                     ->whereNull('member_id')->whereIn('id', $slots->pluck('diet_plan_id'))->with('meals')->get()->keyBy('id');
-                $generalNutritionPlans = $slots->filter(fn ($slot) => $templates->has($slot->diet_plan_id))
-                    ->map(fn ($slot) => ['goal' => $slot->goal, 'preference' => $slot->preference, 'plan' => $templates->get($slot->diet_plan_id)])->values();
+                $generalNutritionPlans = $slots->filter(fn ($slot) => $slot->pdf_path || $templates->has($slot->diet_plan_id))
+                    ->map(fn ($slot) => ['goal' => $slot->goal, 'preference' => $slot->preference, 'plan' => $templates->get($slot->diet_plan_id), 'slot' => $slot])->values();
             }
         }
 
@@ -4807,6 +4803,13 @@ class AppController extends Controller
         ]);
 
         $isTemplate = $request->boolean('is_template') || empty($validated['member_id']);
+        if (! $isTemplate) {
+            $target = \App\Services\NutritionAccess::assignmentMember($request->user(), $tenant->id, (int) $validated['member_id']);
+            \App\Services\NutritionAccess::requirePersonalized($target);
+        }
+        if (! empty($validated['trainer_id'])) {
+            Trainer::where('tenant_id', $tenant->id)->findOrFail($validated['trainer_id']);
+        }
 
         $plan = DietPlan::create([
             'tenant_id' => $tenant->id,
@@ -4853,6 +4856,9 @@ class AppController extends Controller
         $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
         $plan = DietPlan::where('tenant_id', $tenant->id)->findOrFail($id);
 
+        if ($plan->member_id) {
+            \App\Services\NutritionAccess::assignmentMember($request->user(), $tenant->id, (int) $plan->member_id);
+        }
         $validated = $request->validate([
             'title' => 'required|string|max:255',
             'member_id' => 'nullable|exists:members,id',
@@ -4877,6 +4883,13 @@ class AppController extends Controller
         ]);
 
         $isTemplate = $request->boolean('is_template') || empty($validated['member_id']);
+        if (! $isTemplate) {
+            $target = \App\Services\NutritionAccess::assignmentMember($request->user(), $tenant->id, (int) $validated['member_id']);
+            \App\Services\NutritionAccess::requirePersonalized($target);
+        }
+        if (! empty($validated['trainer_id'])) {
+            Trainer::where('tenant_id', $tenant->id)->findOrFail($validated['trainer_id']);
+        }
 
         $plan->update([
             'member_id' => $isTemplate ? null : ($validated['member_id'] ?? null),
@@ -5143,6 +5156,11 @@ class AppController extends Controller
             }
         }
 
+        if ($request->boolean('auto_save') && ! empty($validated['member_id'])) {
+            $tenant = TenantContext::getTenant() ?? $request->user()->tenant;
+            $target = \App\Services\NutritionAccess::assignmentMember($request->user(), $tenant->id, (int) $validated['member_id']);
+            \App\Services\NutritionAccess::requirePersonalized($target);
+        }
         $planData = $aiDietService->generate($validated);
 
         if ($request->boolean('auto_save')) {

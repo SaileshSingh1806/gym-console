@@ -1801,7 +1801,7 @@
             </div>
 
             <!-- TAB 3: DIET & MEAL PLAN (REFINED PROFESSIONAL MEMBER INTERFACE) -->
-            <div x-show="tab === 'diets'" x-cloak class="space-y-4" x-data="{ nutritionTab: @js(($personalizedNutrition || ($nutritionLinked && ($member->dietPlans->isNotEmpty() || $publishedDietDocuments->isNotEmpty()))) ? 'current' : 'library'), goal: 'weight_loss', preference: 'veg' }">
+            <div x-show="tab === 'diets'" x-cloak class="space-y-4" x-data="{ nutritionTab: @js(request('nutrition') === 'library' ? 'library' : (($personalizedNutrition || ($nutritionLinked && ($member->dietPlans->isNotEmpty() || $publishedDietDocuments->isNotEmpty()))) ? 'current' : 'library')), goal: 'weight_loss', preference: 'veg' }">
                 @php
                     $dietDocuments = $publishedDietDocuments ?? collect();
                     $orderedMealPlans = $nutritionLinked ? $member->dietPlans->sortByDesc('id')->values() : collect();
@@ -1831,18 +1831,27 @@
                     </div>
                     @foreach($generalNutritionPlans as $entry)
                         @php($generalPlan = $entry['plan'])
-                        <section x-show="goal === '{{ $entry['goal'] }}' && preference === '{{ $entry['preference'] }}'" class="rounded-xl border border-[#26282D] bg-[#141518] p-4 space-y-4" x-data="{ expanded: false }">
+                        @php($slot = $entry['slot'])
+                        <section x-show="goal === '{{ $entry['goal'] }}' && preference === '{{ $entry['preference'] }}'" class="rounded-xl border border-[#26282D] bg-[#141518] p-4 space-y-4" x-data="{ expanded: false, completed: [], storageKey: @js('gdh-nutrition:'.$tenant->id.':'.$user->id.':'.$slot->id.':'.($generalPlan?->id ?? 'pdf').':'.now()->toDateString()), init() { try { const saved = JSON.parse(localStorage.getItem(this.storageKey) || '[]'); this.completed = Array.isArray(saved) ? saved : []; } catch(e) {} }, toggleMeal(id) { this.completed = this.completed.includes(id) ? this.completed.filter(v => v !== id) : [...this.completed,id]; try { localStorage.setItem(this.storageKey, JSON.stringify(this.completed)); } catch(e) {} } }">
                             <p class="text-xs text-emerald-400 font-medium">Included in your membership</p>
-                            <h3 class="text-lg font-semibold text-white">{{ $generalPlan->title }}</h3>
+                            <h3 class="text-lg font-semibold text-white">{{ $generalPlan?->title ?? $slot->title }}</h3>
+                            @if($slot->pdf_path)
+                                <p class="text-xs text-slate-400">PDF nutrition guide</p>
+                                <a href="{{ route('nutrition-library.document', $slot->id) }}" class="flex min-h-11 items-center justify-center rounded-lg bg-[#F5A524] font-semibold text-sm text-neutral-950">View Diet Plan</a>
+                                <a href="{{ route('nutrition-library.pdf', $slot->id) }}" class="block text-center text-sm text-slate-300">Download PDF</a>
+                            @else
                             <p class="text-xs text-slate-400">{{ $generalPlan->meals->count() }} meals · General nutrition guide</p>
                             <button type="button" @click="expanded = !expanded" :aria-expanded="expanded" class="w-full min-h-11 rounded-lg bg-[#F5A524] font-semibold text-sm text-neutral-950" x-text="expanded ? 'Hide Meal Plan' : 'View Meal Plan'"></button>
                             <div x-show="expanded" class="space-y-3">
+                                <div class="text-xs text-slate-400"><span x-text="completed.length"></span> of {{ $generalPlan->meals->count() }} meals marked today · On this device</div>
+                                <progress class="w-full accent-[#F5A524]" :value="completed.length" max="{{ max(1,$generalPlan->meals->count()) }}"></progress>
                                 @foreach($generalPlan->meals as $meal)
-                                    <div class="border-t border-[#26282D] pt-3 space-y-1"><p class="text-xs text-slate-400">{{ $meal->recommended_time }}</p><h4 class="text-sm font-semibold text-white">{{ $meal->meal_name }}</h4><p class="text-sm text-slate-300 whitespace-pre-line">{{ $meal->items_description }}</p></div>
+                                    <div class="border-t border-[#26282D] pt-3 space-y-1"><p class="text-xs text-slate-400">{{ $meal->recommended_time }}</p><h4 class="text-sm font-semibold text-white">{{ $meal->meal_name }}</h4><p class="text-sm text-slate-300 whitespace-pre-line">{{ $meal->items_description }}</p><button type="button" @click="toggleMeal({{ $meal->id }})" :aria-pressed="completed.includes({{ $meal->id }})" class="mt-2 min-h-10 w-full rounded-lg border border-[#373A41] text-sm font-medium" :class="completed.includes({{ $meal->id }}) ? 'text-emerald-400' : 'text-[#F5A524]'" x-text="completed.includes({{ $meal->id }}) ? 'Meal Completed' : 'Mark as Eaten'"></button></div>
                                 @endforeach
                                 @if($generalPlan->guidelines)<p class="text-sm text-slate-300 whitespace-pre-line">{{ $generalPlan->guidelines }}</p>@endif
                                 <p class="text-xs text-slate-400">General guidance, not an individual prescription. Ask your coach about portions, allergies and dietary needs.</p>
                             </div>
+                            @endif
                         </section>
                     @endforeach
                     <div x-show="!@js($generalNutritionPlans->map(fn ($entry) => $entry['goal'].':'.$entry['preference'])->values()->all()).includes(goal + ':' + preference)" class="rounded-xl border border-[#26282D] bg-[#141518] p-5 text-sm text-slate-400">No plan published for this selection yet. Ask your gym for available nutrition guides.</div>

@@ -258,6 +258,8 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
         Route::get('/nutrition-library', [\App\Http\Controllers\Web\NutritionLibraryController::class, 'index'])->name('nutrition-library.index');
         Route::post('/nutrition-library/publish', [\App\Http\Controllers\Web\NutritionLibraryController::class, 'publish'])->name('nutrition-library.publish');
         Route::post('/nutrition-library/grant', [\App\Http\Controllers\Web\NutritionLibraryController::class, 'grant'])->name('nutrition-library.grant');
+        Route::get('/nutrition-library/{slotId}/document', [\App\Http\Controllers\Web\NutritionLibraryController::class, 'document'])->whereNumber('slotId')->name('nutrition-library.document');
+        Route::get('/nutrition-library/{slotId}/pdf', [\App\Http\Controllers\Web\NutritionLibraryController::class, 'pdf'])->whereNumber('slotId')->name('nutrition-library.pdf');
         Route::get('/diets', [AppController::class, 'diets'])->name('app.diets.index')->middleware('permission:diets.view');
         Route::post('/diets', [AppController::class, 'storeDiet'])->name('app.diets.store')->middleware('permission:diets.create');
         Route::post('/diets/generate-ai', [AppController::class, 'generateAiDiet'])->name('app.diets.generate-ai')->middleware('permission:diets.create');

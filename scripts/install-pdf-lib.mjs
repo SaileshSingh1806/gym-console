@@ -17,6 +17,9 @@ try {
     const viewer = resolve('public/build/pdfjs-'+version);
     mkdirSync(viewer,{recursive:true});
     for (const file of ['pdf.mjs','pdf.worker.mjs']) copyFileSync(join(temp,'package/legacy/build',file),join(viewer,file));
+    // Serve module scripts with .js extension for shared hosts without .mjs MIME mapping.
+    copyFileSync(join(viewer,'pdf.mjs'),join(viewer,'viewer.js'));
+    copyFileSync(join(viewer,'pdf.worker.mjs'),join(viewer,'viewer-worker.js'));
     for (const dir of ['cmaps','standard_fonts','wasm']) cpSync(join(temp,'package',dir),join(viewer,dir),{recursive:true});
     copyFileSync(join(temp,'package/LICENSE'),join(viewer,'LICENSE'));
 } finally { rmSync(temp,{recursive:true,force:true}); }

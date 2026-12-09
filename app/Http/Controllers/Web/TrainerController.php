@@ -644,6 +644,7 @@ class TrainerController extends Controller
     {
         $user = auth()->user();
         $member = $this->authorizeTrainerMember($user, $id, $request);
+        \App\Services\NutritionAccess::requirePersonalized($member);
         $tenant = TenantContext::getTenant() ?? $user->tenant;
         $trainer = $this->resolveTrainer($user, $request);
 
@@ -1157,6 +1158,7 @@ class TrainerController extends Controller
             ]);
         }
 
+        \App\Services\NutritionAccess::requirePersonalized($targetMember);
         $sourcePlan = DietPlan::where('tenant_id', $tenant->id)
             ->with('meals')
             ->findOrFail($sourcePlanId);
@@ -1166,7 +1168,6 @@ class TrainerController extends Controller
         }
 
         $clonedPlan = DB::transaction(function () use ($tenant, $trainer, $targetMember, $sourcePlan, $customTitle) {
-            $targetMember->dietPlans()->where('is_template', false)->delete();
 
             $newPlan = DietPlan::create([
                 'tenant_id' => $tenant->id,

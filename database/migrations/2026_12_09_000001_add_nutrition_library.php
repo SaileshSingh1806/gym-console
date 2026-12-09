@@ -10,7 +10,9 @@ return new class extends Migration {
         Schema::create('nutrition_library_slots', function (Blueprint $table) {
             $table->id();
             $table->foreignId('tenant_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('diet_plan_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('diet_plan_id')->nullable()->constrained()->cascadeOnDelete();
+            $table->string('pdf_path')->nullable();
+            $table->string('title', 160)->nullable();
             $table->string('goal', 20);
             $table->string('preference', 10);
             $table->unique(['tenant_id', 'goal', 'preference']);
@@ -20,6 +22,7 @@ return new class extends Migration {
             $table->foreignId('tenant_id')->constrained()->cascadeOnDelete();
             $table->foreignId('member_id')->constrained()->cascadeOnDelete();
             $table->string('source', 20);
+            $table->foreignId('gym_service_booking_id')->nullable()->constrained()->cascadeOnDelete();
             $table->date('ends_on');
             $table->foreignId('granted_by')->constrained('users')->cascadeOnDelete();
             $table->timestamps();
