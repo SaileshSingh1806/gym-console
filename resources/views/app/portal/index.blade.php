@@ -1801,21 +1801,58 @@
             </div>
 
             <!-- TAB 3: DIET & MEAL PLAN (REFINED PROFESSIONAL MEMBER INTERFACE) -->
-            <div x-show="tab === 'diets'" x-cloak class="space-y-4" x-data="{ nutritionTab: 'current' }">
+            <div x-show="tab === 'diets'" x-cloak class="space-y-4" x-data="{ nutritionTab: @js(($personalizedNutrition || ($nutritionLinked && ($member->dietPlans->isNotEmpty() || $publishedDietDocuments->isNotEmpty()))) ? 'current' : 'library'), goal: 'weight_loss', preference: 'veg' }">
                 @php
                     $dietDocuments = $publishedDietDocuments ?? collect();
-                    $orderedMealPlans = $member->dietPlans->sortByDesc('id')->values();
+                    $orderedMealPlans = $nutritionLinked ? $member->dietPlans->sortByDesc('id')->values() : collect();
                     $currentMealPlan = $orderedMealPlans->first();
                     $previousPlanCount = max(0, $orderedMealPlans->count() - 1) + max(0, $dietDocuments->count() - 1);
                 @endphp
                 <div class="space-y-1">
                     <h1 class="text-2xl font-semibold text-white tracking-tight">Nutrition</h1>
-                    <p class="text-sm text-slate-400">Your personalized nutrition plans</p>
+                    <p class="text-sm text-slate-400">Your nutrition plans, all in one place.</p>
                 </div>
-                <div class="grid grid-cols-2 gap-1 rounded-[10px] border border-[#26282D] bg-[#141518] p-1">
+                <div class="grid grid-cols-3 gap-1 rounded-[10px] border border-[#26282D] bg-[#141518] p-1">
                     <button type="button" @click="nutritionTab = 'current'" :aria-pressed="nutritionTab === 'current'" :class="nutritionTab === 'current' ? 'bg-[#F5A524] text-neutral-950' : 'text-slate-400'" class="min-h-11 rounded-lg px-2 text-sm font-semibold">My Plans</button>
+                    <button type="button" @click="nutritionTab = 'library'" :aria-pressed="nutritionTab === 'library'" :class="nutritionTab === 'library' ? 'bg-[#F5A524] text-neutral-950' : 'text-slate-400'" class="min-h-11 rounded-lg px-2 text-xs font-semibold">Explore Plans</button>
                     <button type="button" @click="nutritionTab = 'previous'" :aria-pressed="nutritionTab === 'previous'" :class="nutritionTab === 'previous' ? 'bg-[#F5A524] text-neutral-950' : 'text-slate-400'" class="min-h-11 rounded-lg px-2 text-sm font-semibold">Previous Plans</button>
                 </div>
+                <section x-show="nutritionTab === 'library'" class="space-y-4">
+                    <div><h2 class="text-lg font-semibold text-white">Explore Diet Plans</h2><p class="text-sm text-slate-400">General nutrition guides provided by your gym.</p></div>
+                    <div class="grid grid-cols-3 gap-2">
+                        @foreach(['weight_loss'=>'Weight Loss','weight_gain'=>'Weight Gain','muscle_gain'=>'Muscle Gain'] as $key=>$label)
+                            <button type="button" @click="goal = '{{ $key }}'" :aria-pressed="goal === '{{ $key }}'" :class="goal === '{{ $key }}' ? 'border-[#F5A524] text-[#F5A524]' : 'border-[#26282D] text-slate-300'" class="rounded-lg border bg-[#141518] p-3 text-sm font-medium">{{ $label }}</button>
+                        @endforeach
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        @foreach(['veg'=>'Vegetarian','nonveg'=>'Non-Vegetarian'] as $key=>$label)
+                            <button type="button" @click="preference = '{{ $key }}'" :aria-pressed="preference === '{{ $key }}'" :class="preference === '{{ $key }}' ? 'bg-[#F5A524] text-neutral-950' : 'bg-[#141518] text-slate-300'" class="rounded-lg p-3 text-sm font-medium">{{ $label }}</button>
+                        @endforeach
+                    </div>
+                    @foreach($generalNutritionPlans as $entry)
+                        @php($generalPlan = $entry['plan'])
+                        <section x-show="goal === '{{ $entry['goal'] }}' && preference === '{{ $entry['preference'] }}'" class="rounded-xl border border-[#26282D] bg-[#141518] p-4 space-y-4" x-data="{ expanded: false }">
+                            <p class="text-xs text-emerald-400 font-medium">Included in your membership</p>
+                            <h3 class="text-lg font-semibold text-white">{{ $generalPlan->title }}</h3>
+                            <p class="text-xs text-slate-400">{{ $generalPlan->meals->count() }} meals · General nutrition guide</p>
+                            <button type="button" @click="expanded = !expanded" :aria-expanded="expanded" class="w-full min-h-11 rounded-lg bg-[#F5A524] font-semibold text-sm text-neutral-950" x-text="expanded ? 'Hide Meal Plan' : 'View Meal Plan'"></button>
+                            <div x-show="expanded" class="space-y-3">
+                                @foreach($generalPlan->meals as $meal)
+                                    <div class="border-t border-[#26282D] pt-3 space-y-1"><p class="text-xs text-slate-400">{{ $meal->recommended_time }}</p><h4 class="text-sm font-semibold text-white">{{ $meal->meal_name }}</h4><p class="text-sm text-slate-300 whitespace-pre-line">{{ $meal->items_description }}</p></div>
+                                @endforeach
+                                @if($generalPlan->guidelines)<p class="text-sm text-slate-300 whitespace-pre-line">{{ $generalPlan->guidelines }}</p>@endif
+                                <p class="text-xs text-slate-400">General guidance, not an individual prescription. Ask your coach about portions, allergies and dietary needs.</p>
+                            </div>
+                        </section>
+                    @endforeach
+                    <div x-show="!@js($generalNutritionPlans->map(fn ($entry) => $entry['goal'].':'.$entry['preference'])->values()->all()).includes(goal + ':' + preference)" class="rounded-xl border border-[#26282D] bg-[#141518] p-5 text-sm text-slate-400">No plan published for this selection yet. Ask your gym for available nutrition guides.</div>
+                    @unless($personalizedNutrition)
+                        <div class="rounded-xl border border-[#26282D] bg-[#141518] p-4 space-y-2"><h3 class="text-base font-semibold text-white">Personalized Nutrition</h3><p class="text-sm text-slate-400">For an individual diet plan, enquire at your gym about Personal Training or a separate nutrition service.</p></div>
+                    @endunless
+                </section>
+                @if($personalizedNutrition)
+                    <div x-show="nutritionTab === 'current'" class="rounded-lg border border-[#594322] bg-[#211D16] p-4"><h2 class="text-sm font-semibold text-[#F5A524]">Personalized Nutrition</h2><p class="text-xs text-slate-300 mt-1">Your individual plans from your coach.</p></div>
+                @endif
                 @foreach($dietDocuments as $document)
                     <section x-show="nutritionTab === '{{ $loop->first ? 'current' : 'previous' }}'" class="rounded-[10px] border border-[#26282D] bg-[#141518] p-4 space-y-4">
                         <div class="flex items-center gap-3">

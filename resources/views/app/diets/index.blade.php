@@ -93,7 +93,7 @@
         <!-- ==================== PLANS TOOLBAR & SEARCH BAR ==================== -->
         <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3 rounded-xl bg-surface dark:bg-surface border border-line dark:border-line">
             <div class="flex items-center gap-2.5 px-1 min-w-0">
-                <nav class="gdh-tabs" aria-label="Diet plan type"><a href="{{ route('app.diets.index') }}" class="gdh-tab" aria-current="page">Diet Plans <span class="gdh-tab-count">{{ $templatePlansCount }}</span></a><a href="{{ route('custom-diets.index') }}" class="gdh-tab">Custom Diet Plans</a></nav>
+                <nav class="gdh-tabs" aria-label="Diet plan type">@if(auth()->user()->isGymOwner())<a href="{{ route('nutrition-library.index') }}" class="gdh-tab">Nutrition Library</a>@endif<a href="{{ route('app.diets.index') }}" class="gdh-tab" aria-current="page">Diet Plans <span class="gdh-tab-count">{{ $templatePlansCount }}</span></a><a href="{{ route('custom-diets.index') }}" class="gdh-tab">Custom Diet Plans</a></nav>
             </div>
 
             <div class="relative w-full sm:w-72">

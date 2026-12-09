@@ -324,6 +324,26 @@ class AppController extends Controller
                 ->get(['id', 'title', 'plan_date', 'published_at', 'pdf_path']);
         }
 
+        $generalNutritionPlans = collect();
+        $personalizedNutrition = false;
+        $nutritionLinked = $user->isMember() && $member && (int) $member->user_id === (int) $user->id
+            && (int) $user->tenant_id === (int) $tenant->id
+            && strtoupper((string) $user->status) === 'ACTIVE' && $user->hasFeature('diet_nutrition');
+        if ($nutritionLinked) {
+            $personalizedNutrition = $member->memberPtPackages()->where('tenant_id', $tenant->id)
+                ->where('status', 'ACTIVE')->whereDate('end_date', '>=', today())
+                ->whereDate('start_date', '<=', today())->whereColumn('used_sessions', '<', 'total_sessions')->exists()
+                || DB::table('nutrition_entitlements')->where('tenant_id', $tenant->id)
+                    ->where('member_id', $member->id)->whereDate('ends_on', '>=', today())->exists();
+            if ($member->isMembershipActive()) {
+                $slots = DB::table('nutrition_library_slots')->where('tenant_id', $tenant->id)->get();
+                $templates = DietPlan::where('tenant_id', $tenant->id)->where('is_template', true)
+                    ->whereNull('member_id')->whereIn('id', $slots->pluck('diet_plan_id'))->with('meals')->get()->keyBy('id');
+                $generalNutritionPlans = $slots->filter(fn ($slot) => $templates->has($slot->diet_plan_id))
+                    ->map(fn ($slot) => ['goal' => $slot->goal, 'preference' => $slot->preference, 'plan' => $templates->get($slot->diet_plan_id)])->values();
+            }
+        }
+
         return view('app.portal.index', compact(
             'tenant',
             'user',
@@ -339,6 +359,9 @@ class AppController extends Controller
             'exerciseVideoMatches',
             'attendanceStats',
             'publishedDietDocuments',
+            'generalNutritionPlans',
+            'personalizedNutrition',
+            'nutritionLinked',
             'canConfirmPt',
             'isMembershipExpired'
         ));
