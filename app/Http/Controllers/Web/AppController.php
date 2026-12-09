@@ -145,7 +145,7 @@ class AppController extends Controller
         return view('app.dashboard', compact('tenant', 'branch', 'metrics', 'subscription', 'plan', 'quotas'));
     }
 
-    public function memberPortal(Request $request): View|RedirectResponse
+    public function memberPortal(Request $request): View|RedirectResponse|\Illuminate\Http\Response
     {
         $user = auth()->user();
         $tenant = $this->resolveTenant();
@@ -341,7 +341,7 @@ class AppController extends Controller
                 ->get(['id', 'title', 'plan_date', 'published_at', 'pdf_path']);
         }
 
-        return view('app.portal.index', compact(
+        return response()->view('app.portal.index', compact(
             'tenant',
             'user',
             'member',
@@ -360,7 +360,7 @@ class AppController extends Controller
             'publishedDietDocuments',
             'canConfirmPt',
             'isMembershipExpired'
-        ));
+        ))->header('Cache-Control', 'private, no-store, max-age=0, must-revalidate');
     }
 
     public function members(Request $request): View|RedirectResponse|\Illuminate\Http\Response
