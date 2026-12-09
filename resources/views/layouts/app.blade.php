@@ -513,6 +513,12 @@
             <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
                 
                 <!-- Staff / admin telemetry -->
+                @if($isMemberUser && request()->routeIs('app.portal') && isset($member, $activeMembership) && (int)$member->user_id === (int)$authUser->id && (float)$activeMembership->final_amount > (float)$activeMembership->paid_amount && empty($isMembershipExpired))
+                    <a href="{{ route('app.portal', ['tab'=>'memberships']) }}" aria-label="Outstanding membership payment" title="Payment due" class="relative flex h-10 w-10 items-center justify-center rounded-lg text-[#F5A524]">
+                        <x-icon name="bell" :size="20" />
+                        <span class="absolute top-1 right-1 h-2 w-2 rounded-full bg-[#F5A524]"></span>
+                    </a>
+                @endif
                 @if(!$authUser?->isMember() && !$isPureTrainer)
                     @php
                         $todayInsideCount = \App\Models\Attendance::where('date', now()->toDateString())->whereNull('check_out')->count();

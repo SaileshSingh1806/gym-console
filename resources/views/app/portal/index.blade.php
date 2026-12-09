@@ -629,13 +629,6 @@
                     
                 </div>
 
-                @if($user->isMember() && (int)$member->user_id === (int)$user->id && $user->hasFeature('group_classes') && $member->isMembershipActive())
-                    <a href="{{ route('app.portal.sessions') }}" class="flex items-center gap-3 rounded-xl border border-[#26282D] bg-[#141518] p-4">
-                        <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-[#F5A524]/10 text-[#F5A524]"><svg aria-hidden="true" class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18m-12 5 2 2 4-4"/></svg></span>
-                        <span class="min-w-0 flex-1"><span class="block text-base font-semibold text-white">Book a Session</span><span class="mt-1 block text-xs text-slate-400">Zumba, Yoga, Steam & more</span></span>
-                        <svg aria-hidden="true" class="h-5 w-5 shrink-0 text-[#F5A524]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
-                    </a>
-                @endif
                 <!-- HERO: LUXURY DIGITAL MEMBERSHIP PASS (ATHLETIC STEALTH) -->
             <div class="relative overflow-hidden rounded-[10px] bg-[#141518] border border-[#26282D] p-4 sm:p-6 text-white space-y-5">
                 <!-- Ambient Glow Elements -->
@@ -692,228 +685,75 @@
                 @endif
             </div>
 
-            <!-- TODAY'S CHECK-IN STATUS STRIP -->
-            <div class="px-4 py-3 rounded-[10px] {{ $todayCheckin ? 'bg-emerald-500/10 border border-emerald-500/25 text-emerald-400' : 'bg-[#141518] border border-[#26282D] text-slate-300' }} flex items-center justify-between text-xs font-semibold ">
-                <div class="flex items-center gap-2">
-                    <span class="w-2.5 h-2.5 rounded-full {{ $todayCheckin ? 'bg-emerald-400' : 'bg-slate-500' }}"></span>
-                    @if($todayCheckin)
-                        <span>Checked in today at {{ $todayCheckin->check_in ? \Carbon\Carbon::parse($todayCheckin->check_in)->format('h:i A') : 'Recorded' }}</span>
-                    @else
-                        <span>Not checked in yet today</span>
-                    @endif
-                </div>
-                <button type="button" @click="setPortalTab('attendance')" class="min-h-11 text-xs font-medium text-slate-400 hover:text-[#F5A524] transition-colors">
-                    {{ $thisMonthCheckins }} visits this month &rarr;
+            @if($remainingAmt > 0)
+                <button type="button" @click="setPortalTab('memberships')" class="w-full flex items-center gap-3 rounded-xl border border-[#63491F] bg-[#211B13] p-3 text-left">
+                    <svg aria-hidden="true" class="h-5 w-5 shrink-0 text-[#F5A524]" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="2"/><path d="M3 10h18m-5 5h2"/></svg>
+                    <span class="min-w-0 flex-1"><span class="block font-semibold text-[#F5A524]">{{ $currency }}{{ number_format($remainingAmt,2) }} Payment Due</span><span class="block text-xs text-slate-300">Outstanding membership fees</span></span>
+                    <span class="shrink-0 text-xs font-semibold text-[#F5A524]">View →</span>
                 </button>
-            </div>
+            @endif
 
-<!-- Attendance and weekly consistency -->
-            <section class="rounded-[10px] bg-[#141518] border border-[#26282D] p-4 space-y-4 text-white">
-                <div class="flex flex-wrap items-baseline justify-between gap-2">
-                    <h2 class="text-lg font-semibold">Attendance</h2>
-                    <span class="text-xs text-slate-400">{{ now()->format('F Y') }}</span>
-                </div>
-                <div class="grid grid-cols-2 gap-3">
-                    <div class="rounded-[10px] border border-[#26282D] bg-[#0D0E10] p-3">
-                        <p class="text-xs text-slate-400">This month</p>
-                        <p class="mt-1 text-2xl font-semibold tabular-nums text-[#F5A524]">{{ $thisMonthCheckins }}</p>
-                        <p class="text-xs text-slate-400">Visits</p>
-                    </div>
-                    <div class="rounded-[10px] border border-[#26282D] bg-[#0D0E10] p-3">
-                        <p class="text-xs text-slate-400">Total attendance</p>
-                        <p class="mt-1 text-2xl font-semibold tabular-nums text-white">{{ $totalCheckins }}</p>
-                        <p class="text-xs text-slate-400">Visits</p>
-                    </div>
-                </div>
-                <!-- Weekly Consistency Dots (Mon - Sun Streak) -->
-                <div class="relative z-10 pt-2 border-t border-[#26282D]/80">
-                    <div class="flex items-center justify-between mb-2">
-                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1">
-                            <span>This week</span>
-                        </span>
-                        <span class="text-xs text-slate-400">
-                            {{ count(array_filter($currentWeekDays, fn($d) => $d['attended'])) }} / 7 Days Active
-                        </span>
-                    </div>
-
-                    <div class="grid grid-cols-7 gap-1.5 sm:gap-2 text-center">
-                        @foreach($currentWeekDays as $day)
-                            <div class="py-2 px-1 rounded-[10px] flex flex-col items-center justify-center gap-1 border transition-all {{ $day['attended'] ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' : ($day['isToday'] ? 'bg-[#F5A524]/10 border-[#F5A524]/30 text-[#F5A524] ring-1 ring-[#F5A524]/25' : 'bg-[#0D0E10]/50 border-[#26282D]/80 text-slate-500') }}">
-                                <span class="text-xs font-semibold uppercase">{{ $day['day'] }}</span>
-                                <div class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-semibold {{ $day['attended'] ? 'bg-emerald-500/15 text-emerald-400' : ($day['isToday'] ? 'border-2 border-[#F5A524] text-[#F5A524]' : 'bg-[#1B1D21] text-slate-400') }}">
-                                    @if($day['attended'])
-                                        ✓
-                                    @else
-                                        {{ $day['date'] }}
-                                    @endif
-                                </div>
-                                <span class="text-xs font-semibold uppercase tracking-tight">
-                                    @if($day['attended'])
-                                        Done
-                                    @elseif($day['isToday'])
-                                        Today
-                                    @else
-                                        —
-                                    @endif
-                                </span>
-                            </div>
-                        @endforeach
-                    </div>
-                </div>
-            </section>
-
-                <!-- TODAY'S ROUTINE: WORKOUT & NUTRITION (BALANCED 2-COL GRID) -->
-                <h2 class="text-lg font-semibold text-white">Today's plan</h2>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <!-- Today's Workout Quick Card -->
-                    @php
-                        $homeWorkoutDayLabels = [
-                            'monday' => 'Monday', 'tuesday' => 'Tuesday', 'wednesday' => 'Wednesday',
-                            'thursday' => 'Thursday', 'friday' => 'Friday', 'saturday' => 'Saturday', 'sunday' => 'Sunday',
-                            'day_1' => 'Day 1', 'day_2' => 'Day 2', 'day_3' => 'Day 3',
-                            'day_4' => 'Day 4', 'day_5' => 'Day 5', 'day_6' => 'Day 6', 'day_7' => 'Day 7',
-                        ];
-                        $homeDayKey = null;
-                        $homeDayExercises = collect();
-                        if ($activeWorkout && $activeWorkout->exercises->isNotEmpty()) {
-                            $groupedHomeEx = $activeWorkout->exercises->sortBy('sort_order')->groupBy('day');
-                            $todayWeekdayKey = strtolower(now()->format('l'));
-                            $homeDayKey = $groupedHomeEx->has($todayWeekdayKey) ? $todayWeekdayKey : $groupedHomeEx->keys()->first();
-                            $homeDayExercises = $groupedHomeEx->get($homeDayKey, collect());
-                        }
-                    @endphp
-                    <div class="rounded-[10px] bg-[#141518] border border-[#26282D] p-5  space-y-3.5 flex flex-col justify-between">
-                        <div class="space-y-3.5">
-                            <div class="flex items-center justify-between">
-                                <div class="flex items-center gap-3">
-                                    <div class="w-9 h-9 rounded-[10px] bg-[#F5A524]/15 text-[#F5A524] flex items-center justify-center font-semibold text-base shrink-0 border border-[#F5A524]/30">
-                                        <svg aria-hidden="true" class="w-5 h-5 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9v6m3-8v10m12-10v10m3-8v6M6 12h12"/></svg>
-                                    </div>
-                                    <div class="min-w-0 space-y-0.5">
-                                        <div class="flex items-center gap-1.5 flex-wrap">
-                                            <h3 class="text-sm font-semibold text-white tracking-tight truncate">Workout Routine</h3>
-                                            @if($homeDayKey)
-                                                <span class="px-1.5 py-0.5 rounded-md bg-[#F5A524]/15 text-[#F5A524] border border-[#F5A524]/25 text-xs font-semibold uppercase tracking-wider shrink-0">
-                                                    {{ $homeWorkoutDayLabels[$homeDayKey] ?? ucfirst(str_replace('_', ' ', $homeDayKey)) }}
-                                                </span>
-                                            @endif
-                                        </div>
-                                        <p class="text-xs font-medium text-slate-400 truncate">{{ $activeWorkout ? $activeWorkout->title : 'No Routine Prescribed' }}</p>
-                                    </div>
-                                </div>
-                                <button type="button" @click="setPortalTab('workouts')" class="px-2.5 py-1.5 rounded-[10px] bg-[#F5A524]/10 hover:bg-[#F5A524] text-[#F5A524] hover:text-neutral-950 border border-[#F5A524]/25 text-xs font-semibold transition-all cursor-pointer shrink-0">Start &rarr;</button>
-                            </div>
-
-                            @php
-                                $quickExercises = $homeDayExercises->isNotEmpty() ? $homeDayExercises : ($activeWorkout?->exercises ?? collect());
-                            @endphp
-                            @if($activeWorkout && $quickExercises->isNotEmpty())
-                                <div class="grid grid-cols-2 gap-2 pt-1">
-                                    @foreach($quickExercises->take(4) as $ex)
-                                        @php
-                                            $qMatch = $exerciseVideoMatches[$ex->id] ?? null;
-                                            $qVideoUrl = $ex->video_url ?: ($qMatch['video_url'] ?? null);
-                                            $qDur = (int) ($ex->duration_seconds ?? 0);
-                                            $qTarget = $ex->tracking_type === 'time'
-                                                ? ($ex->sets . '×' . (($qDur >= 60 && $qDur % 60 === 0) ? ($qDur / 60) . 'm' : $qDur . 's'))
-                                                : ($ex->sets . '×' . $ex->reps);
-                                            $qReps = $ex->tracking_type === 'time'
-                                                ? (($qDur >= 60 && $qDur % 60 === 0) ? ($qDur / 60) . ' min' : ($qDur > 0 ? $qDur . ' sec' : 'Timed'))
-                                                : (string) ($ex->reps ?: '10-12');
-                                            $qSub = $qMatch['category'] ?? ($ex->weight ? 'Load: ' . $ex->weight : (($ex->rest_seconds ?? 0) > 0 ? 'Rest ' . $ex->rest_seconds . 's' : 'Workout'));
-                                        @endphp
-                                        <div class="p-3 rounded-[10px] bg-[#0D0E10]/70 border border-[#26282D]/90 hover:border-[#F5A524]/30 transition-colors flex items-center justify-between gap-2">
-                                            <div class="min-w-0 pr-1">
-                                                <div class="text-xs font-semibold text-white truncate">{{ $ex->exercise_name }}</div>
-                                                <div class="flex items-center gap-1.5 mt-0.5">
-                                                    <span class="text-xs text-slate-400 truncate">{{ $qSub }}</span>
-                                                    @if($qVideoUrl)
-                                                        <button type="button"
-                                                                @click.stop="openExerciseVideo({{ Js::from([
-                                                                    'title' => $ex->exercise_name,
-                                                                    'url' => $qVideoUrl,
-                                                                    'category' => $qMatch['category'] ?? 'Assigned Exercise',
-                                                                    'equipment' => $qMatch['equipment'] ?? 'Form Guide',
-                                                                    'notes' => $ex->notes ?: ($qMatch['notes'] ?? ''),
-                                                                    'sets' => (string) ($ex->sets ?: '3'),
-                                                                    'reps' => (string) $qReps,
-                                                                    'trackingType' => $ex->tracking_type,
-                                                                    'rest' => ($ex->rest_seconds ?? 0) > 0 ? $ex->rest_seconds . 's' : '',
-                                                                    'weight' => $ex->weight ?: '',
-                                                                    'setsReps' => $qTarget,
-                                                                    'source' => $ex->video_url ? 'Assigned Video' : 'Video Library',
-                                                                ]) }})"
-                                                                title="Watch Form Video"
-                                                                class="w-4 h-4 rounded-full bg-[#F5A524]/20 text-[#F5A524] hover:bg-[#F5A524] hover:text-neutral-950 flex items-center justify-center text-[8px] shrink-0 transition-colors cursor-pointer">
-                                                            ▶
-                                                        </button>
-                                                    @endif
-                                                </div>
+            @if($canBookSessions)
+                @if($upcomingGroupSessions->isNotEmpty())
+                    <section class="space-y-2">
+                        <div class="flex items-center justify-between gap-2"><h2 class="text-lg font-semibold text-white">Upcoming Sessions</h2><a class="min-h-10 flex items-center text-sm font-medium text-[#F5A524]" href="{{ route('app.portal.sessions') }}">View all →</a></div>
+                        <div class="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2" aria-label="Upcoming sessions">
+                            @foreach($upcomingGroupSessions as $occurrence)
+                                @php
+                                    $sessionClass = $occurrence['schedule']->gymClass;
+                                    $sessionDate = $occurrence['start'];
+                                    $sessionEnd = $sessionDate->copy()->setTimeFromTimeString($occurrence['schedule']->end_time);
+                                    $sessionUrl = route('app.portal.sessions', ['date'=>$occurrence['date'],'category'=>$occurrence['category']]);
+                                @endphp
+                                <article class="snap-start shrink-0 {{ $upcomingGroupSessions->count() === 1 ? 'w-full' : 'w-[85%] sm:w-[310px]' }} rounded-xl border border-[#26282D] bg-[#141518] p-3 space-y-3">
+                                    <div class="flex items-center gap-3">
+                                        @if($sessionClass->thumbnail_path)
+                                            <img src="{{ asset('storage/'.$sessionClass->thumbnail_path) }}" alt="" loading="lazy" class="h-20 w-20 shrink-0 rounded-lg object-cover">
+                                        @else
+                                            <div class="h-20 w-20 shrink-0 flex flex-col items-center justify-center rounded-lg border border-[#F5A524]/20 bg-[#F5A524]/10 text-[#F5A524]">
+                                                <span class="text-xs font-medium uppercase">{{ $sessionDate->format('M') }}</span><span class="text-2xl font-semibold">{{ $sessionDate->format('d') }}</span><span class="text-xs">{{ $sessionDate->format('D') }}</span>
                                             </div>
-                                            <span class="text-xs font-semibold text-[#F5A524] font-mono shrink-0">{{ $qTarget }}</span>
+                                        @endif
+                                        <div class="min-w-0 flex-1 space-y-1">
+                                            <p class="text-xs font-medium text-[#F5A524]">{{ $sessionDate->format('D, d M') }}</p>
+                                            <h3 class="text-base font-semibold text-white break-words">{{ $sessionClass->name }}</h3>
+                                            <p class="text-xs text-slate-300">{{ $sessionDate->format('g:i A') }} – {{ $sessionEnd->format('g:i A') }}</p>
+                                            <p class="text-xs {{ $occurrence['booked'] || $occurrence['left']>0 ? 'text-emerald-400' : 'text-slate-400' }}">{{ $occurrence['booked'] ? '✓ Booked' : ($occurrence['left'] ? $occurrence['left'].($occurrence['category']==='steam'?' slots available':' seats available') : 'Fully booked') }}</p>
                                         </div>
-                                    @endforeach
-                                </div>
-                                @if($quickExercises->count() > 4)
-                                    <button type="button" @click="setPortalTab('workouts')" class="w-full py-1.5 rounded-[10px] bg-[#0D0E10]/50 hover:bg-[#0D0E10] border border-[#26282D]/80 text-xs font-semibold text-[#F5A524] transition-colors cursor-pointer">
-                                        +{{ $quickExercises->count() - 4 }} more exercises in today's split &rarr;
-                                    </button>
-                                @endif
-                            @else
-                                <div class="py-5 px-4 text-center rounded-[10px] bg-[#0D0E10]/50 border border-dashed border-[#26282D] space-y-1.5">
-                                    <div class="text-xs font-semibold text-slate-300">No workout routine assigned yet</div>
-                                    <p class="text-xs text-slate-400 max-w-sm mx-auto leading-relaxed">
-                                        Contact your trainer to assign a personalized routine.
-                                    </p>
-                                </div>
+                                    </div>
+                                    <a href="{{ $occurrence['booked'] ? route('app.portal.sessions',['view'=>'bookings']) : $sessionUrl }}" class="min-h-10 flex items-center justify-center rounded-lg text-sm font-semibold {{ $occurrence['booked'] || !$occurrence['left'] || (float)$sessionClass->fee>0 ? 'border border-[#373A41] text-slate-200' : 'bg-[#F5A524] text-neutral-950' }}">{{ $occurrence['booked'] ? 'My Booking' : (!$occurrence['left'] || (float)$sessionClass->fee>0 ? 'View Session' : ($occurrence['category']==='steam' ? 'Reserve Slot' : 'View & Enroll')) }}</a>
+                                </article>
+                            @endforeach
+                        </div>
+                    </section>
+                @else
+                    <a href="{{ route('app.portal.sessions') }}" class="flex items-center justify-between rounded-lg border border-[#26282D] bg-[#141518] p-3 text-sm font-medium text-white"><span>Book a Session</span><span class="text-[#F5A524]">View schedule →</span></a>
+                @endif
+            @endif
+
+                @if($activeWorkout || $activeDiet || $publishedDietDocuments->isNotEmpty())
+                    <section class="space-y-2">
+                        <h2 class="text-lg font-semibold text-white">Today's Plan</h2>
+                        <div class="grid grid-cols-2 gap-3">
+                            @if($activeWorkout)
+                                <button type="button" @click="setPortalTab('workouts')" class="rounded-xl border border-[#26282D] bg-[#141518] p-3 text-left space-y-2">
+                                    <svg aria-hidden="true" class="w-6 h-6 text-[#F5A524]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 9v6m3-8v10m12-10v10m3-8v6M6 12h12"/></svg>
+                                    <span class="block text-sm font-semibold text-white">Workout</span><span class="block text-xs text-slate-400 break-words">{{ $activeWorkout->title }}</span>
+                                </button>
+                            @endif
+                            @if($activeDiet || $publishedDietDocuments->isNotEmpty())
+                                <button type="button" @click="setPortalTab('diets')" class="rounded-xl border border-[#26282D] bg-[#141518] p-3 text-left space-y-2">
+                                    <svg aria-hidden="true" class="w-6 h-6 text-[#F5A524]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 12h18a9 9 0 0 1-18 0zm9-2V3m0 6 5-5M12 9 7 4"/></svg>
+                                    <span class="block text-sm font-semibold text-white">Nutrition</span><span class="block text-xs text-slate-400">View diet plan</span>
+                                </button>
                             @endif
                         </div>
-                    </div>
-
-                    <!-- Today's Nutrition / Diet Quick Card -->
-                    <div class="rounded-[10px] bg-[#141518] border border-[#26282D] p-5  space-y-3.5 flex flex-col justify-between">
-                        <div class="space-y-3.5">
-                            <div class="flex items-center justify-between">
-                                <div class="flex items-center gap-3">
-                                    <div class="w-9 h-9 rounded-[10px] bg-[#F5A524]/15 text-[#F5A524] flex items-center justify-center font-semibold text-base shrink-0 border border-[#F5A524]/30">
-                                        <svg aria-hidden="true" class="w-5 h-5 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18a9 9 0 0 1-18 0zm9-2V3m0 6 5-5M12 9 7 4"/></svg>
-                                    </div>
-                                    <div class="space-y-0.5">
-                                        <h3 class="text-sm font-semibold text-white tracking-tight">Nutrition Target</h3>
-                                        <p class="text-xs font-medium text-slate-400">{{ $activeDiet ? ($activeDiet->daily_calories . ' kcal goal') : 'Custom Nutrition' }}</p>
-                                    </div>
-                                </div>
-                                <button type="button" @click="setPortalTab('diets')" class="text-xs font-semibold text-[#F5A524] hover:underline cursor-pointer">Details &rarr;</button>
-                            </div>
-
-                            @if($activeDiet)
-                                <div class="grid grid-cols-3 gap-2 pt-1 text-center">
-                                    <div class="p-3 rounded-[10px] bg-blue-500/10 border border-blue-500/20">
-                                        <span class="text-xs font-semibold uppercase text-blue-400 tracking-wider">Protein</span>
-                                        <div class="text-base font-semibold text-white mt-0.5 font-mono">{{ $activeDiet->protein_grams ?? 120 }}g</div>
-                                    </div>
-                                    <div class="p-3 rounded-[10px] bg-emerald-500/10 border border-emerald-500/20">
-                                        <span class="text-xs font-semibold uppercase text-emerald-400 tracking-wider">Carbs</span>
-                                        <div class="text-base font-semibold text-white mt-0.5 font-mono">{{ $activeDiet->carbs_grams ?? 200 }}g</div>
-                                    </div>
-                                    <div class="p-3 rounded-[10px] bg-rose-500/10 border border-rose-500/20">
-                                        <span class="text-xs font-semibold uppercase text-rose-400 tracking-wider">Fats</span>
-                                        <div class="text-base font-semibold text-white mt-0.5 font-mono">{{ $activeDiet->fat_grams ?? 60 }}g</div>
-                                    </div>
-                                </div>
-                            @else
-                                <div class="py-5 px-4 text-center rounded-[10px] bg-[#0D0E10]/50 border border-dashed border-[#26282D] space-y-1.5">
-                                    <div class="text-xs font-semibold text-slate-300">No diet plan assigned yet</div>
-                                    <p class="text-xs text-slate-400 max-w-sm mx-auto leading-relaxed">
-                                        Ask your trainer for a customized meal plan.
-                                    </p>
-                                </div>
-                            @endif
-                        </div>
-                    </div>
-                </div>
-
-
+                    </section>
+                @endif
+                <button type="button" @click="setPortalTab('attendance')" class="w-full flex items-center gap-3 rounded-xl border border-[#26282D] bg-[#141518] p-3 text-left">
+                    <svg aria-hidden="true" class="w-6 h-6 text-[#F5A524] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18m-12 5 2 2 4-4"/></svg>
+                    <span class="flex-1 min-w-0"><span class="block text-sm font-semibold text-white">Attendance</span><span class="block text-xs text-slate-400">{{ $thisMonthCheckins }} visits this month · {{ $todayCheckin ? 'Checked in today' : 'Not checked in today' }}</span></span><span class="text-[#F5A524]">→</span>
+                </button>
 
                 <!-- Assigned Locker (If assigned) -->
                 @if($assignedLocker || !empty($metaLockerNumber))
@@ -930,8 +770,9 @@
                 @endif
 
                 <!-- BODY MEASUREMENTS & TRANSFORMATION TRACKER -->
-                <div x-data="{ showAllMeasurements: false }" class="rounded-[10px] bg-[#141518] border border-[#26282D] p-5 sm:p-6  space-y-4">
-                    <div class="flex items-center justify-between gap-3">
+                @if(!empty($measurements))
+                <details class="rounded-xl bg-[#141518] border border-[#26282D] p-3 space-y-3" x-data="{ showAllMeasurements: false }">
+                    <summary class="flex items-center justify-between gap-3 cursor-pointer list-none">
                         <div class="flex items-center gap-3 min-w-0">
                             <div class="w-10 h-10 rounded-[10px] bg-[#F5A524]/15 text-[#F5A524] flex items-center justify-center font-semibold text-lg shrink-0 border border-[#F5A524]/30">
                                 ⚖️
@@ -953,7 +794,7 @@
                                 {{ count($measurements) }} {{ count($measurements) === 1 ? 'Check-in' : 'Check-ins' }}
                             </span>
                         @endif
-                    </div>
+                    </summary>
 
                     @if(!empty($latestMeasurement))
                         @php
@@ -1324,23 +1165,10 @@
                             </p>
                         </div>
                     @endif
-                </div>
-
-                @if($remainingAmt > 0)
-                    <!-- Outstanding Due Reminder (Only shown when balance exists) -->
-                    <div class="p-4 rounded-[10px] bg-amber-500/10 border border-amber-500/25 flex items-center justify-between text-xs text-amber-300 ">
-                        <div class="flex items-center gap-2.5">
-                            <span class="text-base">⚠️</span>
-                            <div>
-                                <span class="font-semibold text-white block">Fee Balance Outstanding</span>
-                                <span class="text-xs text-amber-400">Total remaining: <strong class="text-white font-mono font-semibold">{{ $currency }}{{ number_format($remainingAmt, 2) }}</strong></span>
-                            </div>
-                        </div>
-                        <button type="button" @click="setPortalTab('memberships')" class="px-3 py-1.5 rounded-[10px] bg-amber-400 text-neutral-950 font-semibold text-xs hover:bg-amber-300 transition-all cursor-pointer">
-                            Pay / Bills &rarr;
-                        </button>
-                    </div>
+                </details>
                 @endif
+
+
 
             </div>
 
@@ -2875,7 +2703,63 @@
                 </div>
 
                 </div>
-                <div x-show="membershipSection === 'visits'" x-cloak>
+                <div x-show="membershipSection === 'visits'" x-cloak class="space-y-4">
+<!-- Attendance and weekly consistency -->
+            <section class="rounded-[10px] bg-[#141518] border border-[#26282D] p-4 space-y-4 text-white">
+                <div class="flex flex-wrap items-baseline justify-between gap-2">
+                    <h2 class="text-lg font-semibold">Attendance</h2>
+                    <span class="text-xs text-slate-400">{{ now()->format('F Y') }}</span>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="rounded-[10px] border border-[#26282D] bg-[#0D0E10] p-3">
+                        <p class="text-xs text-slate-400">This month</p>
+                        <p class="mt-1 text-2xl font-semibold tabular-nums text-[#F5A524]">{{ $thisMonthCheckins }}</p>
+                        <p class="text-xs text-slate-400">Visits</p>
+                    </div>
+                    <div class="rounded-[10px] border border-[#26282D] bg-[#0D0E10] p-3">
+                        <p class="text-xs text-slate-400">Total attendance</p>
+                        <p class="mt-1 text-2xl font-semibold tabular-nums text-white">{{ $totalCheckins }}</p>
+                        <p class="text-xs text-slate-400">Visits</p>
+                    </div>
+                </div>
+                <!-- Weekly Consistency Dots (Mon - Sun Streak) -->
+                <div class="relative z-10 pt-2 border-t border-[#26282D]/80">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                            <span>This week</span>
+                        </span>
+                        <span class="text-xs text-slate-400">
+                            {{ count(array_filter($currentWeekDays, fn($d) => $d['attended'])) }} / 7 Days Active
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-7 gap-1.5 sm:gap-2 text-center">
+                        @foreach($currentWeekDays as $day)
+                            <div class="py-2 px-1 rounded-[10px] flex flex-col items-center justify-center gap-1 border transition-all {{ $day['attended'] ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' : ($day['isToday'] ? 'bg-[#F5A524]/10 border-[#F5A524]/30 text-[#F5A524] ring-1 ring-[#F5A524]/25' : 'bg-[#0D0E10]/50 border-[#26282D]/80 text-slate-500') }}">
+                                <span class="text-xs font-semibold uppercase">{{ $day['day'] }}</span>
+                                <div class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-semibold {{ $day['attended'] ? 'bg-emerald-500/15 text-emerald-400' : ($day['isToday'] ? 'border-2 border-[#F5A524] text-[#F5A524]' : 'bg-[#1B1D21] text-slate-400') }}">
+                                    @if($day['attended'])
+                                        ✓
+                                    @else
+                                        {{ $day['date'] }}
+                                    @endif
+                                </div>
+                                <span class="text-xs font-semibold uppercase tracking-tight">
+                                    @if($day['attended'])
+                                        Done
+                                    @elseif($day['isToday'])
+                                        Today
+                                    @else
+                                        —
+                                    @endif
+                                </span>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            </section>
+
+
                 <!-- GYM ATTENDANCE & VISITS HISTORY LOG -->
                 <div class="rounded-[10px] bg-[#141518] border border-[#26282D] p-5 sm:p-6  space-y-4">
                     <div class="flex items-center justify-between">
