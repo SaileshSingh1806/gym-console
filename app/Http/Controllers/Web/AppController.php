@@ -256,6 +256,17 @@ class AppController extends Controller
             ->with(['gymClass.instructor', 'trainer'])
             ->get();
 
+        // Preview actual upcoming class occurrences, not a static activity list.
+        $canBookSessions = ! $isMembershipExpired && $member && $user->isMember()
+            && (int) $member->user_id === (int) $user->id
+            && (int) $user->tenant_id === (int) $tenant->id
+            && $user->status === 'ACTIVE' && $user->hasFeature('group_classes')
+            && $member->isMembershipActive();
+        $upcomingGroupSessions = collect();
+        if ($canBookSessions) {
+            $upcomingGroupSessions = \App\Services\MemberUpcomingSessions::forMember($member, $tenant);
+        }
+
         $canConfirmPt = ! $isMembershipExpired && $user->isMember() && $member && (int) $member->user_id === (int) $user->id;
 
         $pendingPtSessions = $canConfirmPt ? PtSession::where('tenant_id', $tenant->id)
@@ -335,6 +346,8 @@ class AppController extends Controller
             'daysLeft',
             'measurements',
             'availableClassSchedules',
+            'canBookSessions',
+            'upcomingGroupSessions',
             'pendingPtSessions',
             'ptSessionsHistory',
             'upcomingPtSessions',
