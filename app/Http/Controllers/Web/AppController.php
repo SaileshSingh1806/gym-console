@@ -2380,15 +2380,12 @@ class AppController extends Controller
         return response()->json([
             'pending' => $sessions->map(fn ($s) => [
                 'id' => $s->id,
-                'token' => $s->confirmation_token,
-                'otp_code' => $s->otp_code,
                 'trainer_name' => $s->trainer?->full_name ?? 'Trainer',
                 'package_name' => $s->memberPtPackage?->package_name ?? 'Personal Training',
                 'remaining_sessions' => $s->memberPtPackage?->remaining_sessions ?? 0,
                 'duration_minutes' => $s->duration_minutes ?? 60,
                 'focus_area' => $s->focus_area ?? 'Strength Training',
                 'created_at' => $s->created_at?->diffForHumans() ?? 'Just now',
-                'confirm_url' => route('pt-session.confirm', $s->confirmation_token),
             ]),
         ]);
     }
@@ -2426,11 +2423,14 @@ class AppController extends Controller
         $query = PtSession::with(['tenant', 'member.user', 'trainer', 'memberPtPackage'])
             ->where('tenant_id', $tenant->id)->where('member_id', $member->id);
 
-        if (! empty($sessionId)) {
+        if ($sessionId !== null) {
             $query->where('id', $sessionId);
-        } elseif (! empty($token)) {
+        }
+
+        // A session identifier is not proof of trainer authorization.
+        if ($token !== '') {
             $query->where('confirmation_token', $token);
-        } elseif (! empty($otpCode)) {
+        } elseif (preg_match('/\A[0-9]{6}\z/', $otpCode)) {
             $query->where('otp_code', $otpCode);
         } else {
             return response()->json(['success' => false, 'message' => 'Please provide a valid session QR code, token, or 6-digit backup code.'], 422);
@@ -2439,7 +2439,7 @@ class AppController extends Controller
         $session = $query->latest()->first();
 
         if (! $session) {
-            return response()->json(['success' => false, 'message' => 'No active pending session found for code ' . ($otpCode ?: $token) . '. Please ask your trainer to refresh the QR.'], 404);
+            return response()->json(['success' => false, 'message' => 'No active pending session found. Please ask your trainer to refresh the QR.'], 404);
         }
 
         $package = $session->memberPtPackage;
