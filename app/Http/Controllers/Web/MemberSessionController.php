@@ -65,17 +65,18 @@ class MemberSessionController extends Controller
         $date = $this->date($data['date'] ?? $today->toDateString());
         if ($date->lt($today) || $date->gt($today->copy()->addDays(13))) $date = $today->copy();
         $category = $data['category'] ?? 'all';
-        $view = $data['view'] ?? 'discover';
-        $schedules = $this->schedules($member)->where('is_active', true)
+        $sessionView = $data['view'] ?? 'discover';
+        $schedules = $this->schedules($member)->where('class_schedules.is_active', true)
             ->where('day_of_week', strtolower($date->format('l')))
-            ->whereHas('gymClass', fn ($q) => $q->where('tenant_id', $member->tenant_id)->where('branch_id', $member->branch_id)->where('is_active', true)->where('status', 'ACTIVE'))
-            ->with(['gymClass.instructor', 'trainer'])
+            ->whereHas('gymClass', fn ($q) => $q->withoutGlobalScope(BranchScope::class)->where('gym_classes.tenant_id', $member->tenant_id)->where('gym_classes.branch_id', $member->branch_id)->where('gym_classes.is_active', true)->where('gym_classes.status', 'ACTIVE'))
+            ->with(['gymClass' => fn ($q) => $q->withoutGlobalScope(BranchScope::class)->where('gym_classes.tenant_id', $member->tenant_id)->where('gym_classes.branch_id', $member->branch_id)->with('instructor'), 'trainer'])
             ->withCount(['bookings as reserved_count' => fn ($q) => $q->withoutGlobalScope(BranchScope::class)
-                ->where('tenant_id', $member->tenant_id)->where('branch_id', $member->branch_id)
-                ->where('booking_date', $date->toDateString())->whereIn('status', ['BOOKED', 'ATTENDED'])])
+                ->where('class_bookings.tenant_id', $member->tenant_id)->where('class_bookings.branch_id', $member->branch_id)
+                ->where('class_bookings.booking_date', $date->toDateString())->whereIn('class_bookings.status', ['BOOKED', 'ATTENDED'])])
             ->orderBy('start_time')->get()
             ->filter(function ($schedule) use ($category) {
-                $type = strtolower($schedule->gymClass->class_type);
+                if (! $schedule->gymClass) return false;
+                $type = strtolower((string) $schedule->gymClass->class_type);
                 return $category === 'all' || ($category === 'other' ? ! in_array($type, ['zumba','yoga','steam']) : $type === $category);
             });
         $mine = $this->bookings($member)->where('member_id', $member->id)
@@ -83,8 +84,12 @@ class MemberSessionController extends Controller
         $history = $this->bookings($member)->where('member_id', $member->id)
             ->with(['schedule.gymClass'])->orderByDesc('booking_date')->orderByDesc('id')->paginate(20)->withQueryString();
         $now = Carbon::now($today->timezone);
-        $membershipEnd = $member->activeMembership()->first()?->end_date?->toDateString();
-        return response()->view('app.portal.sessions', compact('member','schedules','mine','history','date','today','now','category','view','membershipEnd'))
+        $membershipEnd = Membership::withoutGlobalScope(BranchScope::class)
+            ->where('tenant_id', $member->tenant_id)->where('branch_id', $member->branch_id)
+            ->where('member_id', $member->id)->where('status', 'ACTIVE')
+            ->whereDate('start_date', '<=', $today->toDateString())
+            ->whereDate('end_date', '>=', $today->toDateString())->max('end_date');
+        return response()->view('app.portal.sessions', compact('member','schedules','mine','history','date','today','now','category','sessionView','membershipEnd'))
             ->header('Cache-Control', 'private, no-store');
     }
 

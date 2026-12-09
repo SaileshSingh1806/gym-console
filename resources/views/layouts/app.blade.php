@@ -1001,7 +1001,7 @@
             trainerTab: {{ \Illuminate\Support\Js::from(request()->routeIs('trainer.payslips.*') ? 'payslips' : request()->query('tab', 'today')) }},
             navigate(tabName, url) {
                 this.activeTab = tabName;
-                if (window.location.pathname.includes('/portal')) {
+                if (window.location.pathname.replace(/\/$/, '') === @js(parse_url(route('app.portal'), PHP_URL_PATH))) {
                     window.dispatchEvent(new CustomEvent('switch-portal-tab', { detail: tabName }));
                     if (window.history && window.history.replaceState) {
                         const newUrl = new URL(window.location);
