@@ -10,6 +10,7 @@ use App\Models\Member;
 use App\Models\Membership;
 use App\Models\Scopes\BranchScope;
 use App\Services\TenantContext;
+use App\Services\ClassReservationService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -101,24 +102,17 @@ class MemberSessionController extends Controller
                 ->where('status', 'ACTIVE')->whereDate('start_date', '<=', $this->today())
                 ->whereDate('end_date', '>=', $date)->exists();
             if (! $valid) $this->fail('Your membership must be valid on the session date.');
-            $schedule = $this->schedules($member)->lockForUpdate()->findOrFail($id);
-            $class = GymClass::withoutGlobalScope(BranchScope::class)->where('tenant_id', $member->tenant_id)
-                ->where('branch_id', $member->branch_id)->findOrFail($schedule->gym_class_id);
+            [$class,$schedule] = ClassReservationService::lock($this->schedules($member)->findOrFail($id));
             if (! $schedule->is_active || ! $class->is_active || $class->status !== 'ACTIVE'
                 || $schedule->day_of_week !== strtolower($date->format('l'))) $this->fail('This session is no longer available.');
             $starts = $date->copy()->setTimeFromTimeString($schedule->start_time);
             if ($starts->lte(Carbon::now($date->timezone))) $this->fail('This session has already started.');
             if ((float)$class->fee > 0) $this->fail('Please contact your gym to book this paid session.');
             $query = $this->bookings($member)->where('class_schedule_id', $id)->where('booking_date', $date->toDateString());
-            $existing = (clone $query)->where('member_id', $member->id)->first();
+            $existing = (clone $query)->where('member_id', $member->id)->lockForUpdate()->first();
             if ($existing && $existing->status === 'BOOKED') return;
             if ($existing && $existing->status !== 'CANCELLED') $this->fail('This session already has an attendance record.');
-            if ((clone $query)->whereIn('status', ['BOOKED','ATTENDED'])->count() >= $class->capacity) $this->fail('This session is full.');
-            if ($existing) {
-                $existing->update(['status' => 'BOOKED']);
-            } else {
-                ClassBooking::create(['tenant_id'=>$member->tenant_id,'branch_id'=>$member->branch_id,'class_schedule_id'=>$id,'member_id'=>$member->id,'booking_date'=>$date->toDateString(),'status'=>'BOOKED']);
-            }
+            ClassReservationService::reserve($class,$schedule,$member,$date->toDateString());
         });
         return redirect()->route('app.portal.sessions', ['date'=>$date->toDateString()])->with('success', 'Session booked successfully.');
     }
@@ -128,9 +122,8 @@ class MemberSessionController extends Controller
         $member = $this->member($request);
         DB::transaction(function () use ($member, $id) {
             $booking = $this->bookings($member)->where('member_id', $member->id)->findOrFail($id);
-            $schedule = $this->schedules($member)->lockForUpdate()->findOrFail($booking->class_schedule_id);
+            [$class,$schedule] = ClassReservationService::lock($this->schedules($member)->findOrFail($booking->class_schedule_id));
             $booking = $this->bookings($member)->where('member_id', $member->id)->lockForUpdate()->findOrFail($id);
-            $class = GymClass::withoutGlobalScope(BranchScope::class)->where('tenant_id', $member->tenant_id)->where('branch_id', $member->branch_id)->findOrFail($schedule->gym_class_id);
             if ($booking->status !== 'BOOKED') $this->fail('Only confirmed bookings can be cancelled.');
             $starts = $this->date($booking->booking_date->toDateString())->setTimeFromTimeString($schedule->start_time);
             $now = Carbon::now($starts->timezone);
