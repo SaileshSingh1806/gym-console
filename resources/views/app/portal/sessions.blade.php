@@ -6,13 +6,15 @@
         @if($errors->any())<div role="alert" class="rounded-lg border border-red-500/30 p-3 text-sm text-red-300">@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
         <nav class="grid grid-cols-2 gap-1 rounded-xl border border-[#26282D] bg-[#141518] p-1">
             @foreach(['discover'=>'Explore Sessions','bookings'=>'My Bookings'] as $key=>$label)
-                <a href="{{ route('app.portal.sessions',['view'=>$key]) }}" @if($view===$key) aria-current="page" @endif class="rounded-lg p-3 text-center text-sm font-semibold {{ $view===$key?'bg-[#F5A524] text-neutral-950':'text-slate-400' }}">{{ $label }}</a>
+                <a href="{{ route('app.portal.sessions',['view'=>$key]) }}" @if($sessionView===$key) aria-current="page" @endif class="rounded-lg p-3 text-center text-sm font-semibold {{ $sessionView===$key?'bg-[#F5A524] text-neutral-950':'text-slate-400' }}">{{ $label }}</a>
             @endforeach
         </nav>
-        @if($view==='discover')
+        @if($sessionView==='discover')
             <div class="flex gap-2 overflow-x-auto pb-2" aria-label="Choose date">
                 @for($i=0;$i<14;$i++)
-                    @php($day=$today->copy()->addDays($i))
+                    @php
+                        $day = $today->copy()->addDays($i);
+                    @endphp
                     <a href="{{ route('app.portal.sessions',['date'=>$day->toDateString(),'category'=>$category]) }}" @if($date->isSameDay($day)) aria-current="date" @endif class="min-w-[64px] rounded-lg border border-[#26282D] p-3 text-center {{ $date->isSameDay($day)?'bg-[#F5A524] text-neutral-950':'bg-[#141518] text-slate-300' }}"><span class="block text-xs">{{ $i===0?'Today':$day->format('D') }}</span><span class="block font-semibold">{{ $day->format('d M') }}</span></a>
                 @endfor
             </div>
