@@ -121,4 +121,27 @@
 html.light .member-app-shell [class~="text-emerald-400"] { color: #047857 !important; }
 html.light .member-app-shell [class~="text-red-400"] { color: #b91c1c !important; }
 html.light .member-app-shell [class~="text-amber-300"], html.light .member-app-shell [class~="text-amber-400"] { color: #92400e !important; }
+
+/* Shared screen rhythm; scoped to the redesigned member portal. */
+.member-app-shell .member-screen { min-width: 0; }
+.member-app-shell .member-screen > h1 { font-size: 1.5rem; line-height: 1.25; letter-spacing: -.025em; }
+.member-app-shell .member-screen :is(section, article, details, div)[class~="bg-[#141518]"][class~="border"] { border-radius: 14px; }
+.member-app-shell .member-segment > :is(button,a) { font-size: .875rem; font-weight: 600; min-width: 0; border-radius: 10px; }
+.member-app-shell .member-screen :is(h1,h2,h3,p) { overflow-wrap: anywhere; }
+.member-app-shell .member-screen :is(button,a,summary):focus-visible { outline: 2px solid rgb(var(--member-accent-fg)); outline-offset: 2px; }
+.member-app-shell [class~="group-hover:text-[#F5A524]"] { transition: color .15s ease; }
+.member-app-shell .group:hover [class~="group-hover:text-[#F5A524]"] { color: rgb(var(--member-accent-fg)) !important; }
+.member-app-shell [class~="hover:border-[#F5A524]/40"]:hover { border-color: rgb(var(--member-brand) / .4) !important; }
+.member-app-shell [class~="shadow-[#F5A524]/20"] { --tw-shadow-color: rgb(var(--member-brand) / .2); }
+.member-app-shell [class~="bg-black/60"], .member-app-shell [class~="bg-black/85"] { color-scheme: dark; }
+html.light .member-app-shell [class~="bg-white/5"], html.light .member-app-shell [class~="bg-white/10"] { background-color: rgb(var(--member-raised)) !important; }
+html.light .member-app-shell [class~="border-white/10"] { border-color: rgb(var(--member-line)) !important; }
+html.light .member-app-shell [class~="text-emerald-300"], html.light .member-app-shell [class~="text-emerald-500"] { color: #047857 !important; }
+html.light .member-app-shell [class~="text-rose-300"], html.light .member-app-shell [class~="text-rose-400"] { color: #be123c !important; }
+html.light .member-app-shell [class~="text-yellow-400"] { color: #854d0e !important; }
+html.light .member-app-shell [class~="bg-slate-700/50"] { background-color: rgb(var(--member-raised)) !important; }
+@media (max-width: 380px) {
+    .member-app-shell .member-screen > h1 { font-size: 1.375rem; }
+    .member-app-shell .member-segment > :is(button,a) { font-size: .8125rem; }
+}
 </style>
