@@ -408,6 +408,10 @@
                             <input name="pwa_short_name" maxlength="24" value="{{ old('pwa_short_name', $tenantSettings['pwa_short_name'] ?? \Illuminate\Support\Str::limit($tenant->name, 24, '')) }}" class="mt-1 w-full px-3 py-2.5 rounded-lg bg-raised border border-line text-fg">
                         </label>
                     </div>
+                    <label class="block text-sm font-medium text-fg">Member app brand colour
+                        <input type="color" name="member_accent_color" value="{{ old('member_accent_color', $tenantSettings['member_accent_color'] ?? '#F5A524') }}" class="block mt-2 h-11 w-20 rounded-lg border border-line bg-raised">
+                        <span class="block mt-1 text-xs text-fg-muted">Used for member app actions and navigation. Light and dark mode follow the member's device.</span>
+                    </label>
                     <div class="flex flex-wrap gap-5 items-start">
                         @foreach(['member', 'trainer'] as $brandRole)
                             <div class="text-center space-y-2">
