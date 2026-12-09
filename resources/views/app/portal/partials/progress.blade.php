@@ -287,6 +287,14 @@
                                                     <span class="text-xs font-semibold text-white block mt-0.5">{{ $mBicep }}"</span>
                                                 </div>
                                             @endif
+                                            @foreach(['bicep_left' => 'Left Bicep', 'bicep_right' => 'Right Bicep', 'thigh_left' => 'Left Thigh', 'thigh_right' => 'Right Thigh'] as $metricKey => $metricLabel)
+                                                @if(isset($m[$metricKey]) && $m[$metricKey] !== '')
+                                                    <div class="p-2 rounded-[10px] bg-[#141518] border border-[#26282D]">
+                                                        <span class="text-xs font-semibold text-slate-300 block">{{ $metricLabel }}</span>
+                                                        <span class="text-xs font-semibold text-white block mt-0.5">{{ $m[$metricKey] }} in</span>
+                                                    </div>
+                                                @endif
+                                            @endforeach
                                             @if(!empty($m['hips']))
                                                 <div class="p-2 rounded-[10px] bg-[#141518] border border-[#26282D]">
                                                     <span class="text-xs font-semibold uppercase tracking-wider text-slate-300 block">Hips</span>
