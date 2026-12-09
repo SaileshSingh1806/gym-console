@@ -779,7 +779,7 @@
                                 @endif
                             @endif
 
-                            @if(auth()->user()->isMember())
+                            @if(auth()->user()->isMember() && empty($hideBottomNav))
                                 <a href="{{ route('app.feedback.index') }}" 
                                    class="flex items-center justify-between px-4 py-2.5 text-neutral-300 hover:text-white hover:bg-neutral-800/60 transition-colors font-medium">
                                     <div class="flex items-center gap-2.5">
@@ -994,6 +994,7 @@
         </main>
     </div>
 
+    @if(empty($hideBottomNav))
     <!-- Mobile Bottom Navigation Bar (Visible only on mobile/tablet) -->
     <nav x-data="{
             activeTab: '{{ request()->query('tab', 'overview') }}',
@@ -1190,6 +1191,7 @@
             @endif
         </div>
     </nav>
+    @endif
 
     <x-confirm-modal />
     <x-image-cropper />

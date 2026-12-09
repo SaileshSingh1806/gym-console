@@ -1,4 +1,4 @@
-<x-app-layout header="My Member Portal">
+<x-app-layout :header="($isMembershipExpired ?? false) ? 'Membership Expired' : 'My Member Portal'" :hide-bottom-nav="$isMembershipExpired ?? false">
     @php
         $currency = $tenant?->currency_symbol ?? '₹';
         $activeTab = $tab ?? 'overview';
@@ -467,6 +467,60 @@
                 </div>
                 <h2 class="text-xl font-semibold text-white">Welcome, {{ auth()->user()->name }}!</h2>
                 <p class="text-xs text-slate-400 max-w-md mx-auto leading-relaxed">Your member account is active, but your mobile number has not yet been linked to an active gym profile. Please contact the front desk reception to verify your registration.</p>
+            </div>
+        @elseif($isMembershipExpired ?? false)
+            <!-- Dedicated Membership Expired Screen (No other portal content shown) -->
+            <div class="rounded-[10px] bg-[#141518] border border-rose-500/35 p-6 sm:p-8 text-center space-y-5">
+                <div class="w-16 h-16 rounded-[10px] bg-rose-500/15 text-rose-400 border border-rose-500/30 flex items-center justify-center mx-auto">
+                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                </div>
+
+                <div class="space-y-1.5">
+                    <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-rose-500/15 text-rose-400 border border-rose-500/30">
+                        Membership Expired
+                    </span>
+                    <h1 class="text-2xl font-semibold text-white tracking-tight pt-1">Your Membership Has Expired</h1>
+                    <p class="text-xs sm:text-sm text-slate-400 max-w-md mx-auto leading-relaxed">
+                        Hello {{ $member->full_name }}, your gym membership is no longer active. Please renew your plan at the gym front desk to restore full Member App access.
+                    </p>
+                </div>
+
+                <div class="rounded-[10px] bg-[#0D0E10] border border-[#26282D] p-4 sm:p-5 text-left space-y-2.5 text-xs">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-slate-400">Member ID</span>
+                        <span class="font-mono font-semibold text-white">{{ $member->member_code }}</span>
+                    </div>
+                    @if($activeMembership?->plan?->name)
+                        <div class="flex items-center justify-between gap-2 pt-2 border-t border-[#26282D]">
+                            <span class="text-slate-400">Last Plan</span>
+                            <span class="font-semibold text-slate-200">{{ $activeMembership->plan->name }}</span>
+                        </div>
+                    @endif
+                    @if($activeMembership?->end_date)
+                        <div class="flex items-center justify-between gap-2 pt-2 border-t border-[#26282D]">
+                            <span class="text-slate-400">Expired On</span>
+                            <span class="font-semibold text-rose-400">
+                                {{ $activeMembership->end_date->format('d M, Y') }}
+                                @if($daysLeft !== null && $daysLeft < 0)
+                                    ({{ abs($daysLeft) }} {{ abs($daysLeft) === 1 ? 'day' : 'days' }} ago)
+                                @endif
+                            </span>
+                        </div>
+                    @endif
+                    <div class="flex items-center justify-between gap-2 pt-2 border-t border-[#26282D]">
+                        <span class="text-slate-400">Gym / Front Desk</span>
+                        <span class="font-semibold text-[#F5A524] text-right">
+                            {{ $gymName }}@if(!empty($tenant?->phone)) &bull; {{ $tenant->phone }}@endif
+                        </span>
+                    </div>
+                </div>
+
+                <form action="{{ route('logout') }}" method="POST" class="pt-1">
+                    @csrf
+                    <button type="submit" class="min-h-11 w-full sm:w-auto px-6 py-2.5 rounded-[10px] bg-[#1B1D21] hover:bg-neutral-800 border border-[#26282D] text-slate-200 text-xs font-semibold transition-colors cursor-pointer">
+                        Sign out
+                    </button>
+                </form>
             </div>
         @else
 

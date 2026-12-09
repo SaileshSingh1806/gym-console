@@ -80,7 +80,30 @@ class CustomDietPlanController extends Controller
         } catch (\Throwable $e) { \Illuminate\Support\Facades\Storage::disk('local')->delete($path); throw $e; }
         return $request->expectsJson()?response()->json(['redirect'=>route('custom-diets.document',$plan->id)],201):redirect()->route('custom-diets.document',$plan->id);
     }
+    private function redirectIfExpiredMember(Request $request): ?\Illuminate\Http\RedirectResponse
+    {
+        $user = $request->user();
+        if (! $user || ! $user->isMember()) {
+            return null;
+        }
+
+        $tenant = $this->tenant($request);
+        $member = Member::withoutGlobalScope(BranchScope::class)
+            ->where('tenant_id', $tenant->id)
+            ->where('user_id', $user->id)
+            ->first();
+
+        if ($member && $member->hasExpiredMembership()) {
+            return redirect()->route('app.portal');
+        }
+
+        return null;
+    }
+
     public function pdf(Request $request,int $id){
+        if ($redirect = $this->redirectIfExpiredMember($request)) {
+            return $redirect;
+        }
         $plan=($request->user()->isMember()?$this->ownPlans($request):$this->plans($request))->findOrFail($id);
         abort_unless($plan->pdf_path && str_starts_with($plan->pdf_path,'custom-diets/'.$plan->tenant_id.'/'),404);
         $disk=\Illuminate\Support\Facades\Storage::disk('local');
@@ -132,10 +155,16 @@ class CustomDietPlanController extends Controller
         return CustomDietPlan::where('tenant_id',$tenant->id)->whereNotNull('published_at')->whereIn('member_id',Member::withoutGlobalScope(BranchScope::class)->where('tenant_id',$tenant->id)->where('user_id',$request->user()->id)->select('id'));
     }
     public function mine(Request $request){
+        if ($redirect = $this->redirectIfExpiredMember($request)) {
+            return $redirect;
+        }
         $plans=$this->ownPlans($request)->latest('plan_date')->paginate(20);
         return response()->view('app.custom-diets.mine',compact('plans'))->header('Cache-Control','private, no-store');
     }
     public function document(Request $request,int $id){
+        if ($redirect = $this->redirectIfExpiredMember($request)) {
+            return $redirect;
+        }
         $tenant=$this->tenant($request);$isMember=$request->user()->isMember();
         $plan=($isMember?$this->ownPlans($request):$this->plans($request))->with(['member','author'])->findOrFail($id);
         if($plan->pdf_path)return response()->view('app.custom-diets.uploaded',compact('plan','isMember'))->header('Cache-Control','private, no-store');

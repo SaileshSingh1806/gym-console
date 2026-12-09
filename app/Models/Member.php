@@ -185,6 +185,28 @@ class Member extends Model
     }
 
     /**
+     * Determine whether this member should be restricted to the Membership Expired screen.
+     */
+    public function hasExpiredMembership(?Membership $latestMembership = null): bool
+    {
+        if (strtoupper((string) $this->status) === 'EXPIRED') {
+            return true;
+        }
+
+        if ($this->activeMembership()->exists()) {
+            return false;
+        }
+
+        $latest = $latestMembership ?? $this->memberships()->latest('end_date')->latest('id')->first();
+        if (! $latest) {
+            return false;
+        }
+
+        return strtoupper((string) $latest->status) === 'EXPIRED'
+            || ($latest->end_date !== null && $latest->end_date->lt(today()));
+    }
+
+    /**
      * Shared validation rules for Body Measurement & BCA Report submissions.
      *
      * @return array<string, string>
