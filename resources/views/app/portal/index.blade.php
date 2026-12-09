@@ -629,6 +629,13 @@
                     
                 </div>
 
+                @if($user->isMember() && (int)$member->user_id === (int)$user->id && $user->hasFeature('group_classes') && $member->isMembershipActive())
+                    <a href="{{ route('app.portal.sessions') }}" class="flex items-center gap-3 rounded-xl border border-[#26282D] bg-[#141518] p-4">
+                        <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-[#F5A524]/10 text-[#F5A524]"><svg aria-hidden="true" class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18m-12 5 2 2 4-4"/></svg></span>
+                        <span class="min-w-0 flex-1"><span class="block text-base font-semibold text-white">Book a Session</span><span class="mt-1 block text-xs text-slate-400">Zumba, Yoga, Steam & more</span></span>
+                        <svg aria-hidden="true" class="h-5 w-5 shrink-0 text-[#F5A524]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+                    </a>
+                @endif
                 <!-- HERO: LUXURY DIGITAL MEMBERSHIP PASS (ATHLETIC STEALTH) -->
             <div class="relative overflow-hidden rounded-[10px] bg-[#141518] border border-[#26282D] p-4 sm:p-6 text-white space-y-5">
                 <!-- Ambient Glow Elements -->

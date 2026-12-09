@@ -142,7 +142,7 @@
         openEditClass(c) {
             let scheds = [];
             if (c.schedules && c.schedules.length > 0) {
-                scheds = c.schedules.map(s => ({
+                scheds = c.schedules.filter(s => s.is_active).map(s => ({
                     day_of_week: s.day_of_week,
                     start_time: s.start_time ? s.start_time.substring(0, 5) : '',
                     end_time: s.end_time ? s.end_time.substring(0, 5) : ''
@@ -159,7 +159,7 @@
                 fee: c.fee ? parseFloat(c.fee) : 0,
                 validity_days: c.validity_days || 30,
                 total_sessions: c.total_sessions || '',
-                cancellation_hours: c.cancellation_hours || 4,
+                cancellation_hours: c.cancellation_hours ?? 4,
                 sac_code: c.sac_code || '',
                 gst_rate: (c.gst_rate !== null && c.gst_rate !== undefined) ? c.gst_rate : '',
                 price_includes_gst: Boolean(c.price_includes_gst),
@@ -639,6 +639,7 @@
                                     <select name="class_type" x-model="classForm.class_type" class="w-full px-3.5 py-2.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs focus:border-accent focus:outline-none">
                                         <option value="Yoga">Yoga</option>
                                         <option value="Zumba">Zumba</option>
+                                        <option value="Steam">Steam / Recovery</option>
                                         <option value="HIIT">HIIT</option>
                                         <option value="CrossFit">CrossFit</option>
                                         <option value="Pilates">Pilates</option>
@@ -852,6 +853,7 @@
                 <form :action="'{{ url('/app/classes') }}/' + classForm.id" method="POST" enctype="multipart/form-data" class="space-y-6">
                     @csrf
                     <input type="hidden" name="schedules_submitted" value="1">
+                    <p class="text-xs text-fg-muted">Existing reservations are preserved. Cancel upcoming bookings before changing or removing their time slots.</p>
 
                     <!-- Top Section: Thumbnail + Class Details -->
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
@@ -887,6 +889,7 @@
                                     <select name="class_type" x-model="classForm.class_type" class="w-full px-3.5 py-2.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs focus:border-accent focus:outline-none">
                                         <option value="Yoga">Yoga</option>
                                         <option value="Zumba">Zumba</option>
+                                        <option value="Steam">Steam / Recovery</option>
                                         <option value="HIIT">HIIT</option>
                                         <option value="CrossFit">CrossFit</option>
                                         <option value="Pilates">Pilates</option>

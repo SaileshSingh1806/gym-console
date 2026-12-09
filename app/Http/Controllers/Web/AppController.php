@@ -70,6 +70,8 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use App\Services\ClassReservationService;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -4430,45 +4432,56 @@ class AppController extends Controller
         $validated['is_featured'] = $request->has('is_featured');
         $validated['price_includes_gst'] = $request->has('price_includes_gst') && $validated['gst_rate'] > 0;
 
-        if ($request->hasFile('thumbnail')) {
-            if ($gymClass->thumbnail_path) {
-                Storage::disk('public')->delete($gymClass->thumbnail_path);
-            }
-            $validated['thumbnail_path'] = $this->imageOptimizerService->optimizeAndStore($request->file('thumbnail'), 'classes', 1200, 82);
-        }
-
         $schedulesInput = $request->input('schedules', []);
         unset($validated['schedules']);
-
-        $gymClass->update($validated);
-
-        // Sync schedules if provided
-        if ($request->has('schedules_submitted')) {
-            ClassSchedule::where('gym_class_id', $gymClass->id)->delete();
-            if (! empty($schedulesInput) && is_array($schedulesInput)) {
-                foreach ($schedulesInput as $sch) {
-                    if (! empty($sch['day_of_week']) && ! empty($sch['start_time'])) {
-                        $startTime = $sch['start_time'];
-                        $endTime = $sch['end_time'] ?? null;
-                        if (! $endTime) {
-                            $endTime = Carbon::createFromTimeString($startTime)->addMinutes($gymClass->duration_minutes)->format('H:i');
+        $newPath = null;
+        if ($request->hasFile('thumbnail')) {
+            $newPath = $this->imageOptimizerService->optimizeAndStore($request->file('thumbnail'),'classes',1200,82);
+            $validated['thumbnail_path'] = $newPath;
+        }
+        try {
+            $oldPath = DB::transaction(function () use ($request,$gymClass,$validated,$schedulesInput) {
+                $class = GymClass::where('tenant_id',$gymClass->tenant_id)->lockForUpdate()->findOrFail($gymClass->id);
+                $existing = ClassSchedule::withoutGlobalScope(BranchScope::class)->where('tenant_id',$class->tenant_id)->where('gym_class_id',$class->id)->lockForUpdate()->get();
+                $today = now($class->tenant?->timezone ?: config('app.timezone'))->toDateString();
+                $bookings = ClassBooking::withoutGlobalScope(BranchScope::class)->where('tenant_id',$class->tenant_id)->whereIn('class_schedule_id',$existing->pluck('id'))->lockForUpdate()->get();
+                $future = $bookings->filter(fn ($row)=>$row->status==='BOOKED' && $row->booking_date->toDateString()>=$today);
+                $reserved = $bookings->filter(fn ($row)=>in_array($row->status,['BOOKED','ATTENDED'],true) && $row->booking_date->toDateString()>=$today);
+                foreach ($reserved->groupBy(fn ($row)=>$row->class_schedule_id.':'.$row->booking_date->toDateString()) as $rows) {
+                    if ($rows->count()>$validated['capacity']) throw ValidationException::withMessages(['session'=>'Capacity cannot be below existing reservations.']);
+                }
+                if ($future->isNotEmpty() && (!$validated['is_active'] || (float)$validated['fee'] !== (float)$class->fee))
+                    throw ValidationException::withMessages(['session'=>'Resolve upcoming bookings before disabling the class or changing its fee.']);
+                if ($request->has('schedules_submitted')) {
+                    $kept = [];
+                    foreach ($schedulesInput as $row) {
+                        if (empty($row['day_of_week']) || empty($row['start_time'])) continue;
+                        $start = Carbon::createFromTimeString($row['start_time'])->format('H:i:s');
+                        $end = !empty($row['end_time']) ? Carbon::createFromTimeString($row['end_time'])->format('H:i:s') : Carbon::createFromTimeString($start)->addMinutes($validated['duration_minutes'])->format('H:i:s');
+                        $match = $existing->first(fn ($item)=>!in_array($item->id,$kept,true) && $item->day_of_week===$row['day_of_week'] && $item->start_time===$start && $item->end_time===$end);
+                        if ($match) {
+                            $match->update(['is_active'=>true,'trainer_id'=>$validated['instructor_id']??null]);
+                            $kept[] = $match->id;
+                        } else {
+                            $created = ClassSchedule::create(['tenant_id'=>$class->tenant_id,'branch_id'=>$class->branch_id,'gym_class_id'=>$class->id,'trainer_id'=>$validated['instructor_id']??null,'day_of_week'=>$row['day_of_week'],'start_time'=>$start,'end_time'=>$end,'is_active'=>true]);
+                            $kept[] = $created->id;
                         }
-
-                        ClassSchedule::create([
-                            'tenant_id' => $tenant->id,
-                            'branch_id' => $gymClass->branch_id,
-                            'gym_class_id' => $gymClass->id,
-                            'trainer_id' => $gymClass->instructor_id,
-                            'day_of_week' => strtolower($sch['day_of_week']),
-                            'start_time' => $startTime,
-                            'end_time' => $endTime,
-                            'room_or_studio' => null,
-                            'is_active' => true,
-                        ]);
+                    }
+                    foreach ($existing as $schedule) {
+                        if (in_array($schedule->id,$kept,true)) continue;
+                        if ($future->contains('class_schedule_id',$schedule->id)) throw ValidationException::withMessages(['session'=>'A changed or removed slot has upcoming bookings. Cancel them first or retain the original slot.']);
+                        $schedule->update(['is_active'=>false]);
                     }
                 }
-            }
+                $oldPath = $class->thumbnail_path;
+                $class->update($validated);
+                return $oldPath;
+            });
+        } catch (\Throwable $error) {
+            if ($newPath) Storage::disk('public')->delete($newPath);
+            throw $error;
         }
+        if ($newPath && $oldPath && $oldPath!==$newPath) Storage::disk('public')->delete($oldPath);
 
         ActivityLog::log('class_updated', "Updated group class '{$gymClass->name}'", $gymClass);
 
@@ -4481,10 +4494,16 @@ class AppController extends Controller
         $gymClass = GymClass::where('tenant_id', $tenant->id)->findOrFail($id);
 
         $name = $gymClass->name;
-        if ($gymClass->thumbnail_path) {
-            Storage::disk('public')->delete($gymClass->thumbnail_path);
-        }
-        $gymClass->delete();
+        $path = DB::transaction(function () use ($gymClass) {
+            $class = GymClass::where('tenant_id',$gymClass->tenant_id)->lockForUpdate()->findOrFail($gymClass->id);
+            $ids = ClassSchedule::withoutGlobalScope(BranchScope::class)->where('tenant_id',$class->tenant_id)->where('gym_class_id',$class->id)->lockForUpdate()->pluck('id');
+            if (ClassBooking::withoutGlobalScope(BranchScope::class)->where('tenant_id',$class->tenant_id)->whereIn('class_schedule_id',$ids)->lockForUpdate()->get(['id'])->isNotEmpty())
+                throw ValidationException::withMessages(['session'=>'This class has booking history. Set it inactive instead.']);
+            $path = $class->thumbnail_path;
+            $class->delete();
+            return $path;
+        });
+        if ($path) Storage::disk('public')->delete($path);
 
         ActivityLog::log('class_deleted', "Deleted group class '{$name}'");
 
@@ -4503,15 +4522,15 @@ class AppController extends Controller
 
         $bookingDate = $validated['booking_date'] ?? now()->toDateString();
 
-        $booking = ClassBooking::firstOrCreate([
-            'tenant_id' => $tenant->id,
-            'branch_id' => $schedule->branch_id,
-            'class_schedule_id' => $schedule->id,
-            'member_id' => $validated['member_id'],
-            'booking_date' => $bookingDate,
-        ], [
-            'status' => 'BOOKED',
-        ]);
+        $member = Member::where('tenant_id',$tenant->id)->where('branch_id',$schedule->branch_id)->findOrFail($validated['member_id']);
+        DB::transaction(function () use ($schedule,$member,$bookingDate) {
+            [$class,$locked] = ClassReservationService::lock($schedule);
+            $existing = ClassReservationService::bookings($locked)->whereDate('booking_date',$bookingDate)->where('member_id',$member->id)->lockForUpdate()->first();
+            if ($existing && in_array($existing->status,['ATTENDED','NO_SHOW'],true)) {
+                throw ValidationException::withMessages(['session'=>'This booking already has an attendance record.']);
+            }
+            ClassReservationService::reserve($class,$locked,$member,Carbon::parse($bookingDate)->toDateString());
+        });
 
         return back()->with('success', "Booking confirmed for class '{$schedule->gymClass->name}'!");
     }
@@ -4525,7 +4544,13 @@ class AppController extends Controller
             'status' => 'required|in:BOOKED,ATTENDED,CANCELLED,NO_SHOW',
         ]);
 
-        $booking->update(['status' => $validated['status']]);
+        DB::transaction(function () use ($booking,$validated) {
+            $schedule = ClassSchedule::where('tenant_id',$booking->tenant_id)->where('branch_id',$booking->branch_id)->findOrFail($booking->class_schedule_id);
+            [$class,$locked] = ClassReservationService::lock($schedule);
+            $current = ClassReservationService::bookings($locked)->lockForUpdate()->findOrFail($booking->id);
+            ClassReservationService::check($class,$locked,$current->booking_date->toDateString(),$validated['status'],$current);
+            $current->update(['status'=>$validated['status']]);
+        });
 
         return back()->with('success', "Booking status updated to {$validated['status']}.");
     }
@@ -4555,20 +4580,8 @@ class AppController extends Controller
             $schedule = ClassSchedule::where('tenant_id', $tenant->id)->with('gymClass')->find($classScheduleId);
         } elseif (! empty($gymClassId)) {
             $gymClass = GymClass::where('tenant_id', $tenant->id)->with('schedules')->find($gymClassId);
-            $schedule = $gymClass?->schedules()->where('is_active', true)->first() ?? $gymClass?->schedules()->first();
-            if (! $schedule && $gymClass) {
-                // Auto create a schedule for this class if none exists
-                $schedule = ClassSchedule::create([
-                    'tenant_id' => $tenant->id,
-                    'branch_id' => $gymClass->branch_id ?? ($member->branch_id ?? 1),
-                    'gym_class_id' => $gymClass->id,
-                    'trainer_id' => $gymClass->instructor_id,
-                    'day_of_week' => strtolower(now()->format('l')),
-                    'start_time' => '07:00:00',
-                    'end_time' => '08:00:00',
-                    'is_active' => true,
-                ]);
-            }
+            $schedule = $gymClass?->schedules()->where('is_active', true)->first();
+
         }
 
         if (! $schedule) {
@@ -4578,15 +4591,10 @@ class AppController extends Controller
         $bookingDate = $validated['booking_date'] ?? now()->toDateString();
         $status = $validated['status'] ?? 'BOOKED';
 
-        $booking = ClassBooking::updateOrCreate([
-            'tenant_id' => $tenant->id,
-            'branch_id' => $schedule->branch_id,
-            'class_schedule_id' => $schedule->id,
-            'member_id' => $member->id,
-            'booking_date' => $bookingDate,
-        ], [
-            'status' => $status,
-        ]);
+        $booking = DB::transaction(function () use ($schedule,$member,$bookingDate,$status) {
+            [$class,$locked] = ClassReservationService::lock($schedule);
+            return ClassReservationService::reserve($class,$locked,$member,Carbon::parse($bookingDate)->toDateString(),$status);
+        });
 
         ActivityLog::log('class_enrolled', "Enrolled member '{$member->full_name}' in class '{$schedule->gymClass->name}'", $booking);
 
@@ -4598,7 +4606,11 @@ class AppController extends Controller
         $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
         $booking = ClassBooking::where('tenant_id', $tenant->id)->with(['schedule.gymClass', 'member'])->findOrFail($id);
         $className = $booking->schedule?->gymClass?->name ?? 'Class';
-        $booking->delete();
+        DB::transaction(function () use ($booking) {
+            $schedule = ClassSchedule::where('tenant_id',$booking->tenant_id)->where('branch_id',$booking->branch_id)->findOrFail($booking->class_schedule_id);
+            [, $locked] = ClassReservationService::lock($schedule);
+            ClassReservationService::bookings($locked)->lockForUpdate()->findOrFail($booking->id)->delete();
+        });
 
         return back()->with('success', "Enrollment in '{$className}' removed successfully.");
     }
