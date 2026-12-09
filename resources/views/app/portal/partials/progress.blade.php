@@ -403,14 +403,14 @@
                 </div>
                 <div class="grid grid-cols-2 gap-3">
                     <div class="rounded-[10px] border border-[#26282D] bg-[#0D0E10] p-3">
-                        <p class="text-xs text-slate-300">This month</p>
-                        <p class="mt-1 text-2xl font-semibold tabular-nums text-[#F5A524]">{{ $thisMonthCheckins }}</p>
-                        <p class="text-xs text-slate-300">Visits</p>
+                        <p class="text-xs font-medium text-slate-300">Monthly visits</p>
+                        <p class="mt-2 text-3xl font-semibold tracking-tight tabular-nums text-[#F5A524]">{{ $thisMonthCheckins }}</p>
+                        <p class="mt-1 text-xs text-slate-300">{{ now()->format('F Y') }}</p>
                     </div>
                     <div class="rounded-[10px] border border-[#26282D] bg-[#0D0E10] p-3">
-                        <p class="text-xs text-slate-300">Total attendance</p>
-                        <p class="mt-1 text-2xl font-semibold tabular-nums text-white">{{ $totalCheckins }}</p>
-                        <p class="text-xs text-slate-300">Visits</p>
+                        <p class="text-xs font-medium text-slate-300">Total visits</p>
+                        <p class="mt-2 text-3xl font-semibold tracking-tight tabular-nums text-white">{{ $totalCheckins }}</p>
+                        <p class="mt-1 text-xs text-slate-300">All time</p>
                     </div>
                 </div>
                 <!-- Weekly Consistency Dots (Mon - Sun Streak) -->
@@ -452,15 +452,16 @@
 
 
                 <!-- GYM ATTENDANCE & VISITS HISTORY LOG -->
-                <div class="rounded-[10px] bg-[#141518] border border-[#26282D] p-5 sm:p-6  space-y-4">
-                    <div class="flex items-center justify-between">
-                        <div>
-                            <h3 class="text-base font-semibold text-white">Gym Visit &amp; Attendance Log</h3>
-                            <p class="text-xs text-slate-300 mt-0.5">Latest 30 visits · Biometric and QR check-ins</p>
+                <div class="rounded-[10px] bg-[#141518] border border-[#26282D] p-4 sm:p-5 space-y-3">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <h3 class="text-base font-semibold text-white">Visit history</h3>
+                            <p class="text-xs text-slate-300 mt-1">Your recent gym visits</p>
                         </div>
-                        <span class="px-3 py-1 rounded-[10px] bg-[#F5A524]/15 text-[#F5A524] text-xs font-semibold border border-[#F5A524]/30 font-mono">
-                            {{ $totalCheckins }} Total Visits
-                        </span>
+                        <div class="shrink-0 text-right">
+                            <p class="text-lg leading-tight font-semibold tabular-nums text-white">{{ $member->attendance->count() }}</p>
+                            <p class="text-xs text-slate-300">Shown</p>
+                        </div>
                     </div>
 
                     @if($member->attendance->isNotEmpty())
@@ -468,18 +469,18 @@
                             @foreach($member->attendance as $att)
                                 <div class="py-3.5 flex items-center justify-between gap-3">
                                     <div class="flex items-center gap-3">
-                                        <div class="w-2.5 h-2.5 rounded-full bg-[#F5A524] shrink-0"></div>
+                                        <div class="w-10 h-10 rounded-xl bg-[#1B1D21] border border-[#26282D] flex items-center justify-center text-[#F5A524] shrink-0"><svg aria-hidden="true" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18m-13 5 2 2 4-4"/></svg></div>
                                         <div>
                                             <div class="text-sm font-semibold leading-snug text-white">
                                                 {{ $att->date ? $att->date->format('l, d M Y') : ($att->check_in ? $att->check_in->format('l, d M Y') : 'Recent Visit') }}
                                             </div>
                                             <div class="text-xs sm:text-sm text-slate-300 font-medium tabular-nums mt-1">
-                                                In: {{ $att->check_in ? $att->check_in->format('h:i A') : '—' }}
+                                                {{ $att->check_in ? $att->check_in->format('h:i A') : '—' }}
                                             </div>
                                         </div>
                                     </div>
                                     <span class="px-2.5 py-1 rounded-md text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shrink-0">
-                                        Visited
+                                        <span aria-hidden="true">✓</span> Visited
                                     </span>
                                 </div>
                             @endforeach

@@ -14,10 +14,11 @@
 <span class="text-xs text-slate-300">{{ ucfirst(strtolower($member->status)) }}</span></div>
 <section class="rounded-xl border border-[#26282D] bg-[#141518] p-4 space-y-3"><h2 class="text-base font-semibold text-white">{{ $activeMembership?->plan?->name ?? 'No active plan' }}</h2><div class="grid grid-cols-2 gap-3"><div><p class="text-xs text-slate-300">Days left</p><p class="text-2xl text-white font-semibold">{{ $daysLeft ?? '—' }}</p></div><div class="text-right"><p class="text-xs text-slate-300">Amount due</p><p class="text-xl font-semibold {{ $remainingAmt > 0 ? 'text-amber-300' : 'text-emerald-400' }}">{{ $currency }}{{ number_format($remainingAmt,2) }}</p></div></div>
 @if($remainingAmt > 0 || ($daysLeft !== null && $daysLeft <= 7))<button type="button" @click="setPortalTab('memberships'); $nextTick(() => document.getElementById('member-contact')?.scrollIntoView({block:'start'}))" class="min-h-11 w-full rounded-[10px] bg-[#F5A524] text-neutral-950 font-semibold">{{ $remainingAmt > 0 ? 'Pay at desk' : 'Renew membership' }}</button>@endif</section>
+<section class="rounded-xl border border-[#26282D] bg-[#141518] p-3 space-y-3"><h2 class="font-semibold text-white">Attendance · This week</h2><div class="grid grid-cols-7 gap-1 text-center">@foreach($currentWeekDays as $day)<div class="space-y-1"><span class="text-xs text-slate-300">{{ $day['day'] }}</span><span class="mx-auto flex items-center justify-center w-7 h-7 rounded-full border {{ $day['attended'] ? 'text-emerald-400 border-emerald-500/30' : 'text-slate-300 border-[#26282D]' }}">{{ $day['attended'] ? '✓' : $day['date'] }}</span></div>@endforeach</div><div class="flex justify-between items-center text-sm"><span class="text-white">{{ $thisMonthCheckins }} visits this month</span><button type="button" @click="setPortalTab('attendance'); window.dispatchEvent(new CustomEvent('portal-attendance'))" class="min-h-11 text-[#F5A524]">View attendance →</button></div></section>
                 @if($activeWorkout || $activeDiet || $publishedDietDocuments->isNotEmpty())
                     <section class="space-y-2">
                         <h2 class="text-lg font-semibold text-white">Today's Plan</h2>
-                        <div class="grid grid-cols-2 gap-3">
+                        <div class="grid {{ $activeWorkout && ($activeDiet || $publishedDietDocuments->isNotEmpty()) ? 'grid-cols-2' : 'grid-cols-1' }} gap-3">
                             @if($activeWorkout)
                                 <button type="button" @click="setPortalTab('workouts')" class="rounded-xl border border-[#26282D] bg-[#141518] p-3 text-left space-y-2">
                                     <svg aria-hidden="true" class="w-6 h-6 text-[#F5A524]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 9v6m3-8v10m12-10v10m3-8v6M6 12h12"/></svg>
@@ -33,7 +34,6 @@
                         </div>
                     </section>
                 @endif
-@if(!$activeWorkout && !$activeDiet && $publishedDietDocuments->isEmpty())<section class="rounded-xl border border-[#26282D] bg-[#141518] p-4 text-sm text-slate-300">Your coach has not assigned a plan yet. <button type="button" class="min-h-11 text-[#F5A524]" @click="setPortalTab('memberships')">Contact gym</button></section>@endif
             @if($canBookSessions)
                 @if($upcomingGroupSessions->isNotEmpty())
                     <section class="space-y-2">
@@ -75,4 +75,4 @@
 @php $nextPt = $upcomingPtSessions->first(); @endphp
 <button type="button" @click="setPortalTab('pt')" class="w-full text-left rounded-xl border border-[#26282D] bg-[#141518] p-3"><span class="block text-white font-semibold">Upcoming personal training</span><span class="block text-sm text-slate-300">{{ $nextPt->session_date?->format('D, d M') }} · {{ \Carbon\Carbon::parse($nextPt->start_time)->format('g:i A') }} · {{ $nextPt->trainer?->full_name ?? 'Coach' }}</span></button>
 @endif
-<section class="rounded-xl border border-[#26282D] bg-[#141518] p-3 space-y-3"><h2 class="font-semibold text-white">This week</h2><div class="grid grid-cols-7 gap-1 text-center">@foreach($currentWeekDays as $day)<div class="space-y-1"><span class="text-xs text-slate-300">{{ $day['day'] }}</span><span class="mx-auto flex items-center justify-center w-7 h-7 rounded-full border {{ $day['attended'] ? 'text-emerald-400 border-emerald-500/30' : 'text-slate-300 border-[#26282D]' }}">{{ $day['attended'] ? '✓' : $day['date'] }}</span></div>@endforeach</div><div class="flex justify-between items-center text-sm"><span class="text-white">{{ $thisMonthCheckins }} visits this month</span><button type="button" @click="setPortalTab('attendance'); window.dispatchEvent(new CustomEvent('portal-attendance'))" class="min-h-11 text-[#F5A524]">View progress →</button></div></section></div>
+</div>
