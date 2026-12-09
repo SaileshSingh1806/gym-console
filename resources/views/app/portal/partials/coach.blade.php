@@ -1,4 +1,4 @@
-            <div x-show="tab === 'pt'" x-cloak class="space-y-5">
+            <div x-show="tab === 'pt'" x-cloak class="member-screen member-screen-coach space-y-4">
                 <h1 class="text-2xl font-semibold text-white tracking-tight">Coach</h1>
                 @if($activePt)
                     @php
@@ -25,7 +25,7 @@
                     @endphp
 
                     <!-- Coach Spotlight Card -->
-                    <div class="rounded-[10px] bg-[#141518] border border-[#F5A524]/35 p-5 sm:p-7 shadow-none space-y-5 text-white relative overflow-hidden">
+                    <div class="rounded-2xl bg-[#141518] border border-[#F5A524]/35 p-4 sm:p-6 shadow-none space-y-5 text-white relative overflow-hidden">
                         
 
                         <!-- Top Row: Badge & Expiry -->
@@ -56,7 +56,7 @@
                                     <span class="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-emerald-500 ring-2 ring-[#141518] flex items-center justify-center text-xs text-neutral-950 font-semibold">✓</span>
                                 </div>
                                 <div class="min-w-0 space-y-0.5">
-                                    <h3 class="text-lg sm:text-xl font-semibold text-white tracking-tight truncate">{{ $coachName }}</h3>
+                                    <h3 class="text-lg sm:text-xl font-semibold text-white tracking-tight break-words">{{ $coachName }}</h3>
                                     <p class="text-xs text-[#F5A524] font-semibold">{{ $activePt->package_name ?? 'Personal Training Package' }}</p>
                                     <p class="text-xs text-slate-300">Personal trainer</p>
                                 </div>
