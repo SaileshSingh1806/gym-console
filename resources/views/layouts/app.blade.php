@@ -1003,7 +1003,7 @@
     @if(empty($hideBottomNav))
     <!-- Mobile Bottom Navigation Bar (Visible only on mobile/tablet) -->
     <nav x-data="{
-            activeTab: '{{ request()->query('tab', 'overview') }}',
+            activeTab: @js(request()->routeIs('app.portal.sessions*') ? 'classes' : request()->query('tab', 'overview')),
             trainerTab: {{ \Illuminate\Support\Js::from(request()->routeIs('trainer.payslips.*') ? 'payslips' : request()->query('tab', 'today')) }},
             navigate(tabName, url) {
                 this.activeTab = tabName;
@@ -1056,31 +1056,31 @@
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
                         <span x-show="activeTab === 'overview'" class="absolute -bottom-0.5 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-[#F5A524]"></span>
                     </div>
-                    <span class="text-[10px] tracking-tight mt-0.5 whitespace-nowrap">Home</span>
+                    <span class="text-xs tracking-tight mt-0.5 whitespace-nowrap">Home</span>
                 </button>
 
                 <!-- 2. Workouts -->
                 <button type="button" 
                         @click="navigate('workouts', '{{ route('app.portal', ['tab' => 'workouts']) }}')"
-                        :class="activeTab === 'workouts' ? 'text-[#F5A524] font-semibold' : 'text-neutral-400 hover:text-white'"
+                        :class="(activeTab === 'workouts' || activeTab === 'diets' || activeTab === 'classes') ? 'text-[#F5A524] font-semibold' : 'text-neutral-400 hover:text-white'"
                         class="flex flex-col items-center justify-center min-h-12 py-1 px-0.5 min-w-0 rounded-xl transition-all cursor-pointer">
                     <div class="relative p-1">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-                        <span x-show="activeTab === 'workouts'" class="absolute -bottom-0.5 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-[#F5A524]"></span>
+                        <span x-show="(activeTab === 'workouts' || activeTab === 'diets' || activeTab === 'classes')" class="absolute -bottom-0.5 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-[#F5A524]"></span>
                     </div>
-                    <span class="text-[10px] tracking-tight mt-0.5 whitespace-nowrap">Workout</span>
+                    <span class="text-xs tracking-tight mt-0.5 whitespace-nowrap">Train</span>
                 </button>
 
                 <!-- 3. Diet -->
                 <button type="button" 
-                        @click="navigate('diets', '{{ route('app.portal', ['tab' => 'diets']) }}')"
-                        :class="activeTab === 'diets' ? 'text-[#F5A524] font-semibold' : 'text-neutral-400 hover:text-white'"
+                        @click="navigate('attendance', '{{ route('app.portal', ['tab' => 'attendance']) }}')"
+                        :class="activeTab === 'attendance' ? 'text-[#F5A524] font-semibold' : 'text-neutral-400 hover:text-white'"
                         class="flex flex-col items-center justify-center min-h-12 py-1 px-0.5 min-w-0 rounded-xl transition-all cursor-pointer">
                     <div class="relative p-1">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
-                        <span x-show="activeTab === 'diets'" class="absolute -bottom-0.5 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-[#F5A524]"></span>
+                        <span x-show="activeTab === 'attendance'" class="absolute -bottom-0.5 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-[#F5A524]"></span>
                     </div>
-                    <span class="text-[10px] tracking-tight mt-0.5 whitespace-nowrap">Nutrition</span>
+                    <span class="text-xs tracking-tight mt-0.5 whitespace-nowrap">Progress</span>
                 </button>
 
                 <!-- 4. PT / Coach (Personal Training) -->
@@ -1092,19 +1092,19 @@
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v2m0 14v2m-9-9h2m14 0h2"/></svg>
                         <span x-show="activeTab === 'pt'" class="absolute -bottom-0.5 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-[#F5A524]"></span>
                     </div>
-                    <span class="text-[10px] tracking-tight mt-0.5 whitespace-nowrap">Coaching</span>
+                    <span class="text-xs tracking-tight mt-0.5 whitespace-nowrap">Coach</span>
                 </button>
 
                 <!-- 5. Pass & Visits -->
                 <button type="button" 
                         @click="navigate('memberships', '{{ route('app.portal', ['tab' => 'memberships']) }}')"
-                        :class="activeTab === 'memberships' || activeTab === 'attendance' ? 'text-[#F5A524] font-semibold' : 'text-neutral-400 hover:text-white'"
+                        :class="activeTab === 'memberships' ? 'text-[#F5A524] font-semibold' : 'text-neutral-400 hover:text-white'"
                         class="flex flex-col items-center justify-center min-h-12 py-1 px-0.5 min-w-0 rounded-xl transition-all cursor-pointer">
                     <div class="relative p-1">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                        <span x-show="activeTab === 'memberships' || activeTab === 'attendance'" class="absolute -bottom-0.5 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-[#F5A524]"></span>
+                        <span x-show="activeTab === 'memberships'" class="absolute -bottom-0.5 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-[#F5A524]"></span>
                     </div>
-                    <span class="text-[10px] tracking-tight mt-0.5 whitespace-nowrap">Membership</span>
+                    <span class="text-xs tracking-tight mt-0.5 whitespace-nowrap">Me</span>
                 </button>
             @elseif($isPureTrainer)
                 <!-- Trainer App Mobile Navigation (Champagne Stealth) -->
