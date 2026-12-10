@@ -58,6 +58,8 @@
         scanHandled: false,
         scanGeneration: 0,
         scannerStopping: null,
+        cameraStartPromise: null,
+        fileScanning: false,
         cameraError: false,
         pinSubmitting: false,
         pinSuccess: false,
@@ -223,16 +225,20 @@
 
                 try {
                     this.portalQrReader = new Html5Qrcode('portal-camera-reader');
-                    this.portalQrReader.start(
+                    const reader = this.portalQrReader;
+                    const starting = reader.start(
                         { facingMode: 'environment' },
                         { fps: 10, qrbox: { width: 220, height: 220 } },
                         (decodedText) => {
                             if (generation === this.scanGeneration) this.handleScannedCode(decodedText);
                         },
                         (error) => {}
-                    ).then(() => {
-                        this.cameraStarting = false;
+                    );
+                    this.cameraStartPromise = starting;
+                    starting.then(() => {
+                        if (generation === this.scanGeneration) this.cameraStarting = false;
                     }).catch(err => {
+                        if (generation !== this.scanGeneration) return;
                         this.cameraStarting = false;
                         this.cameraError = true;
                         const errStr = String(err).toLowerCase();
@@ -245,6 +251,8 @@
                         } else {
                             this.portalScanMsg = 'Could not access camera: ' + err;
                         }
+                    }).finally(() => {
+                        if (this.cameraStartPromise === starting) this.cameraStartPromise = null;
                     });
                 } catch (e) {
                     this.cameraStarting = false;
@@ -256,36 +264,37 @@
 
         async scanQrFile(e) {
             const file = e.target.files && e.target.files[0];
-            if (e.target) {
-                e.target.value = '';
-            }
-            if (!file) return;
+            e.target.value = '';
+            if (!file || this.fileScanning || this.scanHandled || !this.showPortalScanner || this.scannerMode !== 'camera') return;
             if (typeof Html5Qrcode === 'undefined') {
-                alert('Scanner library is loading. Please enter the Session PIN.');
+                this.portalScanMsg = 'Scanner library is loading. Please enter the Session PIN.';
                 return;
             }
-            if (this.portalQrReader) {
-                const prevReader = this.portalQrReader;
-                this.portalQrReader = null;
-                try {
-                    await prevReader.stop().catch(() => {});
-                    prevReader.clear();
-                } catch (err) {}
-            }
+            this.fileScanning = true;
             try {
-                this.portalQrReader = new Html5Qrcode('portal-camera-reader');
-                const decodedText = await this.portalQrReader.scanFile(file, true);
-                if (!this.handleScannedCode(decodedText) && this.showPortalScanner && this.scannerMode === 'camera') {
+                await this.releasePortalCamera();
+                if (!this.showPortalScanner || this.scannerMode !== 'camera') return;
+                const generation = this.scanGeneration;
+                const reader = new Html5Qrcode('portal-camera-reader');
+                this.portalQrReader = reader;
+                let decodedText;
+                try {
+                    decodedText = await reader.scanFile(file, true);
+                } catch (err) {
+                    if (generation === this.scanGeneration) this.portalScanMsg = 'Could not detect QR code in this photo. Try again or enter the Session PIN.';
+                }
+                if (generation !== this.scanGeneration || !this.showPortalScanner || this.scannerMode !== 'camera') return;
+                if (!decodedText || !this.handleScannedCode(decodedText)) {
                     await this.releasePortalCamera();
                     this.initCamera(true);
                 }
-            } catch (err) {
-                alert('Could not detect QR code in this photo. Please try again or use the 6-digit Session PIN.');
+            } finally {
+                this.fileScanning = false;
             }
         },
 
         async switchScannerTab(mode) {
-            if (this.pinSubmitting || this.pinSuccess || this.scannerMode === mode) return;
+            if (this.pinSubmitting || this.pinSuccess || this.scannerMode === mode || this.fileScanning && !this.scanHandled) return;
             this.scanHandled = false;
             this.scannerMode = mode;
             this.portalScanMsg = '';
@@ -306,7 +315,9 @@
                 if (this.scannerStopping) await this.scannerStopping;
                 return;
             }
+            const starting = this.cameraStartPromise;
             const stopping = (async () => {
+                if (starting) { try { await starting; } catch (e) {} }
                 try { await reader.stop(); } catch (e) {}
                 try { reader.clear(); } catch (e) {}
             })();
