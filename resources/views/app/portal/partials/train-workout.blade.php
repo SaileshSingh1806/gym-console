@@ -152,7 +152,7 @@
                                  class="rounded-[10px] member-bg-surface border member-border-line shadow-none overflow-hidden">
 
                             <!-- Luxury Champagne Stealth Hero Header -->
-                            <header class="relative overflow-hidden border-b member-border-line border-t-2 border-t-[#F5A524] member-bg-surface p-5 sm:p-6 space-y-5">
+                            <header class="relative overflow-hidden border-b member-border-line border-t-2 member-border-top-brand member-bg-surface p-5 sm:p-6 space-y-5">
                                 
 
                                 <div class="relative flex flex-wrap items-center justify-between gap-2">
