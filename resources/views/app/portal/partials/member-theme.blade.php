@@ -144,4 +144,64 @@ html.light .member-app-shell [class~="bg-slate-700/50"] { background-color: rgb(
     .member-app-shell .member-screen > h1 { font-size: 1.375rem; }
     .member-app-shell .member-segment > :is(button,a) { font-size: .8125rem; }
 }
+
+/* Semantic portal tokens: shared palette, no literal colours in screen markup. */
+.member-app-shell [class~="focus-within:member-border-brand-60"]:focus-within { border-color: rgb(var(--member-brand) / 0.6) !important; }
+.member-app-shell [class~="focus:member-border-brand"]:focus { border-color: rgb(var(--member-brand)) !important; }
+.member-app-shell [class~="focus:member-ring-brand"]:focus { --tw-ring-color: rgb(var(--member-brand)) !important; }
+.member-app-shell .group:hover [class~="group-hover:member-text-accent"] { color: rgb(var(--member-accent-fg)) !important; }
+.member-app-shell [class~="hover:member-bg-brand-hover"]:hover { background-color: rgb(var(--member-brand)) !important; filter: brightness(.92); }
+.member-app-shell [class~="hover:member-bg-raised"]:hover { background-color: rgb(var(--member-raised)) !important; }
+.member-app-shell [class~="hover:member-border-brand"]:hover { border-color: rgb(var(--member-brand)) !important; }
+.member-app-shell [class~="hover:member-border-brand-30"]:hover { border-color: rgb(var(--member-brand) / 0.3) !important; }
+.member-app-shell [class~="hover:member-border-brand-40"]:hover { border-color: rgb(var(--member-brand) / 0.4) !important; }
+.member-app-shell [class~="hover:member-border-brand-50"]:hover { border-color: rgb(var(--member-brand) / 0.5) !important; }
+.member-app-shell [class~="hover:member-border-line"]:hover { border-color: rgb(var(--member-line)) !important; }
+.member-app-shell [class~="hover:member-text-fg"]:hover { color: rgb(var(--member-fg)) !important; }
+.member-app-shell [class~="hover:member-text-on-brand"]:hover { color: var(--member-on-accent) !important; }
+.member-app-shell [class~="member-bg-brand"] { background-color: rgb(var(--member-brand)) !important; }
+.member-app-shell [class~="member-bg-brand-10"] { background-color: rgb(var(--member-brand) / 0.1) !important; }
+.member-app-shell [class~="member-bg-brand-15"] { background-color: rgb(var(--member-brand) / 0.15) !important; }
+.member-app-shell [class~="member-bg-brand-20"] { background-color: rgb(var(--member-brand) / 0.2) !important; }
+.member-app-shell [class~="member-bg-brand-5"] { background-color: rgb(var(--member-brand) / 0.05) !important; }
+.member-app-shell [class~="member-bg-canvas"] { background-color: rgb(var(--member-canvas)) !important; }
+.member-app-shell [class~="member-bg-canvas-50"] { background-color: rgb(var(--member-canvas) / 0.5) !important; }
+.member-app-shell [class~="member-bg-canvas-60"] { background-color: rgb(var(--member-canvas) / 0.6) !important; }
+.member-app-shell [class~="member-bg-canvas-70"] { background-color: rgb(var(--member-canvas) / 0.7) !important; }
+.member-app-shell [class~="member-bg-canvas-75"] { background-color: rgb(var(--member-canvas) / 0.75) !important; }
+.member-app-shell [class~="member-bg-canvas-80"] { background-color: rgb(var(--member-canvas) / 0.8) !important; }
+.member-app-shell [class~="member-bg-canvas-85"] { background-color: rgb(var(--member-canvas) / 0.85) !important; }
+.member-app-shell [class~="member-bg-canvas-90"] { background-color: rgb(var(--member-canvas) / 0.9) !important; }
+.member-app-shell [class~="member-bg-raised"] { background-color: rgb(var(--member-raised)) !important; }
+.member-app-shell [class~="member-bg-raised-10"] { background-color: rgb(var(--member-raised) / 0.1) !important; }
+.member-app-shell [class~="member-bg-raised-5"] { background-color: rgb(var(--member-raised) / 0.05) !important; }
+.member-app-shell [class~="member-bg-raised-50"] { background-color: rgb(var(--member-raised) / 0.5) !important; }
+.member-app-shell [class~="member-bg-raised-80"] { background-color: rgb(var(--member-raised) / 0.8) !important; }
+.member-app-shell [class~="member-bg-surface"] { background-color: rgb(var(--member-surface)) !important; }
+.member-app-shell [class~="member-bg-surface-50"] { background-color: rgb(var(--member-surface) / 0.5) !important; }
+.member-app-shell [class~="member-border-brand"] { border-color: rgb(var(--member-brand)) !important; }
+.member-app-shell [class~="member-border-brand-20"] { border-color: rgb(var(--member-brand) / 0.2) !important; }
+.member-app-shell [class~="member-border-brand-25"] { border-color: rgb(var(--member-brand) / 0.25) !important; }
+.member-app-shell [class~="member-border-brand-30"] { border-color: rgb(var(--member-brand) / 0.3) !important; }
+.member-app-shell [class~="member-border-brand-35"] { border-color: rgb(var(--member-brand) / 0.35) !important; }
+.member-app-shell [class~="member-border-brand-40"] { border-color: rgb(var(--member-brand) / 0.4) !important; }
+.member-app-shell [class~="member-border-brand-50"] { border-color: rgb(var(--member-brand) / 0.5) !important; }
+.member-app-shell [class~="member-border-line"] { border-color: rgb(var(--member-line)) !important; }
+.member-app-shell [class~="member-border-line-10"] { border-color: rgb(var(--member-line) / 0.1) !important; }
+.member-app-shell [class~="member-border-line-40"] { border-color: rgb(var(--member-line) / 0.4) !important; }
+.member-app-shell [class~="member-border-line-80"] { border-color: rgb(var(--member-line) / 0.8) !important; }
+.member-app-shell [class~="member-border-line-90"] { border-color: rgb(var(--member-line) / 0.9) !important; }
+.member-app-shell [class~="member-divide-line"] > :not([hidden]) ~ :not([hidden]) { border-color: rgb(var(--member-line)) !important; }
+.member-app-shell [class~="member-ring-brand"] { --tw-ring-color: rgb(var(--member-brand)) !important; }
+.member-app-shell [class~="member-ring-brand-25"] { --tw-ring-color: rgb(var(--member-brand) / 0.25) !important; }
+.member-app-shell [class~="member-ring-surface"] { --tw-ring-color: rgb(var(--member-surface)) !important; }
+.member-app-shell [class~="member-text-accent"] { color: rgb(var(--member-accent-fg)) !important; }
+.member-app-shell [class~="member-text-fg"] { color: rgb(var(--member-fg)) !important; }
+.member-app-shell [class~="member-text-muted"] { color: rgb(var(--member-muted)) !important; }
+.member-app-shell [class~="member-text-on-brand"] { color: var(--member-on-accent) !important; }
+.member-app-shell [class~="placeholder:member-text-muted"]::placeholder { color: rgb(var(--member-muted)) !important; }
+.member-app-shell .member-screen :is(section,article,details,div).member-bg-surface.border { border-radius: 14px; }
+.member-app-shell [role="dialog"]:focus { outline: none; }
+.member-app-shell :is(button,a,summary,input,select,textarea):focus-visible { outline: 2px solid rgb(var(--member-accent-fg)); outline-offset: 2px; }
+.member-app-shell [class~="member-border-top-brand"] { border-top-color: rgb(var(--member-brand)) !important; }
 </style>
