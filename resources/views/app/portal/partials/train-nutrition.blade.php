@@ -2,18 +2,96 @@
             <div x-show="tab === 'diets'" x-cloak class="space-y-4" x-data="{ nutritionTab: 'current' }">
                 @php
                     $dietDocuments = $publishedDietDocuments ?? collect();
+                    $generalDiets = ($generalDietPlans ?? collect())->values();
                     $orderedMealPlans = $member->dietPlans->sortByDesc('id')->values();
                     $currentMealPlan = $orderedMealPlans->first();
                     $previousPlanCount = max(0, $orderedMealPlans->count() - 1) + max(0, $dietDocuments->count() - 1);
                 @endphp
                 <div class="space-y-1">
                     <h2 class="text-lg font-semibold member-text-fg tracking-tight">Nutrition</h2>
-                    <p class="text-sm member-text-muted">Your personalized nutrition plans</p>
+                    <p class="text-sm member-text-muted">Your personalized nutrition plans{{ $generalDiets->isNotEmpty() ? ' & gym general diets' : '' }}</p>
                 </div>
-                <div class="grid grid-cols-2 gap-1 rounded-[10px] border member-border-line member-bg-surface p-1">
-                    <button type="button" @click="nutritionTab = 'current'" :aria-pressed="nutritionTab === 'current'" :class="nutritionTab === 'current' ? 'member-bg-brand member-text-on-brand' : 'member-text-muted'" class="min-h-11 rounded-lg px-2 text-sm font-semibold">My Plans</button>
-                    <button type="button" @click="nutritionTab = 'previous'" :aria-pressed="nutritionTab === 'previous'" :class="nutritionTab === 'previous' ? 'member-bg-brand member-text-on-brand' : 'member-text-muted'" class="min-h-11 rounded-lg px-2 text-sm font-semibold">Previous Plans</button>
+                <div class="grid {{ $generalDiets->isNotEmpty() ? 'grid-cols-3' : 'grid-cols-2' }} gap-1 rounded-[10px] border member-border-line member-bg-surface p-1">
+                    <button type="button" @click="nutritionTab = 'current'" :aria-pressed="nutritionTab === 'current'" :class="nutritionTab === 'current' ? 'member-bg-brand member-text-on-brand' : 'member-text-muted'" class="min-h-11 rounded-lg px-2 text-xs sm:text-sm font-semibold">My Plans</button>
+                    @if($generalDiets->isNotEmpty())
+                        <button type="button" @click="nutritionTab = 'general'" :aria-pressed="nutritionTab === 'general'" :class="nutritionTab === 'general' ? 'member-bg-brand member-text-on-brand' : 'member-text-muted'" class="min-h-11 rounded-lg px-2 text-xs sm:text-sm font-semibold">General Diets</button>
+                    @endif
+                    <button type="button" @click="nutritionTab = 'previous'" :aria-pressed="nutritionTab === 'previous'" :class="nutritionTab === 'previous' ? 'member-bg-brand member-text-on-brand' : 'member-text-muted'" class="min-h-11 rounded-lg px-2 text-xs sm:text-sm font-semibold">Previous</button>
                 </div>
+                @if($generalDiets->isNotEmpty())
+                    <div x-show="nutritionTab === 'general'" x-cloak class="space-y-3" x-data="{ dietTypeFilter: 'all', goalFilter: 'all', openGeneralId: {{ $generalDiets->first()->id }} }">
+                        <div class="rounded-[10px] border member-border-line member-bg-surface p-3 space-y-2.5">
+                            <div class="flex flex-wrap gap-1.5">
+                                <button type="button" @click="dietTypeFilter = 'all'" :class="dietTypeFilter === 'all' ? 'member-bg-brand member-text-on-brand' : 'member-bg-raised member-text-muted'" class="px-3 py-1.5 rounded-lg text-xs font-semibold">All Types</button>
+                                <button type="button" @click="dietTypeFilter = 'veg'" :class="dietTypeFilter === 'veg' ? 'bg-emerald-600 text-white' : 'member-bg-raised member-text-muted'" class="px-3 py-1.5 rounded-lg text-xs font-semibold">Vegetarian</button>
+                                <button type="button" @click="dietTypeFilter = 'nonveg'" :class="dietTypeFilter === 'nonveg' ? 'bg-rose-600 text-white' : 'member-bg-raised member-text-muted'" class="px-3 py-1.5 rounded-lg text-xs font-semibold">Non-Vegetarian</button>
+                            </div>
+                            <div class="flex flex-wrap gap-1.5">
+                                <button type="button" @click="goalFilter = 'all'" :class="goalFilter === 'all' ? 'member-bg-brand member-text-on-brand' : 'member-bg-raised member-text-muted'" class="px-2.5 py-1 rounded-lg text-xs font-medium">All Goals</button>
+                                <button type="button" @click="goalFilter = 'loss'" :class="goalFilter === 'loss' ? 'member-bg-brand member-text-on-brand' : 'member-bg-raised member-text-muted'" class="px-2.5 py-1 rounded-lg text-xs font-medium">Weight Loss</button>
+                                <button type="button" @click="goalFilter = 'gain'" :class="goalFilter === 'gain' ? 'member-bg-brand member-text-on-brand' : 'member-bg-raised member-text-muted'" class="px-2.5 py-1 rounded-lg text-xs font-medium">Weight Gain</button>
+                                <button type="button" @click="goalFilter = 'maintenance'" :class="goalFilter === 'maintenance' ? 'member-bg-brand member-text-on-brand' : 'member-bg-raised member-text-muted'" class="px-2.5 py-1 rounded-lg text-xs font-medium">Maintenance</button>
+                            </div>
+                        </div>
+
+                        @foreach($generalDiets as $gDiet)
+                            @php
+                                $gTitleLower = strtolower($gDiet->title);
+                                $gType = (str_contains($gTitleLower, 'non-veg') || str_contains($gTitleLower, 'non veg')) ? 'nonveg' : 'veg';
+                                $gGoal = str_contains($gTitleLower, 'loss') ? 'loss' : (str_contains($gTitleLower, 'gain') ? 'gain' : (str_contains($gTitleLower, 'maint') ? 'maintenance' : 'general'));
+                                $gGoalLabel = match ($gGoal) {
+                                    'loss' => 'Weight Loss',
+                                    'gain' => 'Weight Gain',
+                                    'maintenance' => 'Weight Maintenance',
+                                    default => 'General Fitness',
+                                };
+                            @endphp
+                            <section x-show="(dietTypeFilter === 'all' || dietTypeFilter === '{{ $gType }}') && (goalFilter === 'all' || goalFilter === '{{ $gGoal }}')"
+                                     class="rounded-[10px] border member-border-line member-bg-surface overflow-hidden">
+                                <button type="button"
+                                        @click="openGeneralId = openGeneralId === {{ $gDiet->id }} ? null : {{ $gDiet->id }}"
+                                        class="w-full p-4 flex items-center justify-between gap-3 text-left">
+                                    <div class="min-w-0 space-y-1.5">
+                                        <div class="flex items-center gap-1.5 flex-wrap">
+                                            <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold {{ $gType === 'veg' ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30' : 'bg-rose-500/15 text-rose-400 border border-rose-500/30' }}">
+                                                {{ $gType === 'veg' ? 'Veg' : 'Non-Veg' }}
+                                            </span>
+                                            <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold member-bg-brand-15 member-text-accent border member-border-brand-30">
+                                                {{ $gGoalLabel }}
+                                            </span>
+                                        </div>
+                                        <h3 class="text-sm sm:text-base font-semibold member-text-fg">{{ $gDiet->title }}</h3>
+                                    </div>
+                                    <svg :class="openGeneralId === {{ $gDiet->id }} ? 'rotate-180' : ''" class="w-5 h-5 member-text-muted shrink-0 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg>
+                                </button>
+
+                                <div x-show="openGeneralId === {{ $gDiet->id }}" x-cloak class="border-t member-border-line px-4 pb-4 pt-3 space-y-3">
+                                    @if($gDiet->meals->isNotEmpty())
+                                        <div class="divide-y member-border-line rounded-[10px] border member-border-line member-bg-canvas">
+                                            @foreach($gDiet->meals as $gMeal)
+                                                <div class="p-3 grid grid-cols-1 sm:grid-cols-12 gap-1 sm:gap-3">
+                                                    <div class="sm:col-span-4 text-xs font-semibold member-text-accent">
+                                                        {{ $gMeal->meal_name ?: ucwords(str_replace('_', ' ', $gMeal->meal_type)) }}
+                                                    </div>
+                                                    <div class="sm:col-span-8 text-xs sm:text-sm member-text-fg leading-relaxed">
+                                                        {{ $gMeal->items_description }}
+                                                    </div>
+                                                </div>
+                                            @endforeach
+                                        </div>
+                                    @endif
+
+                                    @if(!empty($gDiet->guidelines))
+                                        <div class="p-3 rounded-[10px] member-bg-canvas border member-border-line space-y-1.5">
+                                            <p class="text-xs font-semibold member-text-fg">Recommended Foods &amp; Notes</p>
+                                            <p class="text-xs member-text-muted whitespace-pre-line leading-relaxed">{{ $gDiet->guidelines }}</p>
+                                        </div>
+                                    @endif
+                                </div>
+                            </section>
+                        @endforeach
+                    </div>
+                @endif
                 @foreach($dietDocuments as $document)
                     <section x-show="nutritionTab === '{{ $loop->first ? 'current' : 'previous' }}'" class="rounded-[10px] border member-border-line member-bg-surface p-4 space-y-4">
                         <div class="flex items-center gap-3">
@@ -638,10 +716,17 @@
                         <div class="w-14 h-14 rounded-[10px] member-bg-brand-15 member-text-accent flex items-center justify-center mx-auto text-2xl border member-border-brand-30 shadow-none">
                             <svg aria-hidden="true" class="w-5 h-5 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18a9 9 0 0 1-18 0zm9-2V3m0 6 5-5M12 9 7 4"/></svg>
                         </div>
-                        <h4 class="text-lg font-semibold member-text-fg">No Diet Plan Assigned</h4>
+                        <h4 class="text-lg font-semibold member-text-fg">No Personal Diet Plan Assigned</h4>
                         <p class="text-xs member-text-muted max-w-sm mx-auto leading-relaxed">
-                            Ask your gym trainer or certified nutritionist to create and assign a tailored meal schedule suited to your transformation goals.
+                            Ask your gym trainer or certified nutritionist to create a tailored meal schedule{{ $generalDiets->isNotEmpty() ? ', or browse the gym General Diets.' : ' suited to your transformation goals.' }}
                         </p>
+                        @if($generalDiets->isNotEmpty())
+                            <div class="pt-1">
+                                <button type="button" @click="nutritionTab = 'general'" class="min-h-11 px-5 py-2.5 rounded-[10px] member-bg-brand member-text-on-brand text-xs font-semibold">
+                                    View General Diets ({{ $generalDiets->count() }})
+                                </button>
+                            </div>
+                        @endif
                     </div>
                 @endif
             </div>

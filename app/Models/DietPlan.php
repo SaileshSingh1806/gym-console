@@ -24,6 +24,7 @@ class DietPlan extends Model
         'start_date',
         'end_date',
         'is_template',
+        'is_general',
         'guidelines',
     ];
 
@@ -31,6 +32,7 @@ class DietPlan extends Model
         'start_date' => 'date',
         'end_date' => 'date',
         'is_template' => 'boolean',
+        'is_general' => 'boolean',
         'daily_calories' => 'integer',
         'protein_grams' => 'integer',
         'carbs_grams' => 'integer',

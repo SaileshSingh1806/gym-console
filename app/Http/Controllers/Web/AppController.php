@@ -349,6 +349,7 @@ class AppController extends Controller
 
         // Match the document controller's ownership rules, never the legacy phone fallback.
         $publishedDietDocuments = collect();
+        $generalDietPlans = collect();
         if ($user->isMember() && strtoupper((string) $user->status) === 'ACTIVE'
             && (int) $user->tenant_id === (int) $tenant->id
             && $member && (int) $member->user_id === (int) $user->id
@@ -358,6 +359,14 @@ class AppController extends Controller
                 ->whereNotNull('published_at')
                 ->orderByDesc('plan_date')->orderByDesc('id')
                 ->get(['id', 'title', 'plan_date', 'published_at', 'pdf_path']);
+
+            if (\Illuminate\Support\Facades\Schema::hasColumn('diet_plans', 'is_general')) {
+                $generalDietPlans = DietPlan::with('meals')
+                    ->where('tenant_id', $tenant->id)
+                    ->where('is_general', true)
+                    ->orderBy('id')
+                    ->get();
+            }
         }
 
         return response()->view('app.portal.index', compact(
@@ -377,6 +386,7 @@ class AppController extends Controller
             'exerciseVideoMatches',
             'attendanceStats',
             'publishedDietDocuments',
+            'generalDietPlans',
             'canConfirmPt',
             'isMembershipExpired'
         ))->header('Cache-Control', 'private, no-store, max-age=0, must-revalidate');
@@ -4837,6 +4847,7 @@ class AppController extends Controller
             'member_id' => 'nullable|exists:members,id',
             'trainer_id' => 'nullable|exists:trainers,id',
             'is_template' => 'nullable|boolean',
+            'is_general' => 'nullable|boolean',
             'daily_calories' => 'nullable|integer|min:0|max:15000',
             'protein_grams' => 'nullable|integer|min:0|max:1000',
             'carbs_grams' => 'nullable|integer|min:0|max:1500',
@@ -4869,6 +4880,7 @@ class AppController extends Controller
             'start_date' => $validated['start_date'] ?? null,
             'end_date' => $validated['end_date'] ?? null,
             'is_template' => $isTemplate,
+            'is_general' => $isTemplate ? $request->boolean('is_general') : false,
             'guidelines' => $validated['guidelines'] ?? null,
         ]);
 
@@ -4907,6 +4919,7 @@ class AppController extends Controller
             'member_id' => 'nullable|exists:members,id',
             'trainer_id' => 'nullable|exists:trainers,id',
             'is_template' => 'nullable|boolean',
+            'is_general' => 'nullable|boolean',
             'daily_calories' => 'nullable|integer|min:0|max:15000',
             'protein_grams' => 'nullable|integer|min:0|max:1000',
             'carbs_grams' => 'nullable|integer|min:0|max:1500',
@@ -4938,6 +4951,7 @@ class AppController extends Controller
             'start_date' => $validated['start_date'] ?? null,
             'end_date' => $validated['end_date'] ?? null,
             'is_template' => $isTemplate,
+            'is_general' => $isTemplate ? $request->boolean('is_general') : false,
             'guidelines' => $validated['guidelines'] ?? null,
         ]);
 

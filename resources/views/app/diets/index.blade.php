@@ -126,6 +126,7 @@
                         'end_date_iso' => $plan->end_date ? $plan->end_date->format('Y-m-d') : '',
                         'guidelines' => $plan->guidelines,
                         'is_template' => $plan->is_template,
+                        'is_general' => (bool) $plan->is_general,
                         'member_id' => $plan->member_id,
                         'trainer_id' => $plan->trainer_id,
                         'meals' => $plan->meals->map(function($m) {
@@ -172,9 +173,12 @@
                                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                                     </div>
                                     <div class="min-w-0">
-                                        <div class="flex items-center gap-1.5">
+                                        <div class="flex items-center gap-1.5 flex-wrap">
                                             <h4 class="text-sm font-semibold text-fg dark:text-white truncate">Template Plan</h4>
                                             <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border border-amber-200/50 dark:border-amber-800/50">Reusable</span>
+                                            @if($plan->is_general)
+                                                <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-emerald-200/50 dark:border-emerald-800/50">General (All Members)</span>
+                                            @endif
                                         </div>
                                         <p class="text-xs text-fg-muted dark:text-fg-muted">Can be assigned to any member</p>
                                     </div>
@@ -576,6 +580,10 @@
                             </div>
 
                             <input type="hidden" name="is_template" id="dietInputIsTemplate" value="1">
+                            <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-surface dark:bg-surface border border-line dark:border-line text-xs font-semibold text-fg dark:text-white cursor-pointer">
+                                <input type="checkbox" name="is_general" id="dietInputIsGeneral" value="1" class="rounded border-line text-emerald-600 focus:ring-emerald-500">
+                                <span>Show to all members (General Diet)</span>
+                            </label>
                         </div>
 
                         <div class="space-y-1.5">
@@ -1755,6 +1763,7 @@
 
             document.getElementById('dietInputTitle').value = plan.title || '';
             document.getElementById('dietInputIsTemplate').value = '1';
+            document.getElementById('dietInputIsGeneral').checked = Boolean(plan.is_general);
 
             document.getElementById('dietInputTrainerId').value = plan.trainer_id || '';
             document.getElementById('dietInputCalories').value = plan.daily_calories || '';
