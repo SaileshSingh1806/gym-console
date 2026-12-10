@@ -2199,7 +2199,19 @@ class AppController extends Controller
             ->whereNull('check_out')
             ->pluck('member_id');
 
-        $membersJson = $members->map(function ($m) use ($currentlyInsideMemberIds) {
+        // Fetch only signed member IDs for the current gym; never expose health answers.
+        $declarationMemberIds = $members->pluck('id')
+            ->merge($attendance->getCollection()->pluck('member_id'))
+            ->unique()->values();
+        $signedDeclarationMemberIds = $tenant
+            ? \App\Models\MemberAgreement::where('tenant_id', $tenant->id)
+                ->whereIn('member_id', $declarationMemberIds)
+                ->whereNotNull('health_declaration_accepted_at')
+                ->whereNotNull('signed_at')
+                ->distinct()->pluck('member_id')->flip()
+            : collect();
+
+        $membersJson = $members->map(function ($m) use ($currentlyInsideMemberIds, $signedDeclarationMemberIds) {
             return [
                 'id' => $m->id,
                 'name' => $m->full_name,
@@ -2209,12 +2221,13 @@ class AppController extends Controller
                 'initials' => strtoupper(substr($m->first_name ?? 'M', 0, 1)),
                 'plan' => $m->activeMembership?->plan?->name ?? 'Active Member',
                 'is_inside' => $currentlyInsideMemberIds->contains($m->id),
+                'declaration_signed' => $signedDeclarationMemberIds->has($m->id),
             ];
         })->values();
 
         $summary = $this->attendanceService->getTodaySummary($branchId, $tenant?->id);
 
-        return view('app.attendance.index', compact('attendance', 'members', 'membersJson', 'currentlyInsideMemberIds', 'summary', 'selectedDate', 'isToday', 'selectedMemberCount'));
+        return view('app.attendance.index', compact('attendance', 'members', 'membersJson', 'currentlyInsideMemberIds', 'summary', 'selectedDate', 'isToday', 'selectedMemberCount', 'signedDeclarationMemberIds'));
     }
 
     public function storeCheckin(Request $request): RedirectResponse
