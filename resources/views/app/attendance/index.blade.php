@@ -287,6 +287,7 @@
                                         <span class="font-semibold text-fg text-sm group-hover:text-emerald-400 transition-colors truncate" x-text="m.name"></span>
                                         <span class="px-2 py-0.5 rounded text-xs font-mono font-semibold bg-raised text-fg-muted border border-line" x-text="m.code"></span>
                                     </div>
+                                    <span class="block text-xs font-medium" :class="m.declaration_signed ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'" x-text="m.declaration_signed ? 'Declaration Signed' : 'Declaration Not Signed'"></span>
                                     <div class="flex items-center gap-2 text-xs text-fg-muted mt-0.5">
                                         <span x-text="m.phone"></span>
                                         <span>&bull;</span>
@@ -384,6 +385,9 @@
                                 @endif
                                 <div class="min-w-0">
                                     <span class="font-semibold text-fg text-sm block truncate">{{ $att->member->full_name ?? 'Member' }}</span>
+                                    @if($att->member)
+                                        <span class="block text-xs font-medium {{ $signedDeclarationMemberIds->has($att->member_id) ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400' }}">{{ $signedDeclarationMemberIds->has($att->member_id) ? 'Declaration Signed' : 'Declaration Not Signed' }}</span>
+                                    @endif
                                     <span class="text-xs text-fg-muted font-mono">{{ $att->member->member_code ?? '' }}</span>
                                 </div>
                             </div>
@@ -463,6 +467,9 @@
                                         @endif
                                         <div>
                                             <span class="font-semibold text-fg text-xs block">{{ $att->member->full_name ?? 'Member' }}</span>
+                                            @if($att->member)
+                                                <span class="block text-xs font-medium {{ $signedDeclarationMemberIds->has($att->member_id) ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400' }}">{{ $signedDeclarationMemberIds->has($att->member_id) ? 'Declaration Signed' : 'Declaration Not Signed' }}</span>
+                                            @endif
                                             <div class="flex items-center gap-1.5 text-xs text-fg-muted">
                                                 <span class="font-mono">{{ $att->member->member_code ?? '' }}</span>
                                                 <span>&bull;</span>
