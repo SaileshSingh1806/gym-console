@@ -473,9 +473,9 @@
                             @endif
 
                             <!-- 5. Accessible Meal Details Bottom Sheet / Modal (Refined Professional UI/UX) -->
-                            <div x-show="activeMealModal" x-cloak 
+                            <div x-show="activeMealModal" x-cloak x-trap.inert.noscroll="!!activeMealModal" role="dialog" aria-modal="true" :aria-label="activeMealModal?.name || 'Meal details'" 
                                  class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/85 transition-opacity"
-                                 @keydown.escape.window="closeDetail()">
+                                 @keydown.escape.stop="closeDetail()">
                                 
                                 <div class="w-full max-w-lg rounded-t-3xl sm:rounded-[10px] member-bg-raised border member-border-line-90 shadow-none flex flex-col max-h-[92vh] overflow-hidden"
                                      @click.away="closeDetail()">
@@ -510,7 +510,7 @@
                                                 </div>
                                             </div>
 
-                                            <button type="button" @click="closeDetail()" class="w-9 h-9 rounded-[10px] member-text-muted hover:member-text-fg hover:member-bg-raised flex items-center justify-center transition-colors cursor-pointer shrink-0" title="Close">
+                                            <button type="button" @click="closeDetail()" aria-label="Close meal details" class="min-w-11 min-h-11 rounded-[10px] member-text-muted hover:member-text-fg hover:member-bg-raised flex items-center justify-center transition-colors cursor-pointer shrink-0" title="Close">
                                                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                                             </button>
                                         </div>
