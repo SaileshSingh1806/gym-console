@@ -203,4 +203,5 @@ html.light .member-app-shell [class~="bg-slate-700/50"] { background-color: rgb(
 .member-app-shell .member-screen :is(section,article,details,div).member-bg-surface.border { border-radius: 14px; }
 .member-app-shell [role="dialog"]:focus { outline: none; }
 .member-app-shell :is(button,a,summary,input,select,textarea):focus-visible { outline: 2px solid rgb(var(--member-accent-fg)); outline-offset: 2px; }
+.member-app-shell [class~="member-border-top-brand"] { border-top-color: rgb(var(--member-brand)) !important; }
 </style>
