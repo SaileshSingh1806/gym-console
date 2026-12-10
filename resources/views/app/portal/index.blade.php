@@ -572,10 +572,10 @@
             <!-- ========================================================= -->
             <!-- DUAL-MODE SMART SCANNER MODAL (SCAN QR OR ENTER SESSION PIN) -->
             <!-- ========================================================= -->
-            <div x-show="showPortalScanner" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 member-bg-canvas-85 ">
+            <div x-show="showPortalScanner" x-cloak x-trap.inert.noscroll="showPortalScanner" role="dialog" aria-modal="true" aria-label="Scan QR or enter session PIN" @keydown.escape.stop="if (!pinSubmitting && !pinSuccess) stopPortalScanner()" class="fixed inset-0 z-50 flex items-center justify-center p-4 member-bg-canvas-85 ">
                 <div @click.away="if (!pinSubmitting && !pinSuccess) stopPortalScanner()" class="w-full max-w-sm rounded-[10px] member-bg-canvas border member-border-line shadow-none p-5 text-center space-y-4 relative member-text-fg">
                     <template x-if="!pinSubmitting && !pinSuccess">
-                        <button type="button" @click="stopPortalScanner()" class="absolute top-4 right-4 member-text-muted hover:member-text-fg text-lg cursor-pointer">&times;</button>
+                        <button type="button" @click="stopPortalScanner()" aria-label="Close scanner" class="absolute top-4 right-4 member-text-muted hover:member-text-fg text-lg cursor-pointer">&times;</button>
                     </template>
                     
                     <!-- SUCCESS STATE INSIDE SCANNER -->
@@ -607,13 +607,13 @@
                             <!-- Dual Toggle Tabs: Camera vs Session PIN -->
                             <div class="flex items-center p-1 rounded-[10px] member-bg-raised border member-border-line text-xs font-semibold">
                                 <button type="button" 
-                                        @click="switchScannerTab('camera')" 
+                                        @click="switchScannerTab('camera')" :aria-pressed="scannerMode === 'camera'" 
                                         :class="scannerMode === 'camera' ? 'member-bg-brand member-text-on-brand font-semibold shadow-none ' : 'member-text-muted hover:member-text-fg'" 
                                         class="flex-1 py-1.5 rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1.5">
                                     <span>Camera</span>
                                 </button>
                                 <button type="button" 
-                                        @click="switchScannerTab('code')" 
+                                        @click="switchScannerTab('code')" :aria-pressed="scannerMode === 'code'" 
                                         :class="scannerMode === 'code' ? 'member-bg-brand member-text-on-brand font-semibold shadow-none ' : 'member-text-muted hover:member-text-fg'" 
                                         class="flex-1 py-1.5 rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1.5">
                                     <span>Session PIN</span>
@@ -630,14 +630,14 @@
                                 <div id="portal-camera-reader" class="w-full aspect-square max-w-[260px] mx-auto rounded-[10px] overflow-hidden bg-black border member-border-line "></div>
 
                                 <!-- Camera Error / HTTP Warning Notice -->
-                                <div x-show="cameraError || portalScanMsg" class="p-3 rounded-[10px] member-bg-brand-10 border member-border-brand-30 member-text-muted text-xs text-left space-y-2">
+                                <div x-show="cameraError || portalScanMsg" role="status" class="p-3 rounded-[10px] member-bg-brand-10 border member-border-brand-30 member-text-muted text-xs text-left space-y-2">
                                     <p class="text-xs leading-relaxed" x-text="portalScanMsg || 'Live camera access may be restricted by browser permissions or require HTTPS.'"></p>
                                     <div class="flex items-center gap-2 pt-1">
                                         <button type="button" @click="switchScannerTab('code')" class="min-h-11 flex-1 py-2 rounded-[10px] member-bg-brand hover:member-bg-brand-hover member-text-on-brand font-semibold text-xs cursor-pointer transition-all text-center">
                                             Enter session PIN
                                         </button>
                                         <label for="portal-file-input" class="py-2 px-3 rounded-[10px] member-bg-raised hover:member-bg-raised border member-border-line member-text-fg font-semibold text-xs cursor-pointer text-center">
-                                            Open camera
+                                            Scan from photo
                                         </label>
                                     </div>
                                 </div>
@@ -664,8 +664,8 @@
                                     <div class="flex items-center justify-center gap-2 text-2xl">
                                         <template x-for="star in [1, 2, 3, 4, 5]" :key="star">
                                             <button type="button" 
-                                                    @click="ptRating = star" 
-                                                    class="cursor-pointer transition-transform  focus:outline-none">
+                                                    @click="ptRating = star" :aria-label="star + (star === 1 ? ' star' : ' stars')" :aria-pressed="ptRating === star" 
+                                                    class="cursor-pointer min-w-11 min-h-11">
                                                 <span :class="star <= ptRating ? 'member-text-accent ' : 'member-text-muted'">★</span>
                                             </button>
                                         </template>
@@ -680,7 +680,7 @@
                                 </div>
 
                                 <!-- Inline Error Banner -->
-                                <div x-show="pinErrorMsg" class="p-2.5 rounded-[10px] bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-semibold text-center" x-text="pinErrorMsg"></div>
+                                <div x-show="pinErrorMsg" role="alert" class="p-2.5 rounded-[10px] bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-semibold text-center" x-text="pinErrorMsg"></div>
 
                                 <button type="button" 
                                         @click="submitPinConfirm()" 
@@ -705,10 +705,10 @@
             <!-- ========================================================= -->
             <!-- PT SESSION CONFIRMATION & RATING MODAL (ATHLETIC STEALTH) -->
             <!-- ========================================================= -->
-            <div x-show="showPtConfirmModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 member-bg-canvas-85 ">
+            <div x-show="showPtConfirmModal" x-cloak x-trap.inert.noscroll="showPtConfirmModal" role="dialog" aria-modal="true" aria-label="Confirm PT session" @keydown.escape.stop="if (!ptConfirmLoading && !ptConfirmSuccess) showPtConfirmModal = false" class="fixed inset-0 z-50 flex items-center justify-center p-4 member-bg-canvas-85 ">
                 <div @click.away="if (!ptConfirmLoading && !ptConfirmSuccess) showPtConfirmModal = false" class="w-full max-w-sm rounded-[10px] member-bg-canvas border member-border-line shadow-none p-5 sm:p-6 text-center space-y-4 relative member-text-fg">
                     <template x-if="!ptConfirmLoading && !ptConfirmSuccess">
-                        <button type="button" @click="showPtConfirmModal = false" class="absolute top-4 right-4 member-text-muted hover:member-text-fg text-lg cursor-pointer">&times;</button>
+                        <button type="button" @click="showPtConfirmModal = false" aria-label="Close PT confirmation" class="absolute top-4 right-4 member-text-muted hover:member-text-fg text-lg cursor-pointer">&times;</button>
                     </template>
 
                     <!-- Success State -->
@@ -756,8 +756,8 @@
                                 <div class="flex items-center justify-center gap-2 text-2xl">
                                     <template x-for="star in [1, 2, 3, 4, 5]" :key="star">
                                         <button type="button" 
-                                                @click="ptRating = star" 
-                                                class="cursor-pointer transition-transform  focus:outline-none">
+                                                @click="ptRating = star" :aria-label="star + (star === 1 ? ' star' : ' stars')" :aria-pressed="ptRating === star" 
+                                                class="cursor-pointer min-w-11 min-h-11">
                                             <span :class="star <= ptRating ? 'member-text-accent ' : 'member-text-muted'">★</span>
                                         </button>
                                     </template>
@@ -802,7 +802,7 @@
             <!-- IN-APP EXERCISE VIDEO PLAYER MODAL (CHAMPAGNE STEALTH)    -->
             <!-- ========================================================= -->
             <template x-if="activeVideo">
-                <div @keydown.escape.window="closeExerciseVideo()"
+                <div role="dialog" aria-modal="true" aria-label="Exercise video" x-trap.inert.noscroll="!!activeVideo" @keydown.escape.stop="closeExerciseVideo()"
                      @click.self="closeExerciseVideo()"
                      class="fixed inset-0 z-[90] flex items-center justify-center p-3 sm:p-5 bg-black/85 ">
                     <div @click.stop class="w-full max-w-2xl rounded-[10px] member-bg-raised border member-border-line shadow-none overflow-hidden member-text-fg">
