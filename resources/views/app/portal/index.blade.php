@@ -55,6 +55,11 @@
         portalScanMsg: '',
         portalQrReader: null,
         cameraStarting: false,
+        scanHandled: false,
+        scanGeneration: 0,
+        scannerStopping: null,
+        cameraStartPromise: null,
+        fileScanning: false,
         cameraError: false,
         pinSubmitting: false,
         pinSuccess: false,
@@ -170,6 +175,9 @@
         },
 
         startPortalScanner(mode = 'camera') {
+            if (this.showPortalScanner || this.pinSubmitting || this.ptConfirmLoading) return;
+            this.scanHandled = false;
+            this.manualOtpCode = '';
             this.scannerMode = mode;
             this.showPortalScanner = true;
             this.portalScanMsg = '';
@@ -182,12 +190,16 @@
             }
         },
 
-        initCamera() {
-            this.portalScanMsg = '';
+        async initCamera(preserveMessage = false) {
+            const generation = ++this.scanGeneration;
+            if (this.scannerStopping) await this.scannerStopping;
+            if (generation !== this.scanGeneration || !this.showPortalScanner || this.scannerMode !== 'camera') return;
+            if (!preserveMessage) this.portalScanMsg = '';
             this.cameraStarting = true;
             this.cameraError = false;
 
             setTimeout(() => {
+                if (generation !== this.scanGeneration || !this.showPortalScanner || this.scannerMode !== 'camera') return;
                 const container = document.getElementById('portal-camera-reader');
                 if (!container) {
                     this.cameraStarting = false;
@@ -213,17 +225,20 @@
 
                 try {
                     this.portalQrReader = new Html5Qrcode('portal-camera-reader');
-                    this.portalQrReader.start(
+                    const reader = this.portalQrReader;
+                    const starting = reader.start(
                         { facingMode: 'environment' },
                         { fps: 10, qrbox: { width: 220, height: 220 } },
                         (decodedText) => {
-                            this.stopPortalScanner();
-                            this.handleScannedCode(decodedText);
+                            if (generation === this.scanGeneration) this.handleScannedCode(decodedText);
                         },
                         (error) => {}
-                    ).then(() => {
-                        this.cameraStarting = false;
+                    );
+                    this.cameraStartPromise = starting;
+                    starting.then(() => {
+                        if (generation === this.scanGeneration) this.cameraStarting = false;
                     }).catch(err => {
+                        if (generation !== this.scanGeneration) return;
                         this.cameraStarting = false;
                         this.cameraError = true;
                         const errStr = String(err).toLowerCase();
@@ -236,6 +251,8 @@
                         } else {
                             this.portalScanMsg = 'Could not access camera: ' + err;
                         }
+                    }).finally(() => {
+                        if (this.cameraStartPromise === starting) this.cameraStartPromise = null;
                     });
                 } catch (e) {
                     this.cameraStarting = false;
@@ -247,89 +264,110 @@
 
         async scanQrFile(e) {
             const file = e.target.files && e.target.files[0];
-            if (e.target) {
-                e.target.value = '';
-            }
-            if (!file) return;
+            e.target.value = '';
+            if (!file || this.fileScanning || this.scanHandled || !this.showPortalScanner || this.scannerMode !== 'camera') return;
             if (typeof Html5Qrcode === 'undefined') {
-                alert('Scanner library is loading. Please enter the Session PIN.');
+                this.portalScanMsg = 'Scanner library is loading. Please enter the Session PIN.';
                 return;
             }
-            if (this.portalQrReader) {
-                const prevReader = this.portalQrReader;
-                this.portalQrReader = null;
-                try {
-                    await prevReader.stop().catch(() => {});
-                    prevReader.clear();
-                } catch (err) {}
-            }
+            this.fileScanning = true;
             try {
-                this.portalQrReader = new Html5Qrcode('portal-camera-reader');
-                const decodedText = await this.portalQrReader.scanFile(file, true);
-                this.stopPortalScanner();
-                this.handleScannedCode(decodedText);
-            } catch (err) {
-                alert('Could not detect QR code in this photo. Please try again or use the 6-digit Session PIN.');
+                await this.releasePortalCamera();
+                if (!this.showPortalScanner || this.scannerMode !== 'camera') return;
+                const generation = this.scanGeneration;
+                const reader = new Html5Qrcode('portal-camera-reader');
+                this.portalQrReader = reader;
+                let decodedText;
+                try {
+                    decodedText = await reader.scanFile(file, true);
+                } catch (err) {
+                    if (generation === this.scanGeneration) this.portalScanMsg = 'Could not detect QR code in this photo. Try again or enter the Session PIN.';
+                }
+                if (generation !== this.scanGeneration || !this.showPortalScanner || this.scannerMode !== 'camera') return;
+                if (!decodedText || !this.handleScannedCode(decodedText)) {
+                    await this.releasePortalCamera();
+                    this.initCamera(true);
+                }
+            } finally {
+                this.fileScanning = false;
             }
         },
 
-        switchScannerTab(mode) {
+        async switchScannerTab(mode) {
+            if (this.pinSubmitting || this.pinSuccess || this.scannerMode === mode || this.fileScanning && !this.scanHandled) return;
+            this.scanHandled = false;
             this.scannerMode = mode;
             this.portalScanMsg = '';
             this.pinErrorMsg = '';
             if (mode === 'camera') {
                 this.initCamera();
-            } else if (this.portalQrReader) {
-                try {
-                    this.portalQrReader.stop().catch(() => {});
-                } catch (e) {}
+            } else {
+                await this.releasePortalCamera();
             }
         },
 
-        stopPortalScanner() {
-            if (this.portalQrReader) {
-                const activeReader = this.portalQrReader;
-                this.portalQrReader = null;
-                try {
-                    activeReader.stop().then(() => {
-                        try { activeReader.clear(); } catch(e) {}
-                    }).catch(() => {
-                        try { activeReader.clear(); } catch(e) {}
-                    });
-                } catch (e) {}
-            }
-            this.showPortalScanner = false;
+        async releasePortalCamera() {
+            ++this.scanGeneration;
             this.cameraStarting = false;
+            const reader = this.portalQrReader;
+            this.portalQrReader = null;
+            if (!reader) {
+                if (this.scannerStopping) await this.scannerStopping;
+                return;
+            }
+            const starting = this.cameraStartPromise;
+            const stopping = (async () => {
+                if (starting) { try { await starting; } catch (e) {} }
+                try { await reader.stop(); } catch (e) {}
+                try { reader.clear(); } catch (e) {}
+            })();
+            this.scannerStopping = stopping;
+            await stopping;
+            if (this.scannerStopping === stopping) this.scannerStopping = null;
+        },
+
+        stopPortalScanner() {
+            this.releasePortalCamera();
+            this.showPortalScanner = false;
             this.cameraError = false;
             this.portalScanMsg = '';
             this.pinErrorMsg = '';
         },
 
         handleScannedCode(code) {
+            if (!this.showPortalScanner || this.scannerMode !== 'camera' || this.scanHandled || this.pinSubmitting) return false;
             const trimmed = String(code).trim();
-            // PT Session confirmation QR URL or token check
-            if (trimmed.includes('/pt-session/confirm/') || trimmed.startsWith('pts_')) {
-                let token = trimmed;
-                if (trimmed.includes('/pt-session/confirm/')) {
-                    token = trimmed.split('/pt-session/confirm/')[1].split('?')[0].split('/')[0];
-                }
-                this.openPtConfirmModal({ token: token });
-                return;
+            let token = '';
+            if (trimmed.includes('/pt-session/confirm/')) {
+                token = trimmed.split('/pt-session/confirm/')[1].split(/[?#/]/)[0];
+            } else if (trimmed.startsWith('pts_')) {
+                token = trimmed;
             }
 
-            // 6-digit numeric backup code
+            if (token && /^[A-Za-z0-9_-]+$/.test(token)) {
+                this.scanHandled = true;
+                this.stopPortalScanner();
+                this.openPtConfirmModal({ token: token });
+                return true;
+            }
+
             if (/^\d{6}$/.test(trimmed)) {
+                this.scanHandled = true;
+                this.switchScannerTab('code');
+                this.scanHandled = true;
                 this.manualOtpCode = trimmed;
                 this.submitPinConfirm();
-                return;
+                return true;
             }
 
             this.portalScanMsg = 'Please scan your trainer’s PT session QR. Attendance is recorded at the gym biometric device.';
+            return false;
         },
 
         async submitPinConfirm() {
             const code = String(this.manualOtpCode).trim();
-            if (!code || code.length < 4) {
+            if (this.pinSubmitting || this.pinSuccess) return;
+            if (!/^\d{6}$/.test(code)) {
                 this.pinErrorMsg = 'Please enter the 6-digit Session PIN (e.g. 210289).';
                 return;
             }
@@ -412,7 +450,7 @@
         },
 
         async submitPtConfirm() {
-            if (!this.activePendingPt?.token && !this.manualOtpCode) return;
+            if (this.ptConfirmLoading || this.ptConfirmSuccess || !this.activePendingPt?.token) return;
             this.ptConfirmLoading = true;
             try {
                 const res = await fetch('{{ route('app.portal.confirm-pt-session') }}', {
@@ -613,7 +651,7 @@
                                 <div class="p-3.5 rounded-[10px] bg-[#0D0E10]/60 border border-[#26282D] space-y-2 text-left">
                                     <label class="block text-xs font-semibold text-slate-300">Enter 6-Digit Session PIN</label>
                                     <p class="text-xs text-slate-300 leading-relaxed">Type the 6-digit PIN displayed on your trainer's screen (e.g. 210289).</p>
-                                    <input type="text" 
+                                    <input type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}"
                                            x-model="manualOtpCode" 
                                            maxlength="6" 
                                            placeholder="e.g. 210289" 

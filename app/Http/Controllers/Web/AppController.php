@@ -156,8 +156,7 @@ class AppController extends Controller
 
         $tab = $request->query('tab', 'overview');
 
-        // Locate member record
-        $member = Member::with([
+        $memberQuery = Member::with([
             'branch',
             'assignedTrainer',
             'activeMembership.plan',
@@ -180,21 +179,41 @@ class AppController extends Controller
             'classBookings.schedule.trainer',
             'serviceBookings.service',
             'attendance' => fn ($q) => $q->latest('date')->latest('id')->take(30),
-        ])->where('tenant_id', $tenant->id)
-          ->where(function ($q) use ($user) {
-              $q->where('user_id', $user->id);
-              if (! empty($user->phone)) {
-                  $cleanPhone = preg_replace('/[^0-9]/', '', $user->phone);
-                  $suffix10 = strlen($cleanPhone) >= 10 ? substr($cleanPhone, -10) : $cleanPhone;
-                  $q->orWhere('phone', $user->phone);
-                  if (! empty($suffix10)) {
-                      $q->orWhere('phone', 'like', "%{$suffix10}");
-                  }
-              }
-              if (! empty($user->email)) {
-                  $q->orWhere('email', $user->email);
-              }
-          })->first();
+        ])->where('tenant_id', $tenant->id);
+
+        // Always prefer the authenticated account link.
+        $linkedMembers = (clone $memberQuery)->where('user_id', $user->id)->limit(2)->get();
+        $member = $linkedMembers->count() === 1 ? $linkedMembers->first() : null;
+
+        // Legacy contact fallback must be unambiguous and never use another account's record.
+        if ($linkedMembers->isEmpty() && $user->isMember()) {
+            $phone = trim((string) $user->phone);
+            $email = trim((string) $user->email);
+            $digits = preg_replace('/[^0-9]/', '', $phone);
+            $suffix = strlen($digits) >= 10 ? substr($digits, -10) : '';
+
+            if ($phone !== '' || $email !== '') {
+                $candidates = (clone $memberQuery)->where(function ($q) use ($phone, $email, $suffix) {
+                    if ($phone !== '') {
+                        $q->orWhere('phone', $phone);
+                        if ($suffix !== '') {
+                            $q->orWhere('phone', 'like', "%{$suffix}");
+                        }
+                    }
+                    if ($email !== '') {
+                        $q->orWhere('email', $email);
+                    }
+                })->limit(2)->get();
+
+                if ($candidates->count() === 1 && $candidates->first()->user_id === null) {
+                    $member = $candidates->first();
+                }
+            }
+        }
+
+        if (! $member && $user->isMember()) {
+            abort(403, 'Your member account could not be verified. Please contact your gym.');
+        }
 
         // Fallback for admin or owner exploring member portal
         if (! $member && in_array($user->role, ['super_admin', 'gym_owner', 'gym_manager'])) {
@@ -2397,15 +2416,12 @@ class AppController extends Controller
         return response()->json([
             'pending' => $sessions->map(fn ($s) => [
                 'id' => $s->id,
-                'token' => $s->confirmation_token,
-                'otp_code' => $s->otp_code,
                 'trainer_name' => $s->trainer?->full_name ?? 'Trainer',
                 'package_name' => $s->memberPtPackage?->package_name ?? 'Personal Training',
                 'remaining_sessions' => $s->memberPtPackage?->remaining_sessions ?? 0,
                 'duration_minutes' => $s->duration_minutes ?? 60,
                 'focus_area' => $s->focus_area ?? 'Strength Training',
                 'created_at' => $s->created_at?->diffForHumans() ?? 'Just now',
-                'confirm_url' => route('pt-session.confirm', $s->confirmation_token),
             ]),
         ]);
     }
@@ -2443,11 +2459,14 @@ class AppController extends Controller
         $query = PtSession::with(['tenant', 'member.user', 'trainer', 'memberPtPackage'])
             ->where('tenant_id', $tenant->id)->where('member_id', $member->id);
 
-        if (! empty($sessionId)) {
+        if ($sessionId !== null) {
             $query->where('id', $sessionId);
-        } elseif (! empty($token)) {
+        }
+
+        // A session identifier is not proof of trainer authorization.
+        if ($token !== '') {
             $query->where('confirmation_token', $token);
-        } elseif (! empty($otpCode)) {
+        } elseif (preg_match('/\A[0-9]{6}\z/', $otpCode)) {
             $query->where('otp_code', $otpCode);
         } else {
             return response()->json(['success' => false, 'message' => 'Please provide a valid session QR code, token, or 6-digit backup code.'], 422);
@@ -2456,7 +2475,7 @@ class AppController extends Controller
         $session = $query->latest()->first();
 
         if (! $session) {
-            return response()->json(['success' => false, 'message' => 'No active pending session found for code ' . ($otpCode ?: $token) . '. Please ask your trainer to refresh the QR.'], 404);
+            return response()->json(['success' => false, 'message' => 'No active pending session found. Please ask your trainer to refresh the QR.'], 404);
         }
 
         $package = $session->memberPtPackage;
