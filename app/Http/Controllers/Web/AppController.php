@@ -156,8 +156,7 @@ class AppController extends Controller
 
         $tab = $request->query('tab', 'overview');
 
-        // Locate member record
-        $member = Member::with([
+        $memberQuery = Member::with([
             'branch',
             'assignedTrainer',
             'activeMembership.plan',
@@ -180,21 +179,41 @@ class AppController extends Controller
             'classBookings.schedule.trainer',
             'serviceBookings.service',
             'attendance' => fn ($q) => $q->latest('date')->latest('id')->take(30),
-        ])->where('tenant_id', $tenant->id)
-          ->where(function ($q) use ($user) {
-              $q->where('user_id', $user->id);
-              if (! empty($user->phone)) {
-                  $cleanPhone = preg_replace('/[^0-9]/', '', $user->phone);
-                  $suffix10 = strlen($cleanPhone) >= 10 ? substr($cleanPhone, -10) : $cleanPhone;
-                  $q->orWhere('phone', $user->phone);
-                  if (! empty($suffix10)) {
-                      $q->orWhere('phone', 'like', "%{$suffix10}");
-                  }
-              }
-              if (! empty($user->email)) {
-                  $q->orWhere('email', $user->email);
-              }
-          })->first();
+        ])->where('tenant_id', $tenant->id);
+
+        // Always prefer the authenticated account link.
+        $linkedMembers = (clone $memberQuery)->where('user_id', $user->id)->limit(2)->get();
+        $member = $linkedMembers->count() === 1 ? $linkedMembers->first() : null;
+
+        // Legacy contact fallback must be unambiguous and never use another account's record.
+        if ($linkedMembers->isEmpty() && $user->isMember()) {
+            $phone = trim((string) $user->phone);
+            $email = trim((string) $user->email);
+            $digits = preg_replace('/[^0-9]/', '', $phone);
+            $suffix = strlen($digits) >= 10 ? substr($digits, -10) : '';
+
+            if ($phone !== '' || $email !== '') {
+                $candidates = (clone $memberQuery)->where(function ($q) use ($phone, $email, $suffix) {
+                    if ($phone !== '') {
+                        $q->orWhere('phone', $phone);
+                        if ($suffix !== '') {
+                            $q->orWhere('phone', 'like', "%{$suffix}");
+                        }
+                    }
+                    if ($email !== '') {
+                        $q->orWhere('email', $email);
+                    }
+                })->limit(2)->get();
+
+                if ($candidates->count() === 1 && $candidates->first()->user_id === null) {
+                    $member = $candidates->first();
+                }
+            }
+        }
+
+        if (! $member && $user->isMember()) {
+            abort(403, 'Your member account could not be verified. Please contact your gym.');
+        }
 
         // Fallback for admin or owner exploring member portal
         if (! $member && in_array($user->role, ['super_admin', 'gym_owner', 'gym_manager'])) {
