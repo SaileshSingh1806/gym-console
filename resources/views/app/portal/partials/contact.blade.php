@@ -1,4 +1,4 @@
 @php $contactPhone = preg_replace('/[^0-9+]/', '', (string) ($tenant?->phone ?? '')); @endphp
 @if(preg_match('/^\+?[0-9]{7,15}$/', $contactPhone))
-<div class="grid grid-cols-2 gap-2"><a class="min-h-11 flex items-center justify-center border border-[#26282D] rounded-lg text-white" href="tel:{{ $contactPhone }}">Call gym</a>@if(str_starts_with($contactPhone, '+'))<a class="min-h-11 flex items-center justify-center border border-[#26282D] rounded-lg text-white" href="https://wa.me/{{ ltrim($contactPhone, '+') }}" target="_blank" rel="noopener noreferrer">WhatsApp</a>@endif</div>
-@else<p class="text-sm text-slate-300">Contact your gym front desk.</p>@endif
+<div class="grid grid-cols-2 gap-2"><a class="min-h-11 flex items-center justify-center border member-border-line rounded-lg member-text-fg" href="tel:{{ $contactPhone }}">Call gym</a>@if(str_starts_with($contactPhone, '+'))<a class="min-h-11 flex items-center justify-center border member-border-line rounded-lg member-text-fg" href="https://wa.me/{{ ltrim($contactPhone, '+') }}" target="_blank" rel="noopener noreferrer">WhatsApp</a>@endif</div>
+@else<p class="text-sm member-text-muted">Contact your gym front desk.</p>@endif
