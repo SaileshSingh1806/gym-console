@@ -41,7 +41,7 @@
             </div>
             <div class="mt-4 pt-3 border-t member-border-line flex items-center gap-2 text-xs member-text-muted">
                 <svg aria-hidden="true" class="w-4 h-4 member-text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
-                {{ $generalDiets->count() }} {{ IlluminateSupportStr::plural('plan', $generalDiets->count()) }} available
+                {{ $generalDiets->count() }} {{ \Illuminate\Support\Str::plural('plan', $generalDiets->count()) }} available
             </div>
         </section>
 
@@ -94,7 +94,7 @@
                         </div>
                     </div>
                     <div class="flex flex-wrap gap-x-4 gap-y-2 py-3 border-y member-border-line text-xs member-text-muted">
-                        <span class="flex items-center gap-1.5"><svg aria-hidden="true" class="w-4 h-4 member-text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v18M18 3c-3 3-3 7-3 10h4M19 3v18"/></svg>{{ $mealCount }} {{ IlluminateSupportStr::plural('meal', $mealCount) }}</span>
+                        <span class="flex items-center gap-1.5"><svg aria-hidden="true" class="w-4 h-4 member-text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v18M18 3c-3 3-3 7-3 10h4M19 3v18"/></svg>{{ $mealCount }} {{ \Illuminate\Support\Str::plural('meal', $mealCount) }}</span>
                         @if($gDiet->daily_calories > 0)<span><strong class="member-text-fg">{{ number_format($gDiet->daily_calories) }}</strong> kcal/day</span>@endif
                     </div>
                     <button type="button" @click="openPlan({{ (int) $gDiet->id }}, $el)" class="mt-auto min-h-11 w-full rounded-lg member-bg-brand member-text-on-brand font-semibold text-sm flex items-center justify-center gap-2">
