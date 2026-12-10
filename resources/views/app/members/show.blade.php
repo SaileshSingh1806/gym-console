@@ -52,10 +52,31 @@
         showAddPtModal: false,
         showEditModal: {{ request()->boolean('edit') ? 'true' : 'false' }},
         editPlanId: '{{ $activeMembership?->membership_plan_id ?? '' }}',
+        editLastPlanId: '{{ $activeMembership?->membership_plan_id ?? '' }}',
+        editDiscount: '{{ $activeMembership ? (float) $activeMembership->discount : 0 }}',
         editStartDate: '{{ $activeMembership?->start_date ? $activeMembership->start_date->format('Y-m-d') : '' }}',
         editEndDate: '{{ $activeMembership?->end_date ? $activeMembership->end_date->format('Y-m-d') : '' }}',
+        get editPlanFinal() {
+            const plans = window.__MEMBERSHIP_PLANS__ || {};
+            const plan = this.editPlanId ? plans[this.editPlanId] : null;
+            if (!plan) return null;
+            const price = Number(plan.price || 0);
+            const discount = Math.min(price, Math.max(0, Number(this.editDiscount || 0)));
+            const base = Math.max(0, price - discount);
+            const tax = (base * Number(plan.tax_rate || 0)) / 100;
+            return {
+                price,
+                discount,
+                tax: Math.round(tax * 100) / 100,
+                final: Math.round((base + tax) * 100) / 100,
+            };
+        },
         onEditPlanChange() {
             if (!this.editPlanId) return;
+            if (String(this.editPlanId) !== String(this.editLastPlanId)) {
+                this.editDiscount = 0;
+                this.editLastPlanId = this.editPlanId;
+            }
             const plans = window.__MEMBERSHIP_PLANS__ || {};
             const plan = plans[this.editPlanId];
             if (!plan) return;
@@ -502,6 +523,15 @@
         get appliedCredit() { return this.creditMode === 'full' ? this.availableCredit : (this.creditMode === 'partial' ? Number(this.creditAmount || 0) : 0); },
         get creditPayable() { return Math.max(0, Math.round((this.newSubFinalFee - this.appliedCredit)*100)/100); },
         syncCreditPayment() { this.newSubPaidNow = this.creditPayable; },
+        onCreditModeChange() {
+            if (this.creditMode !== 'none' && this.creditIds.length === 0 && this.creditReceipts.length === 1) {
+                this.creditIds = [String(this.creditReceipts[0].id)];
+            }
+            if (this.creditMode === 'none') {
+                this.creditAmount = 0;
+            }
+            this.syncCreditPayment();
+        },
         get newSubPrice() {
             return this.newSubPlanId && this.plans[this.newSubPlanId] ? this.plans[this.newSubPlanId].price : 0;
         },
@@ -3659,7 +3689,7 @@
                     @if($canApplyCredit && count($creditReceipts))
                     <fieldset class="rounded-xl border border-line p-3 space-y-3">
                         <legend class="font-semibold px-1">Previous payment adjustment</legend>
-                        <select name="credit_mode" x-model="creditMode" @change="syncCreditPayment()" class="w-full rounded-lg bg-raised border border-line p-2">
+                        <select name="credit_mode" x-model="creditMode" @change="onCreditModeChange()" class="w-full rounded-lg bg-raised border border-line p-2">
                             <option value="none">No adjustment — collect full fee</option>
                             <option value="full">Full adjustment of selected receipts</option>
                             <option value="partial">Partial adjustment</option>
@@ -4035,7 +4065,7 @@
                                 <span class="text-xs text-fg-muted">Edit package or validity dates anytime</span>
                             </div>
 
-                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                                 <div>
                                     <label class="block font-semibold text-fg-muted dark:text-fg-muted mb-1.5">Package Plan</label>
                                     <select name="membership_plan_id" x-model="editPlanId" @change="onEditPlanChange()" class="w-full px-3.5 py-2.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white focus:border-amber-500 focus:outline-none text-xs font-semibold">
@@ -4044,6 +4074,17 @@
                                             <option value="{{ $mp->id }}" {{ $activeMembership?->membership_plan_id == $mp->id ? 'selected' : '' }}>{{ $mp->name }} ({{ $currency }}{{ number_format($mp->price, 0) }}) - {{ $mp->duration_value }} {{ $mp->duration_type }}</option>
                                         @endforeach
                                     </select>
+                                </div>
+
+                                <div>
+                                    <label class="block font-semibold text-fg-muted dark:text-fg-muted mb-1.5">Discount ({{ $currency }})</label>
+                                    <input type="number"
+                                           name="membership_discount"
+                                           x-model="editDiscount"
+                                           step="0.01"
+                                           min="0"
+                                           placeholder="0"
+                                           class="w-full px-3.5 py-2.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white focus:border-amber-500 focus:outline-none text-xs font-semibold">
                                 </div>
 
                                 <div>
@@ -4070,6 +4111,19 @@
                                            onclick="this.showPicker && this.showPicker()" 
                                            class="w-full px-3.5 py-2.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white focus:border-amber-500 focus:outline-none text-xs cursor-pointer">
                                 </div>
+                            </div>
+
+                            <div x-show="editPlanFinal" x-cloak class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line/70 text-[11px] text-fg-muted">
+                                <span>
+                                    Plan: <strong class="text-fg dark:text-white">{{ $currency }}<span x-text="editPlanFinal ? editPlanFinal.price.toFixed(2) : '0.00'"></span></strong>
+                                    − Discount: <strong class="text-fg dark:text-white">{{ $currency }}<span x-text="editPlanFinal ? editPlanFinal.discount.toFixed(2) : '0.00'"></span></strong>
+                                    <template x-if="editPlanFinal && editPlanFinal.tax > 0">
+                                        <span>+ Tax: <strong class="text-fg dark:text-white">{{ $currency }}<span x-text="editPlanFinal.tax.toFixed(2)"></span></strong></span>
+                                    </template>
+                                </span>
+                                <span>
+                                    Final Fee: <strong class="text-amber-600 dark:text-amber-400">{{ $currency }}<span x-text="editPlanFinal ? editPlanFinal.final.toFixed(2) : '0.00'"></span></strong>
+                                </span>
                             </div>
                         </div>
 

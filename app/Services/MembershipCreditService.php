@@ -20,15 +20,30 @@ class MembershipCreditService
     {
         $membership = $payment->membership;
         $plan = $membership?->plan;
-        return $membership && ! $membership->trashed() && $plan
-            && (int) $membership->tenant_id === (int) $payment->tenant_id
-            && (int) $membership->member_id === (int) $payment->member_id
-            && $plan->duration_type === 'days' && (int) $plan->duration_value <= 7
+        if (! $membership || $membership->trashed() || ! $plan) {
+            return false;
+        }
+        if ((int) $membership->tenant_id !== (int) $payment->tenant_id
+            || (int) $membership->member_id !== (int) $payment->member_id) {
+            return false;
+        }
+        if (in_array($membership->status, ['CANCELLED', 'TRANSFERRED'], true)
+            || preg_match('/REVERSED|CANCELLED|TRANSFERRED|PT Package|Personal Training/i', $payment->notes ?? '')) {
+            return false;
+        }
+        if (self::cents($payment->amount) <= 0
+            || self::cents($membership->paid_amount) < self::cents($membership->final_amount)) {
+            return false;
+        }
+
+        $isShortPass = $plan->duration_type === 'days'
             && (int) $plan->duration_value > 0
-            && ! in_array($membership->status, ['CANCELLED', 'TRANSFERRED'], true)
-            && ! preg_match('/REVERSED|CANCELLED|TRANSFERRED|PT Package|Personal Training/i', $payment->notes ?? '')
-            && self::cents($payment->amount) > 0
-            && self::cents($membership->paid_amount) >= self::cents($membership->final_amount);
+            && (int) $plan->duration_value <= 7;
+
+        $isActiveUnexpired = $membership->status === 'ACTIVE'
+            && ($membership->end_date === null || $membership->end_date->toDateString() >= now()->toDateString());
+
+        return $isShortPass || $isActiveUnexpired;
     }
 
     public static function available(Member $member): array
@@ -97,7 +112,7 @@ class MembershipCreditService
                 throw ValidationException::withMessages(['credit_ids' => 'A membership already settled using credit cannot be reused as a credit source.']);
             }
             if (! self::eligible($payment) || (int) $payment->membership_id === (int) $target->id) {
-                throw ValidationException::withMessages(['credit_ids' => 'Only fully paid, eligible short-duration membership receipts can be adjusted.']);
+                throw ValidationException::withMessages(['credit_ids' => 'Only fully paid, eligible active or short-duration membership receipts can be adjusted.']);
             }
             $used = (int) DB::table('membership_payment_credits')->where('source_payment_id', $payment->id)->sum('amount_cents');
             $available[$payment->id] = max(0, self::cents($payment->amount) - $used);

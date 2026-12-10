@@ -1129,6 +1129,7 @@ class AppController extends Controller
             'status' => 'required|in:ACTIVE,INACTIVE,SUSPENDED,EXPIRED',
             'notes' => 'nullable|string|max:1000',
             'membership_plan_id' => 'nullable|exists:membership_plans,id',
+            'membership_discount' => 'nullable|numeric|min:0|max:999999999',
             'membership_start_date' => 'nullable|date',
             'membership_end_date' => 'nullable|date',
             'photo' => 'nullable|image|max:10240',
@@ -1232,21 +1233,29 @@ class AppController extends Controller
 
                 if ($membership) {
                     $planChanged = $membership->membership_plan_id != $plan->id;
+                    $hasDiscountInput = $request->has('membership_discount');
+                    $requestedDiscount = $hasDiscountInput
+                        ? max(0.0, (float) ($validated['membership_discount'] ?? 0))
+                        : ($planChanged ? 0.0 : (float) ($membership->discount ?? 0));
+                    $discountChanged = round($requestedDiscount, 2) !== round((float) ($membership->discount ?? 0), 2);
+
                     $membershipData = [
                         'membership_plan_id' => $plan->id,
                         'start_date' => $startDate->toDateString(),
                         'end_date' => $endDate->toDateString(),
                     ];
 
-                    if ($planChanged && \App\Services\MembershipCreditService::protectedMembership($membership)) {
-                        return back()->with('error', 'The plan of a membership linked to payment credit cannot be changed.');
+                    if (($planChanged || $discountChanged) && \App\Services\MembershipCreditService::protectedMembership($membership)) {
+                        return back()->with('error', 'The plan or discount of a membership linked to payment credit cannot be changed.');
                     }
-                    if ($planChanged) {
-                        $membershipData['price'] = (float) $plan->price;
-                        $discount = (float) ($membership->discount ?? 0);
+                    if ($planChanged || $discountChanged) {
+                        $price = (float) $plan->price;
+                        $discount = min($price, $requestedDiscount);
                         $taxRate = (float) $plan->tax_rate;
-                        $taxableAmount = max(0, (float) $plan->price - $discount);
+                        $taxableAmount = max(0, $price - $discount);
                         $tax = ($taxableAmount * $taxRate) / 100;
+                        $membershipData['price'] = $price;
+                        $membershipData['discount'] = $discount;
                         $membershipData['tax'] = $tax;
                         $membershipData['final_amount'] = $taxableAmount + $tax;
                     }
@@ -1260,9 +1269,11 @@ class AppController extends Controller
                     ActivityLog::log('membership_updated', "Updated membership plan and validity for {$member->full_name} ({$plan->name}: {$startDate->format('d/m/Y')} to {$endDate->format('d/m/Y')})", $membership);
                 } else {
                     $price = (float) $plan->price;
+                    $discount = min($price, max(0.0, (float) ($validated['membership_discount'] ?? 0)));
                     $taxRate = (float) $plan->tax_rate;
-                    $tax = ($price * $taxRate) / 100;
-                    $finalAmount = $price + $tax;
+                    $taxableAmount = max(0, $price - $discount);
+                    $tax = ($taxableAmount * $taxRate) / 100;
+                    $finalAmount = $taxableAmount + $tax;
 
                     $newMembership = Membership::create([
                         'tenant_id' => $member->tenant_id,
@@ -1272,7 +1283,7 @@ class AppController extends Controller
                         'start_date' => $startDate->toDateString(),
                         'end_date' => $endDate->toDateString(),
                         'price' => $price,
-                        'discount' => 0.00,
+                        'discount' => $discount,
                         'tax' => $tax,
                         'final_amount' => $finalAmount,
                         'paid_amount' => 0.00,
@@ -1768,7 +1779,7 @@ class AppController extends Controller
                         return back()->with('success', 'This membership adjustment has already been recorded.');
                     }
                     if ($plan->duration_type === 'days' && (int) $plan->duration_value <= 7) {
-                        throw \Illuminate\Validation\ValidationException::withMessages(['membership_plan_id' => 'Select a longer membership plan when converting a short-term pass.']);
+                        throw \Illuminate\Validation\ValidationException::withMessages(['membership_plan_id' => 'Select a longer membership plan when adjusting a previous payment.']);
                     }
                     $membership = $this->membershipService->assignMembership($member, $plan, [
                         'start_date' => $validated['start_date'] ?? now()->toDateString(),
