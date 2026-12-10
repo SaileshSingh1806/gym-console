@@ -497,44 +497,44 @@
 
         @if(! $member)
             <!-- Unlinked Account Notice -->
-            <div class="p-8 rounded-[10px] bg-[#141518] border border-[#26282D] shadow-none text-center space-y-4">
+            <div class="p-8 rounded-[10px] member-bg-surface border member-border-line shadow-none text-center space-y-4">
                 <div class="w-16 h-16 rounded-[10px] bg-amber-500/10 text-amber-400 flex items-center justify-center mx-auto border border-amber-500/20">
                     <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
                 </div>
-                <h2 class="text-xl font-semibold text-white">Welcome, {{ auth()->user()->name }}!</h2>
-                <p class="text-xs text-slate-300 max-w-md mx-auto leading-relaxed">Your member account is active, but your mobile number has not yet been linked to an active gym profile. Please contact the front desk reception to verify your registration.</p>
+                <h2 class="text-xl font-semibold member-text-fg">Welcome, {{ auth()->user()->name }}!</h2>
+                <p class="text-xs member-text-muted max-w-md mx-auto leading-relaxed">Your member account is active, but your mobile number has not yet been linked to an active gym profile. Please contact the front desk reception to verify your registration.</p>
             </div>
         @elseif($isMembershipExpired ?? false)
             <!-- Dedicated Membership Expired Screen (No other portal content shown) -->
-            <div class="rounded-[10px] bg-[#141518] border border-rose-500/35 p-6 sm:p-8 text-center space-y-5">
+            <div class="rounded-[10px] member-bg-surface border border-rose-500/35 p-6 sm:p-8 text-center space-y-5">
                 <div class="w-16 h-16 rounded-[10px] bg-rose-500/15 text-rose-400 border border-rose-500/30 flex items-center justify-center mx-auto">
                     <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
                 </div>
 
                 <div class="space-y-1.5">
-                    <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-rose-500/15 text-rose-400 border border-rose-500/30">
+                    <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold   bg-rose-500/15 text-rose-400 border border-rose-500/30">
                         Membership Expired
                     </span>
-                    <h1 class="text-2xl font-semibold text-white tracking-tight pt-1">Your Membership Has Expired</h1>
-                    <p class="text-xs sm:text-sm text-slate-300 max-w-md mx-auto leading-relaxed">
+                    <h1 class="text-2xl font-semibold member-text-fg tracking-tight pt-1">Your Membership Has Expired</h1>
+                    <p class="text-xs sm:text-sm member-text-muted max-w-md mx-auto leading-relaxed">
                         Hello {{ $member->full_name }}, your gym membership is no longer active. Please renew your plan at the gym front desk to restore full Member App access.
                     </p>
                 </div>
 
-                <div class="rounded-[10px] bg-[#0D0E10] border border-[#26282D] p-4 sm:p-5 text-left space-y-2.5 text-xs">
+                <div class="rounded-[10px] member-bg-canvas border member-border-line p-4 sm:p-5 text-left space-y-2.5 text-xs">
                     <div class="flex items-center justify-between gap-2">
-                        <span class="text-slate-300">Member ID</span>
-                        <span class="font-mono font-semibold text-white">{{ $member->member_code }}</span>
+                        <span class="member-text-muted">Member ID</span>
+                        <span class="font-mono font-semibold member-text-fg">{{ $member->member_code }}</span>
                     </div>
                     @if($activeMembership?->plan?->name)
-                        <div class="flex items-center justify-between gap-2 pt-2 border-t border-[#26282D]">
-                            <span class="text-slate-300">Last Plan</span>
-                            <span class="font-semibold text-slate-200">{{ $activeMembership->plan->name }}</span>
+                        <div class="flex items-center justify-between gap-2 pt-2 border-t member-border-line">
+                            <span class="member-text-muted">Last Plan</span>
+                            <span class="font-semibold member-text-muted">{{ $activeMembership->plan->name }}</span>
                         </div>
                     @endif
                     @if($activeMembership?->end_date)
-                        <div class="flex items-center justify-between gap-2 pt-2 border-t border-[#26282D]">
-                            <span class="text-slate-300">Expired On</span>
+                        <div class="flex items-center justify-between gap-2 pt-2 border-t member-border-line">
+                            <span class="member-text-muted">Expired On</span>
                             <span class="font-semibold text-rose-400">
                                 {{ $activeMembership->end_date->format('d M, Y') }}
                                 @if($daysLeft !== null && $daysLeft < 0)
@@ -543,9 +543,9 @@
                             </span>
                         </div>
                     @endif
-                    <div class="flex items-center justify-between gap-2 pt-2 border-t border-[#26282D]">
-                        <span class="text-slate-300">Gym / Front Desk</span>
-                        <span class="font-semibold text-[#F5A524] text-right">
+                    <div class="flex items-center justify-between gap-2 pt-2 border-t member-border-line">
+                        <span class="member-text-muted">Gym / Front Desk</span>
+                        <span class="font-semibold member-text-accent text-right">
                             {{ $gymName }}@if(!empty($tenant?->phone)) &bull; {{ $tenant->phone }}@endif
                         </span>
                     </div>
@@ -554,16 +554,16 @@
 @include('app.portal.partials.contact')
                 <form action="{{ route('logout') }}" method="POST" class="pt-1">
                     @csrf
-                    <button type="submit" class="min-h-11 w-full sm:w-auto px-6 py-2.5 rounded-[10px] bg-[#1B1D21] hover:bg-neutral-800 border border-[#26282D] text-slate-200 text-xs font-semibold transition-colors cursor-pointer">
+                    <button type="submit" class="min-h-11 w-full sm:w-auto px-6 py-2.5 rounded-[10px] member-bg-raised hover:member-bg-raised border member-border-line member-text-muted text-xs font-semibold transition-colors cursor-pointer">
                         Sign out
                     </button>
                 </form>
             </div>
         @else
 
-<nav class="{{ auth()->user()->isMember() ? 'hidden' : 'hidden lg:grid' }} grid-cols-5 gap-1">@foreach(['overview'=>'Home','workouts'=>'Train','attendance'=>'Progress','pt'=>'Coach','memberships'=>'Me'] as $key=>$label)<button type="button" @click="setPortalTab(@js($key))" class="min-h-11 text-white">{{ $label }}</button>@endforeach</nav>
+<nav class="{{ auth()->user()->isMember() ? 'hidden' : 'hidden lg:grid' }} grid-cols-5 gap-1">@foreach(['overview'=>'Home','workouts'=>'Train','attendance'=>'Progress','pt'=>'Coach','memberships'=>'Me'] as $key=>$label)<button type="button" @click="setPortalTab(@js($key))" class="min-h-11 member-text-fg">{{ $label }}</button>@endforeach</nav>
 
-<template x-if="activePendingPt"><section class="rounded-xl bg-[#141518] border border-[#26282D] p-4 space-y-3"><p class="text-xs text-[#F5A524] font-semibold">PT session verification</p><h2 class="text-base font-semibold text-white">Your coach is ready</h2><p class="text-sm text-slate-300">Scan the coach's QR code or enter the PIN to confirm your session.</p><div class="grid grid-cols-2 gap-2"><button type="button" @click="startPortalScanner('camera')" class="min-h-11 rounded-[10px] bg-[#F5A524] text-neutral-950 font-semibold">Scan QR</button><button type="button" @click="startPortalScanner('code')" class="min-h-11 rounded-[10px] bg-[#1B1D21] border border-[#26282D] text-white font-semibold">Enter PIN</button></div></section></template>
+<template x-if="activePendingPt"><section class="rounded-xl member-bg-surface border member-border-line p-4 space-y-3"><p class="text-xs member-text-accent font-semibold">PT session verification</p><h2 class="text-base font-semibold member-text-fg">Your coach is ready</h2><p class="text-sm member-text-muted">Scan the coach's QR code or enter the PIN to confirm your session.</p><div class="grid grid-cols-2 gap-2"><button type="button" @click="startPortalScanner('camera')" class="min-h-11 rounded-[10px] member-bg-brand member-text-on-brand font-semibold">Scan QR</button><button type="button" @click="startPortalScanner('code')" class="min-h-11 rounded-[10px] member-bg-raised border member-border-line member-text-fg font-semibold">Enter PIN</button></div></section></template>
 @include('app.portal.partials.home')
 @include('app.portal.partials.train')
 @include('app.portal.partials.progress')
@@ -572,24 +572,24 @@
             <!-- ========================================================= -->
             <!-- DUAL-MODE SMART SCANNER MODAL (SCAN QR OR ENTER SESSION PIN) -->
             <!-- ========================================================= -->
-            <div x-show="showPortalScanner" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0D0E10]/85 ">
-                <div @click.away="if (!pinSubmitting && !pinSuccess) stopPortalScanner()" class="w-full max-w-sm rounded-[10px] bg-[#0D0E10] border border-[#26282D] shadow-none p-5 text-center space-y-4 relative text-white">
+            <div x-show="showPortalScanner" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 member-bg-canvas-85 ">
+                <div @click.away="if (!pinSubmitting && !pinSuccess) stopPortalScanner()" class="w-full max-w-sm rounded-[10px] member-bg-canvas border member-border-line shadow-none p-5 text-center space-y-4 relative member-text-fg">
                     <template x-if="!pinSubmitting && !pinSuccess">
-                        <button type="button" @click="stopPortalScanner()" class="absolute top-4 right-4 text-slate-300 hover:text-white text-lg cursor-pointer">&times;</button>
+                        <button type="button" @click="stopPortalScanner()" class="absolute top-4 right-4 member-text-muted hover:member-text-fg text-lg cursor-pointer">&times;</button>
                     </template>
                     
                     <!-- SUCCESS STATE INSIDE SCANNER -->
                     <template x-if="pinSuccess">
                         <div class="py-6 space-y-3">
-                            <div class="w-16 h-16 rounded-full bg-[#F5A524]/20 text-[#F5A524] border border-[#F5A524]/40 flex items-center justify-center text-3xl mx-auto shadow-none animate-bounce">
+                            <div class="w-16 h-16 rounded-full member-bg-brand-20 member-text-accent border member-border-brand-40 flex items-center justify-center text-3xl mx-auto shadow-none ">
                                 ✓
                             </div>
-                            <h3 class="text-lg font-semibold text-white">Session Confirmed!</h3>
-                            <p class="text-xs text-slate-300 max-w-xs mx-auto" x-text="pinSuccessMsg"></p>
+                            <h3 class="text-lg font-semibold member-text-fg">Session Confirmed!</h3>
+                            <p class="text-xs member-text-muted max-w-xs mx-auto" x-text="pinSuccessMsg"></p>
                             <template x-if="activePendingPt?.remaining_sessions !== undefined">
-                                <div class="p-3 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs inline-block">
-                                    <span class="text-slate-300">Remaining Balance:</span>
-                                    <span class="font-semibold text-[#F5A524] ml-1" x-text="activePendingPt.remaining_sessions + ' Sessions Left'"></span>
+                                <div class="p-3 rounded-[10px] member-bg-canvas border member-border-line text-xs inline-block">
+                                    <span class="member-text-muted">Remaining Balance:</span>
+                                    <span class="font-semibold member-text-accent ml-1" x-text="activePendingPt.remaining_sessions + ' Sessions Left'"></span>
                                 </div>
                             </template>
                         </div>
@@ -599,22 +599,22 @@
                     <template x-if="!pinSuccess">
                         <div class="space-y-4">
                             <div>
-                                <span class="px-3 py-1 rounded-full bg-[#F5A524]/15 text-[#F5A524] border border-[#F5A524]/30 text-xs font-semibold uppercase tracking-wider">PT Session Verification</span>
-                                <h3 class="text-base sm:text-lg font-semibold text-white mt-1.5">Scan QR or Enter PIN</h3>
-                                <p class="text-xs text-slate-300 mt-0.5">Scan your trainer's session QR or enter the session PIN.</p>
+                                <span class="px-3 py-1 rounded-full member-bg-brand-15 member-text-accent border member-border-brand-30 text-xs font-semibold  ">PT Session Verification</span>
+                                <h3 class="text-base sm:text-lg font-semibold member-text-fg mt-1.5">Scan QR or Enter PIN</h3>
+                                <p class="text-xs member-text-muted mt-0.5">Scan your trainer's session QR or enter the session PIN.</p>
                             </div>
 
                             <!-- Dual Toggle Tabs: Camera vs Session PIN -->
-                            <div class="flex items-center p-1 rounded-[10px] bg-[#1B1D21] border border-[#26282D] text-xs font-semibold">
+                            <div class="flex items-center p-1 rounded-[10px] member-bg-raised border member-border-line text-xs font-semibold">
                                 <button type="button" 
                                         @click="switchScannerTab('camera')" 
-                                        :class="scannerMode === 'camera' ? 'bg-[#F5A524] text-neutral-950 font-semibold shadow-none ' : 'text-slate-300 hover:text-white'" 
+                                        :class="scannerMode === 'camera' ? 'member-bg-brand member-text-on-brand font-semibold shadow-none ' : 'member-text-muted hover:member-text-fg'" 
                                         class="flex-1 py-1.5 rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1.5">
                                     <span>Camera</span>
                                 </button>
                                 <button type="button" 
                                         @click="switchScannerTab('code')" 
-                                        :class="scannerMode === 'code' ? 'bg-[#F5A524] text-neutral-950 font-semibold shadow-none ' : 'text-slate-300 hover:text-white'" 
+                                        :class="scannerMode === 'code' ? 'member-bg-brand member-text-on-brand font-semibold shadow-none ' : 'member-text-muted hover:member-text-fg'" 
                                         class="flex-1 py-1.5 rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1.5">
                                     <span>Session PIN</span>
                                 </button>
@@ -622,51 +622,51 @@
 
                             <!-- TAB A: CAMERA SCANNER -->
                             <div x-show="scannerMode === 'camera'" class="space-y-3">
-                                <div x-show="cameraStarting" class="py-8 text-center text-xs text-[#F5A524]  font-semibold flex items-center justify-center gap-2">
-                                    <svg class="animate-spin w-4 h-4 text-[#F5A524]" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
+                                <div x-show="cameraStarting" class="py-8 text-center text-xs member-text-accent  font-semibold flex items-center justify-center gap-2">
+                                    <svg class="animate-spin w-4 h-4 member-text-accent" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
                                     <span>Starting Camera...</span>
                                 </div>
 
-                                <div id="portal-camera-reader" class="w-full aspect-square max-w-[260px] mx-auto rounded-[10px] overflow-hidden bg-black border border-slate-700 "></div>
+                                <div id="portal-camera-reader" class="w-full aspect-square max-w-[260px] mx-auto rounded-[10px] overflow-hidden bg-black border member-border-line "></div>
 
                                 <!-- Camera Error / HTTP Warning Notice -->
-                                <div x-show="cameraError || portalScanMsg" class="p-3 rounded-[10px] bg-[#F5A524]/10 border border-[#F5A524]/30 text-slate-200 text-xs text-left space-y-2">
+                                <div x-show="cameraError || portalScanMsg" class="p-3 rounded-[10px] member-bg-brand-10 border member-border-brand-30 member-text-muted text-xs text-left space-y-2">
                                     <p class="text-xs leading-relaxed" x-text="portalScanMsg || 'Live camera access may be restricted by browser permissions or require HTTPS.'"></p>
                                     <div class="flex items-center gap-2 pt-1">
-                                        <button type="button" @click="switchScannerTab('code')" class="min-h-11 flex-1 py-2 rounded-[10px] bg-[#F5A524] hover:bg-[#E09414] text-neutral-950 font-semibold text-xs cursor-pointer transition-all text-center">
+                                        <button type="button" @click="switchScannerTab('code')" class="min-h-11 flex-1 py-2 rounded-[10px] member-bg-brand hover:member-bg-brand-hover member-text-on-brand font-semibold text-xs cursor-pointer transition-all text-center">
                                             Enter session PIN
                                         </button>
-                                        <label for="portal-file-input" class="py-2 px-3 rounded-[10px] bg-[#1B1D21] hover:bg-slate-700 border border-slate-700 text-white font-semibold text-xs cursor-pointer text-center">
+                                        <label for="portal-file-input" class="py-2 px-3 rounded-[10px] member-bg-raised hover:member-bg-raised border member-border-line member-text-fg font-semibold text-xs cursor-pointer text-center">
                                             Open camera
                                         </label>
                                     </div>
                                 </div>
 
                                 <input type="file" id="portal-file-input" accept="image/*" capture="environment" class="hidden" @change="scanQrFile($event)">
-                                <p class="text-xs text-slate-300">Position the QR code inside the frame to scan automatically.</p>
+                                <p class="text-xs member-text-muted">Position the QR code inside the frame to scan automatically.</p>
                             </div>
 
                             <!-- TAB B: 6-DIGIT SESSION PIN DIRECT CONFIRM -->
                             <div x-show="scannerMode === 'code'" class="space-y-3 py-1">
-                                <div class="p-3.5 rounded-[10px] bg-[#0D0E10]/60 border border-[#26282D] space-y-2 text-left">
-                                    <label class="block text-xs font-semibold text-slate-300">Enter 6-Digit Session PIN</label>
-                                    <p class="text-xs text-slate-300 leading-relaxed">Type the 6-digit PIN displayed on your trainer's screen (e.g. 210289).</p>
+                                <div class="p-3.5 rounded-[10px] member-bg-canvas-60 border member-border-line space-y-2 text-left">
+                                    <label class="block text-xs font-semibold member-text-muted">Enter 6-Digit Session PIN</label>
+                                    <p class="text-xs member-text-muted leading-relaxed">Type the 6-digit PIN displayed on your trainer's screen (e.g. 210289).</p>
                                     <input type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}"
                                            x-model="manualOtpCode" 
                                            maxlength="6" 
                                            placeholder="e.g. 210289" 
-                                           class="w-full px-4 py-3 rounded-[10px] bg-[#141518] border border-[#F5A524]/40 text-[#F5A524] font-mono font-semibold text-2xl text-center tracking-[0.3em] focus:outline-none focus:border-[#F5A524] focus:ring-1 focus:ring-[#F5A524]">
+                                           class="w-full px-4 py-3 rounded-[10px] member-bg-surface border member-border-brand-40 member-text-accent font-mono font-semibold text-2xl text-center tracking-[0.3em] focus:outline-none focus:member-border-brand focus:ring-1 focus:member-ring-brand">
                                 </div>
 
                                 <!-- Quick Star Rating in PIN tab -->
                                 <div class="space-y-1 pt-1">
-                                    <label class="block text-xs font-semibold text-slate-300">Rate Today's Workout</label>
+                                    <label class="block text-xs font-semibold member-text-muted">Rate Today's Workout</label>
                                     <div class="flex items-center justify-center gap-2 text-2xl">
                                         <template x-for="star in [1, 2, 3, 4, 5]" :key="star">
                                             <button type="button" 
                                                     @click="ptRating = star" 
-                                                    class="cursor-pointer transition-transform hover:scale-125 focus:outline-none">
-                                                <span :class="star <= ptRating ? 'text-[#F5A524] drop-shadow' : 'text-slate-300'">★</span>
+                                                    class="cursor-pointer transition-transform  focus:outline-none">
+                                                <span :class="star <= ptRating ? 'member-text-accent ' : 'member-text-muted'">★</span>
                                             </button>
                                         </template>
                                     </div>
@@ -674,9 +674,9 @@
 
                                 <!-- Quick Feedback Chips in PIN tab -->
                                 <div class="flex items-center justify-center gap-1.5 flex-wrap">
-                                    <button type="button" @click="ptFeedback = 'Pushed to limits, great pump!'" class="px-2 py-0.5 rounded-lg text-xs font-semibold bg-[#1B1D21] hover:bg-slate-700 text-slate-300 cursor-pointer">Great session</button>
-                                    <button type="button" @click="ptFeedback = 'Focused on correct form & mobility'" class="px-2 py-0.5 rounded-lg text-xs font-semibold bg-[#1B1D21] hover:bg-slate-700 text-slate-300 cursor-pointer">Good form</button>
-                                    <button type="button" @click="ptFeedback = 'High intensity workout session'" class="px-2 py-0.5 rounded-lg text-xs font-semibold bg-[#1B1D21] hover:bg-slate-700 text-slate-300 cursor-pointer">High intensity</button>
+                                    <button type="button" @click="ptFeedback = 'Pushed to limits, great pump!'" class="px-2 py-0.5 rounded-lg text-xs font-semibold member-bg-raised hover:member-bg-raised member-text-muted cursor-pointer">Great session</button>
+                                    <button type="button" @click="ptFeedback = 'Focused on correct form & mobility'" class="px-2 py-0.5 rounded-lg text-xs font-semibold member-bg-raised hover:member-bg-raised member-text-muted cursor-pointer">Good form</button>
+                                    <button type="button" @click="ptFeedback = 'High intensity workout session'" class="px-2 py-0.5 rounded-lg text-xs font-semibold member-bg-raised hover:member-bg-raised member-text-muted cursor-pointer">High intensity</button>
                                 </div>
 
                                 <!-- Inline Error Banner -->
@@ -685,7 +685,7 @@
                                 <button type="button" 
                                         @click="submitPinConfirm()" 
                                         :disabled="pinSubmitting"
-                                        class="min-h-11 w-full py-3.5 rounded-[10px] bg-[#F5A524] hover:bg-[#E09414]  text-neutral-950 font-semibold text-xs shadow-none  cursor-pointer transition-all disabled:opacity-50 flex items-center justify-center gap-2">
+                                        class="min-h-11 w-full py-3.5 rounded-[10px] member-bg-brand hover:member-bg-brand-hover  member-text-on-brand font-semibold text-xs shadow-none  cursor-pointer transition-all disabled:opacity-50 flex items-center justify-center gap-2">
                                     <span x-show="!pinSubmitting">✓ Confirm with Session PIN</span>
                                     <span x-show="pinSubmitting" class="flex items-center gap-1.5">
                                         <svg class="animate-spin w-4 h-4 text-neutral-950" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
@@ -694,7 +694,7 @@
                                 </button>
                             </div>
 
-                            <button type="button" @click="stopPortalScanner()" class="min-h-11 w-full py-2.5 rounded-[10px] bg-[#1B1D21] hover:bg-slate-700 text-white font-semibold text-xs cursor-pointer">
+                            <button type="button" @click="stopPortalScanner()" class="min-h-11 w-full py-2.5 rounded-[10px] member-bg-raised hover:member-bg-raised member-text-fg font-semibold text-xs cursor-pointer">
                                 Cancel
                             </button>
                         </div>
@@ -705,24 +705,24 @@
             <!-- ========================================================= -->
             <!-- PT SESSION CONFIRMATION & RATING MODAL (ATHLETIC STEALTH) -->
             <!-- ========================================================= -->
-            <div x-show="showPtConfirmModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0D0E10]/85 ">
-                <div @click.away="if (!ptConfirmLoading && !ptConfirmSuccess) showPtConfirmModal = false" class="w-full max-w-sm rounded-[10px] bg-[#0D0E10] border border-[#26282D] shadow-none p-5 sm:p-6 text-center space-y-4 relative text-white">
+            <div x-show="showPtConfirmModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 member-bg-canvas-85 ">
+                <div @click.away="if (!ptConfirmLoading && !ptConfirmSuccess) showPtConfirmModal = false" class="w-full max-w-sm rounded-[10px] member-bg-canvas border member-border-line shadow-none p-5 sm:p-6 text-center space-y-4 relative member-text-fg">
                     <template x-if="!ptConfirmLoading && !ptConfirmSuccess">
-                        <button type="button" @click="showPtConfirmModal = false" class="absolute top-4 right-4 text-slate-300 hover:text-white text-lg cursor-pointer">&times;</button>
+                        <button type="button" @click="showPtConfirmModal = false" class="absolute top-4 right-4 member-text-muted hover:member-text-fg text-lg cursor-pointer">&times;</button>
                     </template>
 
                     <!-- Success State -->
                     <template x-if="ptConfirmSuccess">
                         <div class="py-4 space-y-3">
-                            <div class="w-16 h-16 rounded-full bg-[#F5A524]/20 text-[#F5A524] border border-[#F5A524]/40 flex items-center justify-center text-3xl mx-auto shadow-none animate-bounce">
+                            <div class="w-16 h-16 rounded-full member-bg-brand-20 member-text-accent border member-border-brand-40 flex items-center justify-center text-3xl mx-auto shadow-none ">
                                 ✓
                             </div>
-                            <h3 class="text-lg font-semibold text-white">Session Confirmed!</h3>
-                            <p class="text-xs text-slate-300 max-w-xs mx-auto" x-text="ptSuccessMsg"></p>
+                            <h3 class="text-lg font-semibold member-text-fg">Session Confirmed!</h3>
+                            <p class="text-xs member-text-muted max-w-xs mx-auto" x-text="ptSuccessMsg"></p>
                             <template x-if="activePendingPt?.remaining_sessions !== undefined">
-                                <div class="p-3 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs inline-block">
-                                    <span class="text-slate-300">Remaining Balance:</span>
-                                    <span class="font-semibold text-[#F5A524] ml-1" x-text="activePendingPt.remaining_sessions + ' Sessions Left'"></span>
+                                <div class="p-3 rounded-[10px] member-bg-canvas border member-border-line text-xs inline-block">
+                                    <span class="member-text-muted">Remaining Balance:</span>
+                                    <span class="font-semibold member-text-accent ml-1" x-text="activePendingPt.remaining_sessions + ' Sessions Left'"></span>
                                 </div>
                             </template>
                         </div>
@@ -733,43 +733,43 @@
                         <div class="space-y-4">
                             <!-- Header with Coach details -->
                             <div class="space-y-1">
-                                <span class="px-3 py-1 rounded-full bg-[#F5A524]/15 text-[#F5A524] border border-[#F5A524]/30 text-xs font-semibold uppercase tracking-wider">Workout Completed</span>
-                                <h3 class="text-lg font-semibold text-white mt-1">Confirm PT Session</h3>
-                                <p class="text-xs text-slate-300">With <span class="font-semibold text-[#F5A524]" x-text="activePendingPt?.trainer_name || 'Your Coach'"></span></p>
+                                <span class="px-3 py-1 rounded-full member-bg-brand-15 member-text-accent border member-border-brand-30 text-xs font-semibold  ">Workout Completed</span>
+                                <h3 class="text-lg font-semibold member-text-fg mt-1">Confirm PT Session</h3>
+                                <p class="text-xs member-text-muted">With <span class="font-semibold member-text-accent" x-text="activePendingPt?.trainer_name || 'Your Coach'"></span></p>
                             </div>
 
                             <!-- Session Summary Badge -->
-                            <div class="p-3 rounded-[10px] bg-[#0D0E10]/70 border border-[#26282D] text-xs flex items-center justify-between text-left">
+                            <div class="p-3 rounded-[10px] member-bg-canvas-70 border member-border-line text-xs flex items-center justify-between text-left">
                                 <div>
-                                    <span class="font-semibold text-white block" x-text="activePendingPt?.package_name || 'Personal Training'"></span>
-                                    <span class="text-xs text-slate-300 block" x-text="activePendingPt?.focus_area || 'Strength Training'"></span>
+                                    <span class="font-semibold member-text-fg block" x-text="activePendingPt?.package_name || 'Personal Training'"></span>
+                                    <span class="text-xs member-text-muted block" x-text="activePendingPt?.focus_area || 'Strength Training'"></span>
                                 </div>
                                 <div class="text-right shrink-0">
-                                    <span class="px-2 py-0.5 rounded-lg bg-[#F5A524]/15 text-[#F5A524] font-semibold text-xs border border-[#F5A524]/30 block" x-text="(activePendingPt?.duration_minutes || 60) + ' Mins'"></span>
-                                    <span class="text-xs text-slate-300 block mt-0.5" x-text="activePendingPt?.remaining_sessions ? activePendingPt.remaining_sessions + ' Left' : ''"></span>
+                                    <span class="px-2 py-0.5 rounded-lg member-bg-brand-15 member-text-accent font-semibold text-xs border member-border-brand-30 block" x-text="(activePendingPt?.duration_minutes || 60) + ' Mins'"></span>
+                                    <span class="text-xs member-text-muted block mt-0.5" x-text="activePendingPt?.remaining_sessions ? activePendingPt.remaining_sessions + ' Left' : ''"></span>
                                 </div>
                             </div>
 
                             <!-- Star Rating (1 to 5 Stars) -->
                             <div class="space-y-1.5 pt-1">
-                                <label class="block text-xs font-semibold text-slate-300">Rate Today's Workout</label>
+                                <label class="block text-xs font-semibold member-text-muted">Rate Today's Workout</label>
                                 <div class="flex items-center justify-center gap-2 text-2xl">
                                     <template x-for="star in [1, 2, 3, 4, 5]" :key="star">
                                         <button type="button" 
                                                 @click="ptRating = star" 
-                                                class="cursor-pointer transition-transform hover:scale-125 focus:outline-none">
-                                            <span :class="star <= ptRating ? 'text-[#F5A524] drop-shadow' : 'text-slate-300'">★</span>
+                                                class="cursor-pointer transition-transform  focus:outline-none">
+                                            <span :class="star <= ptRating ? 'member-text-accent ' : 'member-text-muted'">★</span>
                                         </button>
                                     </template>
                                 </div>
-                                <span class="text-xs text-slate-300 block" x-text="ptRating === 5 ? 'Excellent' : (ptRating === 4 ? 'Very good' : (ptRating === 3 ? 'Good' : 'Challenging session'))"></span>
+                                <span class="text-xs member-text-muted block" x-text="ptRating === 5 ? 'Excellent' : (ptRating === 4 ? 'Very good' : (ptRating === 3 ? 'Good' : 'Challenging session'))"></span>
                             </div>
 
                             <!-- Quick Feedback Chips -->
                             <div class="flex items-center justify-center gap-1.5 flex-wrap">
-                                <button type="button" @click="ptFeedback = 'Pushed to limits, great pump!'" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#1B1D21] hover:bg-slate-700 text-slate-300 cursor-pointer">Great session</button>
-                                <button type="button" @click="ptFeedback = 'Focused on correct form & mobility'" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#1B1D21] hover:bg-slate-700 text-slate-300 cursor-pointer">Good form</button>
-                                <button type="button" @click="ptFeedback = 'High intensity workout session'" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#1B1D21] hover:bg-slate-700 text-slate-300 cursor-pointer">High intensity</button>
+                                <button type="button" @click="ptFeedback = 'Pushed to limits, great pump!'" class="px-2.5 py-1 rounded-lg text-xs font-semibold member-bg-raised hover:member-bg-raised member-text-muted cursor-pointer">Great session</button>
+                                <button type="button" @click="ptFeedback = 'Focused on correct form & mobility'" class="px-2.5 py-1 rounded-lg text-xs font-semibold member-bg-raised hover:member-bg-raised member-text-muted cursor-pointer">Good form</button>
+                                <button type="button" @click="ptFeedback = 'High intensity workout session'" class="px-2.5 py-1 rounded-lg text-xs font-semibold member-bg-raised hover:member-bg-raised member-text-muted cursor-pointer">High intensity</button>
                             </div>
 
                             <!-- Optional note textarea -->
@@ -777,7 +777,7 @@
                                 <textarea x-model="ptFeedback" 
                                           rows="2" 
                                           placeholder="Optional coach feedback or workout note..." 
-                                          class="w-full px-3 py-2 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524] resize-none"></textarea>
+                                          class="w-full px-3 py-2 rounded-[10px] member-bg-canvas border member-border-line text-xs member-text-fg focus:outline-none focus:member-border-brand resize-none"></textarea>
                             </div>
 
                             <!-- Confirm & Deduct Button -->
@@ -785,7 +785,7 @@
                                 <button type="button" 
                                         @click="submitPtConfirm()" 
                                         :disabled="ptConfirmLoading" 
-                                        class="min-h-11 w-full py-3.5 rounded-[10px] bg-[#F5A524] hover:bg-[#E09414]  text-neutral-950 font-semibold text-xs shadow-none  flex items-center justify-center gap-2 cursor-pointer transition-all disabled:opacity-50">
+                                        class="min-h-11 w-full py-3.5 rounded-[10px] member-bg-brand hover:member-bg-brand-hover  member-text-on-brand font-semibold text-xs shadow-none  flex items-center justify-center gap-2 cursor-pointer transition-all disabled:opacity-50">
                                     <span x-show="!ptConfirmLoading">✓ Confirm &amp; Deduct 1 Session</span>
                                     <span x-show="ptConfirmLoading" class="flex items-center gap-1.5">
                                         <svg class="animate-spin w-4 h-4 text-neutral-950" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
@@ -805,24 +805,24 @@
                 <div @keydown.escape.window="closeExerciseVideo()"
                      @click.self="closeExerciseVideo()"
                      class="fixed inset-0 z-[90] flex items-center justify-center p-3 sm:p-5 bg-black/85 ">
-                    <div @click.stop class="w-full max-w-2xl rounded-[10px] bg-[#12151C] border border-[#26282D] shadow-none overflow-hidden text-white">
+                    <div @click.stop class="w-full max-w-2xl rounded-[10px] member-bg-raised border member-border-line shadow-none overflow-hidden member-text-fg">
                         <!-- Modal Header -->
-                        <div class="flex items-start justify-between gap-3 p-4 sm:p-5 border-b border-[#26282D] bg-[#141518]">
+                        <div class="flex items-start justify-between gap-3 p-4 sm:p-5 border-b member-border-line member-bg-surface">
                             <div class="min-w-0 space-y-1.5">
                                 <div class="flex flex-wrap items-center gap-1.5">
-                                    <span class="px-2 py-0.5 rounded-md bg-[#F5A524]/15 text-[#F5A524] border border-[#F5A524]/30 text-xs font-semibold uppercase tracking-wider"
+                                    <span class="px-2 py-0.5 rounded-md member-bg-brand-15 member-text-accent border member-border-brand-30 text-xs font-semibold  "
                                           x-text="activeVideo.source || 'Video Library'"></span>
-                                    <span x-show="activeVideo.category" class="px-2 py-0.5 rounded-md bg-[#0D0E10] border border-[#26282D] text-xs font-semibold text-slate-300"
+                                    <span x-show="activeVideo.category" class="px-2 py-0.5 rounded-md member-bg-canvas border member-border-line text-xs font-semibold member-text-muted"
                                           x-text="activeVideo.category"></span>
-                                    <span x-show="activeVideo.equipment" class="px-2 py-0.5 rounded-md bg-[#0D0E10] border border-[#26282D] text-xs font-semibold text-slate-300"
+                                    <span x-show="activeVideo.equipment" class="px-2 py-0.5 rounded-md member-bg-canvas border member-border-line text-xs font-semibold member-text-muted"
                                           x-text="activeVideo.equipment"></span>
                                 </div>
-                                <h3 class="text-base sm:text-lg font-semibold text-white leading-tight break-words" x-text="activeVideo.title"></h3>
+                                <h3 class="text-base sm:text-lg font-semibold member-text-fg leading-tight break-words" x-text="activeVideo.title"></h3>
                             </div>
                             <button type="button"
                                     @click="closeExerciseVideo()"
                                     aria-label="Close video player"
-                                    class="w-9 h-9 rounded-[10px] bg-[#0D0E10] hover:bg-neutral-800 border border-[#26282D] text-slate-300 hover:text-white flex items-center justify-center font-semibold shrink-0 cursor-pointer transition-colors">
+                                    class="w-9 h-9 rounded-[10px] member-bg-canvas hover:member-bg-raised border member-border-line member-text-muted hover:member-text-fg flex items-center justify-center font-semibold shrink-0 cursor-pointer transition-colors">
                                 ✕
                             </button>
                         </div>
@@ -853,10 +853,10 @@
 
                             <template x-if="resolveVideoKind(activeVideo.url) === 'link'">
                                 <div class="p-8 text-center space-y-3">
-                                    <div class="w-12 h-12 rounded-[10px] bg-[#F5A524]/15 text-[#F5A524] border border-[#F5A524]/30 flex items-center justify-center mx-auto text-xl">▶</div>
-                                    <p class="text-xs text-slate-300">This demonstration opens externally.</p>
+                                    <div class="w-12 h-12 rounded-[10px] member-bg-brand-15 member-text-accent border member-border-brand-30 flex items-center justify-center mx-auto text-xl">▶</div>
+                                    <p class="text-xs member-text-muted">This demonstration opens externally.</p>
                                     <a :href="activeVideo.url" target="_blank" rel="noopener noreferrer"
-                                       class="inline-flex items-center gap-2 px-5 py-2.5 rounded-[10px] bg-[#F5A524] text-neutral-950 text-xs font-semibold">
+                                       class="inline-flex items-center gap-2 px-5 py-2.5 rounded-[10px] member-bg-brand member-text-on-brand text-xs font-semibold">
                                         Open Demonstration Video &nearr;
                                     </a>
                                 </div>
@@ -864,36 +864,36 @@
                         </div>
 
                         <!-- Details & Actions Footer -->
-                        <div class="p-4 sm:p-5 space-y-4 bg-[#141518] border-t border-[#26282D]">
+                        <div class="p-4 sm:p-5 space-y-4 member-bg-surface border-t member-border-line">
                             <!-- Distinct Prescription Cards: Sets & Reps -->
                             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                                 <!-- SETS -->
-                                <div class="rounded-[10px] bg-[#0D0E10] border border-[#26282D]/90 p-3 text-center ">
-                                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-300 block"
+                                <div class="rounded-[10px] member-bg-canvas border member-border-line-90 p-3 text-center ">
+                                    <span class="text-xs font-semibold   member-text-muted block"
                                           x-text="activeVideo.trackingType === 'time' ? 'Rounds' : 'Sets'">Sets</span>
-                                    <span class="mt-1 text-lg sm:text-xl font-semibold font-mono text-[#F5A524] block tabular-nums"
+                                    <span class="mt-1 text-lg sm:text-xl font-semibold font-mono member-text-accent block tabular-nums"
                                           x-text="activeVideo.sets || '3'"></span>
                                 </div>
 
                                 <!-- REPS / DURATION -->
-                                <div class="rounded-[10px] bg-[#0D0E10] border border-[#26282D]/90 p-3 text-center ">
-                                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-300 block"
+                                <div class="rounded-[10px] member-bg-canvas border member-border-line-90 p-3 text-center ">
+                                    <span class="text-xs font-semibold   member-text-muted block"
                                           x-text="activeVideo.trackingType === 'time' ? 'Duration' : 'Reps'">Reps</span>
-                                    <span class="mt-1 text-lg sm:text-xl font-semibold font-mono text-white block tabular-nums"
+                                    <span class="mt-1 text-lg sm:text-xl font-semibold font-mono member-text-fg block tabular-nums"
                                           x-text="activeVideo.reps || activeVideo.setsReps || '10-12'"></span>
                                 </div>
 
                                 <!-- REST (if available) -->
-                                <div x-show="activeVideo.rest" class="rounded-[10px] bg-[#0D0E10] border border-[#26282D]/90 p-3 text-center ">
-                                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-300 block">Rest</span>
-                                    <span class="mt-1 text-lg sm:text-xl font-semibold font-mono text-slate-200 block tabular-nums"
+                                <div x-show="activeVideo.rest" class="rounded-[10px] member-bg-canvas border member-border-line-90 p-3 text-center ">
+                                    <span class="text-xs font-semibold   member-text-muted block">Rest</span>
+                                    <span class="mt-1 text-lg sm:text-xl font-semibold font-mono member-text-muted block tabular-nums"
                                           x-text="activeVideo.rest"></span>
                                 </div>
 
                                 <!-- WEIGHT / LOAD (if available) -->
-                                <div x-show="activeVideo.weight" class="rounded-[10px] bg-[#0D0E10] border border-[#26282D]/90 p-3 text-center ">
-                                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-300 block">Load</span>
-                                    <span class="mt-1 text-sm sm:text-base font-semibold font-mono text-[#F5A524] block truncate"
+                                <div x-show="activeVideo.weight" class="rounded-[10px] member-bg-canvas border member-border-line-90 p-3 text-center ">
+                                    <span class="text-xs font-semibold   member-text-muted block">Load</span>
+                                    <span class="mt-1 text-sm sm:text-base font-semibold font-mono member-text-accent block truncate"
                                           x-text="activeVideo.weight"></span>
                                 </div>
                             </div>
@@ -901,7 +901,7 @@
                             <div class="flex items-center justify-end pt-1">
                                 <button type="button"
                                         @click="closeExerciseVideo()"
-                                        class="min-h-11 w-full sm:w-auto px-6 py-2.5 rounded-[10px] bg-[#F5A524] hover:bg-[#E09414] text-neutral-950 text-xs font-semibold cursor-pointer transition-colors ">
+                                        class="min-h-11 w-full sm:w-auto px-6 py-2.5 rounded-[10px] member-bg-brand hover:member-bg-brand-hover member-text-on-brand text-xs font-semibold cursor-pointer transition-colors ">
                                     Close Video
                                 </button>
                             </div>
