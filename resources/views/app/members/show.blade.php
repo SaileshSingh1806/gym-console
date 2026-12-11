@@ -18,6 +18,13 @@
 
         $canApplyCredit = auth()->user()->isGymOwner() || auth()->user()->isSuperAdmin() || (auth()->user()->hasPermission('payments.record') && auth()->user()->hasPermission('memberships.edit'));
         $creditReceipts = $canApplyCredit ? \App\Services\MembershipCreditService::available($member) : [];
+        $upgradeSource = $member->activeMembership;
+        $upgradeReceipts = $upgradeSource ? collect($creditReceipts)->filter(fn ($receipt) => $upgradeSource->payments->contains('id', $receipt['id'])) : collect();
+        $canUpgradePackage = $canApplyCredit && $upgradeSource && (float) $upgradeSource->paid_amount > 0
+            && \App\Services\MembershipCreditService::cents($upgradeSource->paid_amount) === \App\Services\MembershipCreditService::cents($upgradeSource->final_amount)
+            && $upgradeReceipts->sum('available') === \App\Services\MembershipCreditService::cents($upgradeSource->paid_amount)
+            && !\App\Services\MembershipCreditService::protectedMembership($upgradeSource);
+        $lockEditPackage = $activeMembership && ((float) $activeMembership->paid_amount > 0 || $activeMembership->payments()->exists() || \App\Services\MembershipCreditService::protectedMembership($activeMembership));
         $finalAmt = (float) ($activeMembership?->final_amount ?? 0);
         $paidAmt = (float) ($activeMembership?->paid_amount ?? 0);
         $remainingAmt = max(0, $finalAmt - $paidAmt);
@@ -41,6 +48,18 @@
             this.showAddPaymentModal = true;
         },
         showAddSubscriptionModal: false,
+        showUpgradeModal: false,
+        upgradePlanId: '',
+        upgradeDiscount: 0,
+        upgradePaid: 0,
+        upgradeSubmitting: false,
+        upgradeCredit: @js($canUpgradePackage ? (float) $upgradeSource->paid_amount : 0),
+        get upgradePrice() { return Number(this.plans[this.upgradePlanId]?.price || 0); },
+        get upgradeTotal() { const base = Math.max(0, this.upgradePrice - Number(this.upgradeDiscount || 0)); return Math.round(base * (1 + Number(this.plans[this.upgradePlanId]?.tax_rate || 0)/100)*100)/100; },
+        get upgradeDue() { return Math.max(0, Math.round((this.upgradeTotal - this.upgradeCredit)*100)/100); },
+        openUpgrade() { this.upgradePlanId = ''; this.upgradeDiscount = 0; this.upgradePaid = 0; this.upgradeSubmitting = false; this.showUpgradeModal = true; },
+        refreshUpgrade() { this.upgradePaid = this.upgradeDue; },
+        recalculateValidity: false,
         showCancelMembershipModal: false,
         cancelSubId: null,
         cancelSubPlanName: '',
@@ -1350,12 +1369,19 @@
                         </div>
 
                         @if(auth()->user()->isGymOwner() || auth()->user()->hasPermission('memberships.create') || auth()->user()->hasPermission('memberships.edit') || auth()->user()->hasPermission('plans.create') || auth()->user()->hasPermission('plans.edit') || auth()->user()->hasPermission('members.edit') || auth()->user()->hasPermission('members.create'))
+                        <div class="flex flex-wrap gap-2">
+                        @if($canUpgradePackage)
+                        <button type="button" @click="openUpgrade()" class="min-h-11 px-4 rounded-xl border border-line bg-raised text-fg font-semibold text-xs flex items-center gap-2">
+                            <svg aria-hidden="true" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17 17 7M7 7h10v10"/></svg> Upgrade Package
+                        </button>
+                        @endif
                         <button type="button" 
                                 @click="showAddSubscriptionModal = true" 
                                 class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-accent hover:bg-accent text-accent-on font-semibold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer ops-primary">
                             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
                             <span>Add Subscription</span>
                         </button>
+                        </div>
                         @endif
                     </div>
 
@@ -3741,6 +3767,7 @@
         </div>
 
         <!-- ========================================================================= -->
+        @include('app.members.partials.upgrade-package')
         <!-- MODAL 3/7: EDIT MEMBER DETAILS (Full Profile & Photos)                    -->
         <!-- ========================================================================= -->
         <div x-show="showEditModal" 
@@ -3859,7 +3886,7 @@
                             </div>
                             <div>
                                 <label class="block font-semibold text-fg-muted dark:text-fg-muted mb-1.5 flex items-center justify-between">
-                                    <span>Join Date</span>
+                                    <span>Registration / Join Date</span>
                                     <span class="text-xs text-fg-muted font-normal">Click to pick date</span>
                                 </label>
                                 <input type="date" 
@@ -4062,13 +4089,13 @@
                                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
                                     <span>Plan & Validity Period</span>
                                 </label>
-                                <span class="text-xs text-fg-muted">Edit package or validity dates anytime</span>
+                                <span class="text-xs text-fg-muted">Registration and membership start dates are separate</span>
                             </div>
 
                             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                                 <div>
                                     <label class="block font-semibold text-fg-muted dark:text-fg-muted mb-1.5">Package Plan</label>
-                                    <select name="membership_plan_id" x-model="editPlanId" @change="onEditPlanChange()" class="w-full px-3.5 py-2.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white focus:border-amber-500 focus:outline-none text-xs font-semibold">
+                                    <select name="membership_plan_id" @if($lockEditPackage) disabled @endif x-model="editPlanId" @change="onEditPlanChange()" class="w-full px-3.5 py-2.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white focus:border-amber-500 focus:outline-none text-xs font-semibold">
                                         <option value="">-- Keep Current Plan --</option>
                                         @foreach($membershipPlans as $mp)
                                             <option value="{{ $mp->id }}" {{ $activeMembership?->membership_plan_id == $mp->id ? 'selected' : '' }}>{{ $mp->name }} ({{ $currency }}{{ number_format($mp->price, 0) }}) - {{ $mp->duration_value }} {{ $mp->duration_type }}</option>
@@ -4079,7 +4106,7 @@
                                 <div>
                                     <label class="block font-semibold text-fg-muted dark:text-fg-muted mb-1.5">Discount ({{ $currency }})</label>
                                     <input type="number"
-                                           name="membership_discount"
+                                           name="membership_discount" @if($lockEditPackage) disabled @endif
                                            x-model="editDiscount"
                                            step="0.01"
                                            min="0"
@@ -4089,13 +4116,12 @@
 
                                 <div>
                                     <label class="block font-semibold text-fg-muted dark:text-fg-muted mb-1.5 flex items-center justify-between">
-                                        <span>Start Date</span>
-                                        <span class="text-xs text-fg-muted font-normal">Click to pick</span>
+                                        <span>Membership Start Date</span>
                                     </label>
                                     <input type="date" 
                                            name="membership_start_date" 
                                            x-model="editStartDate" 
-                                           @change="onEditPlanChange()" 
+                                           @change="recalculateValidity = true; onEditPlanChange()" 
                                            onclick="this.showPicker && this.showPicker()" 
                                            class="w-full px-3.5 py-2.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white focus:border-amber-500 focus:outline-none text-xs cursor-pointer">
                                 </div>
@@ -4107,12 +4133,15 @@
                                     </label>
                                     <input type="date" 
                                            name="membership_end_date" 
-                                           x-model="editEndDate" 
+                                           :readonly="recalculateValidity" x-model="editEndDate" 
                                            onclick="this.showPicker && this.showPicker()" 
                                            class="w-full px-3.5 py-2.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white focus:border-amber-500 focus:outline-none text-xs cursor-pointer">
                                 </div>
                             </div>
 
+                            <input type="hidden" name="recalculate_membership_validity" :value="recalculateValidity ? 1 : 0">
+                            <p class="text-xs text-fg-muted">If a member has not started, choose their actual membership start date. Expiry recalculates from that date; registration date and payments stay unchanged.</p>
+                            @if($lockEditPackage)<p class="text-xs text-fg-muted">Paid package and discount are locked. Use Upgrade Package from Subscription History.</p>@endif
                             <div x-show="editPlanFinal" x-cloak class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line/70 text-[11px] text-fg-muted">
                                 <span>
                                     Plan: <strong class="text-fg dark:text-white">{{ $currency }}<span x-text="editPlanFinal ? editPlanFinal.price.toFixed(2) : '0.00'"></span></strong>
@@ -4138,7 +4167,7 @@
                         <button type="button" @click="showEditModal = false" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-raised hover:bg-slate-200 text-fg-muted border border-line dark:bg-raised dark:hover:bg-slate-700 dark:text-fg-muted dark:border-line font-semibold transition-all cursor-pointer text-center">
                             Cancel
                         </button>
-                        <button type="submit" class="w-full sm:w-auto px-7 py-2.5 rounded-xl text-slate-950 font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer">
+                        <button type="submit" class="w-full sm:w-auto min-h-11 px-7 py-2.5 rounded-xl bg-accent text-accent-on ops-primary font-semibold transition-colors flex items-center justify-center gap-2 cursor-pointer">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
                             <span>Save Changes</span>
                         </button>
