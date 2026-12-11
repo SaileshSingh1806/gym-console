@@ -134,7 +134,7 @@ class Member extends Model
 
     public function activeWorkoutPlan(): HasOne
     {
-        return $this->hasOne(WorkoutPlan::class)->latestOfMany();
+        return $this->hasOne(WorkoutPlan::class)->ofMany('id', 'max', fn ($query) => $query->where('is_template', false))->where(fn ($query) => $query->whereNull('end_date')->orWhereDate('end_date', '>=', today()));
     }
 
     public function dietPlans(): HasMany
@@ -144,7 +144,7 @@ class Member extends Model
 
     public function activeDietPlan(): HasOne
     {
-        return $this->hasOne(DietPlan::class)->latestOfMany();
+        return $this->hasOne(DietPlan::class)->ofMany('id', 'max', fn ($query) => $query->where('is_template', false))->where(fn ($query) => $query->whereNull('end_date')->orWhereDate('end_date', '>=', today()));
     }
 
     public function accessLogs(): HasMany
