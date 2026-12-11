@@ -1117,7 +1117,7 @@ class AppController extends Controller
     public function updateMember(Request $request, int $id): RedirectResponse
     {
         $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
-        $member = Member::with('activeMembership')->findOrFail($id);
+        $member = Member::with('activeMembership')->where('tenant_id', $tenant->id)->findOrFail($id);
 
         $validated = $request->validate([
             'member_code' => ['nullable', 'string', 'max:50', Rule::unique('members', 'member_code')->where('tenant_id', $tenant?->id ?? $member->tenant_id)->ignore($member->id)],
@@ -1141,7 +1141,8 @@ class AppController extends Controller
             'membership_plan_id' => 'nullable|exists:membership_plans,id',
             'membership_discount' => 'nullable|numeric|min:0|max:999999999',
             'membership_start_date' => 'nullable|date',
-            'membership_end_date' => 'nullable|date',
+            'membership_end_date' => 'nullable|date|after_or_equal:membership_start_date',
+            'recalculate_membership_validity' => 'nullable|boolean',
             'photo' => 'nullable|image|max:10240',
             'photo_data' => 'nullable|string',
             'remove_photo' => 'nullable|boolean',
@@ -1152,6 +1153,38 @@ class AppController extends Controller
             'fitness_goal' => 'nullable|string|max:100',
             'medical_history' => 'nullable|string|max:1000',
         ]);
+
+        $membership = $member->activeMembership ?? $member->memberships()->latest()->first();
+        if ($membership) {
+            $planChanged = !empty($validated['membership_plan_id']) && (int) $validated['membership_plan_id'] !== (int) $membership->membership_plan_id;
+            $discountChanged = $request->has('membership_discount') && round((float) ($validated['membership_discount'] ?? 0), 2) !== round((float) $membership->discount, 2);
+            if (($planChanged || $discountChanged) && ((float) $membership->paid_amount > 0 || $membership->payments()->exists() || \App\Services\MembershipCreditService::protectedMembership($membership))) {
+                return back()->with('error', 'Use Upgrade Package to change a paid membership. Existing discounts and receipts are preserved.')->withInput();
+            }
+            if ($request->boolean('recalculate_membership_validity')) {
+                if (empty($validated['membership_start_date']) || !$membership->plan || $planChanged || $discountChanged || in_array($membership->status, ['CANCELLED', 'TRANSFERRED'], true)) {
+                    return back()->with('error', 'Select a valid start date for the existing membership.')->withInput();
+                }
+                $start = Carbon::parse($validated['membership_start_date'])->startOfDay();
+                $oldStart = $membership->start_date;
+                if ($oldStart && $start->gt($oldStart) && $member->attendance()->whereDate('date', '>=', $oldStart->toDateString())->whereDate('date', '<', $start->toDateString())->exists()) {
+                    return back()->with('error', 'Attendance exists before the proposed start date. Review the membership before shifting validity.')->withInput();
+                }
+                if (\App\Services\MembershipCreditService::protectedMembership($membership)) {
+                    return back()->with('error', 'A membership linked to payment credit requires a reviewed validity adjustment.')->withInput();
+                }
+                $plan = $membership->plan;
+                $end = match ($plan->duration_type) {
+                    'days' => $start->copy()->addDays($plan->duration_value),
+                    'years' => $start->copy()->addYears($plan->duration_value),
+                    default => $start->copy()->addMonths($plan->duration_value),
+                };
+                if ($member->memberships()->where('id', '!=', $membership->id)->where('status', 'ACTIVE')->whereDate('start_date', '<=', $end->toDateString())->whereDate('end_date', '>=', $start->toDateString())->exists()) {
+                    return back()->with('error', 'The adjusted validity overlaps another active membership.')->withInput();
+                }
+                $validated['membership_end_date'] = $end->toDateString();
+            }
+        }
 
         try {
             // Handle Photo Upload / Webcam Snapshot / Remove
@@ -1224,7 +1257,7 @@ class AppController extends Controller
             $membership = $member->activeMembership ?? $member->memberships()->latest()->first();
 
             if (! empty($validated['membership_plan_id'])) {
-                $plan = MembershipPlan::findOrFail($validated['membership_plan_id']);
+                $plan = MembershipPlan::where('tenant_id', $member->tenant_id)->findOrFail($validated['membership_plan_id']);
 
                 $startDate = ! empty($validated['membership_start_date'])
                     ? Carbon::parse($validated['membership_start_date'])
