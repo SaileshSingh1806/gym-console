@@ -97,6 +97,17 @@ class TrainerController extends Controller
 
         // 3. Screen "PT Sessions": History with status filters
         $sessionStatus = $request->query('session_status', 'all');
+        $sessionDate = $request->query('session_date');
+        if (! is_string($sessionDate) || ! preg_match('/^\d{4}-\d{2}-\d{2}$/D', $sessionDate) || ! strtotime($sessionDate)) {
+            $sessionDate = null;
+        }
+        $calendarDate = $sessionDate ? Carbon::parse($sessionDate) : now();
+        $weekStart = $calendarDate->copy()->startOfWeek();
+        $weekEnd = $weekStart->copy()->addDays(6);
+        $weekSessionDates = $trainer ? PtSession::where('tenant_id', $tenant->id)
+            ->where('trainer_id', $trainer->id)
+            ->whereBetween('session_date', [$weekStart->toDateString(), $weekEnd->toDateString()])
+            ->pluck('session_date')->map(fn ($date) => Carbon::parse($date)->toDateString())->unique()->values() : collect();
         $sessionsQuery = $trainer ? PtSession::where('tenant_id', $tenant->id)
             ->where(function ($q) use ($trainer, $user) {
                 $q->where('trainer_id', $trainer->id)
@@ -107,12 +118,15 @@ class TrainerController extends Controller
             ->latest('start_time') : null;
 
         if ($sessionsQuery) {
+            if ($sessionDate) $sessionsQuery->whereDate('session_date', $sessionDate);
             if ($sessionStatus === 'pending') {
                 $sessionsQuery->where('status', 'PENDING');
             } elseif ($sessionStatus === 'confirmed') {
                 $sessionsQuery->whereIn('status', ['CONFIRMED', 'COMPLETED']);
             } elseif ($sessionStatus === 'issue_reported') {
                 $sessionsQuery->where('status', 'ISSUE_REPORTED');
+            } elseif ($sessionStatus === 'cancelled') {
+                $sessionsQuery->where('status', 'CANCELLED');
             } elseif ($sessionStatus === 'scheduled') {
                 $sessionsQuery->where('status', 'SCHEDULED');
             }
@@ -233,6 +247,10 @@ class TrainerController extends Controller
             'upcomingScheduledSessions',
             'pendingSessions',
             'allSessions',
+            'sessionDate',
+            'weekStart',
+            'weekEnd',
+            'weekSessionDates',
             'todayCount',
             'todayCompletedCount',
             'todayScheduledCount',
@@ -514,7 +532,17 @@ class TrainerController extends Controller
     public function storeMeasurement(Request $request, int $id): JsonResponse
     {
         $user = $request->user();
-        $validated = $request->validate(Member::measurementValidationRules(false));
+        $validated = $request->validate(array_merge(Member::measurementValidationRules(false), [
+            'date' => 'required|date|before_or_equal:today',
+            'weight' => 'required|numeric|gt:0|max:500',
+            'height' => 'nullable|numeric|gt:50|max:300',
+            'custom_metrics' => 'nullable|array|max:30',
+            'custom_metrics.*.name' => 'nullable|string|max:100',
+            'custom_metrics.*.value' => 'nullable|string|max:100',
+        ]));
+        if (!empty($validated['height'])) {
+            $validated['bmi'] = round((float) $validated['weight'] / pow((float) $validated['height'] / 100, 2), 1);
+        }
 
         return DB::transaction(function () use ($request, $user, $id, $validated): JsonResponse {
             // A dedicated write path returns no medical history for unassigned clients.
