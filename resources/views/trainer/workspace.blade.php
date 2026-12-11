@@ -18,7 +18,6 @@
         };
     @endphp
 
-    @include('trainer.partials.theme')
     <div x-data="{
         tab: '{{ $activeTab }}',
         memberSearch: '',
