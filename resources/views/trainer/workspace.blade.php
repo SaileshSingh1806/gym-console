@@ -53,6 +53,8 @@
         // Member Detail Sheet
         selectedMember: null,
         showMemberSheet: false,
+        memberSection: 'overview',
+        profilePeriod: 'month',
         
         // 2-Step QR Session Logger State
         showLoggerModal: false,
@@ -264,6 +266,8 @@
         openMemberDetail(member) {
             this.selectedMember = member;
             this.showAllHealthAnswers = false;
+            this.memberSection = 'overview';
+            this.showMeasHistory = false;
             this.showMemberSheet = true;
         },
 
@@ -1408,7 +1412,7 @@
         <div class="max-w-3xl mx-auto space-y-4 px-0 pt-2 sm:pt-4 min-w-0">
             
             <!-- Desktop Segmented Tabs (Screens >= sm) -->
-            <div class="{{ $user->role === 'trainer' || ($user->isTrainer() && !$user->isGymOwner() && !$user->isSuperAdmin()) ? 'hidden' : 'hidden sm:flex' }} items-center gap-1 p-1 rounded-[10px] bg-[#141518] border border-[#26282D] text-xs sm:text-sm font-semibold">
+            <div class="{{ $user->role === 'trainer' || ($user->isTrainer() && !$user->isGymOwner() && !$user->isSuperAdmin()) ? 'hidden' : 'hidden sm:flex' }} items-center gap-1 p-1 rounded-xl bg-[#141518] border border-[#26282D] text-xs sm:text-sm font-semibold">
                 <button type="button" @click="setTab('today')" :class="tab === 'today' ? 'bg-[#0D0E10] text-[#F5A524] border border-[#26282D]  font-semibold' : 'text-neutral-400 hover:text-white'" class="flex-1 py-2 px-3 rounded-lg transition-all text-center cursor-pointer">
                     Today
                 </button>
@@ -1429,12 +1433,12 @@
             <div x-show="tab === 'today'" x-cloak class="space-y-4">
                 
                 <!-- 1. Coach Daily Briefing & Progress Card -->
-                <div class="p-4 sm:p-5 rounded-[10px] bg-[#141518] text-white border border-[#26282D] relative overflow-hidden">
+                <div class="p-4 sm:p-5 rounded-xl bg-[#141518] text-white border border-[#26282D] relative overflow-hidden">
                     
                     <div class="relative z-10 space-y-3">
                         <div class="flex items-center justify-between gap-3">
                             <div class="min-w-0">
-                                <span class="text-xs sm:text-xs font-semibold uppercase tracking-wider text-[#F5A524] block">
+                                <span class="text-xs sm:text-xs font-semibold  text-[#F5A524] block">
                                     {{ \Carbon\Carbon::now()->format('l, d F') }}
                                 </span>
                                 <h2 class="text-lg sm:text-xl font-semibold text-white mt-0.5 truncate">
@@ -1462,19 +1466,19 @@
 
                         <!-- 4 Daily Metric Chips -->
                         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-3 border-t border-[#26282D] text-left">
-                            <div class="p-3 rounded-[10px] bg-[#1B1D21] border border-[#26282D]">
+                            <div class="p-3 rounded-xl bg-[#1B1D21] border border-[#26282D]">
                                 <span class="text-xs text-neutral-400 block truncate">Completed</span>
                                 <span class="text-xl font-semibold text-emerald-400 mt-1 block tabular-nums">{{ $todayCompletedCount }}</span>
                             </div>
-                            <div class="p-3 rounded-[10px] bg-[#1B1D21] border border-[#26282D]">
+                            <div class="p-3 rounded-xl bg-[#1B1D21] border border-[#26282D]">
                                 <span class="text-xs text-neutral-400 block truncate">Booked</span>
                                 <span class="text-xl mt-1 block tabular-nums {{ $todayScheduledCount > 0 ? 'text-emerald-300 font-semibold' : 'text-emerald-400 font-semibold' }}">{{ $todayScheduledCount }}</span>
                             </div>
-                            <div class="p-3 rounded-[10px] bg-[#1B1D21] border border-[#26282D]">
+                            <div class="p-3 rounded-xl bg-[#1B1D21] border border-[#26282D]">
                                 <span class="text-xs text-neutral-400 block truncate">Pending</span>
                                 <span class="text-xl font-semibold mt-1 block tabular-nums {{ $pendingCount > 0 ? 'text-[#F5A524] ' : 'text-neutral-400' }}">{{ $pendingCount }}</span>
                             </div>
-                            <div class="p-3 rounded-[10px] bg-[#1B1D21] border border-[#26282D]">
+                            <div class="p-3 rounded-xl bg-[#1B1D21] border border-[#26282D]">
                                 <span class="text-xs text-neutral-400 block truncate">Rating</span>
                                 <span class="text-xl font-semibold text-white mt-1 block tabular-nums">{{ $totalRatingsCount ? '★ ' . $averageRating : 'Not rated' }}</span>
                             </div>
@@ -1482,17 +1486,18 @@
                     </div>
                 </div>
 
+                <h2 class="text-base font-semibold text-white">Quick actions</h2>
                 <!-- 2. Primary Action Strip: Log Session & Book Future Slot -->
                 <div class="grid grid-cols-2 gap-2.5">
                     <button type="button" 
                             @click="openLogger()" 
-                            class="min-h-11 py-3.5 px-3 rounded-[10px] bg-[#F5A524] hover:bg-[#E09414]  text-neutral-950 font-semibold text-xs sm:text-sm   transition-all flex items-center justify-center gap-1.5 cursor-pointer">
+                            class="min-h-11 py-3.5 px-3 rounded-xl bg-[#F5A524] hover:bg-[#E09414]  text-neutral-950 font-semibold text-xs sm:text-sm   transition-all flex items-center justify-center gap-1.5 cursor-pointer">
                         <svg class="w-4 h-4 sm:w-5 sm:h-5 text-neutral-950 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
                         <span class="truncate">Log PT Session</span>
                     </button>
                     <button type="button" 
                             @click="openScheduleModal()" 
-                            class="min-h-11 py-3.5 px-3 rounded-[10px] bg-[#141518] hover:bg-neutral-800/80  text-[#F5A524] border border-[#F5A524]/40 font-semibold text-xs sm:text-sm  transition-all flex items-center justify-center gap-1.5 cursor-pointer">
+                            class="min-h-11 py-3.5 px-3 rounded-xl bg-[#141518] hover:bg-neutral-800/80  text-[#F5A524] border border-[#F5A524]/40 font-semibold text-xs sm:text-sm  transition-all flex items-center justify-center gap-1.5 cursor-pointer">
                         <span><svg aria-hidden="true" class="w-5 h-5 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></svg></span>
                         <span class="truncate">Schedule PT</span>
                     </button>
@@ -1507,7 +1512,7 @@
                 @endif
                 <!-- Upcoming Scheduled Slots (Today & Future) -->
                 @if(isset($upcomingScheduledSessions) && $upcomingScheduledSessions->isNotEmpty())
-                    <div class="p-3.5 rounded-[10px] bg-[#141518] border border-[#26282D] space-y-2.5">
+                    <div class="p-3.5 rounded-xl bg-[#141518] border border-[#26282D] space-y-2.5">
                         <div class="flex items-center justify-between text-xs font-semibold text-[#F5A524]">
                             <span class="flex items-center gap-1.5">
                                 <span><svg aria-hidden="true" class="w-5 h-5 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></svg></span>
@@ -1517,7 +1522,7 @@
                         </div>
                         <div class="space-y-2">
                             @foreach($upcomingScheduledSessions->take(4) as $upSlot)
-                                <div class="p-2.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] flex items-center justify-between gap-2">
+                                <div class="p-2.5 rounded-xl bg-[#0D0E10] border border-[#26282D] flex items-center justify-between gap-2">
                                     <div class="min-w-0">
                                         <div class="flex items-center gap-1.5 flex-wrap">
                                             <h4 class="font-semibold text-xs text-white truncate">{{ $upSlot->member?->full_name }}</h4>
@@ -1550,7 +1555,7 @@
 
                 <!-- PT Package Renewal Alert Banner (Client Retention Booster) -->
                 @if(isset($renewalAlerts) && $renewalAlerts->isNotEmpty())
-                    <div class="p-3.5 rounded-[10px] bg-amber-500/10 border border-amber-500/30 space-y-2">
+                    <div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-2">
                         <div class="flex items-center justify-between text-xs font-semibold text-amber-500">
                             <span class="flex items-center gap-1.5">
                                 <span class="text-sm">⚠️</span>
@@ -1566,7 +1571,7 @@
                                     $cleanPhone = preg_replace('/[^0-9]/', '', (string)$alertMember->phone);
                                     $waMsg = urlencode("Hi {$alertMember->first_name}, you have only {$rem} PT session(s) left in your package. Please connect with the front desk to renew your package so we keep your training streak uninterrupted!");
                                 @endphp
-                                <div class="p-2.5 rounded-[10px] bg-[#141518] border border-amber-500/20  flex items-center justify-between gap-2">
+                                <div class="p-2.5 rounded-xl bg-[#141518] border border-amber-500/20  flex items-center justify-between gap-2">
                                     <div class="min-w-0">
                                         <h4 class="font-semibold text-xs text-white truncate">{{ $alertMember->full_name }}</h4>
                                         <span class="text-xs text-amber-500 font-semibold block">
@@ -1588,7 +1593,7 @@
 
                 <!-- 3. Pending Confirmation Alert Card (If any awaiting member scan) -->
                 @if($pendingSessions->isNotEmpty())
-                    <div class="p-3.5 rounded-[10px] bg-amber-500/10 border border-amber-500/30 space-y-2.5">
+                    <div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-2.5">
                         <div class="flex items-center justify-between text-xs font-semibold text-[#F5A524]">
                             <span class="flex items-center gap-1.5">
                                 <span class="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span>
@@ -1599,7 +1604,7 @@
 
                         <div class="space-y-2">
                             @foreach($pendingSessions as $pending)
-                                <div class="p-3 rounded-[10px] bg-[#141518] border border-amber-500/20  flex items-center justify-between gap-3">
+                                <div class="p-3 rounded-xl bg-[#141518] border border-amber-500/20  flex items-center justify-between gap-3">
                                     <div class="min-w-0">
                                         <div class="flex items-center gap-1.5">
                                             <h4 class="font-semibold text-white text-xs truncate">{{ $pending->member?->full_name }}</h4>
@@ -1643,7 +1648,7 @@
                                     $pkg = $m->memberPtPackages->first();
                                     $hasRem = $pkg && $pkg->remaining_sessions > 0;
                                 @endphp
-                                <div class="p-3 rounded-[10px] bg-[#141518] border border-[#26282D]  flex items-center justify-between gap-2.5">
+                                <div class="p-3 rounded-xl bg-[#141518] border border-[#26282D]  flex items-center justify-between gap-2.5">
                                     <div class="flex items-center gap-2.5 min-w-0">
                                         <div class="w-9 h-9 rounded-lg bg-[#0D0E10] text-neutral-300 font-semibold text-xs flex items-center justify-center shrink-0 border border-[#26282D]">
                                             {{ $initialsOf($m->first_name, $m->last_name ?? '') }}
@@ -1687,13 +1692,13 @@
                                 $isDone = in_array($session->status, ['CONFIRMED', 'COMPLETED']);
                                 $isScheduled = $session->status === 'SCHEDULED';
                             @endphp
-                            <div class="p-3.5 rounded-[10px] bg-[#141518] border {{ $isScheduled ? 'border-amber-500/40 bg-amber-500/5' : 'border-[#26282D]' }}  flex items-center justify-between gap-3">
+                            <div class="p-3.5 rounded-xl bg-[#141518] border {{ $isScheduled ? 'border-amber-500/40 bg-amber-500/5' : 'border-[#26282D]' }}  flex items-center justify-between gap-3">
                                 <div class="flex items-center gap-3 min-w-0">
                                     <div class="w-12 text-center shrink-0">
                                         <span class="text-xs font-semibold {{ $isScheduled ? 'text-amber-500' : 'text-neutral-300' }} block">
                                             {{ \Carbon\Carbon::parse($session->start_time)->format('g:i') }}
                                         </span>
-                                        <span class="text-xs uppercase tracking-wider text-slate-400 font-semibold block">
+                                        <span class="text-xs  text-slate-400 font-semibold block">
                                             {{ \Carbon\Carbon::parse($session->start_time)->format('A') }}
                                         </span>
                                     </div>
@@ -1719,7 +1724,7 @@
                                     @if($isScheduled)
                                         <button type="button" 
                                                 @click="openLogger({{ $session->member_id }}, {{ $session->member_pt_package_id }})" 
-                                                class="px-3 py-1.5 rounded-[10px] bg-[#F5A524] hover:bg-[#E09414] text-neutral-950 font-semibold text-xs transition-all cursor-pointer">
+                                                class="px-3 py-1.5 rounded-xl bg-[#F5A524] hover:bg-[#E09414] text-neutral-950 font-semibold text-xs transition-all cursor-pointer">
                                             Start PT
                                         </button>
                                     @else
@@ -1731,7 +1736,7 @@
                                 </div>
                             </div>
                         @empty
-                            <div class="p-6 text-center bg-[#141518] border border-dashed border-[#26282D] rounded-[10px] text-neutral-400 space-y-1.5">
+                            <div class="p-6 text-center bg-[#141518] border border-dashed border-[#26282D] rounded-xl text-neutral-400 space-y-1.5">
                                 <span class="text-lg"><svg aria-hidden="true" class="w-5 h-5 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
                                 <h4 class="text-xs font-semibold text-neutral-200">No scheduled appointments for today</h4>
                                 <p class="text-xs text-slate-400 max-w-xs mx-auto">
@@ -1752,9 +1757,15 @@
                     <h1 class="text-2xl font-semibold text-white">Members</h1>
                     <span class="text-sm text-slate-400">{{ $assignedCount }} assigned</span>
                 </div>
+                <p class="text-sm text-neutral-400">Manage your assigned clients.</p>
+                <div class="grid grid-cols-3 gap-2 p-3 rounded-xl bg-[#141518] border border-[#26282D]">
+                    @foreach(['My clients' => $assignedCount, 'Active PT' => $assignedMembers->filter(fn ($m) => $m->memberPtPackages->isNotEmpty())->count(), 'Renewal due' => $renewalAlerts->count()] as $label => $value)
+                    <div><span class="block text-2xl font-semibold text-white tabular-nums">{{ $value }}</span><span class="text-xs text-neutral-400">{{ $label }}</span></div>
+                    @endforeach
+                </div>
                 <div class="flex flex-wrap gap-2" role="group" aria-label="Member filters">
-                    @foreach(['all' => 'All members', 'pt' => 'Active PT', 'renewal' => 'Renewal due'] as $filterKey => $filterLabel)
-                        <button type="button" @click="memberFilter = '{{ $filterKey }}'" :aria-pressed="memberFilter === '{{ $filterKey }}'" :class="memberFilter === '{{ $filterKey }}' ? 'bg-[#26282D] text-white' : 'text-slate-400'" class="min-h-11 px-3 rounded-[10px] border border-[#26282D] text-sm">{{ $filterLabel }}</button>
+                    @foreach(['all' => 'All clients', 'pt' => 'Active PT', 'renewal' => 'Renewal due', 'health' => 'Health pending'] as $filterKey => $filterLabel)
+                        <button type="button" @click="memberFilter = '{{ $filterKey }}'" :aria-pressed="memberFilter === '{{ $filterKey }}'" :class="memberFilter === '{{ $filterKey }}' ? 'bg-[#26282D] text-white' : 'text-slate-400'" class="min-h-11 px-3 rounded-xl border border-[#26282D] text-sm">{{ $filterLabel }}</button>
                     @endforeach
                 </div>
                 
@@ -1764,7 +1775,7 @@
                     <input type="text" 
                            x-model="memberSearch" 
                            placeholder="Search members by name or code..." 
-                           class="w-full pl-10 pr-4 py-3 rounded-[10px] bg-[#141518] border border-[#26282D] text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-[#F5A524] transition-colors">
+                           class="w-full pl-10 pr-4 py-3 rounded-xl bg-[#141518] border border-[#26282D] text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-[#F5A524] transition-colors">
                 </div>
 
                 <!-- Members List -->
@@ -1782,14 +1793,14 @@
                             $latestWeight = $memberPayload['latest_weight'] ?? null;
                             $healthDecl = $memberPayload['health_declaration'] ?? [];
                         @endphp
-                        <div x-show="(!memberSearch || {{ Js::from(mb_strtolower($member->full_name . ' ' . $member->member_code)) }}.includes(memberSearch.toLowerCase().trim())) && (memberFilter === 'all' || (memberFilter === 'pt' && @js((bool) $activePkg)) || (memberFilter === 'renewal' && @js((bool) $hasRenewalDue)))" 
-                             class="p-4 rounded-[10px] bg-[#141518] border border-[#26282D]  space-y-3 hover:border-[#F5A524]/40 transition-all cursor-pointer"
+                        <div x-show="(!memberSearch || {{ Js::from(mb_strtolower($member->full_name . ' ' . $member->member_code)) }}.includes(memberSearch.toLowerCase().trim())) && (memberFilter === 'all' || (memberFilter === 'pt' && @js((bool) $activePkg)) || (memberFilter === 'renewal' && @js((bool) $hasRenewalDue)) || (memberFilter === 'health' && @js(empty($healthDecl['accepted_at']))))" 
+                             class="p-4 rounded-xl bg-[#141518] border border-[#26282D]  space-y-3 hover:border-[#F5A524]/40 transition-all cursor-pointer"
                              @click="openMemberDetail(assignedMembersList.find(m => m.id === {{ $member->id }}) || {{ Js::from($memberPayload) }})">
                             
                             <!-- Member Header Row -->
                             <div class="flex items-center justify-between gap-3">
                                 <div class="flex items-center gap-3 min-w-0">
-                                    <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-[10px] bg-[#0D0E10] text-neutral-300 font-semibold text-xs sm:text-sm flex items-center justify-center shrink-0 border border-[#26282D]">
+                                    <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[#0D0E10] text-neutral-300 font-semibold text-xs sm:text-sm flex items-center justify-center shrink-0 border border-[#26282D]">
                                         {{ $initialsOf($member->first_name, $member->last_name ?? '') }}
                                     </div>
                                     <div class="min-w-0">
@@ -1828,7 +1839,7 @@
                                     @if($hasRemaining)
                                         <button type="button" 
                                                 @click="openLogger({{ $member->id }}, {{ $activePkg->id }})" 
-                                                class="min-h-11 px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-[10px] bg-[#F5A524] hover:bg-[#E09414] text-neutral-950 font-semibold text-xs sm:text-sm transition-all cursor-pointer flex items-center gap-1">
+                                                class="min-h-11 px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-[#F5A524] hover:bg-[#E09414] text-neutral-950 font-semibold text-xs sm:text-sm transition-all cursor-pointer flex items-center gap-1">
                                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
                                             <span>Log</span>
                                         </button>
@@ -1855,7 +1866,7 @@
                                     </div>
                                 </div>
                             @else
-                                <div class="p-2.5 rounded-[10px] bg-[#0D0E10]/70 text-center text-xs text-slate-400 italic">
+                                <div class="p-2.5 rounded-xl bg-[#0D0E10]/70 text-center text-xs text-slate-400 italic">
                                     No active PT package currently assigned.
                                 </div>
                             @endif
@@ -1880,8 +1891,8 @@
 
                         </div>
                     @empty
-                        <div class="p-8 text-center bg-[#141518] border border-[#26282D] rounded-[10px] text-neutral-400 space-y-2">
-                            <div class="w-10 h-10 rounded-[10px] bg-[#0D0E10] text-slate-400 flex items-center justify-center mx-auto text-lg">
+                        <div class="p-8 text-center bg-[#141518] border border-[#26282D] rounded-xl text-neutral-400 space-y-2">
+                            <div class="w-10 h-10 rounded-xl bg-[#0D0E10] text-slate-400 flex items-center justify-center mx-auto text-lg">
                                 <svg aria-hidden="true" class="w-5 h-5 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m2-15a3 3 0 0 1 0 6m4 9v-2a6 6 0 0 0-4-5"/></svg>
                             </div>
                             <h4 class="text-sm font-semibold text-neutral-200">No members assigned yet</h4>
@@ -1898,36 +1909,68 @@
             <!-- SCREEN 3: PT SESSIONS (Audit Ledger with Status Filter)   -->
             <!-- ========================================================= -->
             <div x-show="tab === 'sessions'" x-cloak class="space-y-4">
-                <h1 class="text-2xl font-semibold text-white">PT sessions</h1>
+                <h1 class="text-2xl font-semibold text-white">PT Sessions</h1>
+                <p class="text-sm text-neutral-400">Manage your coaching schedule.</p>
+                <div class="grid grid-cols-3 gap-2 p-3 rounded-xl bg-[#141518] border border-[#26282D]">
+                    @foreach(['Scheduled' => $todayScheduledCount, 'Confirmed' => $todayCompletedCount, 'Pending' => $pendingCount] as $label => $value)
+                    <div><span class="block text-2xl font-semibold text-white tabular-nums">{{ $value }}</span><span class="text-xs text-neutral-400">{{ $label }}</span></div>
+                    @endforeach
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" @click="openScheduleModal()" class="min-h-12 rounded-xl bg-[#F5A524] text-neutral-950 text-sm font-semibold">Schedule PT</button>
+                    <button type="button" @click="openLogger()" class="min-h-12 rounded-xl bg-[#141518] border border-[#26282D] text-white text-sm font-semibold">Log Session</button>
+                </div>
+                <div class="flex gap-2">
+                    <a href="{{ route('trainer.workspace', ['tab'=>'sessions','session_date'=>now()->toDateString()]) }}" class="flex-1 text-center py-3 rounded-lg border border-[#26282D] {{ $sessionDate ? 'text-[#F5A524]' : 'text-neutral-400' }}">Schedule</a>
+                    <a href="{{ route('trainer.workspace', ['tab'=>'sessions']) }}" class="flex-1 text-center py-3 rounded-lg border border-[#26282D] {{ !$sessionDate ? 'text-[#F5A524]' : 'text-neutral-400' }}">Session history</a>
+                </div>
+                @if($sessionDate)
+                <section class="p-3 rounded-xl bg-[#141518] border border-[#26282D] space-y-3">
+                    <div class="flex items-center justify-between">
+                        <a aria-label="Previous week" class="p-2" href="{{ route('trainer.workspace',['tab'=>'sessions','session_date'=>$weekStart->copy()->subWeek()->toDateString()]) }}">‹</a>
+                        <span class="text-sm font-semibold">{{ $weekStart->format('d M') }} – {{ $weekEnd->format('d M Y') }}</span>
+                        <a aria-label="Next week" class="p-2" href="{{ route('trainer.workspace',['tab'=>'sessions','session_date'=>$weekStart->copy()->addWeek()->toDateString()]) }}">›</a>
+                    </div>
+                    <div class="grid grid-cols-7 gap-1">
+                        @for($offset=0;$offset<7;$offset++)
+                            @php($calendarDay=$weekStart->copy()->addDays($offset))
+                            <a href="{{ route('trainer.workspace',['tab'=>'sessions','session_date'=>$calendarDay->toDateString(),'session_status'=>$sessionStatus]) }}" aria-current="{{ $sessionDate === $calendarDay->toDateString() ? 'date' : 'false' }}" class="flex flex-col items-center gap-1 py-2 rounded-lg {{ $sessionDate === $calendarDay->toDateString() ? 'bg-[#F5A524] text-neutral-950' : 'text-neutral-400' }}">
+                                <span class="text-xs">{{ $calendarDay->format('D') }}</span><span class="font-semibold text-sm">{{ $calendarDay->day }}</span><span class="text-xs">{{ $weekSessionDates->contains($calendarDay->toDateString()) ? '•' : ' ' }}</span>
+                            </a>
+                        @endfor
+                    </div>
+                </section>
+                @endif
                 
                 <!-- Filter Pills -->
                 <div class="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs no-scrollbar">
-                    <a href="{{ route('trainer.workspace', ['tab' => 'sessions', 'session_status' => 'all']) }}" 
+                    <a href="{{ route('trainer.workspace', ['tab' => 'sessions', 'session_status' => 'all', 'session_date' => $sessionDate]) }}" 
                        class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all shrink-0 {{ !request('session_status') || request('session_status') === 'all' ? 'bg-[#F5A524] text-neutral-950 font-semibold' : 'bg-[#141518] border border-[#26282D] text-neutral-400' }}">
                         All
                     </a>
-                    <a href="{{ route('trainer.workspace', ['tab' => 'sessions', 'session_status' => 'pending']) }}" 
+                    <a href="{{ route('trainer.workspace', ['tab' => 'sessions', 'session_status' => 'pending', 'session_date' => $sessionDate]) }}" 
                        class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all shrink-0 {{ request('session_status') === 'pending' ? 'bg-[#F5A524] text-neutral-950 font-semibold' : 'bg-[#141518] border border-[#26282D] text-[#F5A524]' }}">
                         Pending @if($pendingCount > 0)({{ $pendingCount }})@endif
                     </a>
-                    <a href="{{ route('trainer.workspace', ['tab' => 'sessions', 'session_status' => 'confirmed']) }}" 
+                    <a href="{{ route('trainer.workspace', ['tab' => 'sessions', 'session_status' => 'confirmed', 'session_date' => $sessionDate]) }}" 
                        class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all shrink-0 {{ request('session_status') === 'confirmed' ? 'bg-[#F5A524] text-neutral-950 font-semibold' : 'bg-[#141518] border border-[#26282D] text-neutral-400' }}">
                         Confirmed
                     </a>
-                    <a href="{{ route('trainer.workspace', ['tab' => 'sessions', 'session_status' => 'issue_reported']) }}" 
+                    <a href="{{ route('trainer.workspace', ['tab' => 'sessions', 'session_status' => 'issue_reported', 'session_date' => $sessionDate]) }}" 
                        class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all shrink-0 {{ request('session_status') === 'issue_reported' ? 'bg-[#F5A524] text-neutral-950 font-semibold' : 'bg-[#141518] border border-[#26282D] text-neutral-400' }}">
                         Issue reported @if($issueReportedCount > 0)({{ $issueReportedCount }})@endif
                     </a>
-                    <a href="{{ route('trainer.workspace', ['tab' => 'sessions', 'session_status' => 'scheduled']) }}" 
+                    <a href="{{ route('trainer.workspace', ['tab' => 'sessions', 'session_status' => 'scheduled', 'session_date' => $sessionDate]) }}" 
                        class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all shrink-0 {{ request('session_status') === 'scheduled' ? 'bg-[#F5A524] text-neutral-950 font-semibold' : 'bg-[#141518] border border-[#26282D] text-neutral-400' }}">
                         Scheduled
                     </a>
+                    <a href="{{ route('trainer.workspace',['tab'=>'sessions','session_status'=>'cancelled','session_date'=>$sessionDate]) }}" class="px-3 py-2 rounded-lg text-xs font-semibold shrink-0 {{ $sessionStatus === 'cancelled' ? 'bg-[#F5A524] text-neutral-950' : 'bg-[#141518] text-neutral-400' }}">Cancelled</a>
                 </div>
 
                 <!-- Sessions List -->
                 <div class="space-y-2">
                     @forelse($allSessions as $sess)
-                        <div x-data="{ openDetail: false }" class="p-3.5 rounded-[10px] bg-[#141518] border border-[#26282D]  space-y-2">
+                        <div x-data="{ openDetail: false }" class="p-3.5 rounded-xl bg-[#141518] border border-[#26282D]  space-y-2">
                             
                             <!-- Main Row -->
                             <div class="flex items-center justify-between gap-3">
@@ -2035,7 +2078,7 @@
                             </div>
                         </div>
                     @empty
-                        <div class="p-8 text-center bg-[#141518] border border-[#26282D] rounded-[10px] text-neutral-400">
+                        <div class="p-8 text-center bg-[#141518] border border-[#26282D] rounded-xl text-neutral-400">
                             No PT sessions found matching this filter.
                         </div>
                     @endforelse
@@ -2054,20 +2097,11 @@
             <!-- ========================================================= -->
             <div x-show="tab === 'profile'" x-cloak class="space-y-4">
                 <h1 class="text-2xl font-semibold tracking-tight text-white">Profile</h1>
-                @if($user->role === 'trainer' && $user->hasFeature('diet_nutrition'))<a href="{{ route('custom-diets.index') }}" class="block p-4 rounded-lg border border-[#26282D] bg-[#141518] text-white text-sm font-semibold">Custom Diet Plans →</a>@endif
-                @if($user->role === 'trainer')
-                    <a href="{{ route('trainer.schedule-requests.index') }}" class="flex items-center justify-between gap-3 p-4 rounded-lg border border-[#26282D] bg-[#141518] text-white">
-                        <div><span class="text-sm font-semibold">Leave &amp; weekly offs</span><p class="text-xs text-neutral-400 mt-1">Submit requests and track approvals</p></div><span class="text-[#F5A524] text-sm">Open →</span>
-                    </a>
-                    @if($user->canReviewStaffScheduleRequests())
-                    <a href="{{ route('app.schedule-requests.index') }}" class="flex items-center justify-between gap-3 p-4 rounded-lg border border-[#26282D] bg-[#141518] text-white"><div><span class="text-sm font-semibold">Manage staff requests</span><p class="text-xs text-neutral-400 mt-1">Approve or reject requests in your assigned branches</p></div><span class="text-[#F5A524] text-sm">Open →</span></a>
-                    @endif
-                @endif
-                
+                <p class="text-sm text-neutral-400">Your coaching performance and account.</p>
                 <!-- Trainer Identity Card -->
-                <div class="p-4 rounded-[10px] bg-[#141518] border border-[#26282D]  space-y-3">
+                <div class="p-4 rounded-xl bg-[#141518] border border-[#26282D]  space-y-3">
                     <div class="flex items-center gap-3">
-                        <div class="w-12 h-12 rounded-[10px] bg-[#F5A524] text-neutral-950 font-semibold text-base flex items-center justify-center shrink-0  ">
+                        <div class="w-12 h-12 rounded-xl bg-[#F5A524] text-neutral-950 font-semibold text-base flex items-center justify-center shrink-0  ">
                             {{ $initialsOf($trainer?->full_name ?? $user->name) }}
                         </div>
                         <div class="min-w-0">
@@ -2077,25 +2111,25 @@
                     </div>
 
                     <div class="grid grid-cols-2 gap-2 pt-2 border-t border-[#26282D] text-xs">
-                        <div class="p-2.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-center">
+                        <div class="p-2.5 rounded-xl bg-[#0D0E10] border border-[#26282D] text-center">
                             <span class="text-xs text-slate-400 uppercase font-semibold block">Completed</span>
                             <span class="text-base font-semibold text-white block mt-0.5">{{ $completedTotalCount }}</span>
                         </div>
-                        <div class="p-2.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-center">
+                        <div class="p-2.5 rounded-xl bg-[#0D0E10] border border-[#26282D] text-center">
                             <span class="text-xs text-slate-400 uppercase font-semibold block">Clients</span>
                             <span class="text-base font-semibold text-[#F5A524] block mt-0.5">{{ $assignedCount }}</span>
                         </div>
                     </div>
                 </div>
 
-                <!-- Monthly Coaching Performance Card (#4) -->
+                <!-- Coaching performance Card (#4) -->
                 @php
                     $monthDelta = $thisMonthCompletedCount - $lastMonthCompletedCount;
                 @endphp
-                <div class="p-4 rounded-[10px] bg-[#141518] border border-[#26282D]  space-y-3">
+                <div class="p-4 rounded-xl bg-[#141518] border border-[#26282D]  space-y-3">
                     <div class="flex items-center justify-between gap-2">
                         <div>
-                            <h3 class="text-xs font-semibold text-white uppercase tracking-wider">Monthly Coaching Performance</h3>
+                            <h3 class="text-xs font-semibold text-white ">Monthly Coaching Performance</h3>
                             <p class="text-xs text-neutral-400 mt-0.5">{{ now()->format('F Y') }} summary</p>
                         </div>
                         <span class="px-2.5 py-1 rounded-lg bg-[#F5A524]/15 text-[#F5A524] border border-[#F5A524]/30 text-xs font-semibold shrink-0">
@@ -2104,24 +2138,24 @@
                     </div>
 
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                        <div class="p-2.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D]">
+                        <div class="p-2.5 rounded-xl bg-[#0D0E10] border border-[#26282D]">
                             <span class="text-xs text-neutral-400 uppercase font-semibold block">This Month</span>
                             <span class="text-lg font-semibold text-emerald-400 block mt-0.5">{{ $thisMonthCompletedCount }}</span>
                             <span class="text-xs font-semibold block mt-0.5 {{ $monthDelta >= 0 ? 'text-emerald-400/90' : 'text-amber-400' }}">
                                 {{ $monthDelta >= 0 ? '+' . $monthDelta : $monthDelta }} vs last mo ({{ $lastMonthCompletedCount }})
                             </span>
                         </div>
-                        <div class="p-2.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D]">
+                        <div class="p-2.5 rounded-xl bg-[#0D0E10] border border-[#26282D]">
                             <span class="text-xs text-neutral-400 uppercase font-semibold block">Month Hours</span>
                             <span class="text-lg font-semibold text-[#F5A524] block mt-0.5">{{ number_format($thisMonthHours, 1) }}h</span>
                             <span class="text-xs text-neutral-400 block mt-0.5">Logged coaching</span>
                         </div>
-                        <div class="p-2.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D]">
+                        <div class="p-2.5 rounded-xl bg-[#0D0E10] border border-[#26282D]">
                             <span class="text-xs text-neutral-400 uppercase font-semibold block">All-Time Hours</span>
                             <span class="text-lg font-semibold text-white block mt-0.5">{{ number_format($totalCoachingHours, 1) }}h</span>
                             <span class="text-xs text-neutral-400 block mt-0.5">{{ $completedTotalCount }} sessions total</span>
                         </div>
-                        <div class="p-2.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D]">
+                        <div class="p-2.5 rounded-xl bg-[#0D0E10] border border-[#26282D]">
                             <span class="text-xs text-neutral-400 uppercase font-semibold block">Saved Plans</span>
                             <span class="text-lg font-semibold text-violet-300 block mt-0.5" x-text="(workoutTemplates.length + dietTemplates.length)"></span>
                             <span class="text-xs text-neutral-400 block mt-0.5">Reusable templates</span>
@@ -2129,17 +2163,17 @@
                     </div>
                 </div>
 
-                <!-- Recent Client Feedback & Ratings (#4) -->
-                <div class="p-4 rounded-[10px] bg-[#141518] border border-[#26282D]  space-y-3">
+                <!-- Client feedback & Ratings (#4) -->
+                <div class="p-4 rounded-xl bg-[#141518] border border-[#26282D]  space-y-3">
                     <div class="flex items-center justify-between">
-                        <h3 class="text-xs font-semibold text-white uppercase tracking-wider">Recent Client Feedback</h3>
+                        <h3 class="text-xs font-semibold text-white ">Recent Client Feedback</h3>
                         <span class="text-xs text-neutral-400">Latest {{ $recentFeedbackSessions->count() }} reviews</span>
                     </div>
 
                     @if($recentFeedbackSessions->isNotEmpty())
                         <div class="space-y-2">
                             @foreach($recentFeedbackSessions as $fb)
-                                <div class="p-3 rounded-[10px] bg-[#0D0E10] border border-[#26282D] space-y-1.5">
+                                <div class="p-3 rounded-xl bg-[#0D0E10] border border-[#26282D] space-y-1.5">
                                     <div class="flex items-center justify-between gap-2">
                                         <div class="flex items-center gap-2 min-w-0">
                                             <div class="w-7 h-7 rounded-lg bg-[#F5A524]/15 text-[#F5A524] font-semibold text-xs flex items-center justify-center shrink-0">
@@ -2163,34 +2197,56 @@
                             @endforeach
                         </div>
                     @else
-                        <div class="p-4 rounded-[10px] bg-[#0D0E10] border border-dashed border-[#26282D] text-center">
+                        <div class="p-4 rounded-xl bg-[#0D0E10] border border-dashed border-[#26282D] text-center">
                             <p class="text-xs text-neutral-400">No client ratings or feedback submitted yet.</p>
                             <p class="text-xs text-neutral-400 mt-0.5">Ratings appear here automatically once members confirm &amp; rate their PT sessions.</p>
                         </div>
                     @endif
                 </div>
 
+                <h2 class="text-base font-semibold text-white">Staff services</h2>
+                @if($user->role === 'trainer')
+                <a href="{{ route('trainer.payslips.index') }}" class="block p-4 rounded-xl border border-[#26282D] bg-[#141518] text-white text-sm font-semibold">My payslips <span class="float-right text-neutral-400">›</span></a>
+                @endif
+                @if($user->role === 'trainer' && $user->hasFeature('diet_nutrition'))<a href="{{ route('custom-diets.index') }}" class="block p-4 rounded-lg border border-[#26282D] bg-[#141518] text-white text-sm font-semibold">Custom Diet Plans →</a>@endif
+                @if($user->role === 'trainer')
+                    <a href="{{ route('trainer.schedule-requests.index') }}" class="flex items-center justify-between gap-3 p-4 rounded-lg border border-[#26282D] bg-[#141518] text-white">
+                        <div><span class="text-sm font-semibold">Leave &amp; weekly offs</span><p class="text-xs text-neutral-400 mt-1">Submit requests and track approvals</p></div><span class="text-[#F5A524] text-sm">Open →</span>
+                    </a>
+                    @if($user->canReviewStaffScheduleRequests())
+                    <a href="{{ route('app.schedule-requests.index') }}" class="flex items-center justify-between gap-3 p-4 rounded-lg border border-[#26282D] bg-[#141518] text-white"><div><span class="text-sm font-semibold">Manage staff requests</span><p class="text-xs text-neutral-400 mt-1">Approve or reject requests in your assigned branches</p></div><span class="text-[#F5A524] text-sm">Open →</span></a>
+                    @endif
+                @endif
+                
+
+                <h2 class="text-base font-semibold text-white">Account &amp; preferences</h2>
+                <details class="p-4 rounded-xl bg-[#141518] border border-[#26282D]">
+                    <summary class="cursor-pointer text-sm font-semibold">Personal information</summary>
+                    <div class="mt-3 text-sm space-y-2"><p>{{ $trainer?->full_name ?? $user->name }}</p><p>Trainer ID: {{ $trainer?->id ?? '—' }}</p><p>{{ $trainer?->branch?->name ?? 'Main Branch' }}</p></div>
+                </details>
+                <div class="p-4 rounded-xl bg-[#141518] border border-[#26282D]"><p class="text-sm font-semibold">Appearance</p><p class="text-xs text-neutral-400 mt-1">Follows device settings · Gym brand colour</p></div>
+                <div class="p-4 rounded-xl bg-[#141518] border border-[#26282D]"><p class="text-sm font-semibold">Help &amp; support</p><p class="text-xs text-neutral-400 mt-1">Contact your gym administrator for account and scheduling assistance.</p></div>
                 <!-- Change Password Form -->
-                <div class="p-4 rounded-[10px] bg-[#141518] border border-[#26282D]  space-y-3">
+                <div class="p-4 rounded-xl bg-[#141518] border border-[#26282D]  space-y-3">
                     <h3 class="text-xs font-semibold text-white">Change Password</h3>
 
                     <form action="{{ route('trainer.profile.update-password') }}" method="POST" class="space-y-2.5">
                         @csrf
                         <div>
                             <label class="block text-xs font-medium text-neutral-400 mb-1">Current Password</label>
-                            <input type="password" name="current_password" required class="w-full px-3 py-2 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:border-[#F5A524] focus:outline-none">
+                            <input type="password" name="current_password" required class="w-full px-3 py-2 rounded-xl bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:border-[#F5A524] focus:outline-none">
                         </div>
                         <div class="grid grid-cols-2 gap-2">
                             <div>
                                 <label class="block text-xs font-medium text-neutral-400 mb-1">New Password</label>
-                                <input type="password" name="password" required minlength="6" class="w-full px-3 py-2 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:border-[#F5A524] focus:outline-none">
+                                <input type="password" name="password" required minlength="6" class="w-full px-3 py-2 rounded-xl bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:border-[#F5A524] focus:outline-none">
                             </div>
                             <div>
                                 <label class="block text-xs font-medium text-neutral-400 mb-1">Confirm</label>
-                                <input type="password" name="password_confirmation" required minlength="6" class="w-full px-3 py-2 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:border-[#F5A524] focus:outline-none">
+                                <input type="password" name="password_confirmation" required minlength="6" class="w-full px-3 py-2 rounded-xl bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:border-[#F5A524] focus:outline-none">
                             </div>
                         </div>
-                        <button type="submit" class="min-h-11 w-full py-2.5 rounded-[10px] bg-[#F5A524] hover:bg-[#E09414] text-neutral-950 font-semibold text-xs transition-all cursor-pointer">
+                        <button type="submit" class="min-h-11 w-full py-2.5 rounded-xl bg-[#F5A524] hover:bg-[#E09414] text-neutral-950 font-semibold text-xs transition-all cursor-pointer">
                             Update password
                         </button>
                     </form>
@@ -2200,7 +2256,7 @@
                 <div>
                     <form action="{{ route('logout') }}" method="POST">
                         @csrf
-                        <button type="submit" class="min-h-11 w-full py-3 rounded-[10px] text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 font-semibold text-xs border border-rose-500/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer">
+                        <button type="submit" class="min-h-11 w-full py-3 rounded-xl text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 font-semibold text-xs border border-rose-500/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
                             <span>Sign out</span>
                         </button>
@@ -2214,8 +2270,8 @@
         <!-- ========================================================= -->
         <!-- MEMBER DETAIL SHEET (Slide-Up Drawer)                     -->
         <!-- ========================================================= -->
-        <div x-show="showMemberSheet" @click.self="showMemberSheet = false" class="fixed inset-0 z-[100000] overflow-y-auto bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-4" x-cloak>
-            <div @click.stop class="bg-[#141518] border border-[#26282D] rounded-t-3xl sm:rounded-[10px] max-w-md w-full max-h-[88vh] overflow-y-auto p-4 sm:p-5 pb-24 sm:pb-5  space-y-4">
+        <div x-show="showMemberSheet" role="dialog" aria-modal="true" aria-label="Member details" @click.self="showMemberSheet = false" class="fixed inset-0 z-[100000] overflow-y-auto bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-4" x-cloak>
+            <div @click.stop class="bg-[#141518] border border-[#26282D] rounded-t-3xl sm:rounded-xl max-w-md w-full max-h-[88vh] overflow-y-auto p-4 sm:p-5 pb-24 sm:pb-5  space-y-4">
                 
                 <!-- Drawer Top Handle on Mobile -->
                 <div class="w-10 h-1 bg-neutral-700 rounded-full mx-auto sm:hidden"></div>
@@ -2223,7 +2279,7 @@
                 <!-- Header -->
                 <div class="flex items-center justify-between border-b border-[#26282D] pb-3">
                     <div class="flex items-center gap-3 min-w-0">
-                        <div class="w-11 h-11 rounded-[10px] bg-[#0D0E10] text-neutral-300 font-semibold text-sm flex items-center justify-center shrink-0">
+                        <div class="w-11 h-11 rounded-xl bg-[#0D0E10] text-neutral-300 font-semibold text-sm flex items-center justify-center shrink-0">
                             <span x-text="selectedMember?.initials"></span>
                         </div>
                         <div class="min-w-0">
@@ -2236,11 +2292,17 @@
                     </button>
                 </div>
 
+                <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#0D0E10]" role="group" aria-label="Member detail sections">
+                    <template x-for="item in ['overview','plans','progress']" :key="item">
+                        <button type="button" @click="memberSection = item" :aria-pressed="memberSection === item" :class="memberSection === item ? 'bg-[#F5A524] text-neutral-950' : 'text-neutral-400'" class="min-h-11 rounded-lg text-sm font-semibold capitalize" x-text="item"></button>
+                    </template>
+                </div>
+                <section x-show="memberSection === 'overview'" class="space-y-4">
                 <!-- Active Package Breakdown -->
                 <div class="space-y-2">
-                    <span class="text-xs sm:text-[13px] font-semibold text-slate-400 uppercase tracking-wider">Active PT Package</span>
+                    <span class="text-xs sm:text-[13px] font-semibold text-slate-400 ">Active PT Package</span>
                     <template x-if="selectedMember?.active_packages?.length > 0">
-                        <div class="p-3.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] space-y-2.5">
+                        <div class="p-3.5 rounded-xl bg-[#0D0E10] border border-[#26282D] space-y-2.5">
                             <div class="flex items-center justify-between gap-2 text-xs sm:text-sm">
                                 <span class="font-semibold text-white truncate" x-text="selectedMember?.active_packages[0]?.name"></span>
                                 <span class="font-semibold text-[#F5A524] shrink-0" x-text="selectedMember?.active_packages[0]?.remaining + ' sessions left'"></span>
@@ -2259,7 +2321,7 @@
                 <!-- Health Declaration (PAR-Q) & Medical History -->
                 <div class="space-y-2">
                     <div class="flex items-center justify-between gap-2 flex-wrap">
-                        <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Health Declaration (PAR-Q)</span>
+                        <span class="text-xs font-semibold text-slate-400 ">Health Declaration (PAR-Q)</span>
                         <div class="flex items-center gap-1.5 flex-wrap">
                             <template x-if="selectedMember?.health_declaration?.has_medical_conditions">
                                 <span class="px-2 py-0.5 rounded text-xs font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/30">
@@ -2286,7 +2348,7 @@
                         </div>
                     </div>
 
-                    <div class="p-3.5 rounded-[10px] bg-[#0D0E10] border space-y-2.5"
+                    <div class="p-3.5 rounded-xl bg-[#0D0E10] border space-y-2.5"
                          :class="selectedMember?.health_declaration?.has_medical_conditions ? 'border-rose-500/35' : 'border-[#26282D]'">
                         <template x-if="selectedMember?.health_declaration?.accepted_at || selectedMember?.health_declaration?.signed_at">
                             <div class="flex items-center justify-between gap-2 text-xs text-slate-400 flex-wrap">
@@ -2300,7 +2362,7 @@
                         <!-- Profile Medical History Note (set on member profile) -->
                         <template x-if="selectedMember?.health_declaration?.medical_history">
                             <div class="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/25 text-xs text-amber-200 space-y-0.5">
-                                <span class="text-[10px] font-semibold uppercase tracking-wider text-amber-400 block">Profile Medical History</span>
+                                <span class="text-[10px] font-semibold  text-amber-400 block">Profile Medical History</span>
                                 <p x-text="selectedMember.health_declaration.medical_history"></p>
                             </div>
                         </template>
@@ -2308,7 +2370,7 @@
                         <!-- Admin / Medical Review Notes -->
                         <template x-if="selectedMember?.health_declaration?.medical_review_notes">
                             <div class="p-2.5 rounded-lg bg-sky-500/10 border border-sky-500/25 text-xs text-sky-200 space-y-0.5">
-                                <span class="text-[10px] font-semibold uppercase tracking-wider text-sky-400 block">Medical Review Notes</span>
+                                <span class="text-[10px] font-semibold  text-sky-400 block">Medical Review Notes</span>
                                 <p x-text="selectedMember.health_declaration.medical_review_notes"></p>
                             </div>
                         </template>
@@ -2321,7 +2383,7 @@
                                          :class="item.is_yes ? 'bg-rose-500/10 border-rose-500/30' : 'bg-[#141518] border-[#26282D]'">
                                         <div class="flex items-start justify-between gap-2">
                                             <div class="min-w-0">
-                                                <span class="text-[10px] font-semibold uppercase tracking-wider block"
+                                                <span class="text-[10px] font-semibold  block"
                                                       :class="item.is_yes ? 'text-rose-400' : 'text-slate-400'"
                                                       x-text="item.category"></span>
                                                 <p class="font-medium text-neutral-200 leading-snug mt-0.5" x-text="item.question"></p>
@@ -2347,11 +2409,13 @@
                     </div>
                 </div>
 
+                </section>
+                <section x-show="memberSection === 'progress'" class="space-y-4">
                 <!-- Body Measurements & Weight Tracker Card -->
                 <div class="space-y-2">
                     <div class="flex items-center justify-between gap-2 flex-wrap">
                         <div class="flex items-center gap-1.5 min-w-0">
-                            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider truncate">Weight &amp; Measurements</span>
+                            <span class="text-xs font-semibold text-slate-500  truncate">Weight &amp; Measurements</span>
                             <template x-if="selectedMember?.measurements?.length > 0">
                                 <span class="px-1.5 py-0.2 rounded text-xs font-semibold bg-amber-500/15 text-amber-500 font-mono shrink-0" x-text="selectedMember.measurements.length + ' logs'"></span>
                             </template>
@@ -2372,7 +2436,7 @@
                         </div>
                     </div>
 
-                    <div class="p-3.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] space-y-2.5">
+                    <div class="p-3.5 rounded-xl bg-[#0D0E10] border border-[#26282D] space-y-2.5">
                         <div class="flex items-center justify-between text-xs">
                             <span class="text-slate-400">Current Weight:</span>
                             <div class="flex items-center gap-2">
@@ -2387,27 +2451,27 @@
                             <div class="space-y-2">
                                 <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5 pt-1 border-t border-[#26282D] text-center">
                                     <div class="p-1.5 rounded-lg bg-[#141518] border border-[#26282D]">
-                                        <span class="text-[8px] text-slate-400 block font-semibold uppercase">Waist</span>
+                                        <span class="text-xs text-slate-400 block font-semibold uppercase">Waist</span>
                                         <span class="text-xs font-semibold text-neutral-200 block truncate" x-text="selectedMember?.measurements[0]?.waist ? selectedMember.measurements[0].waist + ' in' : '--'"></span>
                                     </div>
                                     <div class="p-1.5 rounded-lg bg-[#141518] border border-[#26282D]">
-                                        <span class="text-[8px] text-slate-400 block font-semibold uppercase">Chest</span>
+                                        <span class="text-xs text-slate-400 block font-semibold uppercase">Chest</span>
                                         <span class="text-xs font-semibold text-neutral-200 block truncate" x-text="selectedMember?.measurements[0]?.chest ? selectedMember.measurements[0].chest + ' in' : '--'"></span>
                                     </div>
                                     <div class="p-1.5 rounded-lg bg-[#141518] border border-[#26282D]">
-                                        <span class="text-[8px] text-slate-400 block font-semibold uppercase">Arms</span>
+                                        <span class="text-xs text-slate-400 block font-semibold uppercase">Arms</span>
                                         <span class="text-xs font-semibold text-neutral-200 block truncate" x-text="(selectedMember?.measurements[0]?.bicep || selectedMember?.measurements[0]?.bicep_left) ? (selectedMember.measurements[0].bicep || selectedMember.measurements[0].bicep_left) + ' in' : '--'"></span>
                                     </div>
                                     <div class="p-1.5 rounded-lg bg-[#141518] border border-[#26282D]">
-                                        <span class="text-[8px] text-[#F5A524] block font-semibold uppercase">B.M.I.</span>
+                                        <span class="text-xs text-[#F5A524] block font-semibold uppercase">B.M.I.</span>
                                         <span class="text-xs font-semibold text-neutral-200 block truncate" x-text="selectedMember?.measurements[0]?.bmi || '--'"></span>
                                     </div>
                                     <div class="p-1.5 rounded-lg bg-[#141518] border border-[#26282D]">
-                                        <span class="text-[8px] text-[#F5A524] block font-semibold uppercase">Body Fat</span>
+                                        <span class="text-xs text-[#F5A524] block font-semibold uppercase">Body Fat</span>
                                         <span class="text-xs font-semibold text-neutral-200 block truncate" x-text="selectedMember?.measurements[0]?.body_fat ? selectedMember.measurements[0].body_fat + '%' : '--'"></span>
                                     </div>
                                     <div class="p-1.5 rounded-lg bg-[#141518] border border-[#26282D]">
-                                        <span class="text-[8px] text-slate-400 block font-semibold uppercase">Thighs</span>
+                                        <span class="text-xs text-slate-400 block font-semibold uppercase">Thighs</span>
                                         <span class="text-xs font-semibold text-neutral-200 block truncate" x-text="(selectedMember?.measurements[0]?.thighs || selectedMember?.measurements[0]?.thigh_left) ? (selectedMember.measurements[0].thighs || selectedMember.measurements[0].thigh_left) + ' in' : '--'"></span>
                                     </div>
                                 </div>
@@ -2428,7 +2492,7 @@
                         <template x-if="showMeasHistory && selectedMember?.measurements?.length > 0">
                             <div class="pt-3 border-t border-slate-200/70 dark:border-slate-800 space-y-2.5">
                                 <div class="flex items-center justify-between">
-                                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                                    <span class="text-xs font-semibold  text-slate-400 flex items-center gap-1.5">
                                         <span>Measurement history</span>
                                         <span class="px-1.5 py-0.2 rounded text-xs bg-slate-200/70 dark:bg-slate-800 font-semibold" x-text="selectedMember.measurements.length + ' logs'"></span>
                                     </span>
@@ -2437,7 +2501,7 @@
 
                                 <div class="max-h-[500px] overflow-y-auto space-y-3 pr-1">
                                     <template x-for="(m, mIdx) in selectedMember.measurements" :key="m.id || m.date + mIdx">
-                                        <div class="p-3.5 sm:p-4 rounded-[10px] bg-white dark:bg-[#1B1D21] border border-[#26282D]  space-y-3">
+                                        <div class="p-3.5 sm:p-4 rounded-xl bg-white dark:bg-[#1B1D21] border border-[#26282D]  space-y-3">
                                             <!-- Entry Header Bar (Responsive: pins delete button top-right, chips wrap naturally) -->
                                             <div class="flex items-start justify-between gap-2">
                                                 <div class="flex items-center gap-1.5 flex-wrap min-w-0">
@@ -2472,86 +2536,86 @@
                                             <!-- Body Metrics Grid (Organized cleanly in structured mini-tiles) -->
                                             <div class="grid grid-cols-3 sm:grid-cols-4 gap-1.5 text-center">
                                                 <template x-if="m.height">
-                                                    <div class="p-2 rounded-[10px] bg-[#0D0E10]/90 border border-[#26282D]">
-                                                        <span class="text-[8px] font-semibold uppercase tracking-wider text-slate-400 block">Height</span>
+                                                    <div class="p-2 rounded-xl bg-[#0D0E10]/90 border border-[#26282D]">
+                                                        <span class="text-xs font-semibold  text-slate-400 block">Height</span>
                                                         <span class="text-xs font-semibold text-slate-800 dark:text-slate-100 block mt-0.5" x-text="m.height + ' cm'"></span>
                                                     </div>
                                                 </template>
                                                 <template x-if="m.waist">
-                                                    <div class="p-2 rounded-[10px] bg-[#0D0E10]/90 border border-[#26282D]">
-                                                        <span class="text-[8px] font-semibold uppercase tracking-wider text-slate-400 block">Waist</span>
+                                                    <div class="p-2 rounded-xl bg-[#0D0E10]/90 border border-[#26282D]">
+                                                        <span class="text-xs font-semibold  text-slate-400 block">Waist</span>
                                                         <span class="text-xs font-semibold text-slate-800 dark:text-slate-100 block mt-0.5" x-text="m.waist + ' in'"></span>
                                                     </div>
                                                 </template>
                                                 <template x-if="m.chest">
-                                                    <div class="p-2 rounded-[10px] bg-[#0D0E10]/90 border border-[#26282D]">
-                                                        <span class="text-[8px] font-semibold uppercase tracking-wider text-slate-400 block">Chest</span>
+                                                    <div class="p-2 rounded-xl bg-[#0D0E10]/90 border border-[#26282D]">
+                                                        <span class="text-xs font-semibold  text-slate-400 block">Chest</span>
                                                         <span class="text-xs font-semibold text-slate-800 dark:text-slate-100 block mt-0.5" x-text="m.chest + ' in'"></span>
                                                     </div>
                                                 </template>
                                                 <template x-if="m.bicep || m.bicep_left">
-                                                    <div class="p-2 rounded-[10px] bg-[#0D0E10]/90 border border-[#26282D]">
-                                                        <span class="text-[8px] font-semibold uppercase tracking-wider text-slate-400 block">Arms</span>
+                                                    <div class="p-2 rounded-xl bg-[#0D0E10]/90 border border-[#26282D]">
+                                                        <span class="text-xs font-semibold  text-slate-400 block">Arms</span>
                                                         <span class="text-xs font-semibold text-slate-800 dark:text-slate-100 block mt-0.5" x-text="(m.bicep || m.bicep_left) + ' in'"></span>
                                                     </div>
                                                 </template>
                                                 <template x-if="m.forearm">
-                                                    <div class="p-2 rounded-[10px] bg-[#0D0E10]/90 border border-[#26282D]">
-                                                        <span class="text-[8px] font-semibold uppercase tracking-wider text-slate-400 block">Forearm</span>
+                                                    <div class="p-2 rounded-xl bg-[#0D0E10]/90 border border-[#26282D]">
+                                                        <span class="text-xs font-semibold  text-slate-400 block">Forearm</span>
                                                         <span class="text-xs font-semibold text-slate-800 dark:text-slate-100 block mt-0.5" x-text="m.forearm + ' in'"></span>
                                                     </div>
                                                 </template>
                                                 <template x-if="m.wrist">
-                                                    <div class="p-2 rounded-[10px] bg-[#0D0E10]/90 border border-[#26282D]">
-                                                        <span class="text-[8px] font-semibold uppercase tracking-wider text-slate-400 block">Wrist</span>
+                                                    <div class="p-2 rounded-xl bg-[#0D0E10]/90 border border-[#26282D]">
+                                                        <span class="text-xs font-semibold  text-slate-400 block">Wrist</span>
                                                         <span class="text-xs font-semibold text-slate-800 dark:text-slate-100 block mt-0.5" x-text="m.wrist + ' in'"></span>
                                                     </div>
                                                 </template>
                                                 <template x-if="m.upper_abdomen">
-                                                    <div class="p-2 rounded-[10px] bg-[#0D0E10]/90 border border-[#26282D]">
-                                                        <span class="text-[8px] font-semibold uppercase tracking-wider text-slate-400 block">Upper Abd.</span>
+                                                    <div class="p-2 rounded-xl bg-[#0D0E10]/90 border border-[#26282D]">
+                                                        <span class="text-xs font-semibold  text-slate-400 block">Upper Abd.</span>
                                                         <span class="text-xs font-semibold text-slate-800 dark:text-slate-100 block mt-0.5" x-text="m.upper_abdomen + ' in'"></span>
                                                     </div>
                                                 </template>
                                                 <template x-if="m.lower_abdomen">
-                                                    <div class="p-2 rounded-[10px] bg-[#0D0E10]/90 border border-[#26282D]">
-                                                        <span class="text-[8px] font-semibold uppercase tracking-wider text-slate-400 block">Lower Abd.</span>
+                                                    <div class="p-2 rounded-xl bg-[#0D0E10]/90 border border-[#26282D]">
+                                                        <span class="text-xs font-semibold  text-slate-400 block">Lower Abd.</span>
                                                         <span class="text-xs font-semibold text-slate-800 dark:text-slate-100 block mt-0.5" x-text="m.lower_abdomen + ' in'"></span>
                                                     </div>
                                                 </template>
                                                 <template x-if="m.hips">
-                                                    <div class="p-2 rounded-[10px] bg-[#0D0E10]/90 border border-[#26282D]">
-                                                        <span class="text-[8px] font-semibold uppercase tracking-wider text-slate-400 block">Hips</span>
+                                                    <div class="p-2 rounded-xl bg-[#0D0E10]/90 border border-[#26282D]">
+                                                        <span class="text-xs font-semibold  text-slate-400 block">Hips</span>
                                                         <span class="text-xs font-semibold text-slate-800 dark:text-slate-100 block mt-0.5" x-text="m.hips + ' in'"></span>
                                                     </div>
                                                 </template>
                                                 <template x-if="m.thighs || m.thigh_left">
-                                                    <div class="p-2 rounded-[10px] bg-[#0D0E10]/90 border border-[#26282D]">
-                                                        <span class="text-[8px] font-semibold uppercase tracking-wider text-slate-400 block">Thighs</span>
+                                                    <div class="p-2 rounded-xl bg-[#0D0E10]/90 border border-[#26282D]">
+                                                        <span class="text-xs font-semibold  text-slate-400 block">Thighs</span>
                                                         <span class="text-xs font-semibold text-slate-800 dark:text-slate-100 block mt-0.5" x-text="(m.thighs || m.thigh_left) + ' in'"></span>
                                                     </div>
                                                 </template>
                                                 <template x-if="m.shoulders">
-                                                    <div class="p-2 rounded-[10px] bg-[#0D0E10]/90 border border-[#26282D]">
-                                                        <span class="text-[8px] font-semibold uppercase tracking-wider text-slate-400 block">Shoulders</span>
+                                                    <div class="p-2 rounded-xl bg-[#0D0E10]/90 border border-[#26282D]">
+                                                        <span class="text-xs font-semibold  text-slate-400 block">Shoulders</span>
                                                         <span class="text-xs font-semibold text-slate-800 dark:text-slate-100 block mt-0.5" x-text="m.shoulders + ' in'"></span>
                                                     </div>
                                                 </template>
                                                 <template x-if="m.calves">
-                                                    <div class="p-2 rounded-[10px] bg-[#0D0E10]/90 border border-[#26282D]">
-                                                        <span class="text-[8px] font-semibold uppercase tracking-wider text-slate-400 block">Calves</span>
+                                                    <div class="p-2 rounded-xl bg-[#0D0E10]/90 border border-[#26282D]">
+                                                        <span class="text-xs font-semibold  text-slate-400 block">Calves</span>
                                                         <span class="text-xs font-semibold text-slate-800 dark:text-slate-100 block mt-0.5" x-text="m.calves + ' in'"></span>
                                                     </div>
                                                 </template>
                                                 <template x-if="m.neck">
-                                                    <div class="p-2 rounded-[10px] bg-[#0D0E10]/90 border border-[#26282D]">
-                                                        <span class="text-[8px] font-semibold uppercase tracking-wider text-slate-400 block">Neck</span>
+                                                    <div class="p-2 rounded-xl bg-[#0D0E10]/90 border border-[#26282D]">
+                                                        <span class="text-xs font-semibold  text-slate-400 block">Neck</span>
                                                         <span class="text-xs font-semibold text-slate-800 dark:text-slate-100 block mt-0.5" x-text="m.neck + ' in'"></span>
                                                     </div>
                                                 </template>
                                                 <template x-if="m.ankle">
-                                                    <div class="p-2 rounded-[10px] bg-[#0D0E10]/90 border border-[#26282D]">
-                                                        <span class="text-[8px] font-semibold uppercase tracking-wider text-slate-400 block">Ankle</span>
+                                                    <div class="p-2 rounded-xl bg-[#0D0E10]/90 border border-[#26282D]">
+                                                        <span class="text-xs font-semibold  text-slate-400 block">Ankle</span>
                                                         <span class="text-xs font-semibold text-slate-800 dark:text-slate-100 block mt-0.5" x-text="m.ankle + ' in'"></span>
                                                     </div>
                                                 </template>
@@ -2584,7 +2648,7 @@
 
                                             <!-- Coach Observation Note -->
                                             <template x-if="m.notes">
-                                                <div class="p-2.5 rounded-[10px] bg-[#0D0E10]/70 border border-[#26282D] text-xs text-slate-600 dark:text-slate-300 italic flex items-start gap-2">
+                                                <div class="p-2.5 rounded-xl bg-[#0D0E10]/70 border border-[#26282D] text-xs text-slate-600 dark:text-slate-300 italic flex items-start gap-2">
                                                     <span class="text-xs shrink-0"><svg aria-hidden="true" class="w-5 h-5 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11a8 8 0 0 1-8 8H5l2-4a8 8 0 1 1 14-4z"/></svg></span>
                                                     <span x-text="'&ldquo;' + m.notes + '&rdquo;'"></span>
                                                 </div>
@@ -2597,16 +2661,18 @@
                     </div>
                 </div>
 
+                </section>
+                <section x-show="memberSection === 'plans'" class="space-y-4">
                 <!-- Workout & Nutrition Plans Card -->
                 <div class="space-y-2">
-                    <span class="text-xs sm:text-[13px] font-semibold text-slate-400 uppercase tracking-wider">Workout &amp; Diet Coaching</span>
+                    <span class="text-xs sm:text-[13px] font-semibold text-slate-400 ">Workout &amp; Diet Coaching</span>
                     <div class="space-y-2.5">
                         <!-- Workout Plan -->
-                        <div class="p-3.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] space-y-2.5">
+                        <div class="p-3.5 rounded-xl bg-[#0D0E10] border border-[#26282D] space-y-2.5">
                             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                                 <div class="min-w-0">
                                     <div class="flex items-center gap-1.5 flex-wrap">
-                                        <span class="text-xs sm:text-xs text-sky-400 font-semibold block uppercase tracking-wider">Workout Plan</span>
+                                        <span class="text-xs sm:text-xs text-sky-400 font-semibold block ">Workout Plan</span>
                                         <template x-if="selectedMember?.active_workout?.exercises_count">
                                             <span class="px-1.5 py-0.5 rounded text-xs sm:text-xs font-semibold bg-sky-500/15 text-sky-400" x-text="selectedMember.active_workout.exercises_count + ' Exercises'"></span>
                                         </template>
@@ -2670,11 +2736,11 @@
                         </div>
 
                         <!-- Diet Plan -->
-                        <div class="p-3.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] space-y-2.5">
+                        <div class="p-3.5 rounded-xl bg-[#0D0E10] border border-[#26282D] space-y-2.5">
                             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                                 <div class="min-w-0">
                                     <div class="flex items-center gap-1.5 flex-wrap">
-                                        <span class="text-xs sm:text-xs text-emerald-400 font-semibold block uppercase tracking-wider">Diet / Nutrition Plan</span>
+                                        <span class="text-xs sm:text-xs text-emerald-400 font-semibold block ">Diet / Nutrition Plan</span>
                                         <template x-if="selectedMember?.active_diet?.calories">
                                             <span class="px-1.5 py-0.5 rounded text-xs sm:text-xs font-semibold bg-emerald-500/15 text-emerald-400" x-text="selectedMember.active_diet.calories + ' kcal • ' + selectedMember.active_diet.protein + 'g P'"></span>
                                         </template>
@@ -2722,10 +2788,10 @@
                             <template x-if="showDietDetails && selectedMember?.active_diet?.meals?.length > 0">
                                 <div class="pt-2 border-t border-[#26282D] space-y-2">
                                     <template x-for="(ml, mIdx) in selectedMember.active_diet.meals" :key="mIdx + (ml.name || '')">
-                                        <div class="p-2.5 rounded-[10px] bg-[#141518] border border-[#26282D] text-xs space-y-1.5">
+                                        <div class="p-2.5 rounded-xl bg-[#141518] border border-[#26282D] text-xs space-y-1.5">
                                             <div class="flex items-center justify-between gap-2">
                                                 <div class="flex items-center gap-1.5 flex-wrap">
-                                                    <span class="text-xs font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400" x-text="ml.type ? ml.type.replace('_', ' ') : 'MEAL'"></span>
+                                                    <span class="text-xs font-semibold  px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400" x-text="ml.type ? ml.type.replace('_', ' ') : 'MEAL'"></span>
                                                     <span class="text-xs text-slate-400 font-mono" x-text="ml.time"></span>
                                                     <span class="font-semibold text-white" x-text="ml.name"></span>
                                                 </div>
@@ -2757,7 +2823,7 @@
 
                 <!-- Recent Sessions Timeline -->
                 <div class="space-y-2">
-                    <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Recent Workout History</span>
+                    <span class="text-xs font-semibold text-slate-500 ">Recent Workout History</span>
                     <template x-if="selectedMember?.recent_sessions?.length > 0">
                         <div class="space-y-1.5">
                             <template x-for="s in selectedMember.recent_sessions" :key="s.date + s.duration">
@@ -2776,17 +2842,18 @@
                     </template>
                 </div>
 
+                </section>
                 <!-- Primary Actions -->
-                <div class="pt-2 grid grid-cols-2 gap-2.5">
+                <div x-show="memberSection === 'overview'" class="pt-2 grid grid-cols-2 gap-2.5">
                     <button type="button" 
                             @click="openLogger(selectedMember?.id, selectedMember?.active_packages?.[0]?.id)"
-                            class="min-h-11 py-3.5 px-3 rounded-[10px] bg-[#F5A524] hover:bg-[#E09414] text-neutral-950 font-semibold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer ">
+                            class="min-h-11 py-3.5 px-3 rounded-xl bg-[#F5A524] hover:bg-[#E09414] text-neutral-950 font-semibold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer ">
                         <svg class="w-4 h-4 text-neutral-950 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
                         <span class="truncate">Log Session</span>
                     </button>
                     <button type="button" 
                             @click="openScheduleModal(selectedMember?.id, selectedMember?.active_packages?.[0]?.id)"
-                            class="min-h-11 py-3.5 px-3 rounded-[10px] bg-[#0D0E10] hover:bg-neutral-800 border border-[#F5A524]/40 text-[#F5A524] font-semibold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer">
+                            class="min-h-11 py-3.5 px-3 rounded-xl bg-[#0D0E10] hover:bg-neutral-800 border border-[#F5A524]/40 text-[#F5A524] font-semibold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer">
                         <span><svg aria-hidden="true" class="w-5 h-5 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></svg></span>
                         <span class="truncate">Book Slot</span>
                     </button>
@@ -2797,8 +2864,8 @@
         <!-- ========================================================= -->
         <!-- SCHEDULE UPCOMING PT SESSION MODAL (Slot Booking)         -->
         <!-- ========================================================= -->
-        <div x-show="showScheduleModal" @click.self="showScheduleModal = false" class="fixed inset-0 z-[100000] overflow-y-auto bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4" x-cloak>
-            <div @click.stop class="bg-[#141518] border border-[#26282D] text-[#ECEDEF] rounded-t-3xl sm:rounded-[10px] max-w-md w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 pb-28 sm:pb-6  space-y-4">
+        <div x-show="showScheduleModal" role="dialog" aria-modal="true" aria-label="Schedule PT" @click.self="showScheduleModal = false" class="fixed inset-0 z-[100000] overflow-y-auto bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4" x-cloak>
+            <div @click.stop class="bg-[#141518] border border-[#26282D] text-[#ECEDEF] rounded-t-3xl sm:rounded-xl max-w-md w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 pb-28 sm:pb-6  space-y-4">
                 
                 <div class="w-10 h-1 bg-neutral-700 rounded-full mx-auto sm:hidden"></div>
 
@@ -2813,7 +2880,7 @@
                 </div>
 
                 <template x-if="scheduleError">
-                    <div class="p-2.5 rounded-[10px] bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs flex items-center gap-1.5">
+                    <div class="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs flex items-center gap-1.5">
                         <span>⚠️</span>
                         <span x-text="scheduleError"></span>
                     </div>
@@ -2825,7 +2892,7 @@
                         <label class="block text-xs font-semibold text-neutral-300 mb-1">
                             Assigned Member <span class="text-rose-500">*</span>
                         </label>
-                        <select x-model="scheduleForm.member_id" @change="onScheduleMemberSelect()" class="w-full px-3 py-2.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:border-[#F5A524] focus:outline-none">
+                        <select x-model="scheduleForm.member_id" @change="onScheduleMemberSelect()" class="w-full px-3 py-2.5 rounded-xl bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:border-[#F5A524] focus:outline-none">
                             <option value="">Select assigned client</option>
                             @foreach($assignedMembers as $m)
                                 @php
@@ -2844,7 +2911,7 @@
                         <label class="block text-xs font-semibold text-neutral-300 mb-1">
                             Active PT Package <span class="text-rose-500">*</span>
                         </label>
-                        <select x-model="scheduleForm.member_pt_package_id" class="w-full px-3 py-2.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:border-[#F5A524] focus:outline-none">
+                        <select x-model="scheduleForm.member_pt_package_id" class="w-full px-3 py-2.5 rounded-xl bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:border-[#F5A524] focus:outline-none">
                             <option value="">Select package</option>
                             @foreach($eligiblePackages as $pkg)
                                 <option value="{{ $pkg->id }}">
@@ -2858,11 +2925,11 @@
                     <div class="grid grid-cols-2 gap-2.5">
                         <div>
                             <label class="block text-xs font-semibold text-neutral-300 mb-1">Date <span class="text-rose-500">*</span></label>
-                            <input type="date" x-model="scheduleForm.session_date" min="{{ now()->toDateString() }}" class="w-full px-3 py-2 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:border-[#F5A524] focus:outline-none">
+                            <input type="date" x-model="scheduleForm.session_date" min="{{ now()->toDateString() }}" class="w-full px-3 py-2 rounded-xl bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:border-[#F5A524] focus:outline-none">
                         </div>
                         <div>
                             <label class="block text-xs font-semibold text-neutral-300 mb-1">Start Time <span class="text-rose-500">*</span></label>
-                            <input type="time" x-model="scheduleForm.start_time" class="w-full px-3 py-2 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:border-[#F5A524] focus:outline-none">
+                            <input type="time" x-model="scheduleForm.start_time" class="w-full px-3 py-2 rounded-xl bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:border-[#F5A524] focus:outline-none">
                         </div>
                     </div>
 
@@ -2885,7 +2952,7 @@
                         <label class="block text-xs font-semibold text-neutral-300 mb-1">Duration</label>
                         <div class="grid grid-cols-4 gap-2 text-xs">
                             <template x-for="d in [30, 45, 60, 90]" :key="d">
-                                <button type="button" @click="scheduleForm.duration_minutes = d" :class="scheduleForm.duration_minutes == d ? 'bg-[#F5A524] text-neutral-950 font-semibold' : 'bg-[#0D0E10] text-neutral-300 border border-[#26282D]'" class="py-2 rounded-[10px] transition-all cursor-pointer" x-text="d + 'm'"></button>
+                                <button type="button" @click="scheduleForm.duration_minutes = d" :class="scheduleForm.duration_minutes == d ? 'bg-[#F5A524] text-neutral-950 font-semibold' : 'bg-[#0D0E10] text-neutral-300 border border-[#26282D]'" class="py-2 rounded-xl transition-all cursor-pointer" x-text="d + 'm'"></button>
                             </template>
                         </div>
                     </div>
@@ -2893,7 +2960,7 @@
                     <!-- Workout Focus -->
                     <div>
                         <label class="block text-xs font-semibold text-neutral-300 mb-1">Workout Focus</label>
-                        <input type="text" x-model="scheduleForm.focus_area" placeholder="e.g. Strength Training, Upper Body" class="w-full px-3 py-2 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:border-[#F5A524] focus:outline-none mb-1.5">
+                        <input type="text" x-model="scheduleForm.focus_area" placeholder="e.g. Strength Training, Upper Body" class="w-full px-3 py-2 rounded-xl bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:border-[#F5A524] focus:outline-none mb-1.5">
                         <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
                             <template x-for="tag in focusTags" :key="tag">
                                 <button type="button" @click="scheduleForm.focus_area = tag" class="px-2.5 py-1 rounded-lg bg-[#0D0E10] border border-[#26282D] text-xs text-neutral-300 hover:border-[#F5A524]/60 shrink-0 cursor-pointer" x-text="tag"></button>
@@ -2906,7 +2973,7 @@
                         <button type="button" 
                                 @click="submitScheduleSession()" 
                                 :disabled="scheduleSubmitting"
-                                class="min-h-11 w-full py-3.5 rounded-[10px] bg-[#F5A524] hover:bg-[#E09414] text-neutral-950 font-semibold text-xs transition-all flex items-center justify-center gap-2 cursor-pointer   disabled:opacity-50">
+                                class="min-h-11 w-full py-3.5 rounded-xl bg-[#F5A524] hover:bg-[#E09414] text-neutral-950 font-semibold text-xs transition-all flex items-center justify-center gap-2 cursor-pointer   disabled:opacity-50">
                             <span x-text="scheduleSubmitting ? 'Booking Slot...' : 'Confirm & Book PT Slot'"></span>
                         </button>
                     </div>
@@ -2917,8 +2984,8 @@
         <!-- ========================================================= -->
         <!-- TWO-SCREEN PT SESSION LOGGER (Compact Sheet & QR View)    -->
         <!-- ========================================================= -->
-        <div x-show="showLoggerModal" @click.self="showLoggerModal = false; stopPolling()" class="fixed inset-0 z-[100000] overflow-y-auto bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4" x-cloak>
-            <div @click.stop class="bg-[#141518] border border-[#26282D] text-[#ECEDEF] rounded-t-3xl sm:rounded-[10px] max-w-md w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 pb-28 sm:pb-6  space-y-4">
+        <div x-show="showLoggerModal" role="dialog" aria-modal="true" aria-label="Log PT session" @click.self="showLoggerModal = false; stopPolling()" class="fixed inset-0 z-[100000] overflow-y-auto bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4" x-cloak>
+            <div @click.stop class="bg-[#141518] border border-[#26282D] text-[#ECEDEF] rounded-t-3xl sm:rounded-xl max-w-md w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 pb-28 sm:pb-6  space-y-4">
                 
                 <!-- Drag handle on mobile -->
                 <div class="w-10 h-1 bg-neutral-700 rounded-full mx-auto sm:hidden"></div>
@@ -2933,7 +3000,7 @@
 
                 <!-- Error Alert in Modal -->
                 <template x-if="loggerError">
-                    <div class="p-2.5 rounded-[10px] bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs flex items-center gap-1.5">
+                    <div class="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs flex items-center gap-1.5">
                         <span>⚠️</span>
                         <span x-text="loggerError"></span>
                     </div>
@@ -2949,7 +3016,7 @@
                         <label class="block text-xs font-semibold text-neutral-300 mb-1">
                             Assigned Member <span class="text-rose-500">*</span>
                         </label>
-                        <select x-model="loggerForm.member_id" @change="onMemberSelect()" class="w-full px-3 py-2.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:border-[#F5A524] focus:outline-none">
+                        <select x-model="loggerForm.member_id" @change="onMemberSelect()" class="w-full px-3 py-2.5 rounded-xl bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:border-[#F5A524] focus:outline-none">
                             <option value="">Select assigned client</option>
                             @foreach($assignedMembers as $m)
                                 @php
@@ -2968,7 +3035,7 @@
                         <label class="block text-xs font-semibold text-neutral-300 mb-1">
                             Active PT Package <span class="text-rose-500">*</span>
                         </label>
-                        <select x-model="loggerForm.member_pt_package_id" class="w-full px-3 py-2.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:border-[#F5A524] focus:outline-none">
+                        <select x-model="loggerForm.member_pt_package_id" class="w-full px-3 py-2.5 rounded-xl bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:border-[#F5A524] focus:outline-none">
                             <option value="">Select package</option>
                             @foreach($eligiblePackages as $pkg)
                                 <option value="{{ $pkg->id }}">
@@ -2984,10 +3051,10 @@
                             Duration
                         </label>
                         <div class="grid grid-cols-4 gap-2 text-xs">
-                            <button type="button" @click="loggerForm.duration_minutes = 30" :class="loggerForm.duration_minutes == 30 ? 'bg-[#F5A524] text-neutral-950 font-semibold' : 'bg-[#0D0E10] text-neutral-300 border border-[#26282D]'" class="py-2 rounded-[10px] transition-all cursor-pointer">30m</button>
-                            <button type="button" @click="loggerForm.duration_minutes = 45" :class="loggerForm.duration_minutes == 45 ? 'bg-[#F5A524] text-neutral-950 font-semibold' : 'bg-[#0D0E10] text-neutral-300 border border-[#26282D]'" class="py-2 rounded-[10px] transition-all cursor-pointer">45m</button>
-                            <button type="button" @click="loggerForm.duration_minutes = 60" :class="loggerForm.duration_minutes == 60 ? 'bg-[#F5A524] text-neutral-950 font-semibold' : 'bg-[#0D0E10] text-neutral-300 border border-[#26282D]'" class="py-2 rounded-[10px] transition-all cursor-pointer">60m</button>
-                            <button type="button" @click="loggerForm.duration_minutes = 90" :class="loggerForm.duration_minutes == 90 ? 'bg-[#F5A524] text-neutral-950 font-semibold' : 'bg-[#0D0E10] text-neutral-300 border border-[#26282D]'" class="py-2 rounded-[10px] transition-all cursor-pointer">90m</button>
+                            <button type="button" @click="loggerForm.duration_minutes = 30" :class="loggerForm.duration_minutes == 30 ? 'bg-[#F5A524] text-neutral-950 font-semibold' : 'bg-[#0D0E10] text-neutral-300 border border-[#26282D]'" class="py-2 rounded-xl transition-all cursor-pointer">30m</button>
+                            <button type="button" @click="loggerForm.duration_minutes = 45" :class="loggerForm.duration_minutes == 45 ? 'bg-[#F5A524] text-neutral-950 font-semibold' : 'bg-[#0D0E10] text-neutral-300 border border-[#26282D]'" class="py-2 rounded-xl transition-all cursor-pointer">45m</button>
+                            <button type="button" @click="loggerForm.duration_minutes = 60" :class="loggerForm.duration_minutes == 60 ? 'bg-[#F5A524] text-neutral-950 font-semibold' : 'bg-[#0D0E10] text-neutral-300 border border-[#26282D]'" class="py-2 rounded-xl transition-all cursor-pointer">60m</button>
+                            <button type="button" @click="loggerForm.duration_minutes = 90" :class="loggerForm.duration_minutes == 90 ? 'bg-[#F5A524] text-neutral-950 font-semibold' : 'bg-[#0D0E10] text-neutral-300 border border-[#26282D]'" class="py-2 rounded-xl transition-all cursor-pointer">90m</button>
                         </div>
                     </div>
 
@@ -2996,7 +3063,7 @@
                         <label class="block text-xs font-semibold text-neutral-300 mb-1">
                             Workout Focus
                         </label>
-                        <input type="text" x-model="loggerForm.focus_area" placeholder="e.g. Strength Training, Core, Leg Day" class="w-full px-3 py-2 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:border-[#F5A524] focus:outline-none mb-1.5">
+                        <input type="text" x-model="loggerForm.focus_area" placeholder="e.g. Strength Training, Core, Leg Day" class="w-full px-3 py-2 rounded-xl bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:border-[#F5A524] focus:outline-none mb-1.5">
                         
                         <!-- Quick Suggestion Chips -->
                         <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
@@ -3016,7 +3083,7 @@
                         <button type="button" 
                                 @click="submitLogger()" 
                                 :disabled="loggerSubmitting || !loggerForm.member_id || !loggerForm.member_pt_package_id" 
-                                class="min-h-11 w-full py-3.5 rounded-[10px] bg-[#F5A524] hover:bg-[#E09414]  text-neutral-950 font-semibold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50  ">
+                                class="min-h-11 w-full py-3.5 rounded-xl bg-[#F5A524] hover:bg-[#E09414]  text-neutral-950 font-semibold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50  ">
                             <template x-if="loggerSubmitting">
                                 <svg class="w-4 h-4 animate-spin text-neutral-950" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
                             </template>
@@ -3041,7 +3108,7 @@
 
                     <!-- RESULT A: CONFIRMED -->
                     <template x-if="loggerSession.status === 'CONFIRMED' || loggerSession.status === 'COMPLETED'">
-                        <div class="p-5 rounded-[10px] bg-emerald-500/10 border border-emerald-500/30 space-y-3">
+                        <div class="p-5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 space-y-3">
                             <div class="w-12 h-12 rounded-full bg-emerald-500 text-white flex items-center justify-center mx-auto text-xl font-semibold">
                                 ✓
                             </div>
@@ -3051,7 +3118,7 @@
                                     1 session deducted from member's balance.
                                 </p>
                             </div>
-                            <button type="button" @click="showLoggerModal = false; window.location.reload()" class="min-h-11 w-full py-2.5 rounded-[10px] bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition-all cursor-pointer">
+                            <button type="button" @click="showLoggerModal = false; window.location.reload()" class="min-h-11 w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition-all cursor-pointer">
                                 Done
                             </button>
                         </div>
@@ -3059,7 +3126,7 @@
 
                     <!-- RESULT B: ISSUE REPORTED -->
                     <template x-if="loggerSession.status === 'ISSUE_REPORTED'">
-                        <div class="p-5 rounded-[10px] bg-rose-500/10 border border-rose-500/30 space-y-3">
+                        <div class="p-5 rounded-xl bg-rose-500/10 border border-rose-500/30 space-y-3">
                             <div class="w-12 h-12 rounded-full bg-rose-500 text-white flex items-center justify-center mx-auto text-xl font-semibold">
                                 ⚠️
                             </div>
@@ -3069,7 +3136,7 @@
                                     The session has been sent to the manager for review. No sessions deducted.
                                 </p>
                             </div>
-                            <button type="button" @click="showLoggerModal = false; window.location.reload()" class="min-h-11 w-full py-2.5 rounded-[10px] bg-slate-800 text-white font-semibold text-xs transition-all cursor-pointer">
+                            <button type="button" @click="showLoggerModal = false; window.location.reload()" class="min-h-11 w-full py-2.5 rounded-xl bg-slate-800 text-white font-semibold text-xs transition-all cursor-pointer">
                                 Done
                             </button>
                         </div>
@@ -3087,7 +3154,7 @@
                     <template x-if="loggerSession.status === 'PENDING'">
                         <div class="space-y-3">
                             <!-- High Contrast QR Code -->
-                            <div class="inline-block p-3 rounded-[10px] bg-white border-2 border-slate-900 ">
+                            <div class="inline-block p-3 rounded-xl bg-white border-2 border-slate-900 ">
                                 <img :src="'https://quickchart.io/qr?size=240&margin=2&text=' + encodeURIComponent(loggerSession.confirmUrl)"
                                      x-on:error="$event.target.src = 'https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=4&data=' + encodeURIComponent(loggerSession.confirmUrl)" 
                                      alt="PT Session QR" 
@@ -3134,7 +3201,7 @@
         <!-- MODAL 1: QUICK MEASUREMENTS LOGGING                       -->
         <!-- ========================================================= -->
         <div x-show="showMeasurementModal" role="dialog" aria-modal="true" aria-label="Log body measurements" @click.self="if (!measurementSubmitting) showMeasurementModal = false" class="fixed inset-0 z-[100000] overflow-y-auto bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4" x-cloak>
-            <div @click.stop class="bg-[#141518] border border-[#26282D] text-[#ECEDEF] rounded-t-3xl sm:rounded-[10px] max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 pb-28 sm:pb-6  space-y-4">
+            <div @click.stop class="bg-[#141518] border border-[#26282D] text-[#ECEDEF] rounded-t-3xl sm:rounded-xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 pb-28 sm:pb-6  space-y-4">
                 <!-- Mobile drag bar -->
                 <div class="w-10 h-1 bg-neutral-700 rounded-full mx-auto sm:hidden"></div>
 
@@ -3171,99 +3238,99 @@
                 <form x-show="measurementTarget" @submit.prevent="submitMeasurement()" class="space-y-4">
                     
                     <!-- Date Picker (Select Date for measurement) -->
-                    <div class="p-2.5 rounded-[10px] bg-[#F5A524]/10 border border-[#F5A524]/25 flex items-center justify-between gap-3">
+                    <div class="p-2.5 rounded-xl bg-[#F5A524]/10 border border-[#F5A524]/25 flex items-center justify-between gap-3">
                         <div class="flex items-center gap-2">
                             <span class="text-base"><svg aria-hidden="true" class="w-5 h-5 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></svg></span>
                             <label class="text-xs font-semibold text-neutral-200">Measurement Date *</label>
                         </div>
-                        <input type="date" required x-model="measurementForm.date" class="px-3 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white font-mono font-semibold focus:outline-none focus:border-[#F5A524]">
+                        <input type="date" required x-model="measurementForm.date" class="px-3 py-1.5 rounded-xl bg-[#0D0E10] border border-[#26282D] text-xs text-white font-mono font-semibold focus:outline-none focus:border-[#F5A524]">
                     </div>
 
                     <!-- Section 1: Body Measurements -->
-                    <div class="p-3 rounded-[10px] bg-[#0D0E10]/70 border border-[#26282D] space-y-2.5">
+                    <div class="p-3 rounded-xl bg-[#0D0E10]/70 border border-[#26282D] space-y-2.5">
                         <div class="flex items-center justify-between pb-1.5 border-b border-[#26282D]">
-                            <span class="text-xs font-semibold uppercase tracking-wider text-white">Section 1 &bull; Body Measurements</span>
+                            <span class="text-xs font-semibold  text-white">Body measurements</span>
                             <span class="text-[11px] text-slate-400">kg / cm / in</span>
                         </div>
 
                         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
                             <div>
                                 <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Weight (kg) *</label>
-                                <input type="number" step="0.1" required x-model="measurementForm.weight" placeholder="e.g. 73.3" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
+                                <input type="number" step="0.1" required x-model="measurementForm.weight" placeholder="e.g. 73.3" class="w-full px-2.5 py-1.5 rounded-xl bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
                             </div>
                             <div>
                                 <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Height (cm)</label>
-                                <input type="number" step="0.1" x-model="measurementForm.height" placeholder="e.g. 168" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
+                                <input type="number" step="0.1" x-model="measurementForm.height" placeholder="e.g. 168" class="w-full px-2.5 py-1.5 rounded-xl bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
                             </div>
                             <div>
                                 <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Neck (in)</label>
-                                <input type="number" step="0.1" x-model="measurementForm.neck" placeholder="e.g. 15.5" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
+                                <input type="number" step="0.1" x-model="measurementForm.neck" placeholder="e.g. 15.5" class="w-full px-2.5 py-1.5 rounded-xl bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
                             </div>
                             <div>
                                 <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Shoulder (in)</label>
-                                <input type="number" step="0.1" x-model="measurementForm.shoulders" placeholder="e.g. 44" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
+                                <input type="number" step="0.1" x-model="measurementForm.shoulders" placeholder="e.g. 44" class="w-full px-2.5 py-1.5 rounded-xl bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
                             </div>
                         </div>
 
                         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
                             <div>
                                 <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Normal Chest (in)</label>
-                                <input type="number" step="0.1" x-model="measurementForm.chest" placeholder="e.g. 39" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
+                                <input type="number" step="0.1" x-model="measurementForm.chest" placeholder="e.g. 39" class="w-full px-2.5 py-1.5 rounded-xl bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
                             </div>
                             <div>
                                 <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Upper Arm / Bicep (in)</label>
-                                <input type="number" step="0.1" x-model="measurementForm.bicep" placeholder="e.g. 14.5" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
+                                <input type="number" step="0.1" x-model="measurementForm.bicep" placeholder="e.g. 14.5" class="w-full px-2.5 py-1.5 rounded-xl bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
                             </div>
                             <div>
                                 <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Forearm (in)</label>
-                                <input type="number" step="0.1" x-model="measurementForm.forearm" placeholder="e.g. 11" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
+                                <input type="number" step="0.1" x-model="measurementForm.forearm" placeholder="e.g. 11" class="w-full px-2.5 py-1.5 rounded-xl bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
                             </div>
                             <div>
                                 <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Wrist (in)</label>
-                                <input type="number" step="0.1" x-model="measurementForm.wrist" placeholder="e.g. 6.5" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
+                                <input type="number" step="0.1" x-model="measurementForm.wrist" placeholder="e.g. 6.5" class="w-full px-2.5 py-1.5 rounded-xl bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
                             </div>
                         </div>
 
                         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
                             <div>
                                 <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Upper Abdomen (in)</label>
-                                <input type="number" step="0.1" x-model="measurementForm.upper_abdomen" placeholder="e.g. 31" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
+                                <input type="number" step="0.1" x-model="measurementForm.upper_abdomen" placeholder="e.g. 31" class="w-full px-2.5 py-1.5 rounded-xl bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
                             </div>
                             <div>
                                 <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Waist (in)</label>
-                                <input type="number" step="0.1" x-model="measurementForm.waist" placeholder="e.g. 32" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
+                                <input type="number" step="0.1" x-model="measurementForm.waist" placeholder="e.g. 32" class="w-full px-2.5 py-1.5 rounded-xl bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
                             </div>
                             <div>
                                 <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Lower Abdomen (in)</label>
-                                <input type="number" step="0.1" x-model="measurementForm.lower_abdomen" placeholder="e.g. 34" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
+                                <input type="number" step="0.1" x-model="measurementForm.lower_abdomen" placeholder="e.g. 34" class="w-full px-2.5 py-1.5 rounded-xl bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
                             </div>
                             <div>
                                 <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Hips (in)</label>
-                                <input type="number" step="0.1" x-model="measurementForm.hips" placeholder="e.g. 38" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
+                                <input type="number" step="0.1" x-model="measurementForm.hips" placeholder="e.g. 38" class="w-full px-2.5 py-1.5 rounded-xl bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
                             </div>
                         </div>
 
                         <div class="grid grid-cols-3 gap-2">
                             <div>
                                 <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Thigh (in)</label>
-                                <input type="number" step="0.1" x-model="measurementForm.thighs" placeholder="e.g. 23" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
+                                <input type="number" step="0.1" x-model="measurementForm.thighs" placeholder="e.g. 23" class="w-full px-2.5 py-1.5 rounded-xl bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
                             </div>
                             <div>
                                 <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Calf (in)</label>
-                                <input type="number" step="0.1" x-model="measurementForm.calves" placeholder="e.g. 15" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
+                                <input type="number" step="0.1" x-model="measurementForm.calves" placeholder="e.g. 15" class="w-full px-2.5 py-1.5 rounded-xl bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
                             </div>
                             <div>
                                 <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Ankle (in)</label>
-                                <input type="number" step="0.1" x-model="measurementForm.ankle" placeholder="e.g. 8.5" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
+                                <input type="number" step="0.1" x-model="measurementForm.ankle" placeholder="e.g. 8.5" class="w-full px-2.5 py-1.5 rounded-xl bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
                             </div>
                         </div>
                     </div>
 
                     <!-- Section 2: BCA & BMI Report -->
-                    <div class="p-3 rounded-[10px] bg-[#F5A524]/5 border border-[#F5A524]/25 space-y-2.5">
+                    <div class="p-3 rounded-xl bg-[#F5A524]/5 border border-[#F5A524]/25 space-y-2.5">
                         <div class="flex items-center justify-between pb-1.5 border-b border-[#F5A524]/20">
-                            <span class="text-xs font-semibold uppercase tracking-wider text-[#F5A524]">Section 2 &bull; BCA &amp; BMI Report</span>
-                            <span x-show="trainerCalculatedBmi && !measurementForm.bmi" class="text-[11px] font-semibold text-[#F5A524]" x-cloak>
+                            <span class="text-xs font-semibold  text-[#F5A524]">Body composition</span>
+                            <span x-show="trainerCalculatedBmi" class="text-[11px] font-semibold text-[#F5A524]" x-cloak>
                                 Auto BMI: <span x-text="trainerCalculatedBmi"></span>
                             </span>
                         </div>
@@ -3271,31 +3338,31 @@
                         <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
                             <div>
                                 <label class="block text-xs font-semibold text-neutral-300 mb-0.5">B.M.I.</label>
-                                <input type="number" step="0.1" x-model="measurementForm.bmi" :placeholder="trainerCalculatedBmi || 'e.g. 30.3'" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
+                                <input type="number" step="0.1" x-model="measurementForm.bmi" :value="trainerCalculatedBmi || measurementForm.bmi" :readonly="!!trainerCalculatedBmi" placeholder="Calculated from weight and height" class="w-full px-2.5 py-1.5 rounded-xl bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
                             </div>
                             <div>
                                 <label class="block text-xs font-semibold text-neutral-300 mb-0.5">B.F. (%)</label>
-                                <input type="number" step="0.1" x-model="measurementForm.body_fat" placeholder="e.g. 38.6" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
+                                <input type="number" step="0.1" x-model="measurementForm.body_fat" placeholder="e.g. 38.6" class="w-full px-2.5 py-1.5 rounded-xl bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
                             </div>
                             <div>
                                 <label class="block text-xs font-semibold text-neutral-300 mb-0.5">V.F.</label>
-                                <input type="number" step="0.1" x-model="measurementForm.visceral_fat" placeholder="e.g. 12.5" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
+                                <input type="number" step="0.1" x-model="measurementForm.visceral_fat" placeholder="e.g. 12.5" class="w-full px-2.5 py-1.5 rounded-xl bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
                             </div>
                             <div>
                                 <label class="block text-xs font-semibold text-neutral-300 mb-0.5">R.M. (kcal)</label>
-                                <input type="number" step="1" x-model="measurementForm.resting_metabolism" placeholder="e.g. 1454" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
+                                <input type="number" step="1" x-model="measurementForm.resting_metabolism" placeholder="e.g. 1454" class="w-full px-2.5 py-1.5 rounded-xl bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
                             </div>
                             <div class="col-span-2 sm:col-span-1">
                                 <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Body Age</label>
-                                <input type="number" step="1" x-model="measurementForm.body_age" placeholder="e.g. 61" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
+                                <input type="number" step="1" x-model="measurementForm.body_age" placeholder="e.g. 61" class="w-full px-2.5 py-1.5 rounded-xl bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
                             </div>
                         </div>
                     </div>
 
                     <!-- Dynamic Custom Metrics (+ Add Custom Metric) -->
-                    <div class="p-2.5 rounded-[10px] bg-[#0D0E10]/70 border border-[#26282D] space-y-2">
+                    <div class="p-2.5 rounded-xl bg-[#0D0E10]/70 border border-[#26282D] space-y-2">
                         <div class="flex items-center justify-between">
-                            <span class="text-xs font-semibold uppercase tracking-wider text-neutral-400">Custom Metrics / Parameters</span>
+                            <span class="text-xs font-semibold  text-neutral-400">Custom Metrics / Parameters</span>
                             <button type="button" 
                                     @click="addCustomMetric()" 
                                     class="px-2 py-0.5 rounded-lg bg-[#F5A524]/15 hover:bg-[#F5A524] hover:text-neutral-950 text-[#F5A524] text-xs font-semibold transition-all flex items-center gap-1 cursor-pointer">
@@ -3318,11 +3385,11 @@
                     <!-- Coach Notes -->
                     <div>
                         <label class="block text-xs font-semibold text-neutral-300 mb-1">Coach Notes &amp; Observations</label>
-                        <textarea x-model="measurementForm.notes" rows="2" placeholder="e.g. Looking leaner, waist down 0.5 in, muscle definition improving" class="w-full px-3 py-2 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524] resize-none"></textarea>
+                        <textarea x-model="measurementForm.notes" rows="2" placeholder="e.g. Looking leaner, waist down 0.5 in, muscle definition improving" class="w-full px-3 py-2 rounded-xl bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524] resize-none"></textarea>
                     </div>
 
                     <div class="pt-2">
-                        <button type="submit" :disabled="measurementSubmitting" class="min-h-11 w-full py-3.5 rounded-[10px] bg-[#F5A524] hover:bg-[#E09414] text-neutral-950 font-semibold text-xs transition-all cursor-pointer flex items-center justify-center gap-2  disabled:opacity-50">
+                        <button type="submit" :disabled="measurementSubmitting" class="min-h-11 w-full py-3.5 rounded-xl bg-[#F5A524] hover:bg-[#E09414] text-neutral-950 font-semibold text-xs transition-all cursor-pointer flex items-center justify-center gap-2  disabled:opacity-50">
                             <span x-text="measurementSubmitting ? 'Saving Stats...' : 'Save Measurements for ' + (measurementForm.date || 'Today')"></span>
                         </button>
                     </div>
@@ -3333,8 +3400,8 @@
         <!-- ========================================================= -->
         <!-- MODAL 2: ASSIGN WORKOUT OR DIET PLAN                      -->
         <!-- ========================================================= -->
-        <div x-show="showAssignModal" @click.self="showAssignModal = false" class="fixed inset-0 z-[100000] overflow-y-auto bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4" x-cloak>
-            <div @click.stop class="bg-[#141518] border border-[#26282D] text-[#ECEDEF] rounded-t-3xl sm:rounded-[10px] max-w-md w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 pb-28 sm:pb-6  space-y-4">
+        <div x-show="showAssignModal" role="dialog" aria-modal="true" aria-label="Assign plan" @click.self="showAssignModal = false" class="fixed inset-0 z-[100000] overflow-y-auto bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4" x-cloak>
+            <div @click.stop class="bg-[#141518] border border-[#26282D] text-[#ECEDEF] rounded-t-3xl sm:rounded-xl max-w-md w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 pb-28 sm:pb-6  space-y-4">
                 <!-- Mobile drag bar -->
                 <div class="w-10 h-1 bg-neutral-700 rounded-full mx-auto sm:hidden"></div>
 
@@ -3349,7 +3416,7 @@
                 </div>
 
                 <!-- Type Switcher -->
-                <div class="grid grid-cols-2 gap-1.5 p-1 rounded-[10px] bg-[#0D0E10] text-xs font-semibold">
+                <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#0D0E10] text-xs font-semibold">
                     <button type="button" @click="assignType = 'workout'" :class="assignType === 'workout' ? 'bg-[#141518] text-sky-500 ' : 'text-slate-500'" class="py-1.5 rounded-lg transition-all">Workout Plan</button>
                     <button type="button" @click="assignType = 'diet'" :class="assignType === 'diet' ? 'bg-[#141518] text-emerald-500 ' : 'text-slate-500'" class="py-1.5 rounded-lg transition-all">Diet Plan</button>
                 </div>
@@ -3364,7 +3431,7 @@
                                 <template x-for="p in workoutPresets" :key="p.id">
                                     <button type="button" 
                                             @click="selectWorkoutPreset(p.id)"
-                                            class="p-2 rounded-[10px] border text-left transition-all"
+                                            class="p-2 rounded-xl border text-left transition-all"
                                             :class="workoutBuilder.preset_id === p.id ? 'bg-sky-500/10 border-sky-500 text-sky-400' : 'bg-[#0D0E10] border-[#26282D] text-neutral-300 hover:border-slate-300'">
                                         <span class="font-semibold text-xs block truncate" x-text="p.title"></span>
                                         <span class="text-xs text-slate-400 block mt-0.5" x-text="p.badge"></span>
@@ -3372,7 +3439,7 @@
                                 </template>
                                 <button type="button" 
                                         @click="selectWorkoutPreset('custom')"
-                                        class="p-2 rounded-[10px] border text-left transition-all"
+                                        class="p-2 rounded-xl border text-left transition-all"
                                         :class="workoutBuilder.preset_id === 'custom' ? 'bg-sky-500/10 border-sky-500 text-sky-400' : 'bg-[#0D0E10] border-[#26282D] text-neutral-300 hover:border-slate-300'">
                                     <span class="font-semibold text-xs block truncate">✏️ Custom Routine</span>
                                     <span class="text-xs text-slate-400 block mt-0.5">Start blank</span>
@@ -3388,7 +3455,7 @@
                                     <template x-for="tpl in workoutTemplates" :key="'wtpl-' + tpl.id">
                                         <button type="button"
                                                 @click="loadWorkoutTemplate(tpl.id)"
-                                                class="p-2 rounded-[10px] border text-left transition-all cursor-pointer"
+                                                class="p-2 rounded-xl border text-left transition-all cursor-pointer"
                                                 :class="workoutBuilder.preset_id === ('tpl_' + tpl.id) ? 'bg-[#F5A524]/15 border-[#F5A524] text-[#F5A524]' : 'bg-[#0D0E10] border-[#26282D] text-neutral-300 hover:border-[#F5A524]/50'">
                                             <span class="font-semibold text-xs block truncate" x-text="tpl.title"></span>
                                             <span class="text-xs text-neutral-400 block mt-0.5" x-text="(tpl.exercises?.length || 0) + ' exercises • ' + (tpl.level || 'custom')"></span>
@@ -3399,15 +3466,15 @@
                         </template>
 
                         <!-- Plan Title & Goal -->
-                        <div class="space-y-2 p-3 rounded-[10px] bg-[#0D0E10]/70 border border-[#26282D]">
+                        <div class="space-y-2 p-3 rounded-xl bg-[#0D0E10]/70 border border-[#26282D]">
                             <div>
                                 <label class="block text-xs font-semibold text-neutral-300 mb-1">Plan Title *</label>
-                                <input type="text" x-model="workoutBuilder.title" required placeholder="e.g. 4-Day Push/Pull/Legs Split" class="w-full px-3 py-2 rounded-[10px] bg-[#141518] border border-[#26282D] text-xs text-white focus:outline-none focus:border-sky-500">
+                                <input type="text" x-model="workoutBuilder.title" required placeholder="e.g. 4-Day Push/Pull/Legs Split" class="w-full px-3 py-2 rounded-xl bg-[#141518] border border-[#26282D] text-xs text-white focus:outline-none focus:border-sky-500">
                             </div>
                             <div class="grid grid-cols-2 gap-2">
                                 <div>
                                     <label class="block text-xs font-semibold text-neutral-300 mb-1">Goal Focus</label>
-                                    <select x-model="workoutBuilder.goal" class="w-full px-2.5 py-2 rounded-[10px] bg-[#141518] border border-[#26282D] text-xs text-white focus:outline-none focus:border-sky-500">
+                                    <select x-model="workoutBuilder.goal" class="w-full px-2.5 py-2 rounded-xl bg-[#141518] border border-[#26282D] text-xs text-white focus:outline-none focus:border-sky-500">
                                         <option value="muscle_gain">Muscle Gain</option>
                                         <option value="weight_loss">Weight / Fat Loss</option>
                                         <option value="endurance">Endurance</option>
@@ -3417,7 +3484,7 @@
                                 </div>
                                 <div>
                                     <label class="block text-xs font-semibold text-neutral-300 mb-1">Level</label>
-                                    <select x-model="workoutBuilder.level" class="w-full px-2.5 py-2 rounded-[10px] bg-[#141518] border border-[#26282D] text-xs text-white focus:outline-none focus:border-sky-500">
+                                    <select x-model="workoutBuilder.level" class="w-full px-2.5 py-2 rounded-xl bg-[#141518] border border-[#26282D] text-xs text-white focus:outline-none focus:border-sky-500">
                                         <option value="beginner">Beginner</option>
                                         <option value="intermediate">Intermediate</option>
                                         <option value="advanced">Advanced</option>
@@ -3451,10 +3518,10 @@
                             <!-- List -->
                             <div class="max-h-56 overflow-y-auto space-y-1.5 pr-1">
                                 <template x-for="(ex, idx) in workoutBuilder.exercises" :key="idx + ex.name">
-                                    <div x-show="workoutWeekday(ex.day) === workoutBuilder.newDay" class="p-2 rounded-[10px] bg-[#141518] border border-[#26282D] flex items-center justify-between gap-2 text-xs">
+                                    <div x-show="workoutWeekday(ex.day) === workoutBuilder.newDay" class="p-2 rounded-xl bg-[#141518] border border-[#26282D] flex items-center justify-between gap-2 text-xs">
                                         <div class="min-w-0">
                                             <div class="flex items-center gap-1.5">
-                                                <span class="px-1.5 py-0.2 rounded text-xs font-semibold uppercase tracking-wider bg-[#0D0E10] text-sky-400" x-text="workoutWeekday(ex.day)"></span>
+                                                <span class="px-1.5 py-0.2 rounded text-xs font-semibold  bg-[#0D0E10] text-sky-400" x-text="workoutWeekday(ex.day)"></span>
                                                 <span class="font-semibold text-white truncate" x-text="ex.name"></span>
                                             </div>
                                             <span class="text-xs text-slate-400 mt-0.5 block" x-text="(ex.tracking_type === 'time' ? ex.sets + ' rounds / ' + ex.duration_seconds + ' sec' : ex.sets + ' sets / ' + ex.reps) + (ex.rest ? ' • ' + ex.rest + 's rest' : '') + (ex.notes ? ' • ' + ex.notes : '')"></span>
@@ -3468,15 +3535,15 @@
                                 </template>
 
                                 <template x-if="workoutBuilder.exercises.length === 0">
-                                    <div class="p-4 rounded-[10px] bg-[#0D0E10]/70 border border-dashed border-[#26282D] text-center text-xs text-slate-400">
+                                    <div class="p-4 rounded-xl bg-[#0D0E10]/70 border border-dashed border-[#26282D] text-center text-xs text-slate-400">
                                         No exercises in this plan yet. Use the quick form below to add exercises.
                                     </div>
                                 </template>
                             </div>
 
                             <!-- Compact Add Exercise Box -->
-                            <div class="p-3 rounded-[10px] bg-sky-500/5 border border-sky-500/20 space-y-2">
-                                <span class="text-xs font-semibold text-sky-400 uppercase tracking-wider block">+ Add New Exercise</span>
+                            <div class="p-3 rounded-xl bg-sky-500/5 border border-sky-500/20 space-y-2">
+                                <span class="text-xs font-semibold text-sky-400  block">+ Add New Exercise</span>
                                 <div class="grid grid-cols-3 gap-2">
                                     <div class="col-span-1">
                                         <select x-model="workoutBuilder.newDay" class="w-full px-2 py-1.5 rounded-lg bg-[#141518] border border-[#26282D] text-xs text-white focus:outline-none focus:border-sky-500">
@@ -3520,14 +3587,14 @@
                         </div>
 
                         <div class="pt-2 space-y-2">
-                            <button type="submit" :disabled="planSubmitting" class="min-h-11 w-full py-3.5 rounded-[10px] bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs transition-all cursor-pointer flex items-center justify-center gap-2  disabled:opacity-50">
+                            <button type="submit" :disabled="planSubmitting" class="min-h-11 w-full py-3.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs transition-all cursor-pointer flex items-center justify-center gap-2  disabled:opacity-50">
                                 <span x-text="planSubmitting ? 'Saving Workout Plan...' : 'Save & Assign Workout Plan (' + workoutBuilder.exercises.length + ' Exercises)'"></span>
                             </button>
                             <template x-if="selectedMember?.active_workout">
                                 <button type="button" 
                                         @click="removeWorkoutPlan()" 
                                         :disabled="planSubmitting"
-                                        class="min-h-11 w-full py-2.5 rounded-[10px] border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500 hover:text-white text-rose-400 font-semibold text-xs transition-all cursor-pointer flex items-center justify-center gap-1.5  disabled:opacity-50">
+                                        class="min-h-11 w-full py-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500 hover:text-white text-rose-400 font-semibold text-xs transition-all cursor-pointer flex items-center justify-center gap-1.5  disabled:opacity-50">
                                     Remove assigned workout
                                 </button>
                             </template>
@@ -3545,7 +3612,7 @@
                                 <template x-for="p in dietPresets" :key="p.id">
                                     <button type="button" 
                                             @click="selectDietPreset(p.id)"
-                                            class="p-2 rounded-[10px] border text-left transition-all"
+                                            class="p-2 rounded-xl border text-left transition-all"
                                             :class="dietBuilder.preset_id === p.id ? 'bg-emerald-500/10 border-emerald-500 text-emerald-400' : 'bg-[#0D0E10] border-[#26282D] text-neutral-300 hover:border-slate-300'">
                                         <span class="font-semibold text-xs block truncate" x-text="p.title"></span>
                                         <span class="text-xs text-slate-400 block mt-0.5" x-text="p.daily_calories + ' kcal • ' + p.protein_grams + 'g P'"></span>
@@ -3553,7 +3620,7 @@
                                 </template>
                                 <button type="button" 
                                         @click="selectDietPreset('custom')"
-                                        class="p-2 rounded-[10px] border text-left transition-all"
+                                        class="p-2 rounded-xl border text-left transition-all"
                                         :class="dietBuilder.preset_id === 'custom' ? 'bg-emerald-500/10 border-emerald-500 text-emerald-400' : 'bg-[#0D0E10] border-[#26282D] text-neutral-300 hover:border-slate-300'">
                                     <span class="font-semibold text-xs block truncate">✏️ Custom Nutrition</span>
                                     <span class="text-xs text-slate-400 block mt-0.5">Start blank</span>
@@ -3569,7 +3636,7 @@
                                     <template x-for="tpl in dietTemplates" :key="'dtpl-' + tpl.id">
                                         <button type="button"
                                                 @click="loadDietTemplate(tpl.id)"
-                                                class="p-2 rounded-[10px] border text-left transition-all cursor-pointer"
+                                                class="p-2 rounded-xl border text-left transition-all cursor-pointer"
                                                 :class="dietBuilder.preset_id === ('tpl_' + tpl.id) ? 'bg-[#F5A524]/15 border-[#F5A524] text-[#F5A524]' : 'bg-[#0D0E10] border-[#26282D] text-neutral-300 hover:border-[#F5A524]/50'">
                                             <span class="font-semibold text-xs block truncate" x-text="tpl.title"></span>
                                             <span class="text-xs text-neutral-400 block mt-0.5" x-text="(tpl.daily_calories || 2000) + ' kcal • ' + (tpl.meals?.length || 0) + ' meals'"></span>
@@ -3580,37 +3647,37 @@
                         </template>
 
                         <!-- Plan Title & Macros Target -->
-                        <div class="space-y-2 p-3 rounded-[10px] bg-[#0D0E10]/70 border border-[#26282D]">
+                        <div class="space-y-2 p-3 rounded-xl bg-[#0D0E10]/70 border border-[#26282D]">
                             <div>
                                 <label class="block text-xs font-semibold text-neutral-300 mb-1">Diet Plan Title *</label>
-                                <input type="text" x-model="dietBuilder.title" required placeholder="e.g. High Protein Deficit 2000 kcal" class="w-full px-3 py-2 rounded-[10px] bg-[#141518] border border-[#26282D] text-xs text-white focus:outline-none focus:border-emerald-500">
+                                <input type="text" x-model="dietBuilder.title" required placeholder="e.g. High Protein Deficit 2000 kcal" class="w-full px-3 py-2 rounded-xl bg-[#141518] border border-[#26282D] text-xs text-white focus:outline-none focus:border-emerald-500">
                             </div>
                             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
                                 <div>
                                     <label class="block text-xs font-semibold text-neutral-300 mb-1">Target Calories</label>
                                     <div class="relative">
-                                        <input type="number" x-model="dietBuilder.daily_calories" placeholder="2400" class="w-full pl-2.5 pr-8 py-2 rounded-[10px] bg-[#141518] border border-[#26282D] text-xs text-white focus:outline-none focus:border-emerald-500">
+                                        <input type="number" x-model="dietBuilder.daily_calories" placeholder="2400" class="w-full pl-2.5 pr-8 py-2 rounded-xl bg-[#141518] border border-[#26282D] text-xs text-white focus:outline-none focus:border-emerald-500">
                                         <span class="absolute right-2 top-2.5 text-xs text-slate-400 font-semibold">kcal</span>
                                     </div>
                                 </div>
                                 <div>
                                     <label class="block text-xs font-semibold text-neutral-300 mb-1">Protein</label>
                                     <div class="relative">
-                                        <input type="number" x-model="dietBuilder.protein_grams" placeholder="160" class="w-full pl-2.5 pr-6 py-2 rounded-[10px] bg-[#141518] border border-[#26282D] text-xs text-white focus:outline-none focus:border-emerald-500">
+                                        <input type="number" x-model="dietBuilder.protein_grams" placeholder="160" class="w-full pl-2.5 pr-6 py-2 rounded-xl bg-[#141518] border border-[#26282D] text-xs text-white focus:outline-none focus:border-emerald-500">
                                         <span class="absolute right-2 top-2.5 text-xs text-blue-400 font-semibold">g</span>
                                     </div>
                                 </div>
                                 <div>
                                     <label class="block text-xs font-semibold text-neutral-300 mb-1">Carbs</label>
                                     <div class="relative">
-                                        <input type="number" x-model="dietBuilder.carbs_grams" placeholder="260" class="w-full pl-2.5 pr-6 py-2 rounded-[10px] bg-[#141518] border border-[#26282D] text-xs text-white focus:outline-none focus:border-emerald-500">
+                                        <input type="number" x-model="dietBuilder.carbs_grams" placeholder="260" class="w-full pl-2.5 pr-6 py-2 rounded-xl bg-[#141518] border border-[#26282D] text-xs text-white focus:outline-none focus:border-emerald-500">
                                         <span class="absolute right-2 top-2.5 text-xs text-amber-400 font-semibold">g</span>
                                     </div>
                                 </div>
                                 <div>
                                     <label class="block text-xs font-semibold text-neutral-300 mb-1">Fat</label>
                                     <div class="relative">
-                                        <input type="number" x-model="dietBuilder.fat_grams" placeholder="65" class="w-full pl-2.5 pr-6 py-2 rounded-[10px] bg-[#141518] border border-[#26282D] text-xs text-white focus:outline-none focus:border-emerald-500">
+                                        <input type="number" x-model="dietBuilder.fat_grams" placeholder="65" class="w-full pl-2.5 pr-6 py-2 rounded-xl bg-[#141518] border border-[#26282D] text-xs text-white focus:outline-none focus:border-emerald-500">
                                         <span class="absolute right-2 top-2.5 text-xs text-rose-400 font-semibold">g</span>
                                     </div>
                                 </div>
@@ -3618,9 +3685,9 @@
                         </div>
 
                         <!-- Live Macro Progress Tracker -->
-                        <div class="p-2.5 rounded-[10px] bg-slate-900/90 border border-slate-800 text-white space-y-1.5">
+                        <div class="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-white space-y-1.5">
                             <div class="flex items-center justify-between text-xs">
-                                <span class="font-semibold text-slate-300 uppercase tracking-wider flex items-center gap-1">
+                                <span class="font-semibold text-slate-300  flex items-center gap-1">
                                     <span>⚡ Scheduled Total vs Target</span>
                                 </span>
                                 <span class="font-mono text-emerald-400 font-semibold" x-text="dietBuilder.meals.length + ' Meals Planned'"></span>
@@ -3657,11 +3724,11 @@
 
                             <div class="max-h-56 overflow-y-auto space-y-2 pr-1">
                                 <template x-for="(m, idx) in dietBuilder.meals" :key="idx + (m.name || '') + (m.time || '')">
-                                    <div class="p-2.5 rounded-[10px] bg-[#141518] border text-xs space-y-1.5 transition-all"
+                                    <div class="p-2.5 rounded-xl bg-[#141518] border text-xs space-y-1.5 transition-all"
                                          :class="dietBuilder.editingIndex === idx ? 'border-emerald-500 ring-1 ring-emerald-500/30' : 'border-[#26282D]'">
                                         <div class="flex items-center justify-between gap-2">
                                             <div class="flex items-center gap-1.5 flex-wrap">
-                                                <span class="px-1.5 py-0.5 rounded text-xs font-semibold uppercase tracking-wider bg-[#0D0E10] text-emerald-500" x-text="m.type ? m.type.replace('_', ' ') : 'MEAL'"></span>
+                                                <span class="px-1.5 py-0.5 rounded text-xs font-semibold  bg-[#0D0E10] text-emerald-500" x-text="m.type ? m.type.replace('_', ' ') : 'MEAL'"></span>
                                                 <span class="text-xs text-slate-400 font-mono" x-text="m.time"></span>
                                                 <span class="font-semibold text-white" x-text="m.name"></span>
                                             </div>
@@ -3701,16 +3768,16 @@
                                 </template>
 
                                 <template x-if="dietBuilder.meals.length === 0">
-                                    <div class="p-4 rounded-[10px] bg-[#0D0E10]/70 border border-dashed border-[#26282D] text-center text-xs text-slate-400">
+                                    <div class="p-4 rounded-xl bg-[#0D0E10]/70 border border-dashed border-[#26282D] text-center text-xs text-slate-400">
                                         No meals added yet. Use the form below to configure Meal 1, Meal 2, etc.
                                     </div>
                                 </template>
                             </div>
 
                             <!-- Add / Edit Meal Builder Form -->
-                            <div class="p-3 rounded-[10px] bg-emerald-500/5 border border-emerald-500/25 space-y-2.5">
+                            <div class="p-3 rounded-xl bg-emerald-500/5 border border-emerald-500/25 space-y-2.5">
                                 <div class="flex items-center justify-between">
-                                    <span class="text-xs font-semibold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+                                    <span class="text-xs font-semibold text-emerald-400  flex items-center gap-1.5">
                                         <span x-text="dietBuilder.editingIndex !== -1 ? '✏️ EDITING ' + (dietBuilder.newName || 'MEAL') : '+ ADD MEAL WITH FOOD ITEMS &amp; MACROS'"></span>
                                     </span>
                                     <template x-if="dietBuilder.editingIndex !== -1">
@@ -3758,19 +3825,19 @@
                                     <div class="grid grid-cols-4 gap-1.5">
                                         <div>
                                             <input type="number" x-model="dietBuilder.newCalories" placeholder="Kcal (450)" class="w-full px-2 py-1.5 rounded-lg bg-[#141518] border border-[#26282D] text-xs text-white focus:outline-none focus:border-emerald-500 text-center">
-                                            <span class="text-[8px] text-slate-400 block text-center mt-0.5 font-semibold">Kcal</span>
+                                            <span class="text-xs text-slate-400 block text-center mt-0.5 font-semibold">Kcal</span>
                                         </div>
                                         <div>
                                             <input type="number" x-model="dietBuilder.newProtein" placeholder="Protein (32)" class="w-full px-2 py-1.5 rounded-lg bg-[#141518] border border-[#26282D] text-xs text-white focus:outline-none focus:border-emerald-500 text-center">
-                                            <span class="text-[8px] text-blue-400 block text-center mt-0.5 font-semibold">Protein (g)</span>
+                                            <span class="text-xs text-blue-400 block text-center mt-0.5 font-semibold">Protein (g)</span>
                                         </div>
                                         <div>
                                             <input type="number" x-model="dietBuilder.newCarbs" placeholder="Carbs (45)" class="w-full px-2 py-1.5 rounded-lg bg-[#141518] border border-[#26282D] text-xs text-white focus:outline-none focus:border-emerald-500 text-center">
-                                            <span class="text-[8px] text-amber-400 block text-center mt-0.5 font-semibold">Carbs (g)</span>
+                                            <span class="text-xs text-amber-400 block text-center mt-0.5 font-semibold">Carbs (g)</span>
                                         </div>
                                         <div>
                                             <input type="number" x-model="dietBuilder.newFat" placeholder="Fat (12)" class="w-full px-2 py-1.5 rounded-lg bg-[#141518] border border-[#26282D] text-xs text-white focus:outline-none focus:border-emerald-500 text-center">
-                                            <span class="text-[8px] text-rose-400 block text-center mt-0.5 font-semibold">Fat (g)</span>
+                                            <span class="text-xs text-rose-400 block text-center mt-0.5 font-semibold">Fat (g)</span>
                                         </div>
                                     </div>
                                 </div>
@@ -3785,14 +3852,14 @@
                         </div>
 
                         <div class="pt-2 space-y-2">
-                            <button type="submit" :disabled="planSubmitting" class="min-h-11 w-full py-3.5 rounded-[10px] bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs transition-all cursor-pointer flex items-center justify-center gap-2  disabled:opacity-50">
+                            <button type="submit" :disabled="planSubmitting" class="min-h-11 w-full py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs transition-all cursor-pointer flex items-center justify-center gap-2  disabled:opacity-50">
                                 <span x-text="planSubmitting ? 'Saving Diet Plan...' : 'Save & Assign Diet Plan (' + dietBuilder.meals.length + ' Meals • ' + dietTotals.calories + ' kcal)'"></span>
                             </button>
                             <template x-if="selectedMember?.active_diet">
                                 <button type="button" 
                                         @click="removeDietPlan()" 
                                         :disabled="planSubmitting"
-                                        class="min-h-11 w-full py-2.5 rounded-[10px] border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500 hover:text-white text-rose-400 font-semibold text-xs transition-all cursor-pointer flex items-center justify-center gap-1.5  disabled:opacity-50">
+                                        class="min-h-11 w-full py-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500 hover:text-white text-rose-400 font-semibold text-xs transition-all cursor-pointer flex items-center justify-center gap-1.5  disabled:opacity-50">
                                     Remove assigned diet
                                 </button>
                             </template>
@@ -3805,7 +3872,7 @@
         <!-- ========================================================= -->
         <!-- MODAL: CLONE WORKOUT / DIET PLAN TO ANOTHER CLIENT (#7)   -->
         <!-- ========================================================= -->
-        <div x-show="showCloneModal" x-cloak @click.self="showCloneModal = false" class="fixed inset-0 z-[100020] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 ">
+        <div x-show="showCloneModal" role="dialog" aria-modal="true" aria-label="Clone plan" x-cloak @click.self="showCloneModal = false" class="fixed inset-0 z-[100020] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 ">
             <div @click.stop class="w-full max-w-md bg-[#141518] border border-[#26282D] rounded-t-3xl sm:rounded-3xl p-5 pb-24 sm:pb-5  space-y-4">
                 <div class="flex items-center justify-between border-b border-[#26282D] pb-3">
                     <div>
@@ -3818,14 +3885,14 @@
                 </div>
 
                 <form @submit.prevent="submitClonePlan()" class="space-y-4">
-                    <div class="p-3 rounded-[10px] bg-[#0D0E10] border border-[#26282D]">
-                        <span class="text-xs font-semibold uppercase tracking-wider text-violet-300 block">Source Plan</span>
+                    <div class="p-3 rounded-xl bg-[#0D0E10] border border-[#26282D]">
+                        <span class="text-xs font-semibold  text-violet-300 block">Source Plan</span>
                         <p class="text-xs font-semibold text-white mt-0.5" x-text="cloneForm.source_title"></p>
                     </div>
 
                     <div>
                         <label class="block text-xs font-semibold text-neutral-300 mb-1">Select Target Client *</label>
-                        <select x-model="cloneForm.target_member_id" required class="w-full px-3 py-2.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:border-[#F5A524] focus:outline-none">
+                        <select x-model="cloneForm.target_member_id" required class="w-full px-3 py-2.5 rounded-xl bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:border-[#F5A524] focus:outline-none">
                             <option value="">Choose assigned client...</option>
                             <template x-for="m in assignedMembersList.filter(x => String(x.id) !== String(selectedMember?.id))" :key="'clone-m-' + m.id">
                                 <option :value="m.id" x-text="m.name + (m.code ? ' (' + m.code + ')' : '')"></option>
@@ -3836,10 +3903,10 @@
 
                     <div>
                         <label class="block text-xs font-semibold text-neutral-300 mb-1">Plan Title for Client</label>
-                        <input type="text" x-model="cloneForm.custom_title" required class="w-full px-3 py-2.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:border-[#F5A524] focus:outline-none">
+                        <input type="text" x-model="cloneForm.custom_title" required class="w-full px-3 py-2.5 rounded-xl bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:border-[#F5A524] focus:outline-none">
                     </div>
 
-                    <button type="submit" :disabled="cloneSubmitting || !cloneForm.target_member_id" class="min-h-11 w-full py-3 rounded-[10px] bg-[#F5A524] hover:bg-[#E09414] text-neutral-950 font-semibold text-xs transition-all cursor-pointer disabled:opacity-50">
+                    <button type="submit" :disabled="cloneSubmitting || !cloneForm.target_member_id" class="min-h-11 w-full py-3 rounded-xl bg-[#F5A524] hover:bg-[#E09414] text-neutral-950 font-semibold text-xs transition-all cursor-pointer disabled:opacity-50">
                         <span x-text="cloneSubmitting ? 'Cloning Plan...' : 'Clone Plan to Selected Client'"></span>
                     </button>
                 </form>
@@ -3849,11 +3916,11 @@
         <!-- ========================================================= -->
         <!-- MODAL: SAVE PLAN AS REUSABLE TEMPLATE (REPLACES PROMPT)   -->
         <!-- ========================================================= -->
-        <div x-show="templateModal.open" x-cloak @click.self="if (!templateModal.submitting) templateModal.open = false" class="fixed inset-0 z-[100030] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 ">
+        <div x-show="templateModal.open" role="dialog" aria-modal="true" aria-label="Save template" x-cloak @click.self="if (!templateModal.submitting) templateModal.open = false" class="fixed inset-0 z-[100030] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 ">
             <div @click.stop class="w-full max-w-md bg-[#141518] border border-[#26282D] rounded-t-3xl sm:rounded-3xl p-5 pb-24 sm:pb-5  space-y-4">
                 <div class="flex items-center justify-between border-b border-[#26282D] pb-3">
                     <div class="flex items-center gap-2.5">
-                        <div class="w-9 h-9 rounded-[10px] bg-[#F5A524]/15 text-[#F5A524] border border-[#F5A524]/30 flex items-center justify-center shrink-0">
+                        <div class="w-9 h-9 rounded-xl bg-[#F5A524]/15 text-[#F5A524] border border-[#F5A524]/30 flex items-center justify-center shrink-0">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/></svg>
                         </div>
                         <div>
@@ -3869,14 +3936,14 @@
                 <form @submit.prevent="submitSaveTemplate()" class="space-y-4">
                     <div>
                         <label class="block text-xs font-semibold text-neutral-300 mb-1.5">Template Name *</label>
-                        <input type="text" x-model="templateModal.title" required maxlength="120" placeholder="e.g. Lean Cut 2000 kcal Blueprint" class="w-full px-3.5 py-2.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:border-[#F5A524] focus:outline-none">
+                        <input type="text" x-model="templateModal.title" required maxlength="120" placeholder="e.g. Lean Cut 2000 kcal Blueprint" class="w-full px-3.5 py-2.5 rounded-xl bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:border-[#F5A524] focus:outline-none">
                     </div>
 
                     <div class="grid grid-cols-2 gap-2 pt-1">
-                        <button type="button" @click="templateModal.open = false" :disabled="templateModal.submitting" class="min-h-11 py-2.5 rounded-[10px] bg-[#0D0E10] hover:bg-neutral-800 text-neutral-300 border border-[#26282D] font-semibold text-xs transition-all cursor-pointer disabled:opacity-50">
+                        <button type="button" @click="templateModal.open = false" :disabled="templateModal.submitting" class="min-h-11 py-2.5 rounded-xl bg-[#0D0E10] hover:bg-neutral-800 text-neutral-300 border border-[#26282D] font-semibold text-xs transition-all cursor-pointer disabled:opacity-50">
                             Cancel
                         </button>
-                        <button type="submit" :disabled="templateModal.submitting" class="min-h-11 py-2.5 rounded-[10px] bg-[#F5A524] hover:bg-[#E09414] text-neutral-950 font-semibold text-xs transition-all cursor-pointer disabled:opacity-50">
+                        <button type="submit" :disabled="templateModal.submitting" class="min-h-11 py-2.5 rounded-xl bg-[#F5A524] hover:bg-[#E09414] text-neutral-950 font-semibold text-xs transition-all cursor-pointer disabled:opacity-50">
                             <span x-text="templateModal.submitting ? 'Saving...' : 'Save Template'"></span>
                         </button>
                     </div>
@@ -3887,10 +3954,10 @@
         <!-- ========================================================= -->
         <!-- MODAL: PROFESSIONAL CONFIRMATION DIALOG                   -->
         <!-- ========================================================= -->
-        <div x-show="confirmDialog.open" x-cloak @click.self="if (!confirmDialog.loading) confirmDialog.open = false" class="fixed inset-0 z-[100040] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 ">
+        <div x-show="confirmDialog.open" role="dialog" aria-modal="true" aria-label="Confirm action" x-cloak @click.self="if (!confirmDialog.loading) confirmDialog.open = false" class="fixed inset-0 z-[100040] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 ">
             <div @click.stop class="w-full max-w-sm bg-[#141518] border border-[#26282D] rounded-t-3xl sm:rounded-3xl p-5 pb-24 sm:pb-5  space-y-4">
                 <div class="flex items-start gap-3">
-                    <div class="w-10 h-10 rounded-[10px] flex items-center justify-center shrink-0 border"
+                    <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border"
                          :class="confirmDialog.danger ? 'bg-rose-500/15 text-rose-400 border-rose-500/30' : 'bg-[#F5A524]/15 text-[#F5A524] border-[#F5A524]/30'">
                         <svg x-show="confirmDialog.danger" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
                         <svg x-show="!confirmDialog.danger" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
@@ -3905,13 +3972,13 @@
                     <button type="button"
                             @click="confirmDialog.open = false"
                             :disabled="confirmDialog.loading"
-                            class="min-h-11 py-2.5 rounded-[10px] bg-[#0D0E10] hover:bg-neutral-800 text-neutral-300 border border-[#26282D] font-semibold text-xs transition-all cursor-pointer disabled:opacity-50"
+                            class="min-h-11 py-2.5 rounded-xl bg-[#0D0E10] hover:bg-neutral-800 text-neutral-300 border border-[#26282D] font-semibold text-xs transition-all cursor-pointer disabled:opacity-50"
                             x-text="confirmDialog.cancelLabel || 'Cancel'">
                     </button>
                     <button type="button"
                             @click="runConfirmDialog()"
                             :disabled="confirmDialog.loading"
-                            class="min-h-11 py-2.5 rounded-[10px] font-semibold text-xs transition-all cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50"
+                            class="min-h-11 py-2.5 rounded-xl font-semibold text-xs transition-all cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50"
                             :class="confirmDialog.danger ? 'bg-rose-500 hover:bg-rose-400 text-white' : 'bg-[#F5A524] hover:bg-[#E09414] text-neutral-950'">
                         <span x-text="confirmDialog.loading ? 'Processing...' : (confirmDialog.confirmLabel || 'Confirm')"></span>
                     </button>
@@ -3931,13 +3998,13 @@
              x-transition:leave-start="opacity-100 translate-y-0"
              x-transition:leave-end="opacity-0 -translate-y-3"
              class="fixed top-4 left-1/2 -translate-x-1/2 z-[100050] w-[92%] max-w-md pointer-events-auto">
-            <div class="p-3.5 rounded-[10px] bg-[#141518]/95  border flex items-center gap-3"
+            <div class="p-3.5 rounded-xl bg-[#141518]/95  border flex items-center gap-3"
                  :class="{
                     'border-emerald-500/40 shadow-emerald-500/10': toastState.type === 'success',
                     'border-rose-500/40 shadow-rose-500/10': toastState.type === 'error',
                     'border-[#F5A524]/40 ': toastState.type === 'warning'
                  }">
-                <div class="w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0 border"
+                <div class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border"
                      :class="{
                         'bg-emerald-500/15 text-emerald-400 border-emerald-500/30': toastState.type === 'success',
                         'bg-rose-500/15 text-rose-400 border-rose-500/30': toastState.type === 'error',
