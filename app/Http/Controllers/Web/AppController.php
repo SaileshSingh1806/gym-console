@@ -1141,7 +1141,7 @@ class AppController extends Controller
             'membership_plan_id' => 'nullable|exists:membership_plans,id',
             'membership_discount' => 'nullable|numeric|min:0|max:999999999',
             'membership_start_date' => 'nullable|date',
-            'membership_end_date' => 'nullable|date|after_or_equal:membership_start_date',
+            'membership_end_date' => 'nullable|date',
             'recalculate_membership_validity' => 'nullable|boolean',
             'photo' => 'nullable|image|max:10240',
             'photo_data' => 'nullable|string',
@@ -1161,7 +1161,8 @@ class AppController extends Controller
             if (($planChanged || $discountChanged) && ((float) $membership->paid_amount > 0 || $membership->payments()->exists() || \App\Services\MembershipCreditService::protectedMembership($membership))) {
                 return back()->with('error', 'Use Upgrade Package to change a paid membership. Existing discounts and receipts are preserved.')->withInput();
             }
-            if ($request->boolean('recalculate_membership_validity')) {
+            $startChanged = !empty($validated['membership_start_date']) && $validated['membership_start_date'] !== $membership->start_date?->toDateString();
+            if ($request->boolean('recalculate_membership_validity') || ($startChanged && !$planChanged)) {
                 if (empty($validated['membership_start_date']) || !$membership->plan || $planChanged || $discountChanged || in_array($membership->status, ['CANCELLED', 'TRANSFERRED'], true)) {
                     return back()->with('error', 'Select a valid start date for the existing membership.')->withInput();
                 }
@@ -1183,6 +1184,9 @@ class AppController extends Controller
                     return back()->with('error', 'The adjusted validity overlaps another active membership.')->withInput();
                 }
                 $validated['membership_end_date'] = $end->toDateString();
+            }
+            if (!empty($validated['membership_end_date']) && Carbon::parse($validated['membership_end_date'])->lt(Carbon::parse($validated['membership_start_date'] ?? $membership->start_date))) {
+                return back()->with('error', 'Membership expiry must not be before the start date.')->withInput();
             }
         }
 
@@ -1347,8 +1351,9 @@ class AppController extends Controller
                         $updateDates['status'] = 'ACTIVE';
                     }
                 }
+                $previousDates = ['start_date' => $membership->start_date?->toDateString(), 'end_date' => $membership->end_date?->toDateString()];
                 $membership->update($updateDates);
-                ActivityLog::log('membership_updated', "Updated membership validity for {$member->full_name}", $membership);
+                ActivityLog::log('membership_updated', "Updated membership validity for {$member->full_name}", $membership, ['previous_dates' => $previousDates, 'new_dates' => $updateDates]);
             }
 
             ActivityLog::log('member_updated', "Updated details for member {$member->full_name} ({$member->member_code})", $member);
@@ -1804,7 +1809,7 @@ class AppController extends Controller
             $creditService = \App\Services\MembershipCreditService::class;
             if ($source->status !== 'ACTIVE' || !$source->plan || !$source->start_date || !$source->end_date ||
                 $source->start_date->gt(today()) || $source->end_date->lt(today()) ||
-                (int) $member->activeMembership()->value('memberships.id') !== (int) $source->id ||
+                (int) $member->activeMembership()->first()?->id !== (int) $source->id ||
                 $creditService::protectedMembership($source) ||
                 $creditService::cents($source->paid_amount) !== $creditService::cents($source->final_amount) ||
                 $creditService::cents($source->paid_amount) <= 0) {
@@ -1824,7 +1829,7 @@ class AppController extends Controller
             }
             $receipts = $source->payments()->where('tenant_id', $tenant->id)->where('member_id', $id)->lockForUpdate()->get();
             if ($receipts->isEmpty() || $receipts->contains(fn ($receipt) => !$creditService::eligible($receipt)) ||
-                $receipts->sum(fn ($receipt) => $creditService::cents($receipt->amount)) !== $creditService::cents($source->paid_amount)) {
+                (int) $receipts->sum(fn ($receipt) => $creditService::cents($receipt->amount)) !== $creditService::cents($source->paid_amount)) {
                 throw ValidationException::withMessages(['membership_plan_id' => 'Previous receipts require review before upgrading.']);
             }
             $discount = (float) ($data['discount'] ?? 0);
