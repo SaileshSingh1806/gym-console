@@ -1933,7 +1933,9 @@
                     </div>
                     <div class="grid grid-cols-7 gap-1">
                         @for($offset=0;$offset<7;$offset++)
-                            @php($calendarDay=$weekStart->copy()->addDays($offset))
+                            @php
+                                $calendarDay = $weekStart->copy()->addDays($offset);
+                            @endphp
                             <a href="{{ route('trainer.workspace',['tab'=>'sessions','session_date'=>$calendarDay->toDateString(),'session_status'=>$sessionStatus]) }}" aria-current="{{ $sessionDate === $calendarDay->toDateString() ? 'date' : 'false' }}" class="flex flex-col items-center gap-1 py-2 rounded-lg {{ $sessionDate === $calendarDay->toDateString() ? 'bg-[#F5A524] text-neutral-950' : 'text-neutral-400' }}">
                                 <span class="text-xs">{{ $calendarDay->format('D') }}</span><span class="font-semibold text-sm">{{ $calendarDay->day }}</span><span class="text-xs">{{ $weekSessionDates->contains($calendarDay->toDateString()) ? '•' : ' ' }}</span>
                             </a>
