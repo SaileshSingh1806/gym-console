@@ -104,11 +104,20 @@
 
         // Measurement Logging State
         showMeasurementModal: false,
+        measurementTarget: null,
+        measurementAll: false,
+        measurementSearch: '',
+        measurementOptions: [],
+        measurementPage: 1,
+        measurementMore: false,
+        measurementLoading: false,
+        measurementSearchError: '',
+        measurementSearchGeneration: 0,
         measurementSubmitting: false,
         showMeasHistory: false,
         blankMeasurementForm(weight = '', date = null) {
             return {
-                date: date || new Date().toISOString().split('T')[0],
+                date: date || '{{ now()->toDateString() }}',
                 weight: weight || '',
                 height: '',
                 neck: '',
@@ -607,9 +616,48 @@
         },
 
         openMeasurementModal(member) {
-            if (member) this.selectedMember = member;
-            this.measurementForm = this.blankMeasurementForm(this.selectedMember?.latest_weight || '');
+            this.measurementAll = false;
+            this.measurementTarget = member || this.selectedMember;
+            this.measurementForm = this.blankMeasurementForm(this.measurementTarget?.latest_weight || '');
             this.showMeasurementModal = true;
+        },
+
+        openAllMeasurements() {
+            this.measurementAll = true;
+            this.measurementTarget = null;
+            this.measurementSearch = '';
+            this.measurementOptions = [];
+            this.measurementForm = this.blankMeasurementForm();
+            this.showMeasurementModal = true;
+            this.searchMeasurementMembers();
+        },
+
+        async searchMeasurementMembers(append = false) {
+            const generation = ++this.measurementSearchGeneration;
+            const page = append ? this.measurementPage + 1 : 1;
+            this.measurementLoading = true;
+            this.measurementSearchError = '';
+            try {
+                const url = new URL('{{ route('trainer.measurements.members') }}', window.location.origin);
+                url.searchParams.set('q', this.measurementSearch);
+                url.searchParams.set('page', page);
+                const res = await fetch(url, {headers: {'Accept': 'application/json'}, cache: 'no-store'});
+                if (!res.ok) throw new Error('Unable to load members');
+                const data = await res.json();
+                if (generation !== this.measurementSearchGeneration) return;
+                this.measurementOptions = append ? [...this.measurementOptions, ...data.members] : data.members;
+                this.measurementPage = page;
+                this.measurementMore = data.has_more;
+            } catch (e) {
+                if (generation === this.measurementSearchGeneration) this.measurementSearchError = 'Unable to load members. Please try again.';
+            } finally {
+                if (generation === this.measurementSearchGeneration) this.measurementLoading = false;
+            }
+        },
+
+        chooseMeasurementMember(member) {
+            this.measurementTarget = member;
+            this.measurementForm = this.blankMeasurementForm();
         },
 
         get trainerCalculatedBmi() {
@@ -631,10 +679,11 @@
 
         async submitMeasurement() {
             if (this.measurementSubmitting) return;
-            if (!this.selectedMember) return;
+            if (!this.measurementTarget) return;
             this.measurementSubmitting = true;
             try {
-                const url = '{{ route('trainer.members.store-measurement', ['id' => '__MEMBER_ID__']) }}'.replace('__MEMBER_ID__', this.selectedMember.id);
+                const targetId = this.measurementTarget.id;
+                const url = (this.measurementAll ? '{{ route('trainer.measurements.store', ['id' => '__MEMBER_ID__']) }}' : '{{ route('trainer.members.store-measurement', ['id' => '__MEMBER_ID__']) }}').replace('__MEMBER_ID__', targetId);
                 const res = await fetch(url, {
                     method: 'POST',
                     headers: {
@@ -646,12 +695,14 @@
                 });
                 const data = await res.json();
                 if (data && data.success) {
-                    this.selectedMember.measurements = data.measurements || [data.measurement, ...(this.selectedMember.measurements || [])];
-                    this.selectedMember.latest_weight = this.selectedMember.measurements.find(m => Number(m.weight) > 0)?.weight ?? null;
-                    const found = this.assignedMembersList.find(m => String(m.id) === String(this.selectedMember.id));
-                    if (found) {
-                        found.measurements = this.selectedMember.measurements;
-                        found.latest_weight = this.selectedMember.latest_weight;
+                    const found = this.assignedMembersList.find(m => String(m.id) === String(targetId));
+                    if (found && data.measurements) {
+                        found.measurements = data.measurements;
+                        found.latest_weight = found.measurements.find(m => Number(m.weight) > 0)?.weight ?? null;
+                        if (String(this.selectedMember?.id) === String(targetId)) {
+                            this.selectedMember.measurements = found.measurements;
+                            this.selectedMember.latest_weight = found.latest_weight;
+                        }
                     }
                     this.showMeasurementModal = false;
                     this.measurementForm = this.blankMeasurementForm();
@@ -1437,16 +1488,23 @@
                             @click="openLogger()" 
                             class="min-h-11 py-3.5 px-3 rounded-[10px] bg-[#F5A524] hover:bg-[#E09414]  text-neutral-950 font-semibold text-xs sm:text-sm   transition-all flex items-center justify-center gap-1.5 cursor-pointer">
                         <svg class="w-4 h-4 sm:w-5 sm:h-5 text-neutral-950 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
-                        <span class="truncate">Log PT &amp; QR</span>
+                        <span class="truncate">Log PT Session</span>
                     </button>
                     <button type="button" 
                             @click="openScheduleModal()" 
                             class="min-h-11 py-3.5 px-3 rounded-[10px] bg-[#141518] hover:bg-neutral-800/80  text-[#F5A524] border border-[#F5A524]/40 font-semibold text-xs sm:text-sm  transition-all flex items-center justify-center gap-1.5 cursor-pointer">
                         <span><svg aria-hidden="true" class="w-5 h-5 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></svg></span>
-                        <span class="truncate">Book Slot</span>
+                        <span class="truncate">Schedule PT</span>
                     </button>
                 </div>
 
+                @if($user->role === 'trainer')
+                <button type="button" @click="openAllMeasurements()" class="w-full flex items-center gap-3 p-4 rounded-xl bg-[#141518] border border-[#26282D] text-left">
+                    <span class="w-11 h-11 rounded-lg bg-[#1B1D21] flex items-center justify-center"><svg class="w-6 h-6 text-[#F5A524]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-width="1.6" d="m3 16 13-13 5 5L8 21zM7 12l3 3m1-7 3 3m1-7 3 3"/></svg></span>
+                    <span class="flex-1"><span class="block text-sm font-semibold text-white">Log Measurements</span><span class="block text-xs text-neutral-400 mt-1">All members · BMI &amp; body composition</span></span>
+                    <span aria-hidden="true" class="text-neutral-400">›</span>
+                </button>
+                @endif
                 <!-- Upcoming Scheduled Slots (Today & Future) -->
                 @if(isset($upcomingScheduledSessions) && $upcomingScheduledSessions->isNotEmpty())
                     <div class="p-3.5 rounded-[10px] bg-[#141518] border border-[#26282D] space-y-2.5">
@@ -3075,7 +3133,7 @@
         <!-- ========================================================= -->
         <!-- MODAL 1: QUICK MEASUREMENTS LOGGING                       -->
         <!-- ========================================================= -->
-        <div x-show="showMeasurementModal" @click.self="showMeasurementModal = false" class="fixed inset-0 z-[100000] overflow-y-auto bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4" x-cloak>
+        <div x-show="showMeasurementModal" role="dialog" aria-modal="true" aria-label="Log body measurements" @click.self="if (!measurementSubmitting) showMeasurementModal = false" class="fixed inset-0 z-[100000] overflow-y-auto bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4" x-cloak>
             <div @click.stop class="bg-[#141518] border border-[#26282D] text-[#ECEDEF] rounded-t-3xl sm:rounded-[10px] max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 pb-28 sm:pb-6  space-y-4">
                 <!-- Mobile drag bar -->
                 <div class="w-10 h-1 bg-neutral-700 rounded-full mx-auto sm:hidden"></div>
@@ -3085,14 +3143,32 @@
                         <h3 class="text-sm font-semibold text-white flex items-center gap-1.5">
                             <span>Log Body Measurements</span>
                         </h3>
-                        <p class="text-xs text-slate-400" x-text="'For ' + selectedMember?.name"></p>
+                        <p class="text-xs text-slate-400" x-text="measurementTarget ? measurementTarget.name + ' · ' + (measurementTarget.code || '') : 'Select a gym member'"></p>
                     </div>
-                    <button type="button" @click="showMeasurementModal = false" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer">
+                    <button type="button" :disabled="measurementSubmitting" aria-label="Close measurements" @click="showMeasurementModal = false" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                     </button>
                 </div>
 
-                <form @submit.prevent="submitMeasurement()" class="space-y-4">
+                <div x-show="measurementAll" class="space-y-2">
+                    <label for="measurement-member-search" class="block text-sm font-semibold">Select member</label>
+                    <input id="measurement-member-search" type="search" x-model="measurementSearch" @input.debounce.300ms="measurementTarget = null; searchMeasurementMembers()" placeholder="Search name or member ID" class="w-full min-h-11 rounded-lg bg-[#0D0E10] border border-[#26282D] px-3 text-sm" :disabled="measurementSubmitting">
+                    <div x-show="!measurementTarget" class="max-h-56 overflow-y-auto space-y-1" aria-live="polite">
+                        <p x-show="measurementLoading" class="text-xs text-neutral-400">Loading members…</p>
+                        <p x-show="measurementSearchError" x-text="measurementSearchError" class="text-xs text-rose-400"></p>
+                        <button type="button" x-show="measurementSearchError" @click="searchMeasurementMembers()" class="text-xs text-[#F5A524]">Retry</button>
+                        <template x-for="member in measurementOptions" :key="member.id">
+                            <button type="button" @click="chooseMeasurementMember(member)" :disabled="measurementLoading" class="w-full text-left p-3 rounded-lg bg-[#0D0E10] border border-[#26282D]"><span class="block text-sm font-semibold" x-text="member.name"></span><span class="text-xs text-neutral-400" x-text="member.code"></span></button>
+                        </template>
+                        <p x-show="!measurementLoading && !measurementSearchError && !measurementOptions.length" class="text-xs text-neutral-400">No matching members.</p>
+                        <button type="button" x-show="measurementMore" @click="searchMeasurementMembers(true)" :disabled="measurementLoading" class="w-full p-2 text-sm text-[#F5A524]">Load more</button>
+                    </div>
+                    <div x-show="measurementTarget" class="flex items-center justify-between p-3 rounded-lg border border-[#26282D]">
+                        <span class="text-sm" x-text="measurementTarget?.name + ' · ' + (measurementTarget?.code || '')"></span>
+                        <button type="button" @click="measurementTarget = null" :disabled="measurementSubmitting" class="text-xs text-[#F5A524]">Change</button>
+                    </div>
+                </div>
+                <form x-show="measurementTarget" @submit.prevent="submitMeasurement()" class="space-y-4">
                     
                     <!-- Date Picker (Select Date for measurement) -->
                     <div class="p-2.5 rounded-[10px] bg-[#F5A524]/10 border border-[#F5A524]/25 flex items-center justify-between gap-3">
