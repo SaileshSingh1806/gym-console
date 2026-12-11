@@ -551,9 +551,9 @@
                 });
                 const data = await res.json();
                 if (data && data.success) {
+                    if (String(this.loggerSession.id) !== String(sessionId) || !this.showLoggerModal) return;
                     this.loggerSession.token = data.token;
                     this.loggerSession.confirmUrl = data.confirm_url;
-                    if (String(this.loggerSession.id) !== String(sessionId) || !this.showLoggerModal) return;
                     this.loggerSession.otpCode = data.otp_code;
                     this.loggerSession.expiresAt = data.expires_at;
                     this.loggerSession.status = 'PENDING';
@@ -1248,6 +1248,7 @@
                 }
 
                 if (res.ok && data && data.success) {
+                    data.plan = {...data.plan, calories: data.plan.calories ?? data.plan.daily_calories, protein: data.plan.protein ?? data.plan.protein_grams, carbs: data.plan.carbs ?? data.plan.carbs_grams, fat: data.plan.fat ?? data.plan.fat_grams};
                     this.selectedMember.active_diet = data.plan;
                     // Also update in assignedMembersList
                     const found = this.assignedMembersList.find(m => String(m.id) === String(this.selectedMember.id));
@@ -3016,6 +3017,14 @@
                         </div>
                     </template>
 
+                    <p x-show="loggerError" x-text="loggerError" role="alert" class="text-xs text-rose-400"></p>
+                    <template x-if="loggerSession.status === 'CANCELLED' || loggerSession.status === 'EXPIRED'">
+                        <div class="space-y-3">
+                            <h3 class="font-semibold text-white" x-text="loggerSession.status === 'EXPIRED' ? 'QR expired' : 'Session cancelled'"></h3>
+                            <button x-show="loggerSession.status === 'EXPIRED'" type="button" @click="refreshQr()" :disabled="loggerSubmitting" class="min-h-11 w-full rounded-lg bg-[#F5A524] text-neutral-950 font-semibold">Generate new QR</button>
+                            <button type="button" @click="showLoggerModal = false; stopPolling()" class="min-h-11 w-full rounded-lg border border-[#26282D] text-white">Close</button>
+                        </div>
+                    </template>
                     <!-- WAITING STATE: LARGE BLACK-ON-WHITE QR -->
                     <template x-if="loggerSession.status === 'PENDING'">
                         <div class="space-y-3">
