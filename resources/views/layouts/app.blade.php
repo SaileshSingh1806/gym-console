@@ -23,12 +23,12 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    @if($pwaRole && !$isMemberUser)
-        <style>html,body{background-color:#0D0E10;color-scheme:dark}</style>
-    @endif
+
     
     @if($isMemberUser)
         @include('app.portal.partials.member-theme', ['memberThemeTenant' => $pwaTenant])
+    @elseif($isStealthApp)
+        @include('trainer.partials.theme', ['tenant' => $pwaTenant ?? \App\Services\TenantContext::getTenant() ?? $authUser->tenant])
     @else
         <x-theme-head-styles :saved-theme="$effectiveSavedTheme" :storage-key="$resolvedThemeKey" />
     @endif
@@ -1051,7 +1051,7 @@
          x-on:trainer-tab-changed.window="trainerTab = $event.detail"
          class="fixed bottom-0 inset-x-0 z-40 {{ $isStealthApp ? ($isMemberUser ? 'bg-[#141518] border-t border-neutral-800' : 'bg-[#141518] border-t border-[#26282D]') : 'lg:hidden bg-surface border-t border-line' }} px-1 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
          style="position: fixed !important; bottom: 0 !important; left: 0 !important; right: 0 !important; z-index: 40 !important;">
-        <div class="grid grid-cols-5 items-center gap-1 max-w-lg mx-auto">
+        <div class="grid {{ $isPureTrainer ? 'grid-cols-4' : 'grid-cols-5' }} items-center gap-1 max-w-lg mx-auto">
             @if(auth()->user()->isMember())
                 <!-- Member Fitness App Navigation (Option 2 Luxury Studio) -->
                 <!-- 1. Home -->
