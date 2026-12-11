@@ -1376,788 +1376,26 @@
             <!-- ========================================================= -->
             <!-- SCREEN 1: TODAY (Live Coach Briefing & Daily Flow)       -->
             <!-- ========================================================= -->
-            <div x-show="tab === 'today'" x-cloak class="space-y-4">
-                
-                <!-- 1. Coach Daily Briefing & Progress Card -->
-                <div class="p-4 sm:p-5 rounded-[10px] trainer-bg-surface trainer-text-fg border trainer-border-line relative overflow-hidden">
-                    
-                    <div class="relative z-10 space-y-3">
-                        <div class="flex items-center justify-between gap-3">
-                            <div class="min-w-0">
-                                <span class="text-xs sm:text-xs font-semibold   trainer-text-accent block">
-                                    {{ \Carbon\Carbon::now()->format('l, d F') }}
-                                </span>
-                                <h2 class="text-lg sm:text-xl font-semibold trainer-text-fg mt-0.5 truncate">
-                                    @php
-                                        $hour = (int) now()->format('H');
-                                        $greeting = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good evening');
-                                        $firstName = explode(' ', trim($trainer?->full_name ?? $user->name))[0];
-                                    @endphp
-                                    {{ $greeting }}, {{ $firstName }}
-                                </h2>
-                            </div>
-                            <div class="text-right">
-                                <span class="text-xl sm:text-2xl font-semibold trainer-text-accent font-mono leading-none block">{{ $todayCompletedCount }}/{{ $todayCount }}</span>
-                                <span class="text-xs trainer-text-muted">Sessions done</span>
-                            </div>
-                        </div>
-
-                        <!-- Progress Bar -->
-                        @php
-                            $todayPct = $todayCount > 0 ? min(100, round(($todayCompletedCount / $todayCount) * 100)) : 0;
-                        @endphp
-                        <div class="w-full h-1.5 rounded-full trainer-bg-canvas border trainer-border-line overflow-hidden">
-                            <div class="h-full rounded-full trainer-bg-brand transition-all duration-500" style="width: {{ $todayPct }}%"></div>
-                        </div>
-
-                        <!-- 4 Daily Metric Chips -->
-                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-3 border-t trainer-border-line text-left">
-                            <div class="p-3 rounded-[10px] trainer-bg-raised border trainer-border-line">
-                                <span class="text-xs trainer-text-muted block truncate">Completed</span>
-                                <span class="text-xl font-semibold text-emerald-400 mt-1 block tabular-nums">{{ $todayCompletedCount }}</span>
-                            </div>
-                            <div class="p-3 rounded-[10px] trainer-bg-raised border trainer-border-line">
-                                <span class="text-xs trainer-text-muted block truncate">Booked</span>
-                                <span class="text-xl mt-1 block tabular-nums {{ $todayScheduledCount > 0 ? 'text-emerald-300 font-semibold' : 'text-emerald-400 font-semibold' }}">{{ $todayScheduledCount }}</span>
-                            </div>
-                            <div class="p-3 rounded-[10px] trainer-bg-raised border trainer-border-line">
-                                <span class="text-xs trainer-text-muted block truncate">Pending</span>
-                                <span class="text-xl font-semibold mt-1 block tabular-nums {{ $pendingCount > 0 ? 'trainer-text-accent ' : 'trainer-text-muted' }}">{{ $pendingCount }}</span>
-                            </div>
-                            <div class="p-3 rounded-[10px] trainer-bg-raised border trainer-border-line">
-                                <span class="text-xs trainer-text-muted block truncate">Rating</span>
-                                <span class="text-xl font-semibold trainer-text-fg mt-1 block tabular-nums">{{ $totalRatingsCount ? '★ ' . $averageRating : 'Not rated' }}</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 2. Primary Action Strip: Log Session & Book Future Slot -->
-                <div class="grid grid-cols-2 gap-2.5">
-                    <button type="button" 
-                            @click="openLogger()" 
-                            class="min-h-11 py-3.5 px-3 rounded-[10px] trainer-bg-brand hover:trainer-bg-brand  trainer-text-on-brand font-semibold text-xs sm:text-sm   transition-all flex items-center justify-center gap-1.5 cursor-pointer">
-                        <svg class="w-4 h-4 sm:w-5 sm:h-5 trainer-text-fg shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
-                        <span class="truncate">Log PT &amp; QR</span>
-                    </button>
-                    <button type="button" 
-                            @click="openScheduleModal()" 
-                            class="min-h-11 py-3.5 px-3 rounded-[10px] trainer-bg-surface hover:trainer-bg-raised-80  trainer-text-accent border trainer-border-brand-40 font-semibold text-xs sm:text-sm  transition-all flex items-center justify-center gap-1.5 cursor-pointer">
-                        <span><svg aria-hidden="true" class="w-5 h-5 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></svg></span>
-                        <span class="truncate">Book Slot</span>
-                    </button>
-                </div>
-
-                <!-- Upcoming Scheduled Slots (Today & Future) -->
-                @if(isset($upcomingScheduledSessions) && $upcomingScheduledSessions->isNotEmpty())
-                    <div class="p-3.5 rounded-[10px] trainer-bg-surface border trainer-border-line space-y-2.5">
-                        <div class="flex items-center justify-between text-xs font-semibold trainer-text-accent">
-                            <span class="flex items-center gap-1.5">
-                                <span><svg aria-hidden="true" class="w-5 h-5 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></svg></span>
-                                <span>Upcoming Booked Slots ({{ $upcomingScheduledSessions->count() }})</span>
-                            </span>
-                            <a href="{{ route('trainer.workspace', ['tab' => 'sessions', 'session_status' => 'scheduled']) }}" class="text-xs trainer-text-muted hover:trainer-text-accent font-semibold">View all &rarr;</a>
-                        </div>
-                        <div class="space-y-2">
-                            @foreach($upcomingScheduledSessions->take(4) as $upSlot)
-                                <div class="p-2.5 rounded-[10px] trainer-bg-canvas border trainer-border-line flex items-center justify-between gap-2">
-                                    <div class="min-w-0">
-                                        <div class="flex items-center gap-1.5 flex-wrap">
-                                            <h4 class="font-semibold text-xs trainer-text-fg truncate">{{ $upSlot->member?->full_name }}</h4>
-                                            <span class="px-1.5 py-0.5 rounded trainer-bg-brand-15 trainer-text-accent border trainer-border-brand-25 text-xs font-semibold">
-                                                {{ $upSlot->session_date->isToday() ? 'Today' : ($upSlot->session_date->isTomorrow() ? 'Tomorrow' : $upSlot->session_date->format('d M')) }}
-                                            </span>
-                                        </div>
-                                        <p class="text-xs trainer-text-muted mt-0.5 truncate">
-                                            {{ \Carbon\Carbon::parse($upSlot->start_time)->format('g:i A') }} &bull; {{ $upSlot->duration_minutes }}m &bull; {{ $upSlot->focus_area ?? 'PT Workout' }}
-                                        </p>
-                                    </div>
-                                    <div class="flex items-center gap-1.5 shrink-0">
-                                        <button type="button"
-                                                @click="openLogger({{ $upSlot->member_id }}, {{ $upSlot->member_pt_package_id }})"
-                                                class="px-2.5 py-1 rounded-lg trainer-bg-brand hover:trainer-bg-brand trainer-text-on-brand font-semibold text-xs cursor-pointer transition-all">
-                                            Start
-                                        </button>
-                                        <button type="button"
-                                                @click="cancelScheduledSession({{ $upSlot->id }})"
-                                                title="Cancel Slot"
-                                                class="p-1 rounded-lg trainer-text-muted hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer">
-                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                                        </button>
-                                    </div>
-                                </div>
-                            @endforeach
-                        </div>
-                    </div>
-                @endif
-
-                <!-- PT Package Renewal Alert Banner (Client Retention Booster) -->
-                @if(isset($renewalAlerts) && $renewalAlerts->isNotEmpty())
-                    <div class="p-3.5 rounded-[10px] bg-amber-500/10 border border-amber-500/30 space-y-2">
-                        <div class="flex items-center justify-between text-xs font-semibold text-amber-500">
-                            <span class="flex items-center gap-1.5">
-                                <span class="text-sm">⚠️</span>
-                                <span>PT Renewal Due ({{ $renewalAlerts->count() }})</span>
-                            </span>
-                            <span class="text-xs trainer-text-muted font-normal">&le; 2 sessions left</span>
-                        </div>
-                        <div class="space-y-1.5">
-                            @foreach($renewalAlerts as $alertMember)
-                                @php
-                                    $alertPkg = $alertMember->memberPtPackages->first();
-                                    $rem = $alertPkg?->remaining_sessions ?? 0;
-                                    $cleanPhone = preg_replace('/[^0-9]/', '', (string)$alertMember->phone);
-                                    $waMsg = urlencode("Hi {$alertMember->first_name}, you have only {$rem} PT session(s) left in your package. Please connect with the front desk to renew your package so we keep your training streak uninterrupted!");
-                                @endphp
-                                <div class="p-2.5 rounded-[10px] trainer-bg-surface border border-amber-500/20  flex items-center justify-between gap-2">
-                                    <div class="min-w-0">
-                                        <h4 class="font-semibold text-xs trainer-text-fg truncate">{{ $alertMember->full_name }}</h4>
-                                        <span class="text-xs text-amber-500 font-semibold block">
-                                            {{ $rem == 0 ? 'Exhausted (0 sessions left)' : "{$rem} session(s) remaining" }}
-                                        </span>
-                                    </div>
-                                    @if(!empty($cleanPhone))
-                                        <a href="https://wa.me/{{ $cleanPhone }}?text={{ $waMsg }}" 
-                                           target="_blank"
-                                           class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 trainer-text-fg font-semibold text-xs flex items-center gap-1  transition-all shrink-0">
-                                            <span>Remind</span>
-                                        </a>
-                                    @endif
-                                </div>
-                            @endforeach
-                        </div>
-                    </div>
-                @endif
-
-                <!-- 3. Pending Confirmation Alert Card (If any awaiting member scan) -->
-                @if($pendingSessions->isNotEmpty())
-                    <div class="p-3.5 rounded-[10px] bg-amber-500/10 border border-amber-500/30 space-y-2.5">
-                        <div class="flex items-center justify-between text-xs font-semibold trainer-text-accent">
-                            <span class="flex items-center gap-1.5">
-                                <span class="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span>
-                                <span>Awaiting Member Scan ({{ $pendingSessions->count() }})</span>
-                            </span>
-                            <span class="text-xs trainer-text-muted">Auto-expires in 30m</span>
-                        </div>
-
-                        <div class="space-y-2">
-                            @foreach($pendingSessions as $pending)
-                                <div class="p-3 rounded-[10px] trainer-bg-surface border border-amber-500/20  flex items-center justify-between gap-3">
-                                    <div class="min-w-0">
-                                        <div class="flex items-center gap-1.5">
-                                            <h4 class="font-semibold trainer-text-fg text-xs truncate">{{ $pending->member?->full_name }}</h4>
-                                            <span class="px-1.5 py-0.2 rounded text-xs font-semibold bg-amber-500/15 trainer-text-accent">Pending</span>
-                                        </div>
-                                        <p class="text-xs trainer-text-muted truncate mt-0.5">
-                                            {{ $pending->memberPtPackage?->package_name }} &bull; {{ $pending->duration_minutes }}m &bull; Logged {{ $pending->created_at?->diffForHumans() }}
-                                        </p>
-                                    </div>
-
-                                    <div class="flex items-center gap-1.5 shrink-0">
-                                        <button type="button" 
-                                                @click="showExistingQr({{ $pending->id }}, '{{ $pending->confirmation_token }}', '{{ route('pt-session.confirm', ['token' => $pending->confirmation_token]) }}', '{{ addslashes($pending->member?->full_name ?? '') }}', '{{ addslashes($pending->memberPtPackage?->package_name ?? '') }}', {{ $pending->duration_minutes }}, '{{ $pending->otp_code }}', 'PENDING')"
-                                                class="px-3 py-1.5 rounded-lg trainer-bg-brand hover:trainer-bg-brand trainer-text-on-brand font-semibold text-xs  transition-all flex items-center gap-1 cursor-pointer">
-                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/></svg>
-                                            <span>Show QR</span>
-                                        </button>
-                                        <button type="button" @click="cancelSession({{ $pending->id }})" title="Cancel session" class="p-1.5 rounded-lg trainer-text-muted hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors cursor-pointer">
-                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                                        </button>
-                                    </div>
-                                </div>
-                            @endforeach
-                        </div>
-                    </div>
-                @endif
-
-                <!-- 4. Quick-Start 1-Tap Client Strip ("Quick Train Client") -->
-                @if($assignedMembers->isNotEmpty())
-                    <div class="space-y-2">
-                        <div class="flex items-center justify-between text-xs font-semibold trainer-text-muted">
-                            <span>Quick Train Client</span>
-                            <button type="button" @click="setTab('members')" class="trainer-text-accent font-semibold hover:underline">
-                                View all ({{ $assignedCount }})
-                            </button>
-                        </div>
-
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                            @foreach($assignedMembers->take(4) as $m)
-                                @php
-                                    $pkg = $m->memberPtPackages->first();
-                                    $hasRem = $pkg && $pkg->remaining_sessions > 0;
-                                @endphp
-                                <div class="p-3 rounded-[10px] trainer-bg-surface border trainer-border-line  flex items-center justify-between gap-2.5">
-                                    <div class="flex items-center gap-2.5 min-w-0">
-                                        <div class="w-9 h-9 rounded-lg trainer-bg-canvas trainer-text-muted font-semibold text-xs flex items-center justify-center shrink-0 border trainer-border-line">
-                                            {{ $initialsOf($m->first_name, $m->last_name ?? '') }}
-                                        </div>
-                                        <div class="min-w-0">
-                                            <h4 class="font-semibold trainer-text-fg text-xs truncate">{{ $m->full_name }}</h4>
-                                            <span class="text-xs trainer-text-accent font-semibold block truncate">
-                                                @if($hasRem)
-                                                    {{ $pkg->remaining_sessions }} sessions left
-                                                @else
-                                                    No sessions left
-                                                @endif
-                                            </span>
-                                        </div>
-                                    </div>
-
-                                    @if($hasRem)
-                                        <button type="button" 
-                                                @click="openLogger({{ $m->id }}, {{ $pkg->id }})" 
-                                                class="px-2.5 py-1.5 rounded-lg trainer-bg-brand-15 hover:trainer-bg-brand hover:trainer-text-on-brand trainer-text-accent font-semibold text-xs border border-amber-500/20 transition-all shrink-0 cursor-pointer flex items-center gap-1">
-                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
-                                            <span>Train</span>
-                                        </button>
-                                    @endif
-                                </div>
-                            @endforeach
-                        </div>
-                    </div>
-                @endif
-
-                <!-- 5. Today's Appointment Schedule / Timeline -->
-                <div class="space-y-2 pt-1">
-                    <div class="flex items-center justify-between text-xs font-semibold trainer-text-muted">
-                        <span>Today's Appointments &bull; {{ \Carbon\Carbon::today()->format('d M') }}</span>
-                        <span class="text-xs font-normal trainer-text-muted">{{ $todaySessions->count() }} booked</span>
-                    </div>
-
-                    <div class="space-y-2">
-                        @forelse($todaySessions as $session)
-                            @php
-                                $isDone = in_array($session->status, ['CONFIRMED', 'COMPLETED']);
-                                $isScheduled = $session->status === 'SCHEDULED';
-                            @endphp
-                            <div class="p-3.5 rounded-[10px] trainer-bg-surface border {{ $isScheduled ? 'border-amber-500/40 bg-amber-500/5' : 'trainer-border-line' }}  flex items-center justify-between gap-3">
-                                <div class="flex items-center gap-3 min-w-0">
-                                    <div class="w-12 text-center shrink-0">
-                                        <span class="text-xs font-semibold {{ $isScheduled ? 'text-amber-500' : 'trainer-text-muted' }} block">
-                                            {{ \Carbon\Carbon::parse($session->start_time)->format('g:i') }}
-                                        </span>
-                                        <span class="text-xs   trainer-text-muted font-semibold block">
-                                            {{ \Carbon\Carbon::parse($session->start_time)->format('A') }}
-                                        </span>
-                                    </div>
-
-                                    <div class="w-px h-8 trainer-bg-raised shrink-0"></div>
-
-                                    <div class="min-w-0">
-                                        <div class="flex items-center gap-1.5">
-                                            <h4 class="font-semibold trainer-text-fg text-xs truncate">{{ $session->member?->full_name }}</h4>
-                                            @if($isDone)
-                                                <span class="px-1.5 py-0.2 rounded text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">Done</span>
-                                            @elseif($isScheduled)
-                                                <span class="px-1.5 py-0.2 rounded text-xs font-semibold bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20">Up Next</span>
-                                            @endif
-                                        </div>
-                                        <p class="text-xs trainer-text-muted truncate mt-0.5">
-                                            {{ $session->duration_minutes }}m &bull; {{ $session->focus_area ?? 'PT Workout' }}
-                                        </p>
-                                    </div>
-                                </div>
-
-                                <div class="shrink-0 text-right">
-                                    @if($isScheduled)
-                                        <button type="button" 
-                                                @click="openLogger({{ $session->member_id }}, {{ $session->member_pt_package_id }})" 
-                                                class="px-3 py-1.5 rounded-[10px] trainer-bg-brand hover:trainer-bg-brand trainer-text-on-brand font-semibold text-xs transition-all cursor-pointer">
-                                            Start PT
-                                        </button>
-                                    @else
-                                        <span class="text-xs text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
-                                            <span>✓</span>
-                                            <span>{{ $session->completed_at?->format('g:i A') ?? 'Finished' }}</span>
-                                        </span>
-                                    @endif
-                                </div>
-                            </div>
-                        @empty
-                            <div class="p-6 text-center trainer-bg-surface border border-dashed trainer-border-line rounded-[10px] trainer-text-muted space-y-1.5">
-                                <span class="text-lg"><svg aria-hidden="true" class="w-5 h-5 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
-                                <h4 class="text-xs font-semibold trainer-text-muted">No scheduled appointments for today</h4>
-                                <p class="text-xs trainer-text-muted max-w-xs mx-auto">
-                                    Tap <strong>Train</strong> on any client above or <strong>Log PT Session</strong> whenever a client arrives at the gym.
-                                </p>
-                            </div>
-                        @endforelse
-                    </div>
-                </div>
-
-            </div>
-
+            @include('trainer.partials.today')
             <!-- ========================================================= -->
             <!-- SCREEN 2: MEMBERS (Clients, Progress & Detail Drawer)     -->
             <!-- ========================================================= -->
-            <div x-show="tab === 'members'" x-cloak class="space-y-4">
-                <div class="flex items-baseline justify-between gap-2">
-                    <h1 class="text-2xl font-semibold trainer-text-fg">Members</h1>
-                    <span class="text-sm trainer-text-muted">{{ $assignedCount }} assigned</span>
-                </div>
-                <div class="flex flex-wrap gap-2" role="group" aria-label="Member filters">
-                    @foreach(['all' => 'All members', 'pt' => 'Active PT', 'renewal' => 'Renewal due'] as $filterKey => $filterLabel)
-                        <button type="button" @click="memberFilter = '{{ $filterKey }}'" :aria-pressed="memberFilter === '{{ $filterKey }}'" :class="memberFilter === '{{ $filterKey }}' ? 'trainer-bg-raised trainer-text-fg' : 'trainer-text-muted'" class="min-h-11 px-3 rounded-[10px] border trainer-border-line text-sm">{{ $filterLabel }}</button>
-                    @endforeach
-                </div>
-                
-                <!-- Search & Filter Bar -->
-                <div class="relative">
-                    <svg class="w-4 h-4 trainer-text-muted absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                    <input type="text" 
-                           x-model="memberSearch" 
-                           placeholder="Search members by name or code..." 
-                           class="w-full pl-10 pr-4 py-3 rounded-[10px] trainer-bg-surface border trainer-border-line text-sm trainer-text-fg placeholder:trainer-text-muted focus:outline-none focus:trainer-border-brand transition-colors">
-                </div>
-
-                <!-- Members List -->
-                <div class="space-y-2.5">
-                    @forelse($assignedMembers as $member)
-                        @php
-                            $activePkg = $member->memberPtPackages->first();
-                            $hasRemaining = $activePkg && $activePkg->remaining_sessions > 0;
-                            $hasRenewalDue = $activePkg && $activePkg->remaining_sessions <= 2;
-                            $used = $activePkg?->used_sessions ?? 0;
-                            $total = max(1, $activePkg?->total_sessions ?? 1);
-                            $pkgPct = min(100, round(($used / $total) * 100));
-
-                            $memberPayload = $memberPayloads[$member->id] ?? [];
-                            $latestWeight = $memberPayload['latest_weight'] ?? null;
-                            $healthDecl = $memberPayload['health_declaration'] ?? [];
-                        @endphp
-                        <div x-show="(!memberSearch || {{ Js::from(mb_strtolower($member->full_name . ' ' . $member->member_code)) }}.includes(memberSearch.toLowerCase().trim())) && (memberFilter === 'all' || (memberFilter === 'pt' && @js((bool) $activePkg)) || (memberFilter === 'renewal' && @js((bool) $hasRenewalDue)))" 
-                             class="p-4 rounded-[10px] trainer-bg-surface border trainer-border-line  space-y-3 hover:trainer-border-brand-40 transition-all cursor-pointer"
-                             @click="openMemberDetail(assignedMembersList.find(m => m.id === {{ $member->id }}) || {{ Js::from($memberPayload) }})">
-                            
-                            <!-- Member Header Row -->
-                            <div class="flex items-center justify-between gap-3">
-                                <div class="flex items-center gap-3 min-w-0">
-                                    <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-[10px] trainer-bg-canvas trainer-text-muted font-semibold text-xs sm:text-sm flex items-center justify-center shrink-0 border trainer-border-line">
-                                        {{ $initialsOf($member->first_name, $member->last_name ?? '') }}
-                                    </div>
-                                    <div class="min-w-0">
-                                        <div class="flex items-center gap-1.5 flex-wrap">
-                                            <h3 class="font-semibold trainer-text-fg text-sm sm:text-base truncate leading-snug">{{ $member->full_name }}</h3>
-                                            <span class="px-1.5 py-0.5 rounded text-xs sm:text-xs font-mono trainer-bg-canvas trainer-text-muted">{{ $member->member_code }}</span>
-                                            @if($hasRenewalDue)
-                                                <span class="px-1.5 py-0.5 rounded text-xs sm:text-xs font-semibold bg-amber-500/15 text-amber-500 border border-amber-500/30">Renewal Due</span>
-                                            @endif
-                                            @if($latestWeight)
-                                                <span class="px-1.5 py-0.5 rounded text-xs sm:text-xs font-semibold trainer-bg-canvas trainer-text-muted">{{ $latestWeight }}kg</span>
-                                            @endif
-                                            @if(!empty($healthDecl['has_medical_conditions']))
-                                                <span class="px-1.5 py-0.5 rounded text-xs sm:text-xs font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/30">
-                                                    Medical Alert{{ !empty($healthDecl['flagged_count']) ? ' (' . $healthDecl['flagged_count'] . ')' : '' }}
-                                                </span>
-                                            @elseif(!empty($healthDecl['medical_history']))
-                                                <span class="px-1.5 py-0.5 rounded text-xs sm:text-xs font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/30">Medical Note</span>
-                                            @elseif(!empty($healthDecl['accepted_at']))
-                                                <span class="px-1.5 py-0.5 rounded text-xs sm:text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">Health Clear</span>
-                                            @endif
-                                        </div>
-                                        <p class="text-xs sm:text-[13px] trainer-text-muted mt-0.5 truncate">
-                                            @if(!empty($member->phone))
-                                                <span>{{ substr($member->phone, 0, 3) . ' •••• ' . substr($member->phone, -3) }}</span>
-                                            @endif
-                                            @if($member->branch)
-                                                <span>&bull; {{ $member->branch->name }}</span>
-                                            @endif
-                                        </p>
-                                    </div>
-                                </div>
-
-                                <!-- Actions -->
-                                <div class="flex items-center gap-2 shrink-0" @click.stop>
-                                    @if($hasRemaining)
-                                        <button type="button" 
-                                                @click="openLogger({{ $member->id }}, {{ $activePkg->id }})" 
-                                                class="min-h-11 px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-[10px] trainer-bg-brand hover:trainer-bg-brand trainer-text-on-brand font-semibold text-xs sm:text-sm transition-all cursor-pointer flex items-center gap-1">
-                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
-                                            <span>Log</span>
-                                        </button>
-                                    @endif
-                                    <button type="button" @click="openMemberDetail({{ Js::from($memberPayload) }})" aria-label="Open member details" class="min-h-11 min-w-11 flex items-center justify-center trainer-text-muted hover:trainer-text-muted">
-                                        <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                                    </button>
-                                </div>
-                            </div>
-
-                            <!-- Package Progress Bar -->
-                            @if($activePkg)
-                                <div class="pt-3 border-t trainer-border-line space-y-1.5">
-                                    <div class="flex items-center justify-between gap-2 text-xs sm:text-sm">
-                                        <span class="font-semibold trainer-text-muted truncate">{{ $activePkg->package_name }}</span>
-                                        <span class="font-semibold trainer-text-accent text-xs sm:text-[13px] shrink-0">{{ $activePkg->remaining_sessions }} left</span>
-                                    </div>
-                                    <div class="w-full h-1.5 rounded-full trainer-bg-raised overflow-hidden">
-                                        <div class="h-full rounded-full trainer-bg-brand transition-all duration-300" style="width: {{ $pkgPct }}%"></div>
-                                    </div>
-                                    <div class="flex items-center justify-between text-xs sm:text-xs trainer-text-muted">
-                                        <span>Used: {{ $activePkg->used_sessions }}/{{ $activePkg->total_sessions }}</span>
-                                        <span>Expires {{ $activePkg->end_date->format('d M Y') }}</span>
-                                    </div>
-                                </div>
-                            @else
-                                <div class="p-2.5 rounded-[10px] trainer-bg-canvas-70 text-center text-xs trainer-text-muted italic">
-                                    No active PT package currently assigned.
-                                </div>
-                            @endif
-
-                            @if($member->activeWorkoutPlan || $member->activeDietPlan)
-                                <div class="flex items-center gap-1.5 pt-1 text-xs sm:text-xs font-medium trainer-text-muted flex-wrap">
-                                    @if($member->activeWorkoutPlan)
-                                        <span class="px-2.5 py-1 rounded-lg trainer-bg-raised trainer-text-muted border trainer-border-line truncate max-w-[165px] sm:max-w-[230px]">{{ $member->activeWorkoutPlan->title }}</span>
-                                    @endif
-                                    @if($member->activeDietPlan)
-                                        <span class="px-2.5 py-1 rounded-lg trainer-bg-raised trainer-text-muted border trainer-border-line truncate max-w-[165px] sm:max-w-[230px]">{{ $member->activeDietPlan->title }}</span>
-                                    @endif
-                                </div>
-                            @endif
-
-                            @if(!empty($healthDecl['flagged_summary']) || !empty($healthDecl['medical_history']))
-                                <div class="px-2.5 py-1.5 rounded-lg bg-rose-500/10 border border-rose-500/25 text-xs text-rose-300 flex items-center gap-1.5 truncate">
-                                    <svg class="w-3.5 h-3.5 text-rose-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M5.07 19h13.86c1.54 0 2.5-1.67 1.73-3L13.73 4c-.77-1.33-2.69-1.33-3.46 0L3.34 16c-.77 1.33.19 3 1.73 3z"/></svg>
-                                    <span class="truncate">{{ $healthDecl['flagged_summary'] ?? $healthDecl['medical_history'] }}</span>
-                                </div>
-                            @endif
-
-                        </div>
-                    @empty
-                        <div class="p-8 text-center trainer-bg-surface border trainer-border-line rounded-[10px] trainer-text-muted space-y-2">
-                            <div class="w-10 h-10 rounded-[10px] trainer-bg-canvas trainer-text-muted flex items-center justify-center mx-auto text-lg">
-                                <svg aria-hidden="true" class="w-5 h-5 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m2-15a3 3 0 0 1 0 6m4 9v-2a6 6 0 0 0-4-5"/></svg>
-                            </div>
-                            <h4 class="text-sm font-semibold trainer-text-muted">No members assigned yet</h4>
-                            <p class="text-xs sm:text-[13px] trainer-text-muted max-w-xs mx-auto">
-                                Once the gym assigns members or PT packages to your coaching profile, they will appear here automatically.
-                            </p>
-                        </div>
-                    @endforelse
-                </div>
-
-            </div>
-
+            @include('trainer.partials.members')
             <!-- ========================================================= -->
             <!-- SCREEN 3: PT SESSIONS (Audit Ledger with Status Filter)   -->
             <!-- ========================================================= -->
-            <div x-show="tab === 'sessions'" x-cloak class="space-y-4">
-                <h1 class="text-2xl font-semibold trainer-text-fg">PT sessions</h1>
-                
-                <!-- Filter Pills -->
-                <div class="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs no-scrollbar">
-                    <a href="{{ route('trainer.workspace', ['tab' => 'sessions', 'session_status' => 'all']) }}" 
-                       class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all shrink-0 {{ !request('session_status') || request('session_status') === 'all' ? 'trainer-bg-brand trainer-text-on-brand font-semibold' : 'trainer-bg-surface border trainer-border-line trainer-text-muted' }}">
-                        All
-                    </a>
-                    <a href="{{ route('trainer.workspace', ['tab' => 'sessions', 'session_status' => 'pending']) }}" 
-                       class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all shrink-0 {{ request('session_status') === 'pending' ? 'trainer-bg-brand trainer-text-on-brand font-semibold' : 'trainer-bg-surface border trainer-border-line trainer-text-accent' }}">
-                        Pending @if($pendingCount > 0)({{ $pendingCount }})@endif
-                    </a>
-                    <a href="{{ route('trainer.workspace', ['tab' => 'sessions', 'session_status' => 'confirmed']) }}" 
-                       class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all shrink-0 {{ request('session_status') === 'confirmed' ? 'trainer-bg-brand trainer-text-on-brand font-semibold' : 'trainer-bg-surface border trainer-border-line trainer-text-muted' }}">
-                        Confirmed
-                    </a>
-                    <a href="{{ route('trainer.workspace', ['tab' => 'sessions', 'session_status' => 'issue_reported']) }}" 
-                       class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all shrink-0 {{ request('session_status') === 'issue_reported' ? 'trainer-bg-brand trainer-text-on-brand font-semibold' : 'trainer-bg-surface border trainer-border-line trainer-text-muted' }}">
-                        Issue reported @if($issueReportedCount > 0)({{ $issueReportedCount }})@endif
-                    </a>
-                    <a href="{{ route('trainer.workspace', ['tab' => 'sessions', 'session_status' => 'scheduled']) }}" 
-                       class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all shrink-0 {{ request('session_status') === 'scheduled' ? 'trainer-bg-brand trainer-text-on-brand font-semibold' : 'trainer-bg-surface border trainer-border-line trainer-text-muted' }}">
-                        Scheduled
-                    </a>
-                </div>
-
-                <!-- Sessions List -->
-                <div class="space-y-2">
-                    @forelse($allSessions as $sess)
-                        <div x-data="{ openDetail: false }" class="p-3.5 rounded-[10px] trainer-bg-surface border trainer-border-line  space-y-2">
-                            
-                            <!-- Main Row -->
-                            <div class="flex items-center justify-between gap-3">
-                                <div class="min-w-0">
-                                    <h4 class="font-semibold trainer-text-fg text-xs truncate">{{ $sess->member?->full_name }}</h4>
-                                    <p class="text-xs trainer-text-muted mt-0.5 truncate">
-                                        {{ $sess->session_date->format('d M Y') }} &bull; {{ $sess->duration_minutes }}m &bull; {{ $sess->memberPtPackage?->package_name ?? 'PT Session' }}
-                                    </p>
-                                </div>
-
-                                <div class="flex items-center gap-2 shrink-0">
-                                    <!-- Status Badges -->
-                                    @if($sess->status === 'PENDING')
-                                        <span class="px-2 py-0.5 rounded text-xs font-semibold bg-amber-500/10 trainer-text-accent border border-amber-500/20">
-                                            Pending
-                                        </span>
-                                    @elseif(in_array($sess->status, ['CONFIRMED', 'COMPLETED']))
-                                        <span class="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                                            Confirmed
-                                        </span>
-                                    @elseif($sess->status === 'ISSUE_REPORTED')
-                                        <span class="px-2 py-0.5 rounded text-xs font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
-                                            Issue reported
-                                        </span>
-                                    @elseif($sess->status === 'SCHEDULED')
-                                        <span class="px-2 py-0.5 rounded text-xs font-semibold bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20">
-                                            Scheduled
-                                        </span>
-                                    @else
-                                        <span class="px-2 py-0.5 rounded text-xs font-semibold trainer-bg-canvas trainer-text-muted">
-                                            {{ $sess->status }}
-                                        </span>
-                                    @endif
-
-                                    <!-- Quick Show QR on Pending -->
-                                    @if($sess->status === 'PENDING')
-                                        <button type="button" 
-                                                @click="showExistingQr({{ $sess->id }}, '{{ $sess->confirmation_token }}', '{{ route('pt-session.confirm', ['token' => $sess->confirmation_token]) }}', '{{ addslashes($sess->member?->full_name ?? '') }}', '{{ addslashes($sess->memberPtPackage?->package_name ?? '') }}', {{ $sess->duration_minutes }}, '{{ $sess->otp_code }}', 'PENDING')"
-                                                class="px-2.5 py-1 rounded-lg trainer-bg-brand hover:trainer-bg-brand trainer-text-on-brand font-semibold text-xs transition-all cursor-pointer">
-                                            Show QR
-                                        </button>
-                                    @elseif($sess->status === 'SCHEDULED')
-                                        <button type="button" 
-                                                @click="openLogger({{ $sess->member_id }}, {{ $sess->member_pt_package_id }})"
-                                                class="px-2.5 py-1 rounded-lg trainer-bg-brand hover:trainer-bg-brand trainer-text-on-brand font-semibold text-xs transition-all cursor-pointer">
-                                            Start PT
-                                        </button>
-                                        <button type="button" 
-                                                @click="cancelScheduledSession({{ $sess->id }})"
-                                                title="Cancel Scheduled Slot"
-                                                class="p-1 rounded-lg trainer-text-muted hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer">
-                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                                        </button>
-                                    @endif
-
-                                    <!-- Toggle Details Button -->
-                                    <button type="button" @click="openDetail = !openDetail" class="p-1 trainer-text-muted hover:trainer-text-muted dark:hover:trainer-text-muted">
-                                        <svg class="w-4 h-4 transition-transform duration-150" :class="{ 'rotate-180': openDetail }" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                                    </button>
-                                </div>
-                            </div>
-
-                            <!-- Expandable Audit Trail -->
-                            <div x-show="openDetail" x-cloak class="pt-2 border-t trainer-border-line text-xs trainer-text-muted space-y-1">
-                                <div class="flex items-center justify-between">
-                                    <span>Session Time:</span>
-                                    <span class="font-medium trainer-text-muted">{{ \Carbon\Carbon::parse($sess->start_time)->format('g:i A') }}</span>
-                                </div>
-                                <div class="flex items-center justify-between">
-                                    <span>Logged By:</span>
-                                    <span class="font-medium trainer-text-muted">{{ $sess->loggedByUser?->name ?? 'Trainer' }} &bull; {{ $sess->created_at?->format('d M, g:i A') }}</span>
-                                </div>
-                                @if($sess->confirmed_at)
-                                    <div class="flex items-center justify-between">
-                                        <span>Confirmed At:</span>
-                                        <span class="font-medium text-emerald-600 dark:text-emerald-400">{{ $sess->confirmed_at->format('d M, g:i A') }}</span>
-                                    </div>
-                                @endif
-                                @if($sess->focus_area)
-                                    <div class="flex items-center justify-between">
-                                        <span>Focus Area:</span>
-                                        <span class="font-medium trainer-text-muted">{{ $sess->focus_area }}</span>
-                                    </div>
-                                @endif
-                                @if($sess->rating)
-                                    <div class="flex items-center justify-between">
-                                        <span>Client Rating:</span>
-                                        <span class="font-semibold text-amber-500 flex items-center gap-1">
-                                            <span>{{ str_repeat('★', $sess->rating) }}{{ str_repeat('☆', 5 - $sess->rating) }}</span>
-                                            <span class="text-xs">({{ $sess->rating }}/5)</span>
-                                        </span>
-                                    </div>
-                                @endif
-                                @if($sess->member_feedback)
-                                    <div class="flex items-center justify-between">
-                                        <span>Client Feedback:</span>
-                                        <span class="px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-500 font-semibold text-xs">{{ $sess->member_feedback }}</span>
-                                    </div>
-                                @endif
-                                @if($sess->issue_notes)
-                                    <div class="p-2 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-500 text-xs mt-1">
-                                        <strong>Member Issue Note:</strong> {{ $sess->issue_notes }}
-                                    </div>
-                                @endif
-                            </div>
-                        </div>
-                    @empty
-                        <div class="p-8 text-center trainer-bg-surface border trainer-border-line rounded-[10px] trainer-text-muted">
-                            No PT sessions found matching this filter.
-                        </div>
-                    @endforelse
-
-                    @if($allSessions->hasPages())
-                        <div class="pt-2">
-                            {{ $allSessions->links() }}
-                        </div>
-                    @endif
-                </div>
-
-            </div>
-
+            @include('trainer.partials.sessions')
             <!-- ========================================================= -->
             <!-- SCREEN 4: PROFILE (Account, Security & Sign Out)          -->
             <!-- ========================================================= -->
-            <div x-show="tab === 'profile'" x-cloak class="space-y-4">
-                <h1 class="text-2xl font-semibold tracking-tight trainer-text-fg">Profile</h1>
-                @if($user->role === 'trainer' && $user->hasFeature('diet_nutrition'))<a href="{{ route('custom-diets.index') }}" class="block p-4 rounded-lg border trainer-border-line trainer-bg-surface trainer-text-fg text-sm font-semibold">Custom Diet Plans →</a>@endif
-                @if($user->role === 'trainer')
-                    <a href="{{ route('trainer.schedule-requests.index') }}" class="flex items-center justify-between gap-3 p-4 rounded-lg border trainer-border-line trainer-bg-surface trainer-text-fg">
-                        <div><span class="text-sm font-semibold">Leave &amp; weekly offs</span><p class="text-xs trainer-text-muted mt-1">Submit requests and track approvals</p></div><span class="trainer-text-accent text-sm">Open →</span>
-                    </a>
-                    @if($user->canReviewStaffScheduleRequests())
-                    <a href="{{ route('app.schedule-requests.index') }}" class="flex items-center justify-between gap-3 p-4 rounded-lg border trainer-border-line trainer-bg-surface trainer-text-fg"><div><span class="text-sm font-semibold">Manage staff requests</span><p class="text-xs trainer-text-muted mt-1">Approve or reject requests in your assigned branches</p></div><span class="trainer-text-accent text-sm">Open →</span></a>
-                    @endif
-                @endif
-                
-                <!-- Trainer Identity Card -->
-                <div class="p-4 rounded-[10px] trainer-bg-surface border trainer-border-line  space-y-3">
-                    <div class="flex items-center gap-3">
-                        <div class="w-12 h-12 rounded-[10px] trainer-bg-brand trainer-text-on-brand font-semibold text-base flex items-center justify-center shrink-0  ">
-                            {{ $initialsOf($trainer?->full_name ?? $user->name) }}
-                        </div>
-                        <div class="min-w-0">
-                            <h2 class="text-sm font-semibold trainer-text-fg truncate">{{ $trainer?->full_name ?? $user->name }}</h2>
-                            <p class="text-xs trainer-text-muted">{{ $trainer?->branch?->name ?? 'Main Branch' }} &bull; {{ $trainer?->specialization ?? 'Personal Trainer' }}</p>
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-2 gap-2 pt-2 border-t trainer-border-line text-xs">
-                        <div class="p-2.5 rounded-[10px] trainer-bg-canvas border trainer-border-line text-center">
-                            <span class="text-xs trainer-text-muted  font-semibold block">Completed</span>
-                            <span class="text-base font-semibold trainer-text-fg block mt-0.5">{{ $completedTotalCount }}</span>
-                        </div>
-                        <div class="p-2.5 rounded-[10px] trainer-bg-canvas border trainer-border-line text-center">
-                            <span class="text-xs trainer-text-muted  font-semibold block">Clients</span>
-                            <span class="text-base font-semibold trainer-text-accent block mt-0.5">{{ $assignedCount }}</span>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Monthly Coaching Performance Card (#4) -->
-                @php
-                    $monthDelta = $thisMonthCompletedCount - $lastMonthCompletedCount;
-                @endphp
-                <div class="p-4 rounded-[10px] trainer-bg-surface border trainer-border-line  space-y-3">
-                    <div class="flex items-center justify-between gap-2">
-                        <div>
-                            <h3 class="text-xs font-semibold trainer-text-fg  ">Monthly Coaching Performance</h3>
-                            <p class="text-xs trainer-text-muted mt-0.5">{{ now()->format('F Y') }} summary</p>
-                        </div>
-                        <span class="px-2.5 py-1 rounded-lg trainer-bg-brand-15 trainer-text-accent border trainer-border-brand-30 text-xs font-semibold shrink-0">
-                            {{ $totalRatingsCount ? '★ ' . number_format($averageRating, 1) . ' (' . $totalRatingsCount . ')' : 'Not rated yet' }}
-                        </span>
-                    </div>
-
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                        <div class="p-2.5 rounded-[10px] trainer-bg-canvas border trainer-border-line">
-                            <span class="text-xs trainer-text-muted  font-semibold block">This Month</span>
-                            <span class="text-lg font-semibold text-emerald-400 block mt-0.5">{{ $thisMonthCompletedCount }}</span>
-                            <span class="text-xs font-semibold block mt-0.5 {{ $monthDelta >= 0 ? 'text-emerald-400/90' : 'text-amber-400' }}">
-                                {{ $monthDelta >= 0 ? '+' . $monthDelta : $monthDelta }} vs last mo ({{ $lastMonthCompletedCount }})
-                            </span>
-                        </div>
-                        <div class="p-2.5 rounded-[10px] trainer-bg-canvas border trainer-border-line">
-                            <span class="text-xs trainer-text-muted  font-semibold block">Month Hours</span>
-                            <span class="text-lg font-semibold trainer-text-accent block mt-0.5">{{ number_format($thisMonthHours, 1) }}h</span>
-                            <span class="text-xs trainer-text-muted block mt-0.5">Logged coaching</span>
-                        </div>
-                        <div class="p-2.5 rounded-[10px] trainer-bg-canvas border trainer-border-line">
-                            <span class="text-xs trainer-text-muted  font-semibold block">All-Time Hours</span>
-                            <span class="text-lg font-semibold trainer-text-fg block mt-0.5">{{ number_format($totalCoachingHours, 1) }}h</span>
-                            <span class="text-xs trainer-text-muted block mt-0.5">{{ $completedTotalCount }} sessions total</span>
-                        </div>
-                        <div class="p-2.5 rounded-[10px] trainer-bg-canvas border trainer-border-line">
-                            <span class="text-xs trainer-text-muted  font-semibold block">Saved Plans</span>
-                            <span class="text-lg font-semibold text-violet-300 block mt-0.5" x-text="(workoutTemplates.length + dietTemplates.length)"></span>
-                            <span class="text-xs trainer-text-muted block mt-0.5">Reusable templates</span>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Recent Client Feedback & Ratings (#4) -->
-                <div class="p-4 rounded-[10px] trainer-bg-surface border trainer-border-line  space-y-3">
-                    <div class="flex items-center justify-between">
-                        <h3 class="text-xs font-semibold trainer-text-fg  ">Recent Client Feedback</h3>
-                        <span class="text-xs trainer-text-muted">Latest {{ $recentFeedbackSessions->count() }} reviews</span>
-                    </div>
-
-                    @if($recentFeedbackSessions->isNotEmpty())
-                        <div class="space-y-2">
-                            @foreach($recentFeedbackSessions as $fb)
-                                <div class="p-3 rounded-[10px] trainer-bg-canvas border trainer-border-line space-y-1.5">
-                                    <div class="flex items-center justify-between gap-2">
-                                        <div class="flex items-center gap-2 min-w-0">
-                                            <div class="w-7 h-7 rounded-lg trainer-bg-brand-15 trainer-text-accent font-semibold text-xs flex items-center justify-center shrink-0">
-                                                {{ $initialsOf($fb->member?->first_name ?? 'M', $fb->member?->last_name ?? '') }}
-                                            </div>
-                                            <div class="min-w-0">
-                                                <p class="text-xs font-semibold trainer-text-fg truncate">{{ $fb->member?->full_name ?? 'Client' }}</p>
-                                                <p class="text-xs trainer-text-muted truncate">{{ $fb->session_date?->format('d M Y') }}{{ $fb->focus_area ? ' • ' . $fb->focus_area : '' }}</p>
-                                            </div>
-                                        </div>
-                                        @if($fb->rating)
-                                            <span class="px-2 py-0.5 rounded-md trainer-bg-brand-15 trainer-text-accent border trainer-border-brand-30 text-xs font-semibold shrink-0">
-                                                ★ {{ $fb->rating }}/5
-                                            </span>
-                                        @endif
-                                    </div>
-                                    @if(! empty($fb->member_feedback))
-                                        <p class="text-xs trainer-text-muted italic leading-relaxed pl-9">&ldquo;{{ $fb->member_feedback }}&rdquo;</p>
-                                    @endif
-                                </div>
-                            @endforeach
-                        </div>
-                    @else
-                        <div class="p-4 rounded-[10px] trainer-bg-canvas border border-dashed trainer-border-line text-center">
-                            <p class="text-xs trainer-text-muted">No client ratings or feedback submitted yet.</p>
-                            <p class="text-xs trainer-text-muted mt-0.5">Ratings appear here automatically once members confirm &amp; rate their PT sessions.</p>
-                        </div>
-                    @endif
-                </div>
-
-                <!-- Change Password Form -->
-                <div class="p-4 rounded-[10px] trainer-bg-surface border trainer-border-line  space-y-3">
-                    <h3 class="text-xs font-semibold trainer-text-fg">Change Password</h3>
-
-                    <form action="{{ route('trainer.profile.update-password') }}" method="POST" class="space-y-2.5">
-                        @csrf
-                        <div>
-                            <label class="block text-xs font-medium trainer-text-muted mb-1">Current Password</label>
-                            <input type="password" name="current_password" required class="w-full px-3 py-2 rounded-[10px] trainer-bg-canvas border trainer-border-line text-xs trainer-text-fg focus:trainer-border-brand focus:outline-none">
-                        </div>
-                        <div class="grid grid-cols-2 gap-2">
-                            <div>
-                                <label class="block text-xs font-medium trainer-text-muted mb-1">New Password</label>
-                                <input type="password" name="password" required minlength="6" class="w-full px-3 py-2 rounded-[10px] trainer-bg-canvas border trainer-border-line text-xs trainer-text-fg focus:trainer-border-brand focus:outline-none">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-medium trainer-text-muted mb-1">Confirm</label>
-                                <input type="password" name="password_confirmation" required minlength="6" class="w-full px-3 py-2 rounded-[10px] trainer-bg-canvas border trainer-border-line text-xs trainer-text-fg focus:trainer-border-brand focus:outline-none">
-                            </div>
-                        </div>
-                        <button type="submit" class="min-h-11 w-full py-2.5 rounded-[10px] trainer-bg-brand hover:trainer-bg-brand trainer-text-on-brand font-semibold text-xs transition-all cursor-pointer">
-                            Update password
-                        </button>
-                    </form>
-                </div>
-
-                <!-- Sign Out -->
-                <div>
-                    <form action="{{ route('logout') }}" method="POST">
-                        @csrf
-                        <button type="submit" class="min-h-11 w-full py-3 rounded-[10px] text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 font-semibold text-xs border border-rose-500/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
-                            <span>Sign out</span>
-                        </button>
-                    </form>
-                </div>
-
-            </div>
+            @include('trainer.partials.profile')
 
         </div>
 
         <!-- ========================================================= -->
         <!-- MEMBER DETAIL SHEET (Slide-Up Drawer)                     -->
         <!-- ========================================================= -->
-        <div x-show="showMemberSheet" role="dialog" aria-modal="true" aria-label="Member details" @click.self="showMemberSheet = false" class="fixed inset-0 z-[100000] overflow-y-auto bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-4" x-cloak>
+        <div x-show="showMemberSheet" x-trap.noscroll="showMemberSheet && !(confirmDialog.open || templateModal.open || showCloneModal || showAssignModal || showMeasurementModal || showLoggerModal || showScheduleModal)" role="dialog" aria-modal="true" aria-label="Member details" @click.self="showMemberSheet = false" class="fixed inset-0 z-[100000] overflow-y-auto bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-4" x-cloak>
             <div @click.stop class="trainer-bg-surface border trainer-border-line rounded-t-3xl sm:rounded-[10px] max-w-md w-full max-h-[88vh] overflow-y-auto p-4 sm:p-5 pb-24 sm:pb-5  space-y-4">
                 
                 <!-- Drawer Top Handle on Mobile -->
@@ -2740,7 +1978,7 @@
         <!-- ========================================================= -->
         <!-- SCHEDULE UPCOMING PT SESSION MODAL (Slot Booking)         -->
         <!-- ========================================================= -->
-        <div x-show="showScheduleModal" role="dialog" aria-modal="true" aria-label="Schedule PT session" @click.self="showScheduleModal = false" class="fixed inset-0 z-[100000] overflow-y-auto bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4" x-cloak>
+        <div x-show="showScheduleModal" x-trap.noscroll="showScheduleModal && !(confirmDialog.open || templateModal.open || showCloneModal || showAssignModal || showMeasurementModal || showLoggerModal)" role="dialog" aria-modal="true" aria-label="Schedule PT session" @click.self="showScheduleModal = false" class="fixed inset-0 z-[100000] overflow-y-auto bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4" x-cloak>
             <div @click.stop class="trainer-bg-surface border trainer-border-line trainer-text-fg rounded-t-3xl sm:rounded-[10px] max-w-md w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 pb-28 sm:pb-6  space-y-4">
                 
                 <div class="w-10 h-1 trainer-bg-raised rounded-full mx-auto sm:hidden"></div>
@@ -2860,7 +2098,7 @@
         <!-- ========================================================= -->
         <!-- TWO-SCREEN PT SESSION LOGGER (Compact Sheet & QR View)    -->
         <!-- ========================================================= -->
-        <div x-show="showLoggerModal" role="dialog" aria-modal="true" aria-label="PT session verification" @click.self="showLoggerModal = false; stopPolling()" class="fixed inset-0 z-[100000] overflow-y-auto bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4" x-cloak>
+        <div x-show="showLoggerModal" x-trap.noscroll="showLoggerModal && !(confirmDialog.open || templateModal.open || showCloneModal || showAssignModal || showMeasurementModal)" role="dialog" aria-modal="true" aria-label="PT session verification" @click.self="showLoggerModal = false; stopPolling()" class="fixed inset-0 z-[100000] overflow-y-auto bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4" x-cloak>
             <div @click.stop class="trainer-bg-surface border trainer-border-line trainer-text-fg rounded-t-3xl sm:rounded-[10px] max-w-md w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 pb-28 sm:pb-6  space-y-4">
                 
                 <!-- Drag handle on mobile -->
@@ -3076,7 +2314,7 @@
         <!-- ========================================================= -->
         <!-- MODAL 1: QUICK MEASUREMENTS LOGGING                       -->
         <!-- ========================================================= -->
-        <div x-show="showMeasurementModal" role="dialog" aria-modal="true" aria-label="Body measurements" @click.self="showMeasurementModal = false" class="fixed inset-0 z-[100000] overflow-y-auto bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4" x-cloak>
+        <div x-show="showMeasurementModal" x-trap.noscroll="showMeasurementModal && !(confirmDialog.open || templateModal.open || showCloneModal || showAssignModal)" role="dialog" aria-modal="true" aria-label="Body measurements" @click.self="showMeasurementModal = false" class="fixed inset-0 z-[100000] overflow-y-auto bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4" x-cloak>
             <div @click.stop class="trainer-bg-surface border trainer-border-line trainer-text-fg rounded-t-3xl sm:rounded-[10px] max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 pb-28 sm:pb-6  space-y-4">
                 <!-- Mobile drag bar -->
                 <div class="w-10 h-1 trainer-bg-raised rounded-full mx-auto sm:hidden"></div>
@@ -3258,7 +2496,7 @@
         <!-- ========================================================= -->
         <!-- MODAL 2: ASSIGN WORKOUT OR DIET PLAN                      -->
         <!-- ========================================================= -->
-        <div x-show="showAssignModal" role="dialog" aria-modal="true" aria-label="Assign plan" @click.self="showAssignModal = false" class="fixed inset-0 z-[100000] overflow-y-auto bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4" x-cloak>
+        <div x-show="showAssignModal" x-trap.noscroll="showAssignModal && !(confirmDialog.open || templateModal.open || showCloneModal)" role="dialog" aria-modal="true" aria-label="Assign plan" @click.self="showAssignModal = false" class="fixed inset-0 z-[100000] overflow-y-auto bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4" x-cloak>
             <div @click.stop class="trainer-bg-surface border trainer-border-line trainer-text-fg rounded-t-3xl sm:rounded-[10px] max-w-md w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 pb-28 sm:pb-6  space-y-4">
                 <!-- Mobile drag bar -->
                 <div class="w-10 h-1 trainer-bg-raised rounded-full mx-auto sm:hidden"></div>
@@ -3730,7 +2968,7 @@
         <!-- ========================================================= -->
         <!-- MODAL: CLONE WORKOUT / DIET PLAN TO ANOTHER CLIENT (#7)   -->
         <!-- ========================================================= -->
-        <div x-show="showCloneModal" role="dialog" aria-modal="true" aria-label="Clone plan" x-cloak @click.self="showCloneModal = false" class="fixed inset-0 z-[100020] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 ">
+        <div x-show="showCloneModal" x-trap.noscroll="showCloneModal && !(confirmDialog.open || templateModal.open)" role="dialog" aria-modal="true" aria-label="Clone plan" x-cloak @click.self="showCloneModal = false" class="fixed inset-0 z-[100020] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 ">
             <div @click.stop class="w-full max-w-md trainer-bg-surface border trainer-border-line rounded-t-3xl sm:rounded-3xl p-5 pb-24 sm:pb-5  space-y-4">
                 <div class="flex items-center justify-between border-b trainer-border-line pb-3">
                     <div>
@@ -3774,7 +3012,7 @@
         <!-- ========================================================= -->
         <!-- MODAL: SAVE PLAN AS REUSABLE TEMPLATE (REPLACES PROMPT)   -->
         <!-- ========================================================= -->
-        <div x-show="templateModal.open" role="dialog" aria-modal="true" aria-label="Save template" x-cloak @click.self="if (!templateModal.submitting) templateModal.open = false" class="fixed inset-0 z-[100030] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 ">
+        <div x-show="templateModal.open" x-trap.noscroll="templateModal.open && !(confirmDialog.open)" role="dialog" aria-modal="true" aria-label="Save template" x-cloak @click.self="if (!templateModal.submitting) templateModal.open = false" class="fixed inset-0 z-[100030] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 ">
             <div @click.stop class="w-full max-w-md trainer-bg-surface border trainer-border-line rounded-t-3xl sm:rounded-3xl p-5 pb-24 sm:pb-5  space-y-4">
                 <div class="flex items-center justify-between border-b trainer-border-line pb-3">
                     <div class="flex items-center gap-2.5">
@@ -3812,7 +3050,7 @@
         <!-- ========================================================= -->
         <!-- MODAL: PROFESSIONAL CONFIRMATION DIALOG                   -->
         <!-- ========================================================= -->
-        <div x-show="confirmDialog.open" role="dialog" aria-modal="true" aria-label="Confirm action" x-cloak @click.self="if (!confirmDialog.loading) confirmDialog.open = false" class="fixed inset-0 z-[100040] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 ">
+        <div x-show="confirmDialog.open" x-trap.noscroll="confirmDialog.open" role="dialog" aria-modal="true" aria-label="Confirm action" x-cloak @click.self="if (!confirmDialog.loading) confirmDialog.open = false" class="fixed inset-0 z-[100040] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 ">
             <div @click.stop class="w-full max-w-sm trainer-bg-surface border trainer-border-line rounded-t-3xl sm:rounded-3xl p-5 pb-24 sm:pb-5  space-y-4">
                 <div class="flex items-start gap-3">
                     <div class="w-10 h-10 rounded-[10px] flex items-center justify-center shrink-0 border"
@@ -3847,7 +3085,7 @@
         <!-- ========================================================= -->
         <!-- TOAST NOTIFICATION BANNER (REPLACES BROWSER ALERTS)       -->
         <!-- ========================================================= -->
-        <div x-show="toastState.show"
+        <div x-show="toastState.show" role="status" aria-live="polite"
              x-cloak
              x-transition:enter="transition ease-out duration-200"
              x-transition:enter-start="opacity-0 -translate-y-3"
