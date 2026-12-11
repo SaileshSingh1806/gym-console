@@ -113,6 +113,8 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
         Route::get('/trainer/payslips/{id}', [\App\Http\Controllers\Web\TrainerPayslipController::class, 'document'])->whereNumber('id')->name('trainer.payslips.document');
     });
     Route::post('/trainer/profile/update-password', [TrainerController::class, 'updatePassword'])->name('trainer.profile.update-password');
+    Route::get('/trainer/measurements/members', [TrainerController::class, 'searchMeasurementMembers'])->middleware(['role:trainer', 'throttle:90,1'])->name('trainer.measurements.members');
+    Route::post('/trainer/measurements/{id}', [TrainerController::class, 'storeMeasurement'])->middleware(['role:trainer', 'throttle:30,1'])->whereNumber('id')->name('trainer.measurements.store');
     Route::post('/trainer/members/{id}/measurements', [TrainerController::class, 'storeMeasurement'])->name('trainer.members.store-measurement')->whereNumber('id');
     Route::delete('/trainer/members/{id}/measurements/{measurementId}', [TrainerController::class, 'deleteMeasurement'])->name('trainer.members.delete-measurement')->whereNumber('id');
     Route::post('/trainer/members/{id}/assign-workout', [TrainerController::class, 'assignWorkout'])->name('trainer.members.assign-workout')->whereNumber('id');

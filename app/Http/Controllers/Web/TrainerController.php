@@ -97,6 +97,17 @@ class TrainerController extends Controller
 
         // 3. Screen "PT Sessions": History with status filters
         $sessionStatus = $request->query('session_status', 'all');
+        $sessionDate = $request->query('session_date');
+        if (! is_string($sessionDate) || ! preg_match('/^\d{4}-\d{2}-\d{2}$/D', $sessionDate) || ! strtotime($sessionDate)) {
+            $sessionDate = null;
+        }
+        $calendarDate = $sessionDate ? Carbon::parse($sessionDate) : now();
+        $weekStart = $calendarDate->copy()->startOfWeek();
+        $weekEnd = $weekStart->copy()->addDays(6);
+        $weekSessionDates = $trainer ? PtSession::where('tenant_id', $tenant->id)
+            ->where('trainer_id', $trainer->id)
+            ->whereBetween('session_date', [$weekStart->toDateString(), $weekEnd->toDateString()])
+            ->pluck('session_date')->map(fn ($date) => Carbon::parse($date)->toDateString())->unique()->values() : collect();
         $sessionsQuery = $trainer ? PtSession::where('tenant_id', $tenant->id)
             ->where(function ($q) use ($trainer, $user) {
                 $q->where('trainer_id', $trainer->id)
@@ -107,12 +118,15 @@ class TrainerController extends Controller
             ->latest('start_time') : null;
 
         if ($sessionsQuery) {
+            if ($sessionDate) $sessionsQuery->whereDate('session_date', $sessionDate);
             if ($sessionStatus === 'pending') {
                 $sessionsQuery->where('status', 'PENDING');
             } elseif ($sessionStatus === 'confirmed') {
                 $sessionsQuery->whereIn('status', ['CONFIRMED', 'COMPLETED']);
             } elseif ($sessionStatus === 'issue_reported') {
                 $sessionsQuery->where('status', 'ISSUE_REPORTED');
+            } elseif ($sessionStatus === 'cancelled') {
+                $sessionsQuery->where('status', 'CANCELLED');
             } elseif ($sessionStatus === 'scheduled') {
                 $sessionsQuery->where('status', 'SCHEDULED');
             }
@@ -233,6 +247,10 @@ class TrainerController extends Controller
             'upcomingScheduledSessions',
             'pendingSessions',
             'allSessions',
+            'sessionDate',
+            'weekStart',
+            'weekEnd',
+            'weekSessionDates',
             'todayCount',
             'todayCompletedCount',
             'todayScheduledCount',
@@ -458,24 +476,94 @@ class TrainerController extends Controller
         return $memberQuery->firstOrFail();
     }
 
+    /**
+     * Measurement-only access; never reuse this scope for plans, PT or payments.
+     */
+    protected function measurementMembers(Request $request): \Illuminate\Database\Eloquent\Builder
+    {
+        $user = $request->user();
+        $tenant = TenantContext::getTenant() ?? $user->tenant;
+        abort_unless($tenant && $user->role === 'trainer', 403);
+        $trainer = $this->resolveTrainer($user, $request);
+        abort_unless($trainer && (int) $trainer->tenant_id === (int) $tenant->id, 403);
+
+        $query = Member::query()->where('tenant_id', $tenant->id);
+        // Keep the existing global branch scope; when no branch is selected,
+        // restrict to explicitly authorized branches or the trainer's own branch.
+        if (! TenantContext::branchId()) {
+            $branches = $user->branches()->where('branches.tenant_id', $tenant->id)->pluck('branches.id');
+            if ($trainer->branch_id) {
+                $branches->push($trainer->branch_id);
+            }
+            $query->whereIn('branch_id', $branches->unique()->values());
+        } else {
+            $branchId = TenantContext::branchId();
+            abort_unless((int) $trainer->branch_id === (int) $branchId ||
+                $user->branches()->where('branches.tenant_id', $tenant->id)->where('branches.id', $branchId)->exists(), 403);
+            $query->where('branch_id', $branchId);
+        }
+        return $query;
+    }
+
+    public function searchMeasurementMembers(Request $request): JsonResponse
+    {
+        $validated = $request->validate(['q' => 'nullable|string|max:100']);
+        $term = trim($validated['q'] ?? '');
+        $query = $this->measurementMembers($request);
+        if ($term !== '') {
+            $query->where(function ($q) use ($term) {
+                foreach (preg_split('/\s+/', $term, -1, PREG_SPLIT_NO_EMPTY) as $word) {
+                    $q->where(fn ($part) => $part->where('first_name', 'like', '%'.$word.'%')
+                        ->orWhere('last_name', 'like', '%'.$word.'%')
+                        ->orWhere('member_code', 'like', '%'.$word.'%'));
+                }
+            });
+        }
+        $members = $query->orderBy('first_name')->orderBy('last_name')->orderBy('id')
+            ->paginate(25, ['id', 'first_name', 'last_name', 'member_code']);
+        return response()->json([
+            'members' => $members->getCollection()->map(fn ($member) => [
+                'id' => $member->id, 'name' => $member->full_name, 'code' => $member->member_code,
+            ])->values(),
+            'has_more' => $members->hasMorePages(),
+        ])->header('Cache-Control', 'no-store, private');
+    }
+
     public function storeMeasurement(Request $request, int $id): JsonResponse
     {
-        $user = auth()->user();
-        $member = $this->authorizeTrainerMember($user, $id, $request);
+        $user = $request->user();
+        $validated = $request->validate(array_merge(Member::measurementValidationRules(false), [
+            'date' => 'required|date|before_or_equal:today',
+            'weight' => 'required|numeric|gt:0|max:500',
+            'height' => 'nullable|numeric|gt:50|max:300',
+            'custom_metrics' => 'nullable|array|max:30',
+            'custom_metrics.*.name' => 'nullable|string|max:100',
+            'custom_metrics.*.value' => 'nullable|string|max:100',
+        ]));
+        if (!empty($validated['height'])) {
+            $validated['bmi'] = round((float) $validated['weight'] / pow((float) $validated['height'] / 100, 2), 1);
+        }
 
-        $validated = $request->validate(Member::measurementValidationRules(false));
+        return DB::transaction(function () use ($request, $user, $id, $validated): JsonResponse {
+            // A dedicated write path returns no medical history for unassigned clients.
+            $allMemberMode = $request->routeIs('trainer.measurements.store');
+            $member = $allMemberMode
+                ? $this->measurementMembers($request)->lockForUpdate()->findOrFail($id)
+                : $this->authorizeTrainerMember($user, $id, $request);
+            if (! $allMemberMode) {
+                $member = Member::where('tenant_id', $member->tenant_id)->lockForUpdate()->findOrFail($id);
+            }
+            $result = $member->recordMeasurement($validated, $user->name);
+            $entryDate = $result['entry']['date'];
+            ActivityLog::log('measurement_logged', "Logged body measurements for member {$member->full_name} for date {$entryDate}", $member);
 
-        $result = $member->recordMeasurement($validated, $user->name);
-        $entryDate = $result['entry']['date'];
-
-        ActivityLog::log('measurement_logged', "Logged body measurements for member {$member->full_name} for date {$entryDate}", $member);
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Measurement logged successfully!',
-            'measurement' => $result['entry'],
-            'measurements' => $result['measurements'],
-        ]);
+            return response()->json([
+                'success' => true,
+                'message' => 'Measurement logged successfully!',
+                'measurement' => $result['entry'],
+                ...($allMemberMode ? [] : ['measurements' => $result['measurements']]),
+            ]);
+        });
     }
 
     public function deleteMeasurement(Request $request, int $id, string $measurementId): JsonResponse
