@@ -3836,7 +3836,7 @@ class AppController extends Controller
         $member = Member::where('tenant_id', $tenant->id)->findOrFail($validated['member_id']);
         $package = MemberPtPackage::where('tenant_id', $tenant->id)
             ->where('member_id', $member->id)
-            ->where('status', 'ACTIVE')
+            ->where('status', 'ACTIVE')->whereDate('start_date', '<=', today())->whereDate('end_date', '>=', today())
             ->findOrFail($validated['member_pt_package_id']);
 
         if ($package->remaining_sessions <= 0) {
@@ -3914,6 +3914,7 @@ class AppController extends Controller
             ->with(['member', 'trainer', 'memberPtPackage', 'loggedByUser'])
             ->findOrFail($id);
 
+        abort_unless(auth()->user()->role !== 'trainer' || (int) auth()->user()->trainerProfile?->id === (int) $session->trainer_id, 403);
         $isExpired = $session->token_expires_at && $session->token_expires_at->isPast() && $session->status === 'PENDING';
 
         return response()->json([
@@ -3938,6 +3939,7 @@ class AppController extends Controller
     {
         $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
         $session = PtSession::where('tenant_id', $tenant->id)->findOrFail($id);
+        abort_unless(auth()->user()->role !== 'trainer' || (int) auth()->user()->trainerProfile?->id === (int) $session->trainer_id, 403);
 
         if ($session->status !== 'PENDING') {
             return response()->json([
@@ -3951,12 +3953,14 @@ class AppController extends Controller
             $otpCode = (string) random_int(100000, 999999);
         } while (PtSession::where('tenant_id', $tenant->id)->where('status', 'PENDING')->where('id', '!=', $session->id)->where('otp_code', $otpCode)->exists());
 
-        $session->update([
+        $changed = PtSession::whereKey($session->id)->where('tenant_id', $tenant->id)->where('status', 'PENDING')->update([
             'confirmation_token' => $token,
             'token_expires_at' => now()->addMinutes(30),
             'otp_code' => $otpCode,
         ]);
 
+        if (!$changed) return response()->json(['success' => false, 'message' => 'Session status changed.'], 409);
+        $session->refresh();
         return response()->json([
             'success' => true,
             'token' => $token,
@@ -3971,6 +3975,7 @@ class AppController extends Controller
     {
         $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
         $session = PtSession::where('tenant_id', $tenant->id)->findOrFail($id);
+        abort_unless(auth()->user()->role !== 'trainer' || (int) auth()->user()->trainerProfile?->id === (int) $session->trainer_id, 403);
 
         if ($session->status !== 'PENDING') {
             if (request()->expectsJson()) {
@@ -3979,9 +3984,8 @@ class AppController extends Controller
             return back()->with('error', 'Only pending sessions can be cancelled.');
         }
 
-        $session->update([
-            'status' => 'CANCELLED',
-        ]);
+        $changed = PtSession::whereKey($session->id)->where('tenant_id', $tenant->id)->where('status', 'PENDING')->update(['status' => 'CANCELLED']);
+        if (!$changed) return request()->expectsJson() ? response()->json(['success' => false, 'message' => 'Session status changed.'], 409) : back()->with('error', 'Session status changed.');
 
         ActivityLog::log('pt_session_cancelled', "Cancelled pending PT session for member {$session->member_id}", $session);
 

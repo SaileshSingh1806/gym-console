@@ -59,6 +59,8 @@
         loggerStep: 'form', // 'form' or 'qr'
         loggerSubmitting: false,
         loggerPollingInterval: null,
+        loggerPollGeneration: 0,
+        loggerPollBusy: false,
         loggerError: '',
         
         loggerForm: {
@@ -361,6 +363,7 @@
         },
 
         async submitScheduleSession() {
+            if (this.scheduleSubmitting) return;
             if (!this.scheduleForm.member_id || !this.scheduleForm.member_pt_package_id) {
                 this.scheduleError = 'Please select a client with an active PT package.';
                 return;
@@ -430,6 +433,7 @@
         },
 
         async submitLogger() {
+            if (this.loggerSubmitting) return;
             if (!this.loggerForm.member_id || !this.loggerForm.member_pt_package_id) {
                 this.loggerError = 'Please select an assigned client with an active package.';
                 return;
@@ -498,35 +502,44 @@
 
         startPolling(sessionId) {
             this.stopPolling();
+            const generation = this.loggerPollGeneration;
             this.loggerPollingInterval = setInterval(async () => {
-                if (!this.showLoggerModal || this.loggerStep !== 'qr') {
-                    this.stopPolling();
-                    return;
-                }
+                if (generation !== this.loggerPollGeneration) return;
+                if (!this.showLoggerModal || this.loggerStep !== 'qr') { this.stopPolling(); return; }
+                if (this.loggerPollBusy) return;
+                this.loggerPollBusy = true;
                 try {
                     const url = '{{ route('app.pt-sessions.qr-status', ['id' => '__ID__']) }}'.replace('__ID__', sessionId);
-                    const res = await fetch(url, {
-                        headers: { 'Accept': 'application/json' }
-                    });
+                    const res = await fetch(url, {headers: {'Accept':'application/json'}});
                     const data = await res.json();
-                    if (data && (data.is_confirmed || data.is_issue_reported)) {
-                        this.loggerSession.status = data.status;
+                    if (generation !== this.loggerPollGeneration || String(this.loggerSession.id) !== String(sessionId)) return;
+                    if (!res.ok) { this.loggerError = data.message || 'Unable to check session status.'; return; }
+                    this.loggerError = '';
+                    if (data.is_confirmed || data.is_issue_reported || data.status === 'CANCELLED' || data.is_expired) {
+                        this.loggerSession.status = data.is_expired ? 'EXPIRED' : data.status;
                         this.stopPolling();
                     }
-                } catch (e) {}
+                } catch (e) {
+                    if (generation === this.loggerPollGeneration) this.loggerError = 'Connection interrupted. Retrying status check.';
+                } finally {
+                    if (generation === this.loggerPollGeneration) this.loggerPollBusy = false;
+                }
             }, 2500);
         },
 
         stopPolling() {
-            if (this.loggerPollingInterval) {
-                clearInterval(this.loggerPollingInterval);
-                this.loggerPollingInterval = null;
-            }
+            this.loggerPollGeneration++;
+            this.loggerPollBusy = false;
+            if (this.loggerPollingInterval) clearInterval(this.loggerPollingInterval);
+            this.loggerPollingInterval = null;
         },
 
         async refreshQr() {
-            if (!this.loggerSession.id) return;
+            if (!this.loggerSession.id || this.loggerSubmitting) return;
+            const sessionId = this.loggerSession.id;
+            this.stopPolling();
             this.loggerSubmitting = true;
+            this.loggerError = '';
             try {
                 const url = '{{ route('app.pt-sessions.refresh-qr', ['id' => '__ID__']) }}'.replace('__ID__', this.loggerSession.id);
                 const res = await fetch(url, {
@@ -538,13 +551,20 @@
                 });
                 const data = await res.json();
                 if (data && data.success) {
+                    if (String(this.loggerSession.id) !== String(sessionId) || !this.showLoggerModal) return;
                     this.loggerSession.token = data.token;
                     this.loggerSession.confirmUrl = data.confirm_url;
                     this.loggerSession.otpCode = data.otp_code;
+                    this.loggerSession.expiresAt = data.expires_at;
                     this.loggerSession.status = 'PENDING';
-                    this.startPolling(this.loggerSession.id);
+                    this.startPolling(sessionId);
+                } else {
+                    this.loggerError = data.message || 'Could not refresh QR.';
+                    this.notify(this.loggerError, 'error');
                 }
             } catch (e) {
+                this.loggerError = 'Could not refresh QR. Check connection and try again.';
+                this.notify(this.loggerError, 'error');
             } finally {
                 this.loggerSubmitting = false;
             }
@@ -559,13 +579,15 @@
                 onConfirm: async () => {
                     try {
                         const url = '{{ route('app.pt-sessions.cancel-pending', ['id' => '__ID__']) }}'.replace('__ID__', sessionId);
-                        await fetch(url, {
+                        const res = await fetch(url, {
                             method: 'POST',
                             headers: {
                                 'X-CSRF-TOKEN': '{{ csrf_token() }}',
                                 'Accept': 'application/json'
                             }
                         });
+                        const data = await res.json();
+                        if (!res.ok || !data.success) { this.notify(data.message || 'Could not cancel pending session.', 'error'); return; }
                         this.stopPolling();
                         this.showLoggerModal = false;
                         this.notify('Pending session cancelled.', 'success');
@@ -608,6 +630,7 @@
         },
 
         async submitMeasurement() {
+            if (this.measurementSubmitting) return;
             if (!this.selectedMember) return;
             this.measurementSubmitting = true;
             try {
@@ -624,13 +647,11 @@
                 const data = await res.json();
                 if (data && data.success) {
                     this.selectedMember.measurements = data.measurements || [data.measurement, ...(this.selectedMember.measurements || [])];
-                    if (data.measurement && data.measurement.weight) {
-                        this.selectedMember.latest_weight = data.measurement.weight;
-                    }
+                    this.selectedMember.latest_weight = this.selectedMember.measurements.find(m => Number(m.weight) > 0)?.weight ?? null;
                     const found = this.assignedMembersList.find(m => String(m.id) === String(this.selectedMember.id));
                     if (found) {
                         found.measurements = this.selectedMember.measurements;
-                        if (this.selectedMember.latest_weight) found.latest_weight = this.selectedMember.latest_weight;
+                        found.latest_weight = this.selectedMember.latest_weight;
                     }
                     this.showMeasurementModal = false;
                     this.measurementForm = this.blankMeasurementForm();
@@ -667,11 +688,7 @@
                         const data = await res.json();
                         if (data && data.success) {
                             this.selectedMember.measurements = data.measurements;
-                            if (data.measurements && data.measurements.length > 0 && data.measurements[0].weight) {
-                                this.selectedMember.latest_weight = data.measurements[0].weight;
-                            } else if (!data.measurements || data.measurements.length === 0) {
-                                this.selectedMember.latest_weight = null;
-                            }
+                            this.selectedMember.latest_weight = (data.measurements || []).find(m => Number(m.weight) > 0)?.weight ?? null;
                             const found = this.assignedMembersList.find(m => String(m.id) === String(this.selectedMember.id));
                             if (found) {
                                 found.measurements = this.selectedMember.measurements;
@@ -1108,6 +1125,7 @@
         },
 
         async submitAssignWorkout() {
+            if (this.planSubmitting) return;
             if (!this.selectedMember) {
                 this.notify('Please select a member first.', 'warning');
                 return;
@@ -1177,6 +1195,7 @@
         },
 
         async submitAssignDiet() {
+            if (this.planSubmitting) return;
             if (!this.selectedMember) {
                 this.notify('Please select a member first.', 'warning');
                 return;
@@ -1229,6 +1248,7 @@
                 }
 
                 if (res.ok && data && data.success) {
+                    data.plan = {...data.plan, calories: data.plan.calories ?? data.plan.daily_calories, protein: data.plan.protein ?? data.plan.protein_grams, carbs: data.plan.carbs ?? data.plan.carbs_grams, fat: data.plan.fat ?? data.plan.fat_grams};
                     this.selectedMember.active_diet = data.plan;
                     // Also update in assignedMembersList
                     const found = this.assignedMembersList.find(m => String(m.id) === String(this.selectedMember.id));
@@ -1405,7 +1425,7 @@
                             </div>
                             <div class="p-3 rounded-[10px] bg-[#1B1D21] border border-[#26282D]">
                                 <span class="text-xs text-neutral-400 block truncate">Rating</span>
-                                <span class="text-xl font-semibold text-white mt-1 block tabular-nums">★ {{ $averageRating }}</span>
+                                <span class="text-xl font-semibold text-white mt-1 block tabular-nums">{{ $totalRatingsCount ? '★ ' . $averageRating : 'Not rated' }}</span>
                             </div>
                         </div>
                     </div>
@@ -2021,7 +2041,7 @@
                             <p class="text-xs text-neutral-400 mt-0.5">{{ now()->format('F Y') }} summary</p>
                         </div>
                         <span class="px-2.5 py-1 rounded-lg bg-[#F5A524]/15 text-[#F5A524] border border-[#F5A524]/30 text-xs font-semibold shrink-0">
-                            ★ {{ number_format($averageRating, 1) }} ({{ $totalRatingsCount }})
+                            {{ $totalRatingsCount ? '★ ' . number_format($averageRating, 1) . ' (' . $totalRatingsCount . ')' : 'Not rated yet' }}
                         </span>
                     </div>
 
@@ -2997,6 +3017,14 @@
                         </div>
                     </template>
 
+                    <p x-show="loggerError" x-text="loggerError" role="alert" class="text-xs text-rose-400"></p>
+                    <template x-if="loggerSession.status === 'CANCELLED' || loggerSession.status === 'EXPIRED'">
+                        <div class="space-y-3">
+                            <h3 class="font-semibold text-white" x-text="loggerSession.status === 'EXPIRED' ? 'QR expired' : 'Session cancelled'"></h3>
+                            <button x-show="loggerSession.status === 'EXPIRED'" type="button" @click="refreshQr()" :disabled="loggerSubmitting" class="min-h-11 w-full rounded-lg bg-[#F5A524] text-neutral-950 font-semibold">Generate new QR</button>
+                            <button type="button" @click="showLoggerModal = false; stopPolling()" class="min-h-11 w-full rounded-lg border border-[#26282D] text-white">Close</button>
+                        </div>
+                    </template>
                     <!-- WAITING STATE: LARGE BLACK-ON-WHITE QR -->
                     <template x-if="loggerSession.status === 'PENDING'">
                         <div class="space-y-3">
