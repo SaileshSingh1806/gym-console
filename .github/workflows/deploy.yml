@@ -17,7 +17,7 @@ jobs:
   build-and-deploy:
     name: Build Assets & Deploy
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 35
 
     steps:
       - name: 📥 Check out repository
@@ -64,15 +64,36 @@ jobs:
           echo "SSH key is valid and ready for authentication!"
 
       - name: 🚚 Transfer Compiled Frontend Assets (Vite Build)
+        timeout-minutes: 12
+        env:
+          SSH_HOST: ${{ secrets.HOSTINGER_HOST || '82.112.239.103' }}
+          SSH_USER: ${{ secrets.HOSTINGER_USER || 'u644113968' }}
+          SSH_PORT: ${{ secrets.HOSTINGER_PORT || '65002' }}
         run: |
-          scp -i ~/.ssh/deploy_key -P ${{ secrets.HOSTINGER_PORT || '65002' }} -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=30 -r public/build ${{ secrets.HOSTINGER_USER || 'u644113968' }}@${{ secrets.HOSTINGER_HOST || '82.112.239.103' }}:/home/${{ secrets.HOSTINGER_USER || 'u644113968' }}/domains/gymdeskhub.com/public_html/
-          scp -i ~/.ssh/deploy_key -P ${{ secrets.HOSTINGER_PORT || '65002' }} -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=30 -r public/build ${{ secrets.HOSTINGER_USER || 'u644113968' }}@${{ secrets.HOSTINGER_HOST || '82.112.239.103' }}:/home/${{ secrets.HOSTINGER_USER || 'u644113968' }}/gym-console/public/
+          set -euo pipefail
+          opts=(-i "$HOME/.ssh/deploy_key" -p "$SSH_PORT" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=3)
+          target="$SSH_USER@$SSH_HOST"
+          remote_dir="/home/$SSH_USER/gym-console/public"
+          tar -czf "$RUNNER_TEMP/frontend-build.tar.gz" -C public build
+          echo "Compressed frontend artifact:"
+          du -h "$RUNNER_TEMP/frontend-build.tar.gz"
+          for attempt in 1 2 3; do
+            echo "Asset transfer attempt $attempt of 3"
+            if timeout 180s ssh -T "${opts[@]}" "$target" "set -e; mkdir -p '$remote_dir'; cat > '$remote_dir/.frontend-${GITHUB_RUN_ID}.tar.gz.tmp'; tar -tzf '$remote_dir/.frontend-${GITHUB_RUN_ID}.tar.gz.tmp' >/dev/null; mv '$remote_dir/.frontend-${GITHUB_RUN_ID}.tar.gz.tmp' '$remote_dir/.frontend-${GITHUB_RUN_ID}.tar.gz'" < "$RUNNER_TEMP/frontend-build.tar.gz"; then
+              echo "Asset archive uploaded and verified."
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 5)); fi
+          done
+          echo "::error::Hostinger SSH asset transfer failed after three attempts. Check server connectivity, disk quota and SSH service."
+          exit 1
 
       - name: 🚀 Deploy Laravel Application on Hostinger
+        timeout-minutes: 20
         env:
           REPO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          ssh -T -i ~/.ssh/deploy_key -p ${{ secrets.HOSTINGER_PORT || '65002' }} -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=30 ${{ secrets.HOSTINGER_USER || 'u644113968' }}@${{ secrets.HOSTINGER_HOST || '82.112.239.103' }} "REPO_TOKEN='$REPO_TOKEN' bash -s" << 'EOF'
+          ssh -T -i ~/.ssh/deploy_key -p ${{ secrets.HOSTINGER_PORT || '65002' }} -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=30 -o BatchMode=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=3 ${{ secrets.HOSTINGER_USER || 'u644113968' }}@${{ secrets.HOSTINGER_HOST || '82.112.239.103' }} "REPO_TOKEN='$REPO_TOKEN' DEPLOY_RUN_ID='$GITHUB_RUN_ID' bash -s" << 'EOF'
             set -e
 
             PHP_BIN="/opt/alt/php84/usr/bin/php"
@@ -105,6 +126,23 @@ jobs:
             mkdir -p "$WEB_DIR/vendor"
             cp -r "$APP_DIR/public/vendor/." "$WEB_DIR/vendor/"
 
+
+            echo "=== Install verified frontend assets in both public directories ==="
+            ARCHIVE="$APP_DIR/public/.frontend-${DEPLOY_RUN_ID}.tar.gz"
+            test -s "$ARCHIVE"
+            STAGING=$(mktemp -d)
+            trap 'rm -rf "$STAGING"' EXIT
+            tar -xzf "$ARCHIVE" -C "$STAGING"
+            test -s "$STAGING/build/manifest.json"
+            test -s "$STAGING/build/pdf-lib-1.17.1.min.js"
+            for DEST in "$APP_DIR/public/build" "$WEB_DIR/build"; do
+              mkdir -p "$DEST"
+              # Install assets first, then publish the manifest atomically.
+              find "$STAGING/build" -mindepth 1 -maxdepth 1 ! -name manifest.json -exec cp -r {} "$DEST/" \\;
+              cp "$STAGING/build/manifest.json" "$DEST/.manifest.json.tmp"
+              mv "$DEST/.manifest.json.tmp" "$DEST/manifest.json"
+            done
+            rm -f "$ARCHIVE"
 
             echo "=== Step 6: Clear and Rebuild Laravel Caches ==="
             $PHP_BIN artisan optimize:clear
