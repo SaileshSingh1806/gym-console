@@ -134,6 +134,16 @@ jobs:
             APP_DIR="/home/u644113968/gym-console"
             WEB_DIR="/home/u644113968/domains/gymdeskhub.com/public_html"
 
+            [[ "$DEPLOY_ARCHIVE_SHA" =~ ^[0-9a-f]{64}$ ]]
+            ARCHIVE="$HOME/.gymdesk-deploy/$DEPLOY_ARCHIVE_SHA.tar.gz"
+            printf '%s  %s\n' "$DEPLOY_ARCHIVE_SHA" "$ARCHIVE" | sha256sum -c --status
+            test -s "$ARCHIVE"
+            STAGING=$(mktemp -d)
+            trap 'rm -rf "$STAGING"' EXIT
+            tar -xzf "$ARCHIVE" -C "$STAGING"
+            test -s "$STAGING/build/manifest.json"
+            test -s "$STAGING/build/pdf-lib-1.17.1.min.js"
+
             echo "=== Step 1: Navigating to project directory ==="
             cd "$APP_DIR"
 
@@ -163,25 +173,17 @@ jobs:
 
 
             echo "=== Install verified frontend assets in both public directories ==="
-            [[ "$DEPLOY_ARCHIVE_SHA" =~ ^[0-9a-f]{64}$ ]]
-            ARCHIVE="$HOME/.gymdesk-deploy/$DEPLOY_ARCHIVE_SHA.tar.gz"
-            printf '%s  %s\n' "$DEPLOY_ARCHIVE_SHA" "$ARCHIVE" | sha256sum -c --status
-            test -s "$ARCHIVE"
-            STAGING=$(mktemp -d)
-            trap 'rm -rf "$STAGING"' EXIT
-            tar -xzf "$ARCHIVE" -C "$STAGING"
-            test -s "$STAGING/build/manifest.json"
-            test -s "$STAGING/build/pdf-lib-1.17.1.min.js"
             for DEST in "$APP_DIR/public/build" "$WEB_DIR/build"; do
               mkdir -p "$DEST"
               # Install assets first, then publish the manifest atomically.
-              find "$STAGING/build" -mindepth 1 -maxdepth 1 ! -name manifest.json -exec cp -r {} "$DEST/" \;
+              shopt -s dotglob nullglob
+              for ENTRY in "$STAGING/build/"*; do
+                [[ "$(basename "$ENTRY")" == manifest.json ]] && continue
+                cp -r "$ENTRY" "$DEST/"
+              done
               cp "$STAGING/build/manifest.json" "$DEST/.manifest.json.tmp"
               mv "$DEST/.manifest.json.tmp" "$DEST/manifest.json"
             done
-            rm -f "$ARCHIVE"
-            find "$HOME/.gymdesk-deploy" -maxdepth 1 -type f \( -name '*.tar.gz.part' -o -name '*.tar.gz' \) -mtime +7 -delete
-            find "$APP_DIR/public" -maxdepth 1 -type f -name '.frontend-*.tar.gz.tmp' -mtime +7 -delete
 
             echo "=== Step 6: Clear and Rebuild Laravel Caches ==="
             $PHP_BIN artisan optimize:clear
@@ -196,6 +198,9 @@ jobs:
               echo "Verified: $WEB_DIR/index.php is intact and correctly linked."
             fi
 
+            rm -f "$ARCHIVE"
+            find "$HOME/.gymdesk-deploy" -maxdepth 1 -type f \( -name '*.tar.gz.part' -o -name '*.tar.gz' \) -mtime +7 -delete
+            find "$APP_DIR/public" -maxdepth 1 -type f -name '.frontend-*.tar.gz.tmp' -mtime +7 -delete
             echo "=== Deployment Completed Successfully on Hostinger! ==="
           EOF
 
