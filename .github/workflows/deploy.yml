@@ -17,7 +17,7 @@ jobs:
   build-and-deploy:
     name: Build Assets & Deploy
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 60
 
     steps:
       - name: 📥 Check out repository
@@ -64,7 +64,7 @@ jobs:
           echo "SSH key is valid and ready for authentication!"
 
       - name: 🚚 Transfer Compiled Frontend Assets (Vite Build)
-        timeout-minutes: 12
+        timeout-minutes: 35
         env:
           SSH_HOST: ${{ secrets.HOSTINGER_HOST || '82.112.239.103' }}
           SSH_USER: ${{ secrets.HOSTINGER_USER || 'u644113968' }}
@@ -73,19 +73,53 @@ jobs:
           set -euo pipefail
           opts=(-i "$HOME/.ssh/deploy_key" -p "$SSH_PORT" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=3)
           target="$SSH_USER@$SSH_HOST"
-          remote_dir="/home/$SSH_USER/gym-console/public"
-          tar -czf "$RUNNER_TEMP/frontend-build.tar.gz" -C public build
-          echo "Compressed frontend artifact:"
-          du -h "$RUNNER_TEMP/frontend-build.tar.gz"
-          for attempt in 1 2 3; do
-            echo "Asset transfer attempt $attempt of 3"
-            if timeout 180s ssh -T "${opts[@]}" "$target" "set -e; mkdir -p '$remote_dir'; cat > '$remote_dir/.frontend-${GITHUB_RUN_ID}.tar.gz.tmp'; tar -tzf '$remote_dir/.frontend-${GITHUB_RUN_ID}.tar.gz.tmp' >/dev/null; mv '$remote_dir/.frontend-${GITHUB_RUN_ID}.tar.gz.tmp' '$remote_dir/.frontend-${GITHUB_RUN_ID}.tar.gz'" < "$RUNNER_TEMP/frontend-build.tar.gz"; then
-              echo "Asset archive uploaded and verified."
-              exit 0
+          archive="$RUNNER_TEMP/frontend-build.tar.gz"
+          tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf - -C public build | gzip -n > "$archive"
+          digest=$(sha256sum "$archive" | cut -d ' ' -f1)
+          total=$(stat -c %s "$archive")
+          remote_dir="/home/$SSH_USER/.gymdesk-deploy"
+          partial="$remote_dir/$digest.tar.gz.part"
+          ready="$remote_dir/$digest.tar.gz"
+          remote() { timeout 45s ssh -T "${opts[@]}" "$target" "$1" </dev/null; }
+          echo "Compressed archive: $total bytes; SHA-256: $digest"
+          for attempt in 1 2; do
+            echo "Asset transfer attempt $attempt of 2"
+            if ! remote "umask 077; mkdir -p '$remote_dir' && chmod 700 '$remote_dir'"; then continue; fi
+            if remote "test -f '$ready' && printf '%s  %s\n' '$digest' '$ready' | sha256sum -c --status && tar -tzf '$ready' >/dev/null"; then
+              echo "Verified archive already available."
+            else
+              if ! offset=$(remote "if test -f '$partial'; then stat -c %s '$partial'; else printf '0\n'; fi"); then continue; fi
+              if ! [[ "$offset" =~ ^[0-9]+$ ]]; then echo "::error::Invalid remote file size"; exit 1; fi
+              if (( offset > total )); then
+                remote "rm -f '$partial'" || continue
+                offset=0
+              fi
+              if (( offset > 0 )); then
+                local_prefix=$(head -c "$offset" "$archive" | sha256sum | cut -d ' ' -f1)
+                if ! remote_prefix=$(remote "sha256sum '$partial' | cut -d ' ' -f1"); then continue; fi
+                if [[ "$local_prefix" != "$remote_prefix" ]]; then
+                  echo "Partial checksum mismatch; restarting safely."
+                  remote "rm -f '$partial'" || continue
+                  offset=0
+                fi
+              fi
+              echo "Resuming at $offset / $total bytes."
+              if (( offset < total )); then
+                if ! tail -c "+$((offset + 1))" "$archive" | timeout 900s ssh -T "${opts[@]}" "$target" "umask 077; cat >> '$partial'"; then
+                  echo "::warning::Transfer interrupted; partial retained for resume."
+                  continue
+                fi
+              fi
+              if ! remote "set -e; printf '%s  %s\n' '$digest' '$partial' | sha256sum -c --status; tar -tzf '$partial' >/dev/null; mv -f '$partial' '$ready'"; then
+                echo "::warning::Archive verification incomplete; retry will check the prefix."
+                continue
+              fi
             fi
-            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 5)); fi
+            echo "Verified archive ready for deployment."
+            printf 'DEPLOY_ARCHIVE_SHA=%s\n' "$digest" >> "$GITHUB_ENV"
+            exit 0
           done
-          echo "::error::Hostinger SSH asset transfer failed after three attempts. Check server connectivity, disk quota and SSH service."
+          echo "::error::Hostinger transfer incomplete after two attempts; verified partial can resume on retry."
           exit 1
 
       - name: 🚀 Deploy Laravel Application on Hostinger
@@ -93,19 +127,30 @@ jobs:
         env:
           REPO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          ssh -T -i ~/.ssh/deploy_key -p ${{ secrets.HOSTINGER_PORT || '65002' }} -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=30 -o BatchMode=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=3 ${{ secrets.HOSTINGER_USER || 'u644113968' }}@${{ secrets.HOSTINGER_HOST || '82.112.239.103' }} "REPO_TOKEN='$REPO_TOKEN' DEPLOY_RUN_ID='$GITHUB_RUN_ID' bash -s" << 'EOF'
+          ssh -T -i ~/.ssh/deploy_key -p ${{ secrets.HOSTINGER_PORT || '65002' }} -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=30 -o BatchMode=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=3 ${{ secrets.HOSTINGER_USER || 'u644113968' }}@${{ secrets.HOSTINGER_HOST || '82.112.239.103' }} "REPO_TOKEN='$REPO_TOKEN' DEPLOY_ARCHIVE_SHA='$DEPLOY_ARCHIVE_SHA' DEPLOY_SHA='$GITHUB_SHA' bash -s" << 'EOF'
             set -e
 
             PHP_BIN="/opt/alt/php84/usr/bin/php"
             APP_DIR="/home/u644113968/gym-console"
             WEB_DIR="/home/u644113968/domains/gymdeskhub.com/public_html"
 
+            [[ "$DEPLOY_ARCHIVE_SHA" =~ ^[0-9a-f]{64}$ ]]
+            ARCHIVE="$HOME/.gymdesk-deploy/$DEPLOY_ARCHIVE_SHA.tar.gz"
+            printf '%s  %s\n' "$DEPLOY_ARCHIVE_SHA" "$ARCHIVE" | sha256sum -c --status
+            test -s "$ARCHIVE"
+            STAGING=$(mktemp -d)
+            trap 'rm -rf "$STAGING"' EXIT
+            tar -xzf "$ARCHIVE" -C "$STAGING"
+            test -s "$STAGING/build/manifest.json"
+            test -s "$STAGING/build/pdf-lib-1.17.1.min.js"
+
             echo "=== Step 1: Navigating to project directory ==="
             cd "$APP_DIR"
 
             echo "=== Step 2: Safe Git Pull with Temporary Token ==="
             git fetch "https://x-access-token:${REPO_TOKEN}@github.com/SaileshSingh1806/gym-console.git" main
-            git reset --hard FETCH_HEAD
+            test "$(git rev-parse FETCH_HEAD)" = "$DEPLOY_SHA" || { echo "Main changed; refusing to deploy mismatched assets."; exit 1; }
+            git reset --hard "$DEPLOY_SHA"
 
             echo "=== Step 3: Install/Update Composer Dependencies ==="
             $PHP_BIN "$(command -v composer)" install --no-dev --no-interaction --prefer-dist --optimize-autoloader --no-scripts
@@ -128,21 +173,17 @@ jobs:
 
 
             echo "=== Install verified frontend assets in both public directories ==="
-            ARCHIVE="$APP_DIR/public/.frontend-${DEPLOY_RUN_ID}.tar.gz"
-            test -s "$ARCHIVE"
-            STAGING=$(mktemp -d)
-            trap 'rm -rf "$STAGING"' EXIT
-            tar -xzf "$ARCHIVE" -C "$STAGING"
-            test -s "$STAGING/build/manifest.json"
-            test -s "$STAGING/build/pdf-lib-1.17.1.min.js"
             for DEST in "$APP_DIR/public/build" "$WEB_DIR/build"; do
               mkdir -p "$DEST"
               # Install assets first, then publish the manifest atomically.
-              find "$STAGING/build" -mindepth 1 -maxdepth 1 ! -name manifest.json -exec cp -r {} "$DEST/" \\;
+              shopt -s dotglob nullglob
+              for ENTRY in "$STAGING/build/"*; do
+                [[ "$(basename "$ENTRY")" == manifest.json ]] && continue
+                cp -r "$ENTRY" "$DEST/"
+              done
               cp "$STAGING/build/manifest.json" "$DEST/.manifest.json.tmp"
               mv "$DEST/.manifest.json.tmp" "$DEST/manifest.json"
             done
-            rm -f "$ARCHIVE"
 
             echo "=== Step 6: Clear and Rebuild Laravel Caches ==="
             $PHP_BIN artisan optimize:clear
@@ -157,17 +198,21 @@ jobs:
               echo "Verified: $WEB_DIR/index.php is intact and correctly linked."
             fi
 
+            rm -f "$ARCHIVE"
+            find "$HOME/.gymdesk-deploy" -maxdepth 1 -type f \( -name '*.tar.gz.part' -o -name '*.tar.gz' \) -mtime +7 -delete
+            find "$APP_DIR/public" -maxdepth 1 -type f -name '.frontend-*.tar.gz.tmp' -mtime +7 -delete
             echo "=== Deployment Completed Successfully on Hostinger! ==="
           EOF
 
       - name: 🌐 Verify Live Site Health
         run: |
-          STATUS=$(curl -s -k -o /dev/null -w "%{http_code}" https://gymdeskhub.com)
+          STATUS=$(curl -sS --connect-timeout 15 --max-time 60 -o /dev/null -w "%{http_code}" https://gymdeskhub.com)
           echo "Live Site HTTP Status Code: $STATUS"
           if [ "$STATUS" -ge 200 ] && [ "$STATUS" -lt 400 ]; then
             echo "✅ Website is live and healthy (HTTP $STATUS)!"
           else
-            echo "⚠️ Warning: Expected HTTP 200-399, got $STATUS"
+            echo "::error::Expected HTTP 200-399, got $STATUS"
+            exit 1
           fi
 
       - name: 🧹 Cleanup SSH Keys
