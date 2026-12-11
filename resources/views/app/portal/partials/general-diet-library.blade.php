@@ -126,9 +126,10 @@
                     $rawName = trim((string) $gMeal->meal_name);
                     $slot = strtolower(str_replace([' ', '-'], '_', trim((string) $gMeal->meal_type)));
                     $slotName = $slotLabels[$slot] ?? ucwords(str_replace('_', ' ', $slot));
+                    if (preg_match('/^meal\s*\d*$/i', $slotName)) $slotName = '';
                     $name = $rawName !== '' && !preg_match('/^meal\s*\d*$/i', $rawName) ? $rawName : ($slotName ?: 'Meal');
                     $timeLabel = $gMeal->meal_time;
-                    if ($timeLabel && preg_match('/^\d{2}:\d{2}$/', $timeLabel)) {
+                    if ($timeLabel && preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/', $timeLabel)) {
                         $timeLabel = \Carbon\Carbon::createFromFormat('H:i', $timeLabel)->format('g:i A');
                     }
                     $kind = strtolower((string) $gMeal->meal_type . ' ' . $name);
