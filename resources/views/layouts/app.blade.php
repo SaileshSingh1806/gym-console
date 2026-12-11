@@ -61,7 +61,7 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <link rel="stylesheet" href="{{ asset('vendor/cropperjs/cropper.min.css') }}">
     <script src="{{ asset('vendor/cropperjs/cropper.min.js') }}"></script>
-    @if($isMemberUser)
+    @if($isStealthApp)
     <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/focus@3.x.x/dist/cdn.min.js"></script>
     @endif
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
