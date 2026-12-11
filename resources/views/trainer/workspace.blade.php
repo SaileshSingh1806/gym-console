@@ -55,6 +55,14 @@
         showMemberSheet: false,
         memberSection: 'overview',
         profilePeriod: 'month',
+        weightPoints() {
+            return (this.selectedMember?.measurements || []).filter(m => Number.isFinite(Number(m.weight)) && Number(m.weight) > 0).slice().sort((a,b) => String(a.date).localeCompare(String(b.date))).slice(-12);
+        },
+        weightBar(weight) {
+            const points = this.weightPoints().map(m => Number(m.weight));
+            const low = Math.min(...points), high = Math.max(...points);
+            return high === low ? 60 : 20 + 80 * (Number(weight) - low) / (high - low);
+        },
         
         // 2-Step QR Session Logger State
         showLoggerModal: false,
@@ -1409,7 +1417,7 @@
     x-on:trainer-tab-changed.window="setTab($event.detail)"
     class="trainer-portal min-h-screen pb-24 lg:pb-12 text-[#ECEDEF] bg-[#0D0E10] transition-colors">
 
-        <div class="max-w-3xl mx-auto space-y-4 px-0 pt-2 sm:pt-4 min-w-0">
+        <div class="trainer-screen-stack max-w-3xl mx-auto space-y-5 px-0 pt-2 sm:pt-4 min-w-0">
             
             <!-- Desktop Segmented Tabs (Screens >= sm) -->
             <div class="{{ $user->role === 'trainer' || ($user->isTrainer() && !$user->isGymOwner() && !$user->isSuperAdmin()) ? 'hidden' : 'hidden sm:flex' }} items-center gap-1 p-1 rounded-xl bg-[#141518] border border-[#26282D] text-xs sm:text-sm font-semibold">
@@ -1430,10 +1438,11 @@
             <!-- ========================================================= -->
             <!-- SCREEN 1: TODAY (Live Coach Briefing & Daily Flow)       -->
             <!-- ========================================================= -->
-            <div x-show="tab === 'today'" x-cloak class="space-y-4">
+            <div x-show="tab === 'today'" x-cloak class="trainer-screen trainer-screen-today space-y-5">
                 
+                <div class="trainer-page-intro"><h1>Today</h1><p>Your coaching day at a glance.</p></div>
                 <!-- 1. Coach Daily Briefing & Progress Card -->
-                <div class="p-4 sm:p-5 rounded-xl bg-[#141518] text-white border border-[#26282D] relative overflow-hidden">
+                <div class="trainer-hero p-5 rounded-2xl bg-[#141518] text-white border border-[#26282D] relative overflow-hidden">
                     
                     <div class="relative z-10 space-y-3">
                         <div class="flex items-center justify-between gap-3">
@@ -1441,7 +1450,7 @@
                                 <span class="text-xs sm:text-xs font-semibold  text-[#F5A524] block">
                                     {{ \Carbon\Carbon::now()->format('l, d F') }}
                                 </span>
-                                <h2 class="text-lg sm:text-xl font-semibold text-white mt-0.5 truncate">
+                                <h2 class="text-2xl font-semibold text-white mt-1 truncate">
                                     @php
                                         $hour = (int) now()->format('H');
                                         $greeting = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good evening');
@@ -1465,7 +1474,7 @@
                         </div>
 
                         <!-- 4 Daily Metric Chips -->
-                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-3 border-t border-[#26282D] text-left">
+                        <div class="trainer-metric-grid grid grid-cols-2 sm:grid-cols-4 gap-2 pt-3 border-t border-[#26282D] text-left">
                             <div class="p-3 rounded-xl bg-[#1B1D21] border border-[#26282D]">
                                 <span class="text-xs text-neutral-400 block truncate">Completed</span>
                                 <span class="text-xl font-semibold text-emerald-400 mt-1 block tabular-nums">{{ $todayCompletedCount }}</span>
@@ -1488,7 +1497,7 @@
 
                 <h2 class="text-base font-semibold text-white">Quick actions</h2>
                 <!-- 2. Primary Action Strip: Log Session & Book Future Slot -->
-                <div class="grid grid-cols-2 gap-2.5">
+                <div class="trainer-actions grid grid-cols-2 gap-2.5">
                     <button type="button" 
                             @click="openLogger()" 
                             class="min-h-11 py-3.5 px-3 rounded-xl bg-[#F5A524] hover:bg-[#E09414]  text-neutral-950 font-semibold text-xs sm:text-sm   transition-all flex items-center justify-center gap-1.5 cursor-pointer">
@@ -1740,7 +1749,7 @@
                                 <span class="text-lg"><svg aria-hidden="true" class="w-5 h-5 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
                                 <h4 class="text-xs font-semibold text-neutral-200">No scheduled appointments for today</h4>
                                 <p class="text-xs text-slate-400 max-w-xs mx-auto">
-                                    Tap <strong>Train</strong> on any client above or <strong>Log PT Session</strong> whenever a client arrives at the gym.
+                                    Use <strong>Schedule PT</strong> to book a session or <strong>Log PT Session</strong> when a client arrives.
                                 </p>
                             </div>
                         @endforelse
@@ -1752,20 +1761,20 @@
             <!-- ========================================================= -->
             <!-- SCREEN 2: MEMBERS (Clients, Progress & Detail Drawer)     -->
             <!-- ========================================================= -->
-            <div x-show="tab === 'members'" x-cloak class="space-y-4">
+            <div x-show="tab === 'members'" x-cloak class="trainer-screen trainer-screen-members space-y-5">
                 <div class="flex items-baseline justify-between gap-2">
                     <h1 class="text-2xl font-semibold text-white">Members</h1>
                     <span class="text-sm text-slate-400">{{ $assignedCount }} assigned</span>
                 </div>
                 <p class="text-sm text-neutral-400">Manage your assigned clients.</p>
-                <div class="grid grid-cols-3 gap-2 p-3 rounded-xl bg-[#141518] border border-[#26282D]">
+                <div class="trainer-summary grid grid-cols-3 gap-2 p-4 rounded-2xl bg-[#141518] border border-[#26282D]">
                     @foreach(['My clients' => $assignedCount, 'Active PT' => $assignedMembers->filter(fn ($m) => $m->memberPtPackages->isNotEmpty())->count(), 'Renewal due' => $renewalAlerts->count()] as $label => $value)
                     <div><span class="block text-2xl font-semibold text-white tabular-nums">{{ $value }}</span><span class="text-xs text-neutral-400">{{ $label }}</span></div>
                     @endforeach
                 </div>
-                <div class="flex flex-wrap gap-2" role="group" aria-label="Member filters">
+                <div class="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Member filters">
                     @foreach(['all' => 'All clients', 'pt' => 'Active PT', 'renewal' => 'Renewal due', 'health' => 'Health pending'] as $filterKey => $filterLabel)
-                        <button type="button" @click="memberFilter = '{{ $filterKey }}'" :aria-pressed="memberFilter === '{{ $filterKey }}'" :class="memberFilter === '{{ $filterKey }}' ? 'bg-[#26282D] text-white' : 'text-slate-400'" class="min-h-11 px-3 rounded-xl border border-[#26282D] text-sm">{{ $filterLabel }}</button>
+                        <button type="button" @click="memberFilter = '{{ $filterKey }}'" :aria-pressed="memberFilter === '{{ $filterKey }}'" :class="memberFilter === '{{ $filterKey }}' ? 'bg-[#26282D] text-white' : 'text-slate-400'" class="min-h-11 px-3 rounded-xl border border-[#26282D] text-sm shrink-0">{{ $filterLabel }}</button>
                     @endforeach
                 </div>
                 
@@ -1794,7 +1803,7 @@
                             $healthDecl = $memberPayload['health_declaration'] ?? [];
                         @endphp
                         <div x-show="(!memberSearch || {{ Js::from(mb_strtolower($member->full_name . ' ' . $member->member_code)) }}.includes(memberSearch.toLowerCase().trim())) && (memberFilter === 'all' || (memberFilter === 'pt' && @js((bool) $activePkg)) || (memberFilter === 'renewal' && @js((bool) $hasRenewalDue)) || (memberFilter === 'health' && @js(empty($healthDecl['accepted_at']))))" 
-                             class="p-4 rounded-xl bg-[#141518] border border-[#26282D]  space-y-3 hover:border-[#F5A524]/40 transition-all cursor-pointer"
+                             class="trainer-client-card p-4 rounded-2xl bg-[#141518] border border-[#26282D] space-y-3 hover:border-[#F5A524]/40 transition-all cursor-pointer"
                              @click="openMemberDetail(assignedMembersList.find(m => m.id === {{ $member->id }}) || {{ Js::from($memberPayload) }})">
                             
                             <!-- Member Header Row -->
@@ -1908,7 +1917,7 @@
             <!-- ========================================================= -->
             <!-- SCREEN 3: PT SESSIONS (Audit Ledger with Status Filter)   -->
             <!-- ========================================================= -->
-            <div x-show="tab === 'sessions'" x-cloak class="space-y-4">
+            <div x-show="tab === 'sessions'" x-cloak class="trainer-screen trainer-screen-sessions space-y-5">
                 <h1 class="text-2xl font-semibold text-white">PT Sessions</h1>
                 <p class="text-sm text-neutral-400">Manage your coaching schedule.</p>
                 <div class="grid grid-cols-3 gap-2 p-3 rounded-xl bg-[#141518] border border-[#26282D]">
@@ -2097,7 +2106,7 @@
             <!-- ========================================================= -->
             <!-- SCREEN 4: PROFILE (Account, Security & Sign Out)          -->
             <!-- ========================================================= -->
-            <div x-show="tab === 'profile'" x-cloak class="space-y-4">
+            <div x-show="tab === 'profile'" x-cloak class="trainer-screen trainer-screen-profile space-y-5">
                 <h1 class="text-2xl font-semibold tracking-tight text-white">Profile</h1>
                 <p class="text-sm text-neutral-400">Your coaching performance and account.</p>
                 <!-- Trainer Identity Card -->
@@ -2124,6 +2133,16 @@
                     </div>
                 </div>
 
+                <section class="trainer-chart p-4 rounded-2xl bg-[#141518] border border-[#26282D] space-y-4" aria-label="Coaching performance">
+                    <div class="flex items-center justify-between gap-2"><h2 class="text-base font-semibold">Coaching performance</h2><div class="flex gap-1" role="group" aria-label="Performance period"><button type="button" @click="profilePeriod = 'month'" :aria-pressed="profilePeriod === 'month'" :class="profilePeriod === 'month' ? 'trainer-bg-brand trainer-text-on-brand' : 'trainer-text-muted'" class="px-3 py-2 rounded-lg text-xs">Month</button><button type="button" @click="profilePeriod = 'lifetime'" :aria-pressed="profilePeriod === 'lifetime'" :class="profilePeriod === 'lifetime' ? 'trainer-bg-brand trainer-text-on-brand' : 'trainer-text-muted'" class="px-3 py-2 rounded-lg text-xs">Lifetime</button></div></div>
+                    <div class="grid grid-cols-2 gap-3"><div><p class="text-xs trainer-text-muted">Completed sessions</p><p class="text-3xl font-semibold tabular-nums" x-text="profilePeriod === 'month' ? @js($thisMonthCompletedCount) : @js($completedTotalCount)"></p></div><div><p class="text-xs trainer-text-muted">Coaching hours</p><p class="text-3xl font-semibold tabular-nums" x-text="(profilePeriod === 'month' ? @js($thisMonthHours) : @js($totalCoachingHours)) + 'h'"></p></div></div>
+                    <p class="text-xs trainer-text-muted">Completed PT sessions · last six months</p>
+                    <div class="grid grid-cols-6 gap-2 items-end">
+                        @foreach($performanceMonths as $point)
+                            <div class="min-w-0 text-center" aria-label="{{ $point['period'] }}: {{ $point['count'] }} completed sessions"><div class="text-xs tabular-nums">{{ $point['count'] }}</div><div class="h-24 flex items-end justify-center"><div class="w-full max-w-8 rounded-t-md trainer-bg-brand" style="height: {{ $point['count'] / $performanceMax * 100 }}%"></div></div><div class="text-xs trainer-text-muted mt-2">{{ $point['label'] }}</div></div>
+                        @endforeach
+                    </div>
+                </section>
                 <!-- Coaching performance Card (#4) -->
                 @php
                     $monthDelta = $thisMonthCompletedCount - $lastMonthCompletedCount;
@@ -2207,6 +2226,7 @@
                 </div>
 
                 <h2 class="text-base font-semibold text-white">Staff services</h2>
+                <div class="p-4 rounded-2xl bg-[#141518] border border-[#26282D]"><h3 class="text-sm font-semibold">Attendance</h3><p class="text-xs trainer-text-muted mt-1">Staff attendance records are not available here. Contact your gym administrator for your attendance register.</p></div>
                 @if($user->role === 'trainer')
                 <a href="{{ route('trainer.payslips.index') }}" class="block p-4 rounded-xl border border-[#26282D] bg-[#141518] text-white text-sm font-semibold">My payslips <span class="float-right text-neutral-400">›</span></a>
                 @endif
@@ -2256,7 +2276,7 @@
 
                 <!-- Sign Out -->
                 <div>
-                    <form action="{{ route('logout') }}" method="POST">
+                    <form action="{{ route('logout') }}" method="POST" @submit.prevent="const form = $el; askConfirm({title: 'Sign out?', message: 'You will need to sign in again to access your workspace.', confirmLabel: 'Sign out', danger: true, onConfirm: () => form.submit()})">
                         @csrf
                         <button type="submit" class="min-h-11 w-full py-3 rounded-xl text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 font-semibold text-xs border border-rose-500/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
@@ -2413,6 +2433,18 @@
 
                 </section>
                 <section x-show="memberSection === 'progress'" class="space-y-4">
+                <div class="p-4 rounded-2xl bg-[#141518] border border-[#26282D] space-y-3">
+                    <h3 class="text-base font-semibold">Weight trend</h3>
+                    <p class="text-xs trainer-text-muted">Recent recorded weights (kg)</p>
+                    <template x-if="weightPoints().length > 0">
+                        <div class="flex items-end gap-2 overflow-x-auto">
+                            <template x-for="(point, index) in weightPoints()" :key="point.id || point.date + index">
+                                <div class="flex-1 min-w-10 text-center"><span class="text-xs tabular-nums" x-text="point.weight"></span><div class="h-24 flex items-end"><div class="w-full rounded-t-md trainer-bg-brand" :style="'height:' + weightBar(point.weight) + '%'"></div></div><span class="block text-xs trainer-text-muted" x-text="String(point.date).slice(5)"></span></div>
+                            </template>
+                        </div>
+                    </template>
+                    <p x-show="weightPoints().length === 0" class="text-sm trainer-text-muted">No weight measurements recorded yet.</p>
+                </div>
                 <!-- Body Measurements & Weight Tracker Card -->
                 <div class="space-y-2">
                     <div class="flex items-center justify-between gap-2 flex-wrap">

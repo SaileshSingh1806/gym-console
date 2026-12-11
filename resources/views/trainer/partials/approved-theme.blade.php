@@ -219,4 +219,31 @@ html.light .trainer-app-shell .trainer-portal [class~="text-amber-400"],html.lig
 html.light .trainer-app-shell .trainer-portal [class~="text-rose-400"] { color:#be123c !important; }
 html.light .trainer-app-shell .trainer-portal [class~="text-sky-400"],html.light .trainer-app-shell .trainer-portal [class~="text-blue-400"] { color:#1d4ed8 !important; }
 html.light .trainer-app-shell .trainer-portal [class~="text-violet-300"] { color:#6d28d9 !important; }
+
+/* Trainer-specific visual hierarchy across all four approved screens. */
+.trainer-app-shell .trainer-screen-stack { max-width: 680px; }
+.trainer-app-shell .trainer-page-intro h1,
+.trainer-app-shell .trainer-screen > h1,
+.trainer-app-shell .trainer-screen > div:first-child > h1 { font-size: 1.75rem; line-height: 1.2; font-weight: 650; letter-spacing: -.035em; color: rgb(var(--trainer-fg)); }
+.trainer-app-shell .trainer-page-intro p { font-size: .875rem; margin-top: .375rem; color: rgb(var(--trainer-muted)); }
+.trainer-app-shell .trainer-hero { background: linear-gradient(145deg, rgb(var(--trainer-brand) / .09), rgb(var(--trainer-surface)) 70%) !important; border-radius: 20px; }
+.trainer-app-shell .trainer-screen > :is(div,section,details).border { border-radius: 18px; }
+.trainer-app-shell .trainer-metric-grid > div { border-radius: 12px; padding: 12px; }
+.trainer-app-shell .trainer-actions > button { min-height: 56px; font-size: .875rem; border-radius: 14px; }
+.trainer-app-shell .trainer-summary > div { padding: 4px 6px; min-width: 0; }
+.trainer-app-shell .trainer-summary > div + div { border-left: 1px solid rgb(var(--trainer-line)); }
+.trainer-app-shell .trainer-client-card { border-radius: 16px; }
+.trainer-app-shell .trainer-screen :is(input[type="search"],input[type="text"],input[type="password"]) { min-height: 44px; font-size: 16px; }
+.trainer-app-shell .trainer-screen button[aria-pressed="true"] { background-color: rgb(var(--trainer-brand) / .14) !important; color: rgb(var(--trainer-accent-fg)) !important; border-color: rgb(var(--trainer-brand) / .4) !important; }
+.trainer-app-shell .trainer-screen .trainer-chart button[aria-pressed="true"] { background-color: rgb(var(--trainer-brand)) !important; color: var(--trainer-on-accent) !important; }
+.trainer-app-shell .trainer-screen > h2 { font-size: 1rem; letter-spacing: -.015em; }
+.trainer-app-shell .trainer-portal .trainer-qr-code :is(p,span,div) { color: #111; }
+html.light .trainer-app-shell .trainer-portal [class~="text-slate-500"] { color: #475569 !important; }
+html.light .trainer-app-shell .trainer-portal [class~="text-emerald-400/90"] { color: #047857 !important; }
+.trainer-app-shell nav button:focus-visible { outline-color: rgb(var(--trainer-accent-fg)) !important; }
+@media (max-width: 640px) {
+    .trainer-app-shell .trainer-screen-stack { padding-bottom: 12px; }
+    .trainer-app-shell .trainer-screen > :is(div,section,details).border { border-radius: 16px; }
+    .trainer-app-shell .trainer-screen .trainer-summary { padding: 12px; }
+}
 </style>
