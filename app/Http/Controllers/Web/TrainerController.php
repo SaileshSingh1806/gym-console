@@ -20,6 +20,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\View\View;
+use Carbon\Carbon;
+use Illuminate\Validation\ValidationException;
 
 class TrainerController extends Controller
 {
@@ -130,10 +132,7 @@ class TrainerController extends Controller
         $averageRating = $trainer ? round((float) PtSession::where('tenant_id', $tenant->id)
             ->where('trainer_id', $trainer->id)
             ->whereNotNull('rating')
-            ->avg('rating'), 1) : 5.0;
-        if ($averageRating <= 0) {
-            $averageRating = 5.0;
-        }
+            ->avg('rating'), 1) : 0.0;
 
         $totalRatingsCount = $trainer ? PtSession::where('tenant_id', $tenant->id)
             ->where('trainer_id', $trainer->id)
@@ -300,9 +299,7 @@ class TrainerController extends Controller
     {
         $meta = $member->metadata ?? [];
         $measurements = $member->sortedMeasurements();
-        $latestWeight = ! empty($measurements) && isset($measurements[0]['weight'])
-            ? $measurements[0]['weight']
-            : ($meta['weight'] ?? null);
+        $latestWeight = collect($measurements)->first(fn ($entry) => isset($entry['weight']) && is_numeric($entry['weight']) && $entry['weight'] > 0)['weight'] ?? ($meta['weight'] ?? null);
         $activePkg = $member->memberPtPackages->first();
         $hasRenewalDue = $activePkg && $activePkg->remaining_sessions <= 2;
         $initials = strtoupper(
@@ -487,12 +484,14 @@ class TrainerController extends Controller
         $member = $this->authorizeTrainerMember($user, $id, $request);
 
         $meta = $member->metadata ?? [];
-        $measurements = $meta['measurements'] ?? [];
+        $measurements = $member->sortedMeasurements();
 
         $measurements = array_values(array_filter($measurements, fn ($m) => ($m['id'] ?? '') !== $measurementId));
 
-        if (! empty($measurements) && ! empty($measurements[0]['weight'])) {
-            $meta['weight'] = $measurements[0]['weight'];
+        foreach (['weight', 'height'] as $metric) {
+            $latest = collect($measurements)->first(fn ($entry) => isset($entry[$metric]) && is_numeric($entry[$metric]) && $entry[$metric] > 0);
+            if ($latest) $meta[$metric] = $latest[$metric];
+            else unset($meta[$metric]);
         }
 
         $meta['measurements'] = $measurements;
@@ -614,6 +613,7 @@ class TrainerController extends Controller
             }
 
             $newPlan->load('exercises');
+            if ($newPlan->exercises->isEmpty()) throw ValidationException::withMessages(['exercises' => 'Select a valid template or add at least one exercise.']);
 
             return response()->json([
                 'success' => true,
@@ -647,6 +647,22 @@ class TrainerController extends Controller
         $tenant = TenantContext::getTenant() ?? $user->tenant;
         $trainer = $this->resolveTrainer($user, $request);
 
+        $request->validate([
+            'title' => 'nullable|string|max:255', 'guidelines' => 'nullable|string|max:5000',
+            'daily_calories' => 'nullable|integer|min:0|max:10000',
+            'protein_grams' => 'nullable|integer|min:0|max:2000',
+            'carbs_grams' => 'nullable|integer|min:0|max:2000',
+            'fat_grams' => 'nullable|integer|min:0|max:2000',
+            'meals' => 'nullable|array|max:60', 'meals.*' => 'array',
+            'meals.*.name' => 'nullable|string|max:255', 'meals.*.meal_name' => 'nullable|string|max:255',
+            'meals.*.description' => 'nullable|string|max:5000', 'meals.*.items_description' => 'nullable|string|max:5000',
+            'meals.*.type' => 'nullable|string|max:50', 'meals.*.meal_type' => 'nullable|string|max:50',
+            'meals.*.time' => 'nullable|date_format:H:i', 'meals.*.recommended_time' => 'nullable|date_format:H:i',
+            'meals.*.calories' => 'nullable|integer|min:0|max:10000',
+            'meals.*.protein' => 'nullable|integer|min:0|max:2000', 'meals.*.protein_grams' => 'nullable|integer|min:0|max:2000',
+            'meals.*.carbs' => 'nullable|integer|min:0|max:2000', 'meals.*.carbs_grams' => 'nullable|integer|min:0|max:2000',
+            'meals.*.fat' => 'nullable|integer|min:0|max:2000', 'meals.*.fat_grams' => 'nullable|integer|min:0|max:2000',
+        ]);
         $presetId = $request->input('preset_id');
         $templateId = $request->input('template_id');
         $title = trim((string) $request->input('title', ''));
@@ -666,6 +682,7 @@ class TrainerController extends Controller
             }
         }
 
+        return DB::transaction(function () use ($request, $tenant, $member, $trainer, $title, $calories, $protein, $carbs, $fat, $guidelines, $presetId, $templateId, $presets) {
         $newPlan = DietPlan::create([
             'tenant_id' => $tenant->id,
             'member_id' => $member->id,
@@ -753,6 +770,7 @@ class TrainerController extends Controller
         }
 
         $newPlan->load('meals');
+        if ($newPlan->meals->isEmpty()) throw ValidationException::withMessages(['meals' => 'Select a valid template or add at least one meal.']);
 
         return response()->json([
             'success' => true,
@@ -777,6 +795,7 @@ class TrainerController extends Controller
                 ]),
             ],
         ]);
+        });
     }
 
     public function removeWorkoutPlan(Request $request, int $id): JsonResponse
@@ -784,10 +803,9 @@ class TrainerController extends Controller
         $user = auth()->user();
         $member = $this->authorizeTrainerMember($user, $id, $request);
 
-        WorkoutPlan::where('tenant_id', $member->tenant_id)
-            ->where('member_id', $member->id)
-            ->where('is_template', false)
-            ->delete();
+        $plan = WorkoutPlan::where('tenant_id', $member->tenant_id)->where('member_id', $member->id)
+            ->where('is_template', false)->latest('id')->first();
+        if ($plan) $plan->update(['end_date' => now()->subDay()->toDateString()]);
 
         return response()->json([
             'success' => true,
@@ -800,10 +818,9 @@ class TrainerController extends Controller
         $user = auth()->user();
         $member = $this->authorizeTrainerMember($user, $id, $request);
 
-        DietPlan::where('tenant_id', $member->tenant_id)
-            ->where('member_id', $member->id)
-            ->where('is_template', false)
-            ->delete();
+        $plan = DietPlan::where('tenant_id', $member->tenant_id)->where('member_id', $member->id)
+            ->where('is_template', false)->latest('id')->first();
+        if ($plan) $plan->update(['end_date' => now()->subDay()->toDateString()]);
 
         return response()->json([
             'success' => true,
@@ -989,7 +1006,7 @@ class TrainerController extends Controller
             'member_id' => 'required|integer|exists:members,id',
             'member_pt_package_id' => 'required|integer|exists:member_pt_packages,id',
             'session_date' => 'required|date|after_or_equal:today',
-            'start_time' => 'required|string|max:20',
+            'start_time' => 'required|date_format:H:i',
             'duration_minutes' => 'required|integer|min:15|max:180',
             'focus_area' => 'nullable|string|max:150',
             'notes' => 'nullable|string|max:500',
@@ -997,15 +1014,33 @@ class TrainerController extends Controller
 
         $member = $this->authorizeTrainerMember($user, (int) $validated['member_id'], $request);
 
-        $package = MemberPtPackage::where('tenant_id', $tenant->id)
-            ->where('member_id', $member->id)
+        return DB::transaction(function () use ($tenant, $trainer, $member, $validated, $user) {
+        // Serialize trainer scheduling and package reservations.
+        Trainer::where('tenant_id', $tenant->id)->whereKey($trainer->id)->lockForUpdate()->firstOrFail();
+        $member = Member::where('tenant_id', $tenant->id)->whereKey($member->id)->lockForUpdate()->firstOrFail();
+        $date = Carbon::parse($validated['session_date'])->toDateString();
+        $start = Carbon::parse($date . ' ' . $validated['start_time']);
+        $end = $start->copy()->addMinutes($validated['duration_minutes']);
+        if ($start->lt(now()) || $end->toDateString() !== $date) {
+            throw ValidationException::withMessages(['start_time' => 'Select a future time within the same day.']);
+        }
+        $package = MemberPtPackage::where('tenant_id', $tenant->id)->where('member_id', $member->id)
             ->where(fn ($q) => $q->where('trainer_id', $trainer->id)->orWhereNull('trainer_id'))
-            ->where('status', 'ACTIVE')
-            ->where('end_date', '>=', now()->toDateString())
-            ->find($validated['member_pt_package_id']);
-
-        if (! $package || $package->remaining_sessions <= 0) {
-            return response()->json(['success' => false, 'message' => 'Selected PT package has no remaining sessions.'], 422);
+            ->where('status', 'ACTIVE')->whereDate('start_date', '<=', $date)->whereDate('end_date', '>=', $date)
+            ->lockForUpdate()->find($validated['member_pt_package_id']);
+        if (!$package) throw ValidationException::withMessages(['member_pt_package_id' => 'Package is not valid on the selected session date.']);
+        $reserved = PtSession::where('tenant_id', $tenant->id)->where('member_pt_package_id', $package->id)
+            ->where(fn ($q) => $q->where('status', 'SCHEDULED')->whereDate('session_date', '>=', today())
+                ->orWhere(fn ($p) => $p->where('status', 'PENDING')->where('token_expires_at', '>', now())))->count();
+        if ($package->remaining_sessions <= $reserved) throw ValidationException::withMessages(['member_pt_package_id' => 'All remaining sessions are already reserved.']);
+        $conflicts = PtSession::where('tenant_id', $tenant->id)->whereDate('session_date', $date)
+            ->where(fn ($q) => $q->where('trainer_id', $trainer->id)->orWhere('member_id', $member->id))
+            ->whereIn('status', ['SCHEDULED', 'PENDING', 'CONFIRMED', 'COMPLETED'])->get();
+        foreach ($conflicts as $existing) {
+            if (!$existing->start_time) continue;
+            $existingStart = Carbon::parse($date . ' ' . $existing->start_time);
+            $existingEnd = $existingStart->copy()->addMinutes($existing->duration_minutes ?: 60);
+            if ($start->lt($existingEnd) && $end->gt($existingStart)) throw ValidationException::withMessages(['start_time' => 'Trainer or member already has a session during this time.']);
         }
 
         $session = PtSession::create([
@@ -1016,6 +1051,7 @@ class TrainerController extends Controller
             'member_pt_package_id' => $package->id,
             'session_date' => $validated['session_date'],
             'start_time' => $validated['start_time'],
+            'end_time' => $end->format('H:i:s'),
             'duration_minutes' => (int) $validated['duration_minutes'],
             'status' => 'SCHEDULED',
             'focus_area' => $validated['focus_area'] ?: 'Strength Training',
@@ -1034,6 +1070,7 @@ class TrainerController extends Controller
             'message' => "Slot booked for {$member->full_name} on {$session->session_date->format('d M, Y')}!",
             'session' => $session,
         ]);
+        });
     }
 
     /**
@@ -1058,7 +1095,8 @@ class TrainerController extends Controller
             return response()->json(['success' => false, 'message' => 'Scheduled session not found.'], 404);
         }
 
-        $session->update(['status' => 'CANCELLED']);
+        $changed = PtSession::whereKey($session->id)->where('tenant_id', $tenant->id)->where('trainer_id', $trainer->id)->where('status', 'SCHEDULED')->update(['status' => 'CANCELLED']);
+        if (!$changed) return response()->json(['success' => false, 'message' => 'Session status changed. Refresh and try again.'], 409);
 
         return response()->json([
             'success' => true,
@@ -1101,7 +1139,7 @@ class TrainerController extends Controller
             }
 
             $clonedPlan = DB::transaction(function () use ($tenant, $trainer, $targetMember, $sourcePlan, $customTitle) {
-                $targetMember->workoutPlans()->where('is_template', false)->delete();
+                // Retain historical plans; the latest assignment becomes current.
 
                 $newPlan = WorkoutPlan::create([
                     'tenant_id' => $tenant->id,
@@ -1166,7 +1204,7 @@ class TrainerController extends Controller
         }
 
         $clonedPlan = DB::transaction(function () use ($tenant, $trainer, $targetMember, $sourcePlan, $customTitle) {
-            $targetMember->dietPlans()->where('is_template', false)->delete();
+            // Retain historical plans; the latest assignment becomes current.
 
             $newPlan = DietPlan::create([
                 'tenant_id' => $tenant->id,
