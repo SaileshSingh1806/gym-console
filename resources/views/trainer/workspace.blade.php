@@ -648,7 +648,7 @@
                 const res = await fetch(url, {headers: {'Accept': 'application/json'}, cache: 'no-store'});
                 if (!res.ok) throw new Error('Unable to load members');
                 const data = await res.json();
-                if (generation !== this.measurementSearchGeneration) return;
+                if (generation !== this.measurementSearchGeneration || !this.showMeasurementModal) return;
                 this.measurementOptions = append ? [...this.measurementOptions, ...data.members] : data.members;
                 this.measurementPage = page;
                 this.measurementMore = data.has_more;
@@ -698,10 +698,10 @@
                     body: JSON.stringify(this.measurementForm)
                 });
                 const data = await res.json();
-                if (data && data.success) {
+                if (res.ok && data && data.success) {
                     const found = this.assignedMembersList.find(m => String(m.id) === String(targetId));
-                    if (found && data.measurements) {
-                        found.measurements = data.measurements;
+                    if (found && (data.measurements || data.measurement)) {
+                        found.measurements = data.measurements || [data.measurement, ...(found.measurements || [])].sort((a,b) => String(b.date).localeCompare(String(a.date)) || String(b.created_at || '').localeCompare(String(a.created_at || '')));
                         found.latest_weight = found.measurements.find(m => Number(m.weight) > 0)?.weight ?? null;
                         if (String(this.selectedMember?.id) === String(targetId)) {
                             this.selectedMember.measurements = found.measurements;
@@ -712,7 +712,7 @@
                     this.measurementForm = this.blankMeasurementForm();
                     this.notify('Measurements recorded successfully for ' + (data.measurement?.date || 'Today') + '!', 'success');
                 } else {
-                    this.notify(data.message || 'Failed to save measurement.', 'error');
+                    this.notify(Object.values(data.errors || {}).flat()[0] || data.message || 'Failed to save measurement.', 'error');
                 }
             } catch (e) {
                 this.notify('Error submitting measurement.', 'error');
@@ -2270,7 +2270,7 @@
         <!-- ========================================================= -->
         <!-- MEMBER DETAIL SHEET (Slide-Up Drawer)                     -->
         <!-- ========================================================= -->
-        <div x-show="showMemberSheet" role="dialog" aria-modal="true" aria-label="Member details" @click.self="showMemberSheet = false" class="fixed inset-0 z-[100000] overflow-y-auto bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-4" x-cloak>
+        <div x-show="showMemberSheet" x-trap.noscroll="showMemberSheet && !showMeasurementModal && !showAssignModal && !showCloneModal && !templateModal.open && !confirmDialog.open" role="dialog" aria-modal="true" aria-label="Member details" @click.self="showMemberSheet = false" class="fixed inset-0 z-[100000] overflow-y-auto bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-4" x-cloak>
             <div @click.stop class="bg-[#141518] border border-[#26282D] rounded-t-3xl sm:rounded-xl max-w-md w-full max-h-[88vh] overflow-y-auto p-4 sm:p-5 pb-24 sm:pb-5  space-y-4">
                 
                 <!-- Drawer Top Handle on Mobile -->
@@ -2864,7 +2864,7 @@
         <!-- ========================================================= -->
         <!-- SCHEDULE UPCOMING PT SESSION MODAL (Slot Booking)         -->
         <!-- ========================================================= -->
-        <div x-show="showScheduleModal" role="dialog" aria-modal="true" aria-label="Schedule PT" @click.self="showScheduleModal = false" class="fixed inset-0 z-[100000] overflow-y-auto bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4" x-cloak>
+        <div x-show="showScheduleModal" x-trap.noscroll="showScheduleModal && !confirmDialog.open" role="dialog" aria-modal="true" aria-label="Schedule PT" @click.self="showScheduleModal = false" class="fixed inset-0 z-[100000] overflow-y-auto bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4" x-cloak>
             <div @click.stop class="bg-[#141518] border border-[#26282D] text-[#ECEDEF] rounded-t-3xl sm:rounded-xl max-w-md w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 pb-28 sm:pb-6  space-y-4">
                 
                 <div class="w-10 h-1 bg-neutral-700 rounded-full mx-auto sm:hidden"></div>
@@ -2984,7 +2984,7 @@
         <!-- ========================================================= -->
         <!-- TWO-SCREEN PT SESSION LOGGER (Compact Sheet & QR View)    -->
         <!-- ========================================================= -->
-        <div x-show="showLoggerModal" role="dialog" aria-modal="true" aria-label="Log PT session" @click.self="showLoggerModal = false; stopPolling()" class="fixed inset-0 z-[100000] overflow-y-auto bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4" x-cloak>
+        <div x-show="showLoggerModal" x-trap.noscroll="showLoggerModal && !confirmDialog.open" role="dialog" aria-modal="true" aria-label="Log PT session" @click.self="showLoggerModal = false; stopPolling()" class="fixed inset-0 z-[100000] overflow-y-auto bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4" x-cloak>
             <div @click.stop class="bg-[#141518] border border-[#26282D] text-[#ECEDEF] rounded-t-3xl sm:rounded-xl max-w-md w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 pb-28 sm:pb-6  space-y-4">
                 
                 <!-- Drag handle on mobile -->
@@ -3154,7 +3154,7 @@
                     <template x-if="loggerSession.status === 'PENDING'">
                         <div class="space-y-3">
                             <!-- High Contrast QR Code -->
-                            <div class="inline-block p-3 rounded-xl bg-white border-2 border-slate-900 ">
+                            <div class="trainer-qr-code inline-block p-3 rounded-xl bg-white border-2 border-slate-900">
                                 <img :src="'https://quickchart.io/qr?size=240&margin=2&text=' + encodeURIComponent(loggerSession.confirmUrl)"
                                      x-on:error="$event.target.src = 'https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=4&data=' + encodeURIComponent(loggerSession.confirmUrl)" 
                                      alt="PT Session QR" 
@@ -3200,7 +3200,7 @@
         <!-- ========================================================= -->
         <!-- MODAL 1: QUICK MEASUREMENTS LOGGING                       -->
         <!-- ========================================================= -->
-        <div x-show="showMeasurementModal" role="dialog" aria-modal="true" aria-label="Log body measurements" @click.self="if (!measurementSubmitting) showMeasurementModal = false" class="fixed inset-0 z-[100000] overflow-y-auto bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4" x-cloak>
+        <div x-show="showMeasurementModal" x-trap.noscroll="showMeasurementModal && !confirmDialog.open" role="dialog" aria-modal="true" aria-label="Log body measurements" @click.self="if (!measurementSubmitting) showMeasurementModal = false" class="fixed inset-0 z-[100000] overflow-y-auto bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4" x-cloak>
             <div @click.stop class="bg-[#141518] border border-[#26282D] text-[#ECEDEF] rounded-t-3xl sm:rounded-xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 pb-28 sm:pb-6  space-y-4">
                 <!-- Mobile drag bar -->
                 <div class="w-10 h-1 bg-neutral-700 rounded-full mx-auto sm:hidden"></div>
@@ -3219,7 +3219,7 @@
 
                 <div x-show="measurementAll" class="space-y-2">
                     <label for="measurement-member-search" class="block text-sm font-semibold">Select member</label>
-                    <input id="measurement-member-search" type="search" x-model="measurementSearch" @input.debounce.300ms="measurementTarget = null; searchMeasurementMembers()" placeholder="Search name or member ID" class="w-full min-h-11 rounded-lg bg-[#0D0E10] border border-[#26282D] px-3 text-sm" :disabled="measurementSubmitting">
+                    <input id="measurement-member-search" type="search" x-model="measurementSearch" @input="measurementTarget = null; measurementOptions = []; measurementMore = false; measurementSearchGeneration++; measurementLoading = true" @input.debounce.300ms="searchMeasurementMembers()" placeholder="Search name or member ID" class="w-full min-h-11 rounded-lg bg-[#0D0E10] border border-[#26282D] px-3 text-sm" :disabled="measurementSubmitting">
                     <div x-show="!measurementTarget" class="max-h-56 overflow-y-auto space-y-1" aria-live="polite">
                         <p x-show="measurementLoading" class="text-xs text-neutral-400">Loading members…</p>
                         <p x-show="measurementSearchError" x-text="measurementSearchError" class="text-xs text-rose-400"></p>
@@ -3338,7 +3338,7 @@
                         <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
                             <div>
                                 <label class="block text-xs font-semibold text-neutral-300 mb-0.5">B.M.I.</label>
-                                <input type="number" step="0.1" x-model="measurementForm.bmi" :value="trainerCalculatedBmi || measurementForm.bmi" :readonly="!!trainerCalculatedBmi" placeholder="Calculated from weight and height" class="w-full px-2.5 py-1.5 rounded-xl bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
+                                <input type="number" step="0.1" :value="trainerCalculatedBmi || measurementForm.bmi" @input="measurementForm.bmi = $event.target.value" :readonly="!!trainerCalculatedBmi" placeholder="Calculated from weight and height" class="w-full px-2.5 py-1.5 rounded-xl bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
                             </div>
                             <div>
                                 <label class="block text-xs font-semibold text-neutral-300 mb-0.5">B.F. (%)</label>
@@ -3400,7 +3400,7 @@
         <!-- ========================================================= -->
         <!-- MODAL 2: ASSIGN WORKOUT OR DIET PLAN                      -->
         <!-- ========================================================= -->
-        <div x-show="showAssignModal" role="dialog" aria-modal="true" aria-label="Assign plan" @click.self="showAssignModal = false" class="fixed inset-0 z-[100000] overflow-y-auto bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4" x-cloak>
+        <div x-show="showAssignModal" x-trap.noscroll="showAssignModal && !showCloneModal && !templateModal.open && !confirmDialog.open" role="dialog" aria-modal="true" aria-label="Assign plan" @click.self="showAssignModal = false" class="fixed inset-0 z-[100000] overflow-y-auto bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4" x-cloak>
             <div @click.stop class="bg-[#141518] border border-[#26282D] text-[#ECEDEF] rounded-t-3xl sm:rounded-xl max-w-md w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 pb-28 sm:pb-6  space-y-4">
                 <!-- Mobile drag bar -->
                 <div class="w-10 h-1 bg-neutral-700 rounded-full mx-auto sm:hidden"></div>
@@ -3872,7 +3872,7 @@
         <!-- ========================================================= -->
         <!-- MODAL: CLONE WORKOUT / DIET PLAN TO ANOTHER CLIENT (#7)   -->
         <!-- ========================================================= -->
-        <div x-show="showCloneModal" role="dialog" aria-modal="true" aria-label="Clone plan" x-cloak @click.self="showCloneModal = false" class="fixed inset-0 z-[100020] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 ">
+        <div x-show="showCloneModal" x-trap.noscroll="showCloneModal && !templateModal.open && !confirmDialog.open" role="dialog" aria-modal="true" aria-label="Clone plan" x-cloak @click.self="showCloneModal = false" class="fixed inset-0 z-[100020] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 ">
             <div @click.stop class="w-full max-w-md bg-[#141518] border border-[#26282D] rounded-t-3xl sm:rounded-3xl p-5 pb-24 sm:pb-5  space-y-4">
                 <div class="flex items-center justify-between border-b border-[#26282D] pb-3">
                     <div>
@@ -3916,7 +3916,7 @@
         <!-- ========================================================= -->
         <!-- MODAL: SAVE PLAN AS REUSABLE TEMPLATE (REPLACES PROMPT)   -->
         <!-- ========================================================= -->
-        <div x-show="templateModal.open" role="dialog" aria-modal="true" aria-label="Save template" x-cloak @click.self="if (!templateModal.submitting) templateModal.open = false" class="fixed inset-0 z-[100030] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 ">
+        <div x-show="templateModal.open" x-trap.noscroll="templateModal.open && !confirmDialog.open" role="dialog" aria-modal="true" aria-label="Save template" x-cloak @click.self="if (!templateModal.submitting) templateModal.open = false" class="fixed inset-0 z-[100030] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 ">
             <div @click.stop class="w-full max-w-md bg-[#141518] border border-[#26282D] rounded-t-3xl sm:rounded-3xl p-5 pb-24 sm:pb-5  space-y-4">
                 <div class="flex items-center justify-between border-b border-[#26282D] pb-3">
                     <div class="flex items-center gap-2.5">
@@ -3954,7 +3954,7 @@
         <!-- ========================================================= -->
         <!-- MODAL: PROFESSIONAL CONFIRMATION DIALOG                   -->
         <!-- ========================================================= -->
-        <div x-show="confirmDialog.open" role="dialog" aria-modal="true" aria-label="Confirm action" x-cloak @click.self="if (!confirmDialog.loading) confirmDialog.open = false" class="fixed inset-0 z-[100040] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 ">
+        <div x-show="confirmDialog.open" x-trap.noscroll="confirmDialog.open" role="dialog" aria-modal="true" aria-label="Confirm action" x-cloak @click.self="if (!confirmDialog.loading) confirmDialog.open = false" class="fixed inset-0 z-[100040] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 ">
             <div @click.stop class="w-full max-w-sm bg-[#141518] border border-[#26282D] rounded-t-3xl sm:rounded-3xl p-5 pb-24 sm:pb-5  space-y-4">
                 <div class="flex items-start gap-3">
                     <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border"
