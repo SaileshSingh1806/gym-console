@@ -142,6 +142,7 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
         Route::post('/members/{id}/collect-fee', [AppController::class, 'collectMemberFee'])->name('app.members.collect-fee')->middleware('permission:payments.record');
         Route::post('/members/{id}/freeze', [AppController::class, 'toggleFreezeMember'])->name('app.members.freeze')->middleware('permission:members.freeze');
         Route::post('/members/{id}/add-subscription', [AppController::class, 'addMemberSubscription'])->name('app.members.add-subscription')->middleware('permission:memberships.create,memberships.edit,plans.create,plans.edit,members.create,members.edit');
+        Route::post('/members/{id}/upgrade-package', [AppController::class, 'upgradeMemberPackage'])->name('app.members.upgrade-package')->whereNumber('id')->middleware('permission:memberships.edit');
         Route::post('/members/{id}/cancel-membership', [AppController::class, 'cancelMembership'])->name('app.members.cancel-membership')->middleware('permission:memberships.edit,members.edit,members.delete');
         Route::post('/members/{id}/add-pt-package', [AppController::class, 'addPtPackage'])->name('app.members.add-pt-package')->middleware('permission:pt.create');
         Route::post('/members/{id}/enroll-class', [AppController::class, 'enrollMemberInClass'])->name('app.members.enroll-class')->middleware('permission:classes.book');
