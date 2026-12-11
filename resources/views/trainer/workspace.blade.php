@@ -1557,37 +1557,37 @@
                             <span class="trainer-text-muted">Current Weight:</span>
                             <div class="flex items-center gap-2">
                                 <span class="font-semibold trainer-text-fg" x-text="selectedMember?.latest_weight ? selectedMember.latest_weight + ' kg' : 'Not recorded'"></span>
-                                <template x-if="selectedMember?.measurements?.[0]?.date">
-                                    <span class="text-xs trainer-text-muted font-mono" x-text="'(' + selectedMember.measurements[0].date + ')'"></span>
+                                <template x-if="selectedMember?.measurements?.find(m => Number(m.weight) > 0)?.date">
+                                    <span class="text-xs trainer-text-muted font-mono" x-text="'(' + selectedMember.measurements.find(m => Number(m.weight) > 0).date + ')'"></span>
                                 </template>
                             </div>
                         </div>
 
                         <template x-if="selectedMember?.measurements?.length > 0">
                             <div class="space-y-2">
-                                <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5 pt-1 border-t trainer-border-line text-center">
-                                    <div class="p-1.5 rounded-lg trainer-bg-surface border trainer-border-line">
-                                        <span class="text-[8px] trainer-text-muted block font-semibold ">Waist</span>
-                                        <span class="text-xs font-semibold trainer-text-muted block truncate" x-text="selectedMember?.measurements[0]?.waist ? selectedMember.measurements[0].waist + ' in' : '--'"></span>
+                                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1 border-t trainer-border-line text-center">
+                                    <div class="p-3 rounded-xl trainer-bg-surface border trainer-border-line">
+                                        <span class="text-xs trainer-text-muted block font-semibold ">Waist</span>
+                                        <span class="text-sm font-semibold trainer-text-fg block truncate" x-text="selectedMember?.measurements[0]?.waist ? selectedMember.measurements[0].waist + ' in' : '--'"></span>
                                     </div>
                                     <div class="p-1.5 rounded-lg trainer-bg-surface border trainer-border-line">
-                                        <span class="text-[8px] trainer-text-muted block font-semibold ">Chest</span>
+                                        <span class="text-xs trainer-text-muted block font-semibold ">Chest</span>
                                         <span class="text-xs font-semibold trainer-text-muted block truncate" x-text="selectedMember?.measurements[0]?.chest ? selectedMember.measurements[0].chest + ' in' : '--'"></span>
                                     </div>
                                     <div class="p-1.5 rounded-lg trainer-bg-surface border trainer-border-line">
-                                        <span class="text-[8px] trainer-text-muted block font-semibold ">Arms</span>
+                                        <span class="text-xs trainer-text-muted block font-semibold ">Arms</span>
                                         <span class="text-xs font-semibold trainer-text-muted block truncate" x-text="(selectedMember?.measurements[0]?.bicep || selectedMember?.measurements[0]?.bicep_left) ? (selectedMember.measurements[0].bicep || selectedMember.measurements[0].bicep_left) + ' in' : '--'"></span>
                                     </div>
                                     <div class="p-1.5 rounded-lg trainer-bg-surface border trainer-border-line">
-                                        <span class="text-[8px] trainer-text-accent block font-semibold ">B.M.I.</span>
+                                        <span class="text-xs trainer-text-accent block font-semibold ">B.M.I.</span>
                                         <span class="text-xs font-semibold trainer-text-muted block truncate" x-text="selectedMember?.measurements[0]?.bmi || '--'"></span>
                                     </div>
                                     <div class="p-1.5 rounded-lg trainer-bg-surface border trainer-border-line">
-                                        <span class="text-[8px] trainer-text-accent block font-semibold ">Body Fat</span>
+                                        <span class="text-xs trainer-text-accent block font-semibold ">Body Fat</span>
                                         <span class="text-xs font-semibold trainer-text-muted block truncate" x-text="selectedMember?.measurements[0]?.body_fat ? selectedMember.measurements[0].body_fat + '%' : '--'"></span>
                                     </div>
                                     <div class="p-1.5 rounded-lg trainer-bg-surface border trainer-border-line">
-                                        <span class="text-[8px] trainer-text-muted block font-semibold ">Thighs</span>
+                                        <span class="text-xs trainer-text-muted block font-semibold ">Thighs</span>
                                         <span class="text-xs font-semibold trainer-text-muted block truncate" x-text="(selectedMember?.measurements[0]?.thighs || selectedMember?.measurements[0]?.thigh_left) ? (selectedMember.measurements[0].thighs || selectedMember.measurements[0].thigh_left) + ' in' : '--'"></span>
                                     </div>
                                 </div>
@@ -1650,88 +1650,88 @@
                                             </div>
 
                                             <!-- Body Metrics Grid (Organized cleanly in structured mini-tiles) -->
-                                            <div class="grid grid-cols-3 sm:grid-cols-4 gap-1.5 text-center">
+                                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
                                                 <template x-if="m.height">
-                                                    <div class="p-2 rounded-[10px] trainer-bg-canvas-90 border trainer-border-line">
-                                                        <span class="text-[8px] font-semibold   trainer-text-muted block">Height</span>
+                                                    <div class="p-3 rounded-xl trainer-bg-surface border trainer-border-line">
+                                                        <span class="text-xs font-semibold   trainer-text-muted block">Height</span>
                                                         <span class="text-xs font-semibold trainer-text-muted dark:trainer-text-muted block mt-0.5" x-text="m.height + ' cm'"></span>
                                                     </div>
                                                 </template>
                                                 <template x-if="m.waist">
                                                     <div class="p-2 rounded-[10px] trainer-bg-canvas-90 border trainer-border-line">
-                                                        <span class="text-[8px] font-semibold   trainer-text-muted block">Waist</span>
+                                                        <span class="text-xs font-semibold   trainer-text-muted block">Waist</span>
                                                         <span class="text-xs font-semibold trainer-text-muted dark:trainer-text-muted block mt-0.5" x-text="m.waist + ' in'"></span>
                                                     </div>
                                                 </template>
                                                 <template x-if="m.chest">
                                                     <div class="p-2 rounded-[10px] trainer-bg-canvas-90 border trainer-border-line">
-                                                        <span class="text-[8px] font-semibold   trainer-text-muted block">Chest</span>
+                                                        <span class="text-xs font-semibold   trainer-text-muted block">Chest</span>
                                                         <span class="text-xs font-semibold trainer-text-muted dark:trainer-text-muted block mt-0.5" x-text="m.chest + ' in'"></span>
                                                     </div>
                                                 </template>
                                                 <template x-if="m.bicep || m.bicep_left">
                                                     <div class="p-2 rounded-[10px] trainer-bg-canvas-90 border trainer-border-line">
-                                                        <span class="text-[8px] font-semibold   trainer-text-muted block">Arms</span>
+                                                        <span class="text-xs font-semibold   trainer-text-muted block">Arms</span>
                                                         <span class="text-xs font-semibold trainer-text-muted dark:trainer-text-muted block mt-0.5" x-text="(m.bicep || m.bicep_left) + ' in'"></span>
                                                     </div>
                                                 </template>
                                                 <template x-if="m.forearm">
                                                     <div class="p-2 rounded-[10px] trainer-bg-canvas-90 border trainer-border-line">
-                                                        <span class="text-[8px] font-semibold   trainer-text-muted block">Forearm</span>
+                                                        <span class="text-xs font-semibold   trainer-text-muted block">Forearm</span>
                                                         <span class="text-xs font-semibold trainer-text-muted dark:trainer-text-muted block mt-0.5" x-text="m.forearm + ' in'"></span>
                                                     </div>
                                                 </template>
                                                 <template x-if="m.wrist">
                                                     <div class="p-2 rounded-[10px] trainer-bg-canvas-90 border trainer-border-line">
-                                                        <span class="text-[8px] font-semibold   trainer-text-muted block">Wrist</span>
+                                                        <span class="text-xs font-semibold   trainer-text-muted block">Wrist</span>
                                                         <span class="text-xs font-semibold trainer-text-muted dark:trainer-text-muted block mt-0.5" x-text="m.wrist + ' in'"></span>
                                                     </div>
                                                 </template>
                                                 <template x-if="m.upper_abdomen">
                                                     <div class="p-2 rounded-[10px] trainer-bg-canvas-90 border trainer-border-line">
-                                                        <span class="text-[8px] font-semibold   trainer-text-muted block">Upper Abd.</span>
+                                                        <span class="text-xs font-semibold   trainer-text-muted block">Upper Abd.</span>
                                                         <span class="text-xs font-semibold trainer-text-muted dark:trainer-text-muted block mt-0.5" x-text="m.upper_abdomen + ' in'"></span>
                                                     </div>
                                                 </template>
                                                 <template x-if="m.lower_abdomen">
                                                     <div class="p-2 rounded-[10px] trainer-bg-canvas-90 border trainer-border-line">
-                                                        <span class="text-[8px] font-semibold   trainer-text-muted block">Lower Abd.</span>
+                                                        <span class="text-xs font-semibold   trainer-text-muted block">Lower Abd.</span>
                                                         <span class="text-xs font-semibold trainer-text-muted dark:trainer-text-muted block mt-0.5" x-text="m.lower_abdomen + ' in'"></span>
                                                     </div>
                                                 </template>
                                                 <template x-if="m.hips">
                                                     <div class="p-2 rounded-[10px] trainer-bg-canvas-90 border trainer-border-line">
-                                                        <span class="text-[8px] font-semibold   trainer-text-muted block">Hips</span>
+                                                        <span class="text-xs font-semibold   trainer-text-muted block">Hips</span>
                                                         <span class="text-xs font-semibold trainer-text-muted dark:trainer-text-muted block mt-0.5" x-text="m.hips + ' in'"></span>
                                                     </div>
                                                 </template>
                                                 <template x-if="m.thighs || m.thigh_left">
                                                     <div class="p-2 rounded-[10px] trainer-bg-canvas-90 border trainer-border-line">
-                                                        <span class="text-[8px] font-semibold   trainer-text-muted block">Thighs</span>
+                                                        <span class="text-xs font-semibold   trainer-text-muted block">Thighs</span>
                                                         <span class="text-xs font-semibold trainer-text-muted dark:trainer-text-muted block mt-0.5" x-text="(m.thighs || m.thigh_left) + ' in'"></span>
                                                     </div>
                                                 </template>
                                                 <template x-if="m.shoulders">
                                                     <div class="p-2 rounded-[10px] trainer-bg-canvas-90 border trainer-border-line">
-                                                        <span class="text-[8px] font-semibold   trainer-text-muted block">Shoulders</span>
+                                                        <span class="text-xs font-semibold   trainer-text-muted block">Shoulders</span>
                                                         <span class="text-xs font-semibold trainer-text-muted dark:trainer-text-muted block mt-0.5" x-text="m.shoulders + ' in'"></span>
                                                     </div>
                                                 </template>
                                                 <template x-if="m.calves">
                                                     <div class="p-2 rounded-[10px] trainer-bg-canvas-90 border trainer-border-line">
-                                                        <span class="text-[8px] font-semibold   trainer-text-muted block">Calves</span>
+                                                        <span class="text-xs font-semibold   trainer-text-muted block">Calves</span>
                                                         <span class="text-xs font-semibold trainer-text-muted dark:trainer-text-muted block mt-0.5" x-text="m.calves + ' in'"></span>
                                                     </div>
                                                 </template>
                                                 <template x-if="m.neck">
                                                     <div class="p-2 rounded-[10px] trainer-bg-canvas-90 border trainer-border-line">
-                                                        <span class="text-[8px] font-semibold   trainer-text-muted block">Neck</span>
+                                                        <span class="text-xs font-semibold   trainer-text-muted block">Neck</span>
                                                         <span class="text-xs font-semibold trainer-text-muted dark:trainer-text-muted block mt-0.5" x-text="m.neck + ' in'"></span>
                                                     </div>
                                                 </template>
                                                 <template x-if="m.ankle">
                                                     <div class="p-2 rounded-[10px] trainer-bg-canvas-90 border trainer-border-line">
-                                                        <span class="text-[8px] font-semibold   trainer-text-muted block">Ankle</span>
+                                                        <span class="text-xs font-semibold   trainer-text-muted block">Ankle</span>
                                                         <span class="text-xs font-semibold trainer-text-muted dark:trainer-text-muted block mt-0.5" x-text="m.ankle + ' in'"></span>
                                                     </div>
                                                 </template>
@@ -1978,7 +1978,7 @@
         <!-- SCHEDULE UPCOMING PT SESSION MODAL (Slot Booking)         -->
         <!-- ========================================================= -->
         <div x-show="showScheduleModal" x-trap.noscroll="showScheduleModal && !(confirmDialog.open || templateModal.open || showCloneModal || showAssignModal || showMeasurementModal || showLoggerModal)" role="dialog" aria-modal="true" aria-label="Schedule PT session" @click.self="showScheduleModal = false" class="fixed inset-0 z-[100000] overflow-y-auto bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4" x-cloak>
-            <div @click.stop class="trainer-bg-surface border trainer-border-line trainer-text-fg rounded-t-3xl sm:rounded-[10px] max-w-md w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 pb-28 sm:pb-6  space-y-4">
+            <div @click.stop class="trainer-bg-surface border trainer-border-line trainer-text-fg rounded-t-3xl sm:rounded-[10px] max-w-xl w-full max-h-[90dvh] overflow-y-auto p-4 sm:p-6 pb-28 sm:pb-6 space-y-4">
                 
                 <div class="w-10 h-1 trainer-bg-raised rounded-full mx-auto sm:hidden"></div>
 
@@ -2266,17 +2266,11 @@
                     <!-- WAITING STATE: LARGE BLACK-ON-WHITE QR -->
                     <template x-if="loggerSession.status === 'PENDING'">
                         <div class="space-y-3">
-                            <!-- High Contrast QR Code -->
-                            <div class="inline-block p-3 rounded-[10px] bg-white border-2 border-slate-900 ">
-                                <img :src="'https://quickchart.io/qr?size=240&margin=2&text=' + encodeURIComponent(loggerSession.confirmUrl)"
-                                     x-on:error="$event.target.src = 'https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=4&data=' + encodeURIComponent(loggerSession.confirmUrl)" 
-                                     alt="PT Session QR" 
-                                     class="w-52 h-52 sm:w-60 sm:h-60 mx-auto object-contain">
-                                
-                                <div class="mt-2 pt-2 border-t border-slate-100 text-center">
-                                    <span class="text-xs text-slate-500 uppercase tracking-widest font-semibold">Session PIN</span>
-                                    <div class="text-base font-mono font-semibold text-slate-900 tracking-widest mt-0.5" x-text="loggerSession.otpCode"></div>
-                                </div>
+                            <!-- Local QR generation is intentionally deferred; PIN confirmation remains available without leaking tokens to third parties. -->
+                            <div class="p-5 rounded-xl trainer-bg-surface border trainer-border-line text-center space-y-2">
+                                <p class="text-sm font-semibold trainer-text-fg">Member confirmation PIN</p>
+                                <div class="text-3xl font-mono font-semibold tracking-widest trainer-text-fg" x-text="loggerSession.otpCode"></div>
+                                <p class="text-xs trainer-text-muted">Enter this six-digit PIN in the Member App.</p>
                             </div>
 
                             <!-- Explanatory note -->
@@ -2286,14 +2280,14 @@
                                     <span>Waiting for member confirmation...</span>
                                 </div>
                                 <p class="text-xs trainer-text-muted max-w-xs mx-auto">
-                                    Ask member to scan this QR code or enter the 6-digit Session PIN in their Member App.
+                                    Ask the member to enter the six-digit PIN in their Member App. You can also copy the confirmation link.
                                 </p>
                             </div>
 
                             <!-- Secondary Actions -->
                             <div class="flex items-center justify-center gap-2 pt-1 text-xs">
                                 <button type="button" @click="refreshQr()" :disabled="loggerSubmitting" class="px-3 py-1.5 rounded-lg trainer-bg-canvas hover:trainer-bg-raised hover:trainer-text-fg trainer-text-muted font-medium transition-all border trainer-border-line cursor-pointer">
-                                    Refresh QR
+                                    Refresh PIN
                                 </button>
                                 <button type="button" @click="copyLink()" class="px-3 py-1.5 rounded-lg trainer-bg-canvas hover:trainer-bg-raised hover:trainer-text-fg trainer-text-muted font-medium transition-all border trainer-border-line cursor-pointer">
                                     Copy Link
@@ -2344,7 +2338,7 @@
                     <!-- Section 1: Body Measurements -->
                     <div class="p-3 rounded-[10px] trainer-bg-canvas-70 border trainer-border-line space-y-2.5">
                         <div class="flex items-center justify-between pb-1.5 border-b trainer-border-line">
-                            <span class="text-xs font-semibold   trainer-text-fg">Section 1 &bull; Body Measurements</span>
+                            <span class="text-xs font-semibold   trainer-text-fg">Body measurements</span>
                             <span class="text-[11px] trainer-text-muted">kg / cm / in</span>
                         </div>
 
@@ -2424,7 +2418,7 @@
                     <!-- Section 2: BCA & BMI Report -->
                     <div class="p-3 rounded-[10px] trainer-bg-brand-5 border trainer-border-brand-25 space-y-2.5">
                         <div class="flex items-center justify-between pb-1.5 border-b trainer-border-brand-20">
-                            <span class="text-xs font-semibold   trainer-text-accent">Section 2 &bull; BCA &amp; BMI Report</span>
+                            <span class="text-xs font-semibold   trainer-text-accent">Body composition</span>
                             <span x-show="trainerCalculatedBmi && !measurementForm.bmi" class="text-[11px] font-semibold trainer-text-accent" x-cloak>
                                 Auto BMI: <span x-text="trainerCalculatedBmi"></span>
                             </span>
@@ -2436,15 +2430,15 @@
                                 <input type="number" step="0.1" x-model="measurementForm.bmi" :placeholder="trainerCalculatedBmi || 'e.g. 30.3'" class="w-full px-2.5 py-1.5 rounded-[10px] trainer-bg-canvas border trainer-border-line text-xs trainer-text-fg focus:outline-none focus:trainer-border-brand">
                             </div>
                             <div>
-                                <label class="block text-xs font-semibold trainer-text-muted mb-0.5">B.F. (%)</label>
+                                <label class="block text-xs font-semibold trainer-text-muted mb-0.5">Body fat (%)</label>
                                 <input type="number" step="0.1" x-model="measurementForm.body_fat" placeholder="e.g. 38.6" class="w-full px-2.5 py-1.5 rounded-[10px] trainer-bg-canvas border trainer-border-line text-xs trainer-text-fg focus:outline-none focus:trainer-border-brand">
                             </div>
                             <div>
-                                <label class="block text-xs font-semibold trainer-text-muted mb-0.5">V.F.</label>
+                                <label class="block text-xs font-semibold trainer-text-muted mb-0.5">Visceral fat</label>
                                 <input type="number" step="0.1" x-model="measurementForm.visceral_fat" placeholder="e.g. 12.5" class="w-full px-2.5 py-1.5 rounded-[10px] trainer-bg-canvas border trainer-border-line text-xs trainer-text-fg focus:outline-none focus:trainer-border-brand">
                             </div>
                             <div>
-                                <label class="block text-xs font-semibold trainer-text-muted mb-0.5">R.M. (kcal)</label>
+                                <label class="block text-xs font-semibold trainer-text-muted mb-0.5">Resting metabolism (kcal)</label>
                                 <input type="number" step="1" x-model="measurementForm.resting_metabolism" placeholder="e.g. 1454" class="w-full px-2.5 py-1.5 rounded-[10px] trainer-bg-canvas border trainer-border-line text-xs trainer-text-fg focus:outline-none focus:trainer-border-brand">
                             </div>
                             <div class="col-span-2 sm:col-span-1">
@@ -2457,7 +2451,7 @@
                     <!-- Dynamic Custom Metrics (+ Add Custom Metric) -->
                     <div class="p-2.5 rounded-[10px] trainer-bg-canvas-70 border trainer-border-line space-y-2">
                         <div class="flex items-center justify-between">
-                            <span class="text-xs font-semibold   trainer-text-muted">Custom Metrics / Parameters</span>
+                            <span class="text-xs font-semibold   trainer-text-muted">Additional measurements</span>
                             <button type="button" 
                                     @click="addCustomMetric()" 
                                     class="px-2 py-0.5 rounded-lg trainer-bg-brand-15 hover:trainer-bg-brand hover:trainer-text-on-brand trainer-text-accent text-xs font-semibold transition-all flex items-center gap-1 cursor-pointer">
@@ -2920,19 +2914,19 @@
                                     <div class="grid grid-cols-4 gap-1.5">
                                         <div>
                                             <input type="number" x-model="dietBuilder.newCalories" placeholder="Kcal (450)" class="w-full px-2 py-1.5 rounded-lg trainer-bg-surface border trainer-border-line text-xs trainer-text-fg focus:outline-none focus:border-emerald-500 text-center">
-                                            <span class="text-[8px] trainer-text-muted block text-center mt-0.5 font-semibold">Kcal</span>
+                                            <span class="text-xs trainer-text-muted block text-center mt-0.5 font-semibold">Kcal</span>
                                         </div>
                                         <div>
                                             <input type="number" x-model="dietBuilder.newProtein" placeholder="Protein (32)" class="w-full px-2 py-1.5 rounded-lg trainer-bg-surface border trainer-border-line text-xs trainer-text-fg focus:outline-none focus:border-emerald-500 text-center">
-                                            <span class="text-[8px] text-blue-400 block text-center mt-0.5 font-semibold">Protein (g)</span>
+                                            <span class="text-xs text-blue-400 block text-center mt-0.5 font-semibold">Protein (g)</span>
                                         </div>
                                         <div>
                                             <input type="number" x-model="dietBuilder.newCarbs" placeholder="Carbs (45)" class="w-full px-2 py-1.5 rounded-lg trainer-bg-surface border trainer-border-line text-xs trainer-text-fg focus:outline-none focus:border-emerald-500 text-center">
-                                            <span class="text-[8px] text-amber-400 block text-center mt-0.5 font-semibold">Carbs (g)</span>
+                                            <span class="text-xs text-amber-400 block text-center mt-0.5 font-semibold">Carbs (g)</span>
                                         </div>
                                         <div>
                                             <input type="number" x-model="dietBuilder.newFat" placeholder="Fat (12)" class="w-full px-2 py-1.5 rounded-lg trainer-bg-surface border trainer-border-line text-xs trainer-text-fg focus:outline-none focus:border-emerald-500 text-center">
-                                            <span class="text-[8px] text-rose-400 block text-center mt-0.5 font-semibold">Fat (g)</span>
+                                            <span class="text-xs text-rose-400 block text-center mt-0.5 font-semibold">Fat (g)</span>
                                         </div>
                                     </div>
                                 </div>
