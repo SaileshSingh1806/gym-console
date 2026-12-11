@@ -229,6 +229,21 @@ class TrainerController extends Controller
             ->limit(5)
             ->get() : collect();
 
+        // Use real completed sessions only; never infer staff attendance from PT activity.
+        $performanceStart = now()->startOfMonth()->subMonthsNoOverflow(5);
+        $performanceCounts = $trainer ? PtSession::where('tenant_id', $tenant->id)
+            ->where('trainer_id', $trainer->id)
+            ->whereIn('status', ['CONFIRMED', 'COMPLETED'])
+            ->whereBetween('session_date', [$performanceStart->toDateString(), $monthEnd])
+            ->selectRaw('session_date, COUNT(*) as session_count')
+            ->groupBy('session_date')->get()->groupBy(fn ($row) => Carbon::parse($row->session_date)->format('Y-m'))
+            ->map(fn ($rows) => $rows->sum('session_count')) : collect();
+        $performanceMonths = collect(range(0, 5))->map(function ($offset) use ($performanceStart, $performanceCounts) {
+            $month = $performanceStart->copy()->addMonthsNoOverflow($offset);
+            return ['label' => $month->format('M'), 'period' => $month->format('F Y'), 'count' => (int) $performanceCounts->get($month->format('Y-m'), 0)];
+        });
+        $performanceMax = max(1, $performanceMonths->max('count'));
+
         // Active eligible packages for the 3-step logger
         $eligiblePackages = $assignedMembers->flatMap(function ($member) {
             return $member->memberPtPackages->filter(fn ($pkg) => $pkg->remaining_sessions > 0)->each(function ($pkg) use ($member) {
@@ -263,6 +278,8 @@ class TrainerController extends Controller
             'thisMonthHours',
             'totalCoachingHours',
             'recentFeedbackSessions',
+            'performanceMonths',
+            'performanceMax',
             'eligiblePackages',
             'sessionStatus',
             'renewalAlerts',
