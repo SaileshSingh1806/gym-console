@@ -100,70 +100,58 @@
             notes: ''
         },
 
-        // Measurement Logging State
+        // Measurements
+        memberView: 'clients',
         showMeasurementModal: false,
         measurementSubmitting: false,
+        measurementErrors: {},
+        measurementFormError: '',
         showMeasHistory: false,
-        blankMeasurementForm(weight = '', date = null) {
-            return {
-                date: date || new Date().toISOString().split('T')[0],
-                weight: weight || '',
-                height: '',
-                neck: '',
-                shoulders: '',
-                chest: '',
-                bicep: '',
-                bicep_left: '',
-                bicep_right: '',
-                forearm: '',
-                wrist: '',
-                upper_abdomen: '',
-                waist: '',
-                lower_abdomen: '',
-                hips: '',
-                thighs: '',
-                thigh_left: '',
-                thigh_right: '',
-                calves: '',
-                ankle: '',
-                bmi: '',
-                body_fat: '',
-                visceral_fat: '',
-                resting_metabolism: '',
-                body_age: '',
-                custom_metrics: [],
-                notes: ''
-            };
+        measurementFieldGroups: [
+            { key: 'basics', title: 'Basics', hint: 'Weight in kg, height in cm', fields: [
+                { key: 'weight', label: 'Weight', unit: 'kg', max: 500 },
+                { key: 'height', label: 'Height', unit: 'cm', max: 300 }
+            ] },
+            { key: 'upper', title: 'Upper body', hint: 'Tape readings in inches', fields: [
+                { key: 'neck', label: 'Neck', unit: 'in', max: 100 },
+                { key: 'shoulders', label: 'Shoulders', unit: 'in', max: 200 },
+                { key: 'chest', label: 'Chest', unit: 'in', max: 200 },
+                { key: 'bicep', label: 'Upper arm', unit: 'in', max: 100 },
+                { key: 'forearm', label: 'Forearm', unit: 'in', max: 100 },
+                { key: 'wrist', label: 'Wrist', unit: 'in', max: 60 }
+            ] },
+            { key: 'lower', title: 'Core and lower body', hint: 'Tape readings in inches', fields: [
+                { key: 'upper_abdomen', label: 'Upper abdomen', unit: 'in', max: 200 },
+                { key: 'waist', label: 'Waist', unit: 'in', max: 200 },
+                { key: 'lower_abdomen', label: 'Lower abdomen', unit: 'in', max: 200 },
+                { key: 'hips', label: 'Hips', unit: 'in', max: 200 },
+                { key: 'thighs', label: 'Thigh', unit: 'in', max: 150 },
+                { key: 'calves', label: 'Calf', unit: 'in', max: 100 },
+                { key: 'ankle', label: 'Ankle', unit: 'in', max: 80 }
+            ] },
+            { key: 'composition', title: 'Body composition', hint: 'From the body analysis report', fields: [
+                { key: 'bmi', label: 'BMI', unit: '', max: 100, auto: true },
+                { key: 'body_fat', label: 'Body fat', unit: '%', max: 80 },
+                { key: 'visceral_fat', label: 'Visceral fat', unit: '', max: 60 },
+                { key: 'resting_metabolism', label: 'Resting metabolism', unit: 'kcal', max: 10000 },
+                { key: 'body_age', label: 'Body age', unit: 'yrs', max: 120 }
+            ] }
+        ],
+        get measureMatches() {
+            const q = (this.memberSearch || '').toLowerCase().trim();
+            return this.assignedMembersList.filter(m => !q || ((m.name || '') + ' ' + (m.code || '')).toLowerCase().includes(q)).length;
         },
-        measurementForm: {
-            date: '{{ now()->toDateString() }}',
-            weight: '',
-            height: '',
-            neck: '',
-            shoulders: '',
-            chest: '',
-            bicep: '',
-            bicep_left: '',
-            bicep_right: '',
-            forearm: '',
-            wrist: '',
-            upper_abdomen: '',
-            waist: '',
-            lower_abdomen: '',
-            hips: '',
-            thighs: '',
-            thigh_left: '',
-            thigh_right: '',
-            calves: '',
-            ankle: '',
-            bmi: '',
-            body_fat: '',
-            visceral_fat: '',
-            resting_metabolism: '',
-            body_age: '',
-            custom_metrics: [],
-            notes: ''
+        todayLocal() {
+            const d = new Date();
+            const pad = (n) => String(n).padStart(2, '0');
+            return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
         },
+        blankMeasurementForm() {
+            const form = { date: this.todayLocal(), custom_metrics: [], notes: '' };
+            this.measurementFieldGroups.forEach(g => g.fields.forEach(f => { form[f.key] = ''; }));
+            return form;
+        },
+        measurementForm: { date: '', custom_metrics: [], notes: '' },
 
         // Workout / Diet Plan Assignment State
         showAssignModal: false,
@@ -584,10 +572,64 @@
             }
         },
 
-        openMeasurementModal(member) {
+        async readJson(res) {
+            try {
+                return await res.json();
+            } catch (e) {
+                return null;
+            }
+        },
+
+        responseMessage(res, data, fallback) {
+            if (res.status === 419) return 'Your session expired. Reload the page and try again.';
+            if (res.status === 401) return 'You are signed out. Sign in again to continue.';
+            if (res.status === 403) return 'You do not have access to this member.';
+            if (res.status === 429) return 'Too many attempts. Wait a minute and try again.';
+            if (data && data.errors) {
+                const first = Object.values(data.errors)[0];
+                if (first && first[0]) return first[0];
+            }
+            if (data && data.message) return data.message;
+            return res.status >= 500 ? 'Something went wrong on the server. Try again.' : fallback;
+        },
+
+        lastMeasured(key) {
+            const entry = (this.selectedMember?.measurements || []).find(m => m[key] !== null && m[key] !== undefined && m[key] !== '');
+            return entry ? entry[key] : null;
+        },
+
+        measurementIsDirty() {
+            const f = this.measurementForm;
+            const filled = this.measurementFieldGroups.some(g => g.fields.some(x => String(f[x.key] ?? '').trim() !== ''));
+            return filled || (f.notes || '').trim() !== '' || f.custom_metrics.some(c => (c.name || '').trim() !== '' || (c.value || '').trim() !== '');
+        },
+
+        openMeasurementModal(target) {
+            let member = target;
+            if (target !== null && target !== undefined && typeof target !== 'object') {
+                member = this.assignedMembersList.find(m => String(m.id) === String(target));
+            }
             if (member) this.selectedMember = member;
-            this.measurementForm = this.blankMeasurementForm(this.selectedMember?.latest_weight || '');
+            if (!this.selectedMember) return;
+            this.measurementForm = this.blankMeasurementForm();
+            this.measurementErrors = {};
+            this.measurementFormError = '';
             this.showMeasurementModal = true;
+        },
+
+        closeMeasurementModal() {
+            if (this.measurementSubmitting) return;
+            if (this.measurementIsDirty()) {
+                this.askConfirm({
+                    title: 'Discard these readings?',
+                    message: 'Nothing has been saved yet.',
+                    confirmLabel: 'Discard',
+                    danger: true,
+                    onConfirm: () => { this.showMeasurementModal = false; }
+                });
+                return;
+            }
+            this.showMeasurementModal = false;
         },
 
         get trainerCalculatedBmi() {
@@ -600,6 +642,7 @@
         },
 
         addCustomMetric() {
+            if (this.measurementForm.custom_metrics.length >= 10) return;
             this.measurementForm.custom_metrics.push({ name: '', value: '' });
         },
 
@@ -607,9 +650,55 @@
             this.measurementForm.custom_metrics.splice(idx, 1);
         },
 
+        validateMeasurement() {
+            const errors = {};
+            const f = this.measurementForm;
+            if (!f.date) {
+                errors.date = 'Choose a date.';
+            } else if (f.date > this.todayLocal()) {
+                errors.date = 'The date cannot be in the future.';
+            }
+            let filled = 0;
+            this.measurementFieldGroups.forEach(g => g.fields.forEach(x => {
+                const raw = String(f[x.key] ?? '').trim();
+                if (raw === '') return;
+                const n = Number(raw);
+                if (!Number.isFinite(n) || n <= 0) {
+                    errors[x.key] = 'Enter a number above 0.';
+                } else if (n > x.max) {
+                    errors[x.key] = 'Cannot be more than ' + x.max + '.';
+                } else {
+                    filled++;
+                }
+            }));
+            f.custom_metrics.forEach((c, i) => {
+                const name = (c.name || '').trim();
+                const value = (c.value || '').trim();
+                if (!name && !value) return;
+                if (!name) { errors['custom_metrics.' + i + '.name'] = 'Add a name.'; return; }
+                if (!value) { errors['custom_metrics.' + i + '.value'] = 'Add a value.'; return; }
+                filled++;
+            });
+            if (filled === 0 && Object.keys(errors).length === 0) {
+                this.measurementFormError = 'Enter at least one measurement.';
+            } else {
+                this.measurementFormError = '';
+            }
+            this.measurementErrors = errors;
+            return Object.keys(errors).length === 0 && filled > 0;
+        },
+
         async submitMeasurement() {
-            if (!this.selectedMember) return;
+            if (!this.selectedMember || this.measurementSubmitting) return;
+            if (!this.validateMeasurement()) {
+                this.$nextTick(() => {
+                    const el = document.querySelector('[data-field-error]:not([style*="display: none"])') || document.querySelector('[data-measure-error]');
+                    if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                });
+                return;
+            }
             this.measurementSubmitting = true;
+            this.measurementFormError = '';
             try {
                 const url = '{{ route('trainer.members.store-measurement', ['id' => '__MEMBER_ID__']) }}'.replace('__MEMBER_ID__', this.selectedMember.id);
                 const res = await fetch(url, {
@@ -617,29 +706,34 @@
                     headers: {
                         'X-CSRF-TOKEN': '{{ csrf_token() }}',
                         'Accept': 'application/json',
-                        'Content-Type': 'application/json'
+                        'Content-Type': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest'
                     },
                     body: JSON.stringify(this.measurementForm)
                 });
-                const data = await res.json();
-                if (data && data.success) {
-                    this.selectedMember.measurements = data.measurements || [data.measurement, ...(this.selectedMember.measurements || [])];
-                    if (data.measurement && data.measurement.weight) {
-                        this.selectedMember.latest_weight = data.measurement.weight;
-                    }
-                    const found = this.assignedMembersList.find(m => String(m.id) === String(this.selectedMember.id));
-                    if (found) {
-                        found.measurements = this.selectedMember.measurements;
-                        if (this.selectedMember.latest_weight) found.latest_weight = this.selectedMember.latest_weight;
+                const data = await this.readJson(res);
+                if (res.ok && data && data.success) {
+                    const member = this.selectedMember;
+                    member.measurements = data.measurements || [data.measurement, ...(member.measurements || [])];
+                    member.latest_weight = data.latest_weight ?? null;
+                    const found = this.assignedMembersList.find(m => String(m.id) === String(member.id));
+                    if (found && found !== member) {
+                        found.measurements = member.measurements;
+                        found.latest_weight = member.latest_weight;
                     }
                     this.showMeasurementModal = false;
+                    this.notify('Measurements saved for ' + member.name + '.', 'success');
                     this.measurementForm = this.blankMeasurementForm();
-                    this.notify('Measurements recorded successfully for ' + (data.measurement?.date || 'Today') + '!', 'success');
                 } else {
-                    this.notify(data.message || 'Failed to save measurement.', 'error');
+                    if (res.status === 422 && data && data.errors) {
+                        const mapped = {};
+                        Object.entries(data.errors).forEach(([k, v]) => { mapped[k] = v[0]; });
+                        this.measurementErrors = mapped;
+                    }
+                    this.measurementFormError = this.responseMessage(res, data, 'Could not save the measurements.');
                 }
             } catch (e) {
-                this.notify('Error submitting measurement.', 'error');
+                this.measurementFormError = 'No connection. Check your network and try again.';
             } finally {
                 this.measurementSubmitting = false;
             }
@@ -648,41 +742,39 @@
         deleteMeasurement(measId) {
             if (!this.selectedMember || !measId) return;
             this.askConfirm({
-                title: 'Delete Measurement Entry?',
-                message: 'This measurement record will be permanently removed from ' + this.selectedMember.name + '\'s timeline.',
-                confirmLabel: 'Yes, Delete Entry',
+                title: 'Delete this entry?',
+                message: 'This record will be removed from ' + this.selectedMember.name + '\'s history.',
+                confirmLabel: 'Delete',
                 danger: true,
                 onConfirm: async () => {
                     try {
                         const url = '{{ route('trainer.members.delete-measurement', ['id' => '__MEMBER_ID__', 'measurementId' => '__MEAS_ID__']) }}'
                             .replace('__MEMBER_ID__', this.selectedMember.id)
-                            .replace('__MEAS_ID__', measId);
+                            .replace('__MEAS_ID__', encodeURIComponent(measId));
                         const res = await fetch(url, {
                             method: 'DELETE',
                             headers: {
                                 'X-CSRF-TOKEN': '{{ csrf_token() }}',
-                                'Accept': 'application/json'
+                                'Accept': 'application/json',
+                                'X-Requested-With': 'XMLHttpRequest'
                             }
                         });
-                        const data = await res.json();
-                        if (data && data.success) {
-                            this.selectedMember.measurements = data.measurements;
-                            if (data.measurements && data.measurements.length > 0 && data.measurements[0].weight) {
-                                this.selectedMember.latest_weight = data.measurements[0].weight;
-                            } else if (!data.measurements || data.measurements.length === 0) {
-                                this.selectedMember.latest_weight = null;
+                        const data = await this.readJson(res);
+                        if (res.ok && data && data.success) {
+                            const member = this.selectedMember;
+                            member.measurements = data.measurements || [];
+                            member.latest_weight = data.latest_weight ?? null;
+                            const found = this.assignedMembersList.find(m => String(m.id) === String(member.id));
+                            if (found && found !== member) {
+                                found.measurements = member.measurements;
+                                found.latest_weight = member.latest_weight;
                             }
-                            const found = this.assignedMembersList.find(m => String(m.id) === String(this.selectedMember.id));
-                            if (found) {
-                                found.measurements = this.selectedMember.measurements;
-                                found.latest_weight = this.selectedMember.latest_weight;
-                            }
-                            this.notify(data.message || 'Measurement entry deleted.', 'success');
+                            this.notify('Entry deleted.', 'success');
                         } else {
-                            this.notify(data.message || 'Failed to delete measurement.', 'error');
+                            this.notify(this.responseMessage(res, data, 'Could not delete this entry.'), 'error');
                         }
                     } catch (e) {
-                        this.notify('Error deleting measurement.', 'error');
+                        this.notify('No connection. Check your network and try again.', 'error');
                     }
                 }
             });
@@ -1669,28 +1761,37 @@
             <!-- ========================================================= -->
             <!-- SCREEN 2: MEMBERS (Clients, Progress & Detail Drawer)     -->
             <!-- ========================================================= -->
-            <div x-show="tab === 'members'" x-cloak class="space-y-4">
-                <div class="flex items-baseline justify-between gap-2">
+            <div x-show="tab === 'members'" x-cloak class="space-y-5">
+                <div>
                     <h1 class="text-2xl font-semibold text-white">Members</h1>
-                    <span class="text-sm text-slate-400">{{ $assignedCount }} assigned</span>
-                </div>
-                <div class="flex flex-wrap gap-2" role="group" aria-label="Member filters">
-                    @foreach(['all' => 'All members', 'pt' => 'Active PT', 'renewal' => 'Renewal due'] as $filterKey => $filterLabel)
-                        <button type="button" @click="memberFilter = '{{ $filterKey }}'" :aria-pressed="memberFilter === '{{ $filterKey }}'" :class="memberFilter === '{{ $filterKey }}' ? 'bg-[#26282D] text-white' : 'text-slate-400'" class="min-h-11 px-3 rounded-[10px] border border-[#26282D] text-sm">{{ $filterLabel }}</button>
-                    @endforeach
-                </div>
-                
-                <!-- Search & Filter Bar -->
-                <div class="relative">
-                    <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                    <input type="text" 
-                           x-model="memberSearch" 
-                           placeholder="Search members by name or code..." 
-                           class="w-full pl-10 pr-4 py-3 rounded-[10px] bg-[#141518] border border-[#26282D] text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-[#F5A524] transition-colors">
+                    <p class="text-sm text-slate-400 mt-1">{{ $assignedCount }} assigned to you</p>
                 </div>
 
-                <!-- Members List -->
-                <div class="space-y-2.5">
+                <div class="grid grid-cols-2 gap-1 p-1 rounded-[10px] bg-[#141518] border border-[#26282D]" role="tablist" aria-label="Members view">
+                    <button type="button" role="tab" :aria-selected="memberView === 'clients'" @click="memberView = 'clients'"
+                            :class="memberView === 'clients' ? 'bg-[#0D0E10] text-[#F5A524] border-[#26282D]' : 'text-neutral-400 hover:text-white border-transparent'"
+                            class="min-h-11 rounded-lg border text-sm font-semibold transition-colors cursor-pointer">Clients</button>
+                    <button type="button" role="tab" :aria-selected="memberView === 'measurements'" @click="memberView = 'measurements'"
+                            :class="memberView === 'measurements' ? 'bg-[#0D0E10] text-[#F5A524] border-[#26282D]' : 'text-neutral-400 hover:text-white border-transparent'"
+                            class="min-h-11 rounded-lg border text-sm font-semibold transition-colors cursor-pointer">Measurements</button>
+                </div>
+
+                <div class="relative">
+                    <svg aria-hidden="true" class="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                    <label for="member-search" class="sr-only">Search members</label>
+                    <input id="member-search" type="search" x-model="memberSearch" autocomplete="off"
+                           placeholder="Search by name or ID"
+                           class="w-full min-h-12 pl-11 pr-4 rounded-[10px] bg-[#141518] border border-[#26282D] text-base text-white placeholder:text-slate-500 focus:outline-none focus:border-[#F5A524] transition-colors">
+                </div>
+
+                <div x-show="memberView === 'clients'" class="flex flex-wrap gap-2" role="group" aria-label="Member filters">
+                    @foreach(['all' => 'All', 'pt' => 'Active PT', 'renewal' => 'Renewal due'] as $filterKey => $filterLabel)
+                        <button type="button" @click="memberFilter = '{{ $filterKey }}'" :aria-pressed="memberFilter === '{{ $filterKey }}'" :class="memberFilter === '{{ $filterKey }}' ? 'bg-[#26282D] text-white' : 'text-slate-400'" class="min-h-11 px-4 rounded-[10px] border border-[#26282D] text-sm cursor-pointer">{{ $filterLabel }}</button>
+                    @endforeach
+                </div>
+
+                <!-- Clients list -->
+                <div x-show="memberView === 'clients'" class="space-y-3">
                     @forelse($assignedMembers as $member)
                         @php
                             $activePkg = $member->memberPtPackages->first();
@@ -1711,9 +1812,7 @@
                             <!-- Member Header Row -->
                             <div class="flex items-center justify-between gap-3">
                                 <div class="flex items-center gap-3 min-w-0">
-                                    <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-[10px] bg-[#0D0E10] text-neutral-300 font-semibold text-xs sm:text-sm flex items-center justify-center shrink-0 border border-[#26282D]">
-                                        {{ $initialsOf($member->first_name, $member->last_name ?? '') }}
-                                    </div>
+                                    <x-member-avatar :photo="$member->avatar_url" :name="$member->full_name" :initials="$initialsOf($member->first_name, $member->last_name ?? '')" :size="44" />
                                     <div class="min-w-0">
                                         <div class="flex items-center gap-1.5 flex-wrap">
                                             <h3 class="font-semibold text-white text-sm sm:text-base truncate leading-snug">{{ $member->full_name }}</h3>
@@ -1734,14 +1833,6 @@
                                                 <span class="px-1.5 py-0.5 rounded text-xs sm:text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">Health Clear</span>
                                             @endif
                                         </div>
-                                        <p class="text-xs sm:text-[13px] text-slate-400 mt-0.5 truncate">
-                                            @if(!empty($member->phone))
-                                                <span>{{ substr($member->phone, 0, 3) . ' •••• ' . substr($member->phone, -3) }}</span>
-                                            @endif
-                                            @if($member->branch)
-                                                <span>&bull; {{ $member->branch->name }}</span>
-                                            @endif
-                                        </p>
                                     </div>
                                 </div>
 
@@ -1813,6 +1904,30 @@
                         </div>
                     @endforelse
                 </div>
+
+                <!-- Measurements list: photo, name and ID only -->
+                <div x-show="memberView === 'measurements'" x-cloak class="space-y-3">
+                    @forelse($assignedMembers as $member)
+                        <button type="button"
+                                x-show="!memberSearch || {{ Js::from(mb_strtolower($member->full_name . ' ' . $member->member_code)) }}.includes(memberSearch.toLowerCase().trim())"
+                                @click="openMeasurementModal({{ $member->id }})"
+                                class="w-full flex items-center gap-4 px-4 py-4 min-h-[76px] rounded-xl bg-[#141518] border border-[#26282D] hover:border-[#373A41] text-left transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A524]">
+                            <x-member-avatar :photo="$member->avatar_url" :name="$member->full_name" :initials="$initialsOf($member->first_name, $member->last_name ?? '')" :size="48" />
+                            <span class="min-w-0 flex-1">
+                                <span class="block text-base font-semibold text-white truncate">{{ $member->full_name }}</span>
+                                <span class="block text-sm text-slate-400 font-mono mt-0.5">{{ $member->member_code }}</span>
+                            </span>
+                            <svg aria-hidden="true" class="w-5 h-5 text-slate-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                        </button>
+                    @empty
+                        <div class="p-8 text-center bg-[#141518] border border-[#26282D] rounded-xl">
+                            <h2 class="text-base font-semibold text-neutral-200">No members assigned</h2>
+                            <p class="text-sm text-slate-400 mt-1">Assigned members will appear here.</p>
+                        </div>
+                    @endforelse
+                </div>
+
+                <p x-show="memberSearch && measureMatches === 0" x-cloak class="py-6 text-center text-sm text-slate-400">No members match your search.</p>
 
             </div>
 
@@ -2145,12 +2260,15 @@
                 <!-- Header -->
                 <div class="flex items-center justify-between border-b border-[#26282D] pb-3">
                     <div class="flex items-center gap-3 min-w-0">
-                        <div class="w-11 h-11 rounded-[10px] bg-[#0D0E10] text-neutral-300 font-semibold text-sm flex items-center justify-center shrink-0">
-                            <span x-text="selectedMember?.initials"></span>
-                        </div>
+                        <span class="relative inline-flex w-12 h-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#26282D] bg-[#0D0E10] text-sm font-semibold text-neutral-300">
+                            <template x-if="selectedMember?.photo_url">
+                                <img :src="selectedMember.photo_url" :alt="selectedMember.name" width="48" height="48" class="h-full w-full object-cover" @error="selectedMember.photo_url = null">
+                            </template>
+                            <span x-show="!selectedMember?.photo_url" x-text="selectedMember?.initials"></span>
+                        </span>
                         <div class="min-w-0">
                             <h3 class="text-base sm:text-lg font-semibold text-white truncate" x-text="selectedMember?.name"></h3>
-                            <p class="text-xs sm:text-[13px] text-slate-400 truncate" x-text="selectedMember?.code + (selectedMember?.phone ? ' • ' + selectedMember?.phone : '')"></p>
+                            <p class="text-sm text-slate-400 font-mono truncate" x-text="selectedMember?.code"></p>
                         </div>
                     </div>
                     <button type="button" @click="showMemberSheet = false" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 shrink-0">
@@ -3045,185 +3163,124 @@
         </div>
 
         <!-- ========================================================= -->
-        <!-- MODAL 1: QUICK MEASUREMENTS LOGGING                       -->
+        <!-- MODAL 1: LOG MEASUREMENTS                                 -->
         <!-- ========================================================= -->
-        <div x-show="showMeasurementModal" @click.self="showMeasurementModal = false" class="fixed inset-0 z-[100000] overflow-y-auto bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4" x-cloak>
-            <div @click.stop class="bg-[#141518] border border-[#26282D] text-[#ECEDEF] rounded-t-3xl sm:rounded-[10px] max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 pb-28 sm:pb-6  space-y-4">
-                <!-- Mobile drag bar -->
-                <div class="w-10 h-1 bg-neutral-700 rounded-full mx-auto sm:hidden"></div>
+        <div x-show="showMeasurementModal" x-cloak
+             x-on:keydown.escape.window="showMeasurementModal && closeMeasurementModal()"
+             @click.self="closeMeasurementModal()"
+             class="fixed inset-0 z-[100000] flex items-end sm:items-center justify-center bg-black/70 sm:p-6"
+             role="dialog" aria-modal="true" aria-labelledby="measurement-title">
+            <form @submit.prevent="submitMeasurement()" novalidate
+                  class="flex flex-col w-full sm:max-w-2xl h-[100dvh] sm:h-auto sm:max-h-[90vh] bg-[#141518] sm:border sm:border-[#26282D] sm:rounded-xl overflow-hidden">
 
-                <div class="flex items-center justify-between border-b border-[#26282D] pb-3">
-                    <div>
-                        <h3 class="text-sm font-semibold text-white flex items-center gap-1.5">
-                            <span>Log Body Measurements</span>
-                        </h3>
-                        <p class="text-xs text-slate-400" x-text="'For ' + selectedMember?.name"></p>
+                <header class="flex items-center gap-4 px-5 sm:px-6 py-4 border-b border-[#26282D] shrink-0">
+                    <span class="relative inline-flex w-12 h-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#26282D] bg-[#0D0E10] text-sm font-semibold text-neutral-300">
+                        <template x-if="selectedMember?.photo_url">
+                            <img :src="selectedMember.photo_url" :alt="selectedMember.name" width="48" height="48" class="h-full w-full object-cover" @error="selectedMember.photo_url = null">
+                        </template>
+                        <span x-show="!selectedMember?.photo_url" x-text="selectedMember?.initials"></span>
+                    </span>
+                    <div class="min-w-0 flex-1">
+                        <h2 id="measurement-title" class="text-lg font-semibold text-white truncate" x-text="selectedMember?.name"></h2>
+                        <p class="text-sm text-slate-400 font-mono" x-text="selectedMember?.code"></p>
                     </div>
-                    <button type="button" @click="showMeasurementModal = false" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                    <button type="button" @click="closeMeasurementModal()" aria-label="Close"
+                            class="min-h-11 min-w-11 -mr-2 flex items-center justify-center rounded-[10px] text-slate-400 hover:text-white cursor-pointer">
+                        <svg aria-hidden="true" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                     </button>
+                </header>
+
+                <div class="flex-1 overflow-y-auto overscroll-contain px-5 sm:px-6 py-6 space-y-9">
+
+                    <div class="max-w-xs">
+                        <label for="measure-date" class="block text-sm font-medium text-neutral-200 mb-2">Date</label>
+                        <input id="measure-date" type="date" x-model="measurementForm.date" :max="todayLocal()" required
+                               class="w-full min-h-12 px-3.5 rounded-[10px] bg-[#0D0E10] border text-base text-white focus:outline-none focus:border-[#F5A524]"
+                               :class="measurementErrors.date ? 'border-rose-500' : 'border-[#26282D]'">
+                        <p x-show="measurementErrors.date" x-cloak data-field-error class="mt-1.5 text-sm text-rose-400" x-text="measurementErrors.date"></p>
+                    </div>
+
+                    <template x-for="group in measurementFieldGroups" :key="group.key">
+                        <section class="space-y-4">
+                            <div>
+                                <h3 class="text-base font-semibold text-white" x-text="group.title"></h3>
+                                <p class="text-sm text-slate-400 mt-0.5" x-text="group.hint"></p>
+                            </div>
+                            <div class="grid grid-cols-2 gap-x-4 gap-y-5">
+                                <template x-for="f in group.fields" :key="f.key">
+                                    <div>
+                                        <label :for="'measure-' + f.key" class="block text-sm text-neutral-300 mb-2" x-text="f.label"></label>
+                                        <div class="relative">
+                                            <input :id="'measure-' + f.key" type="number" inputmode="decimal" step="any" min="0" :max="f.max"
+                                                   x-model="measurementForm[f.key]"
+                                                   :placeholder="f.auto && trainerCalculatedBmi ? 'Auto ' + trainerCalculatedBmi : (lastMeasured(f.key) !== null ? 'Last ' + lastMeasured(f.key) : '')"
+                                                   :aria-invalid="measurementErrors[f.key] ? 'true' : 'false'"
+                                                   class="w-full min-h-12 pl-3.5 rounded-[10px] bg-[#0D0E10] border text-base text-white placeholder:text-slate-500 focus:outline-none focus:border-[#F5A524]"
+                                                   :class="[measurementErrors[f.key] ? 'border-rose-500' : 'border-[#26282D]', f.unit ? 'pr-14' : 'pr-3.5']">
+                                            <span x-show="f.unit" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400 pointer-events-none" x-text="f.unit"></span>
+                                        </div>
+                                        <p x-show="measurementErrors[f.key]" x-cloak data-field-error class="mt-1.5 text-sm text-rose-400" x-text="measurementErrors[f.key]"></p>
+                                    </div>
+                                </template>
+                            </div>
+                        </section>
+                    </template>
+
+                    <section class="space-y-4">
+                        <div class="flex items-start justify-between gap-3">
+                            <div>
+                                <h3 class="text-base font-semibold text-white">Other readings</h3>
+                                <p class="text-sm text-slate-400 mt-0.5">Add any extra measurement you track</p>
+                            </div>
+                            <button type="button" @click="addCustomMetric()" :disabled="measurementForm.custom_metrics.length >= 10"
+                                    class="min-h-11 px-4 rounded-[10px] border border-[#373A41] text-sm font-semibold text-neutral-200 hover:border-[#F5A524] hover:text-[#F5A524] transition-colors cursor-pointer disabled:opacity-40">Add reading</button>
+                        </div>
+                        <template x-for="(cm, cIdx) in measurementForm.custom_metrics" :key="'cm-' + cIdx">
+                            <div class="space-y-1.5">
+                                <div class="grid grid-cols-[1fr_7rem_2.75rem] gap-2 items-start">
+                                    <div>
+                                        <label :for="'cm-name-' + cIdx" class="sr-only">Reading name</label>
+                                        <input :id="'cm-name-' + cIdx" type="text" maxlength="40" x-model="cm.name" placeholder="Name"
+                                               class="w-full min-h-12 px-3.5 rounded-[10px] bg-[#0D0E10] border text-base text-white placeholder:text-slate-500 focus:outline-none focus:border-[#F5A524]"
+                                               :class="measurementErrors['custom_metrics.' + cIdx + '.name'] ? 'border-rose-500' : 'border-[#26282D]'">
+                                    </div>
+                                    <div>
+                                        <label :for="'cm-value-' + cIdx" class="sr-only">Reading value</label>
+                                        <input :id="'cm-value-' + cIdx" type="text" maxlength="30" x-model="cm.value" placeholder="Value"
+                                               class="w-full min-h-12 px-3.5 rounded-[10px] bg-[#0D0E10] border text-base text-white placeholder:text-slate-500 focus:outline-none focus:border-[#F5A524]"
+                                               :class="measurementErrors['custom_metrics.' + cIdx + '.value'] ? 'border-rose-500' : 'border-[#26282D]'">
+                                    </div>
+                                    <button type="button" @click="removeCustomMetric(cIdx)" aria-label="Remove reading"
+                                            class="min-h-12 min-w-11 flex items-center justify-center rounded-[10px] text-slate-400 hover:text-rose-400 cursor-pointer">
+                                        <svg aria-hidden="true" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                                    </button>
+                                </div>
+                                <p x-show="measurementErrors['custom_metrics.' + cIdx + '.name'] || measurementErrors['custom_metrics.' + cIdx + '.value']" x-cloak data-field-error class="text-sm text-rose-400"
+                                   x-text="measurementErrors['custom_metrics.' + cIdx + '.name'] || measurementErrors['custom_metrics.' + cIdx + '.value']"></p>
+                            </div>
+                        </template>
+                    </section>
+
+                    <section>
+                        <label for="measure-notes" class="block text-base font-semibold text-white mb-2">Notes</label>
+                        <textarea id="measure-notes" x-model="measurementForm.notes" rows="3" maxlength="500"
+                                  class="w-full px-3.5 py-3 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-base text-white placeholder:text-slate-500 focus:outline-none focus:border-[#F5A524] resize-none"></textarea>
+                        <p class="mt-1.5 text-sm text-slate-500 text-right tabular-nums" x-text="(measurementForm.notes || '').length + '/500'"></p>
+                    </section>
                 </div>
 
-                <form @submit.prevent="submitMeasurement()" class="space-y-4">
-                    
-                    <!-- Date Picker (Select Date for measurement) -->
-                    <div class="p-2.5 rounded-[10px] bg-[#F5A524]/10 border border-[#F5A524]/25 flex items-center justify-between gap-3">
-                        <div class="flex items-center gap-2">
-                            <span class="text-base"><svg aria-hidden="true" class="w-5 h-5 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></svg></span>
-                            <label class="text-xs font-semibold text-neutral-200">Measurement Date *</label>
-                        </div>
-                        <input type="date" required x-model="measurementForm.date" class="px-3 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white font-mono font-semibold focus:outline-none focus:border-[#F5A524]">
-                    </div>
-
-                    <!-- Section 1: Body Measurements -->
-                    <div class="p-3 rounded-[10px] bg-[#0D0E10]/70 border border-[#26282D] space-y-2.5">
-                        <div class="flex items-center justify-between pb-1.5 border-b border-[#26282D]">
-                            <span class="text-xs font-semibold uppercase tracking-wider text-white">Section 1 &bull; Body Measurements</span>
-                            <span class="text-[11px] text-slate-400">kg / cm / in</span>
-                        </div>
-
-                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                            <div>
-                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Weight (kg) *</label>
-                                <input type="number" step="0.1" required x-model="measurementForm.weight" placeholder="e.g. 73.3" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Height (cm)</label>
-                                <input type="number" step="0.1" x-model="measurementForm.height" placeholder="e.g. 168" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Neck (in)</label>
-                                <input type="number" step="0.1" x-model="measurementForm.neck" placeholder="e.g. 15.5" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Shoulder (in)</label>
-                                <input type="number" step="0.1" x-model="measurementForm.shoulders" placeholder="e.g. 44" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
-                            </div>
-                        </div>
-
-                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                            <div>
-                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Normal Chest (in)</label>
-                                <input type="number" step="0.1" x-model="measurementForm.chest" placeholder="e.g. 39" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Upper Arm / Bicep (in)</label>
-                                <input type="number" step="0.1" x-model="measurementForm.bicep" placeholder="e.g. 14.5" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Forearm (in)</label>
-                                <input type="number" step="0.1" x-model="measurementForm.forearm" placeholder="e.g. 11" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Wrist (in)</label>
-                                <input type="number" step="0.1" x-model="measurementForm.wrist" placeholder="e.g. 6.5" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
-                            </div>
-                        </div>
-
-                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                            <div>
-                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Upper Abdomen (in)</label>
-                                <input type="number" step="0.1" x-model="measurementForm.upper_abdomen" placeholder="e.g. 31" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Waist (in)</label>
-                                <input type="number" step="0.1" x-model="measurementForm.waist" placeholder="e.g. 32" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Lower Abdomen (in)</label>
-                                <input type="number" step="0.1" x-model="measurementForm.lower_abdomen" placeholder="e.g. 34" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Hips (in)</label>
-                                <input type="number" step="0.1" x-model="measurementForm.hips" placeholder="e.g. 38" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
-                            </div>
-                        </div>
-
-                        <div class="grid grid-cols-3 gap-2">
-                            <div>
-                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Thigh (in)</label>
-                                <input type="number" step="0.1" x-model="measurementForm.thighs" placeholder="e.g. 23" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Calf (in)</label>
-                                <input type="number" step="0.1" x-model="measurementForm.calves" placeholder="e.g. 15" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Ankle (in)</label>
-                                <input type="number" step="0.1" x-model="measurementForm.ankle" placeholder="e.g. 8.5" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Section 2: BCA & BMI Report -->
-                    <div class="p-3 rounded-[10px] bg-[#F5A524]/5 border border-[#F5A524]/25 space-y-2.5">
-                        <div class="flex items-center justify-between pb-1.5 border-b border-[#F5A524]/20">
-                            <span class="text-xs font-semibold uppercase tracking-wider text-[#F5A524]">Section 2 &bull; BCA &amp; BMI Report</span>
-                            <span x-show="trainerCalculatedBmi && !measurementForm.bmi" class="text-[11px] font-semibold text-[#F5A524]" x-cloak>
-                                Auto BMI: <span x-text="trainerCalculatedBmi"></span>
-                            </span>
-                        </div>
-
-                        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                            <div>
-                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">B.M.I.</label>
-                                <input type="number" step="0.1" x-model="measurementForm.bmi" :placeholder="trainerCalculatedBmi || 'e.g. 30.3'" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">B.F. (%)</label>
-                                <input type="number" step="0.1" x-model="measurementForm.body_fat" placeholder="e.g. 38.6" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">V.F.</label>
-                                <input type="number" step="0.1" x-model="measurementForm.visceral_fat" placeholder="e.g. 12.5" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">R.M. (kcal)</label>
-                                <input type="number" step="1" x-model="measurementForm.resting_metabolism" placeholder="e.g. 1454" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
-                            </div>
-                            <div class="col-span-2 sm:col-span-1">
-                                <label class="block text-xs font-semibold text-neutral-300 mb-0.5">Body Age</label>
-                                <input type="number" step="1" x-model="measurementForm.body_age" placeholder="e.g. 61" class="w-full px-2.5 py-1.5 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Dynamic Custom Metrics (+ Add Custom Metric) -->
-                    <div class="p-2.5 rounded-[10px] bg-[#0D0E10]/70 border border-[#26282D] space-y-2">
-                        <div class="flex items-center justify-between">
-                            <span class="text-xs font-semibold uppercase tracking-wider text-neutral-400">Custom Metrics / Parameters</span>
-                            <button type="button" 
-                                    @click="addCustomMetric()" 
-                                    class="px-2 py-0.5 rounded-lg bg-[#F5A524]/15 hover:bg-[#F5A524] hover:text-neutral-950 text-[#F5A524] text-xs font-semibold transition-all flex items-center gap-1 cursor-pointer">
-                                <span>Add Custom Metric</span>
-                            </button>
-                        </div>
-
-                        <template x-for="(cm, cIdx) in measurementForm.custom_metrics" :key="cIdx">
-                            <div class="flex items-center gap-2">
-                                <input type="text" x-model="cm.name" placeholder="Metric Name (e.g. Forearms)" class="flex-1 px-2.5 py-1.5 rounded-lg bg-[#141518] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
-                                <input type="text" x-model="cm.value" placeholder="Value (e.g. 12 in)" class="w-28 px-2.5 py-1.5 rounded-lg bg-[#141518] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524]">
-                                <button type="button" @click="removeCustomMetric(cIdx)" class="p-1 rounded text-rose-400 hover:bg-rose-500/10 cursor-pointer">✕</button>
-                            </div>
-                        </template>
-                        <template x-if="measurementForm.custom_metrics.length === 0">
-                            <p class="text-xs text-slate-400 italic">Optional: Tap '+ Add Custom Metric' to track any extra parameter (e.g. Forearms, BMI).</p>
-                        </template>
-                    </div>
-
-                    <!-- Coach Notes -->
-                    <div>
-                        <label class="block text-xs font-semibold text-neutral-300 mb-1">Coach Notes &amp; Observations</label>
-                        <textarea x-model="measurementForm.notes" rows="2" placeholder="e.g. Looking leaner, waist down 0.5 in, muscle definition improving" class="w-full px-3 py-2 rounded-[10px] bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:outline-none focus:border-[#F5A524] resize-none"></textarea>
-                    </div>
-
-                    <div class="pt-2">
-                        <button type="submit" :disabled="measurementSubmitting" class="min-h-11 w-full py-3.5 rounded-[10px] bg-[#F5A524] hover:bg-[#E09414] text-neutral-950 font-semibold text-xs transition-all cursor-pointer flex items-center justify-center gap-2  disabled:opacity-50">
-                            <span x-text="measurementSubmitting ? 'Saving Stats...' : 'Save Measurements for ' + (measurementForm.date || 'Today')"></span>
+                <footer class="shrink-0 border-t border-[#26282D] bg-[#141518] px-5 sm:px-6 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-3">
+                    <p x-show="measurementFormError" x-cloak data-measure-error role="alert" class="text-sm text-rose-400" x-text="measurementFormError"></p>
+                    <div class="grid grid-cols-3 gap-3">
+                        <button type="button" @click="closeMeasurementModal()" :disabled="measurementSubmitting"
+                                class="min-h-12 rounded-[10px] border border-[#373A41] text-sm font-semibold text-neutral-200 hover:border-neutral-500 transition-colors cursor-pointer disabled:opacity-50">Cancel</button>
+                        <button type="submit" :disabled="measurementSubmitting"
+                                class="col-span-2 min-h-12 rounded-[10px] bg-[#F5A524] hover:bg-[#E09414] text-[#16130B] text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60">
+                            <span x-text="measurementSubmitting ? 'Saving' : 'Save measurements'"></span>
                         </button>
                     </div>
-                </form>
-            </div>
+                </footer>
+            </form>
         </div>
 
         <!-- ========================================================= -->

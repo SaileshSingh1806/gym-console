@@ -19,6 +19,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class TrainerController extends Controller
@@ -313,6 +314,7 @@ class TrainerController extends Controller
             'id' => $member->id,
             'name' => $member->full_name,
             'initials' => $initials,
+            'photo_url' => $member->avatar_url,
             'code' => $member->member_code,
             'phone' => ! empty($member->phone) ? substr((string) $member->phone, 0, 3).' •••• '.substr((string) $member->phone, -3) : '',
             'raw_phone' => preg_replace('/[^0-9]/', '', (string) $member->phone),
@@ -466,7 +468,26 @@ class TrainerController extends Controller
         $user = auth()->user();
         $member = $this->authorizeTrainerMember($user, $id, $request);
 
-        $validated = $request->validate(Member::measurementValidationRules(false));
+        $validated = $request->validate(array_merge(Member::measurementValidationRules(false), [
+            // Allow one day of slack so a device clock ahead of the server never blocks a valid save.
+            'date' => 'nullable|date|after_or_equal:2000-01-01|before_or_equal:'.now()->addDay()->toDateString(),
+        ]));
+
+        // A zero is never a real reading; treat it as "not measured".
+        foreach (Member::measurementNumericKeys() as $key) {
+            if (isset($validated[$key]) && (float) $validated[$key] <= 0) {
+                $validated[$key] = null;
+            }
+        }
+
+        $hasReading = collect(Member::measurementNumericKeys())
+            ->contains(fn (string $key): bool => isset($validated[$key]) && $validated[$key] !== '');
+        $hasCustom = collect($validated['custom_metrics'] ?? [])
+            ->contains(fn ($cm): bool => ! empty($cm['name']) && isset($cm['value']) && trim((string) $cm['value']) !== '');
+
+        if (! $hasReading && ! $hasCustom) {
+            throw ValidationException::withMessages(['weight' => 'Enter at least one measurement.']);
+        }
 
         $result = $member->recordMeasurement($validated, $user->name);
         $entryDate = $result['entry']['date'];
@@ -475,9 +496,10 @@ class TrainerController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Measurement logged successfully!',
+            'message' => 'Measurements saved.',
             'measurement' => $result['entry'],
-            'measurements' => $result['measurements'],
+            'measurements' => array_slice($result['measurements'], 0, 25),
+            'latest_weight' => $member->metadata['weight'] ?? null,
         ]);
     }
 
@@ -486,25 +508,22 @@ class TrainerController extends Controller
         $user = auth()->user();
         $member = $this->authorizeTrainerMember($user, $id, $request);
 
-        $meta = $member->metadata ?? [];
-        $measurements = $meta['measurements'] ?? [];
+        $remaining = $member->removeMeasurement($measurementId);
 
-        $measurements = array_values(array_filter($measurements, fn ($m) => ($m['id'] ?? '') !== $measurementId));
-
-        if (! empty($measurements) && ! empty($measurements[0]['weight'])) {
-            $meta['weight'] = $measurements[0]['weight'];
+        if ($remaining === null) {
+            return response()->json([
+                'success' => false,
+                'message' => 'This entry was already removed. Refresh to see the latest list.',
+            ], 404);
         }
-
-        $meta['measurements'] = $measurements;
-        $member->metadata = $meta;
-        $member->save();
 
         ActivityLog::log('measurement_deleted', "Deleted a body measurement log for member {$member->full_name}", $member);
 
         return response()->json([
             'success' => true,
-            'message' => 'Measurement removed successfully!',
-            'measurements' => $measurements,
+            'message' => 'Entry removed.',
+            'measurements' => array_slice($remaining, 0, 25),
+            'latest_weight' => $member->metadata['weight'] ?? null,
         ]);
     }
 
@@ -647,6 +666,29 @@ class TrainerController extends Controller
         $tenant = TenantContext::getTenant() ?? $user->tenant;
         $trainer = $this->resolveTrainer($user, $request);
 
+        $request->validate([
+            'title' => 'nullable|string|max:255',
+            'preset_id' => 'nullable|string|max:60',
+            'template_id' => 'nullable|integer',
+            'daily_calories' => 'nullable|integer|min:0|max:20000',
+            'protein_grams' => 'nullable|integer|min:0|max:1000',
+            'carbs_grams' => 'nullable|integer|min:0|max:2000',
+            'fat_grams' => 'nullable|integer|min:0|max:1000',
+            'guidelines' => 'nullable|string|max:5000',
+            'meals' => 'nullable|array|max:20',
+            'meals.*' => 'array',
+            'meals.*.name' => 'nullable|string|max:150',
+            'meals.*.meal_name' => 'nullable|string|max:150',
+            'meals.*.description' => 'nullable|string|max:1000',
+            'meals.*.items_description' => 'nullable|string|max:1000',
+            'meals.*.type' => 'nullable|string|max:30',
+            'meals.*.time' => 'nullable|string|max:8',
+            'meals.*.calories' => 'nullable|numeric|min:0|max:20000',
+            'meals.*.protein' => 'nullable|numeric|min:0|max:1000',
+            'meals.*.carbs' => 'nullable|numeric|min:0|max:2000',
+            'meals.*.fat' => 'nullable|numeric|min:0|max:1000',
+        ]);
+
         $presetId = $request->input('preset_id');
         $templateId = $request->input('template_id');
         $title = trim((string) $request->input('title', ''));
@@ -666,6 +708,7 @@ class TrainerController extends Controller
             }
         }
 
+        $newPlan = DB::transaction(function () use ($tenant, $member, $trainer, $title, $calories, $protein, $carbs, $fat, $guidelines, $presetId, $templateId, $presets, $request): DietPlan {
         $newPlan = DietPlan::create([
             'tenant_id' => $tenant->id,
             'member_id' => $member->id,
@@ -684,7 +727,7 @@ class TrainerController extends Controller
         $allowedMealTypes = ['breakfast', 'morning_snack', 'lunch', 'evening_snack', 'dinner', 'post_workout'];
 
         // 1. If dynamic food / meals list was sent from mobile builder
-        if (! empty($customMeals) && is_array($customMeals)) {
+        if ($request->has('meals') && is_array($customMeals)) {
             $sort = 1;
             foreach ($customMeals as $m) {
                 $mealName = trim((string) ($m['name'] ?? $m['meal_name'] ?? ''));
@@ -721,6 +764,10 @@ class TrainerController extends Controller
                     'sort_order' => $sort++,
                 ]);
             }
+
+            if ($sort === 1) {
+                throw ValidationException::withMessages(['meals' => 'Add at least one meal to the diet plan.']);
+            }
         }
         // 2. Otherwise if built-in preset was selected
         elseif ($presetId && isset($presets[$presetId])) {
@@ -752,6 +799,9 @@ class TrainerController extends Controller
             }
         }
 
+        return $newPlan;
+        });
+
         $newPlan->load('meals');
 
         return response()->json([
@@ -760,10 +810,11 @@ class TrainerController extends Controller
             'plan' => [
                 'id' => $newPlan->id,
                 'title' => $newPlan->title,
-                'daily_calories' => $newPlan->daily_calories,
-                'protein_grams' => $newPlan->protein_grams,
-                'carbs_grams' => $newPlan->carbs_grams,
-                'fat_grams' => $newPlan->fat_grams,
+                'calories' => $newPlan->daily_calories,
+                'protein' => $newPlan->protein_grams,
+                'carbs' => $newPlan->carbs_grams,
+                'fat' => $newPlan->fat_grams,
+                'guidelines' => $newPlan->guidelines,
                 'meals_count' => $newPlan->meals->count(),
                 'meals' => $newPlan->meals->map(fn ($m) => [
                     'type' => $m->meal_type,
@@ -989,7 +1040,7 @@ class TrainerController extends Controller
             'member_id' => 'required|integer|exists:members,id',
             'member_pt_package_id' => 'required|integer|exists:member_pt_packages,id',
             'session_date' => 'required|date|after_or_equal:today',
-            'start_time' => 'required|string|max:20',
+            'start_time' => ['required', 'string', 'regex:/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/'],
             'duration_minutes' => 'required|integer|min:15|max:180',
             'focus_area' => 'nullable|string|max:150',
             'notes' => 'nullable|string|max:500',
@@ -1008,6 +1059,13 @@ class TrainerController extends Controller
             return response()->json(['success' => false, 'message' => 'Selected PT package has no remaining sessions.'], 422);
         }
 
+        if ($package->end_date && \Illuminate\Support\Carbon::parse($validated['session_date'])->gt($package->end_date)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'This package expires on '.$package->end_date->format('d M Y').'. Pick an earlier date.',
+            ], 422);
+        }
+
         $session = PtSession::create([
             'tenant_id' => $tenant->id,
             'branch_id' => $member->branch_id ?? $trainer->branch_id,
@@ -1018,7 +1076,7 @@ class TrainerController extends Controller
             'start_time' => $validated['start_time'],
             'duration_minutes' => (int) $validated['duration_minutes'],
             'status' => 'SCHEDULED',
-            'focus_area' => $validated['focus_area'] ?: 'Strength Training',
+            'focus_area' => ($validated['focus_area'] ?? null) ?: 'Strength Training',
             'notes' => $validated['notes'] ?? null,
             'logged_by_user_id' => $user->id,
         ]);

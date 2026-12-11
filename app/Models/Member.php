@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
 
 class Member extends Model
 {
@@ -242,9 +243,25 @@ class Member extends Model
             'bmi' => 'nullable|numeric|min:0|max:100',
             'body_age' => 'nullable|numeric|min:0|max:120',
             // Additional metrics & remarks
-            'custom_metrics' => 'nullable|array',
+            'custom_metrics' => 'nullable|array|max:10',
+            'custom_metrics.*.name' => 'nullable|string|max:40',
+            'custom_metrics.*.value' => 'nullable|string|max:30',
             'notes' => 'nullable|string|max:500',
         ];
+    }
+
+    /**
+     * Numeric measurement keys (everything except date, notes and custom metrics).
+     *
+     * @return array<int, string>
+     */
+    public static function measurementNumericKeys(): array
+    {
+        return array_values(array_filter(
+            array_keys(static::measurementValidationRules(false)),
+            fn (string $key): bool => ! in_array($key, ['date', 'notes'], true)
+                && ! str_starts_with($key, 'custom_metrics')
+        ));
     }
 
     /**
@@ -254,6 +271,82 @@ class Member extends Model
      * @return array{entry: array<string, mixed>, measurements: array<int, array<string, mixed>>}
      */
     public function recordMeasurement(array $validated, string $loggedBy): array
+    {
+        return DB::transaction(function () use ($validated, $loggedBy): array {
+            $this->reloadMetadataForUpdate();
+
+            return $this->appendMeasurement($validated, $loggedBy);
+        });
+    }
+
+    /**
+     * Remove one measurement entry by id. Returns the remaining entries, or null when the id does not exist.
+     *
+     * @return array<int, array<string, mixed>>|null
+     */
+    public function removeMeasurement(string $measurementId): ?array
+    {
+        return DB::transaction(function () use ($measurementId): ?array {
+            $this->reloadMetadataForUpdate();
+
+            $meta = $this->metadata ?? [];
+            $all = is_array($meta['measurements'] ?? null) ? $meta['measurements'] : [];
+            $remaining = array_values(array_filter($all, fn ($m): bool => ($m['id'] ?? '') !== $measurementId));
+
+            if (count($remaining) === count($all)) {
+                return null;
+            }
+
+            $meta['measurements'] = $remaining;
+            $this->metadata = $this->withLatestMetrics($meta, $remaining);
+            $this->save();
+
+            return $remaining;
+        });
+    }
+
+    /**
+     * Re-read metadata under a row lock so two simultaneous saves cannot overwrite each other.
+     */
+    protected function reloadMetadataForUpdate(): void
+    {
+        $fresh = static::query()->lockForUpdate()->find($this->getKey());
+        if ($fresh) {
+            $this->metadata = $fresh->metadata;
+        }
+    }
+
+    /**
+     * Keep the member's headline weight and height in step with the newest entry that has them.
+     *
+     * @param  array<string, mixed>  $meta
+     * @param  array<int, array<string, mixed>>  $measurements  newest first
+     * @return array<string, mixed>
+     */
+    protected function withLatestMetrics(array $meta, array $measurements): array
+    {
+        $latestWeight = collect($measurements)->first(fn ($m): bool => ! empty($m['weight']));
+        $latestHeight = collect($measurements)->first(fn ($m): bool => ! empty($m['height']));
+
+        if ($latestWeight) {
+            $meta['weight'] = $latestWeight['weight'];
+        } elseif (empty($measurements)) {
+            unset($meta['weight']);
+        }
+
+        if ($latestHeight) {
+            $meta['height'] = $latestHeight['height'];
+            $meta['height_unit'] = 'cm';
+        }
+
+        return $meta;
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     * @return array{entry: array<string, mixed>, measurements: array<int, array<string, mixed>>}
+     */
+    protected function appendMeasurement(array $validated, string $loggedBy): array
     {
         $meta = $this->metadata ?? [];
         $measurements = is_array($meta['measurements'] ?? null) ? $meta['measurements'] : [];
@@ -328,17 +421,8 @@ class Member extends Model
 
         $measurements = array_slice($measurements, 0, 50);
 
-        // Keep top-level member metrics synced with the chronologically latest entry.
-        if (! empty($measurements[0]['weight'])) {
-            $meta['weight'] = $measurements[0]['weight'];
-        }
-        if (! empty($measurements[0]['height'])) {
-            $meta['height'] = $measurements[0]['height'];
-            $meta['height_unit'] = 'cm';
-        }
-
         $meta['measurements'] = $measurements;
-        $this->metadata = $meta;
+        $this->metadata = $this->withLatestMetrics($meta, $measurements);
         $this->save();
 
         return [
