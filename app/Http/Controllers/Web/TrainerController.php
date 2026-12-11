@@ -458,24 +458,84 @@ class TrainerController extends Controller
         return $memberQuery->firstOrFail();
     }
 
+    /**
+     * Measurement-only access; never reuse this scope for plans, PT or payments.
+     */
+    protected function measurementMembers(Request $request): \Illuminate\Database\Eloquent\Builder
+    {
+        $user = $request->user();
+        $tenant = TenantContext::getTenant() ?? $user->tenant;
+        abort_unless($tenant && $user->role === 'trainer', 403);
+        $trainer = $this->resolveTrainer($user, $request);
+        abort_unless($trainer && (int) $trainer->tenant_id === (int) $tenant->id, 403);
+
+        $query = Member::query()->where('tenant_id', $tenant->id);
+        // Keep the existing global branch scope; when no branch is selected,
+        // restrict to explicitly authorized branches or the trainer's own branch.
+        if (! TenantContext::branchId()) {
+            $branches = $user->branches()->where('branches.tenant_id', $tenant->id)->pluck('branches.id');
+            if ($trainer->branch_id) {
+                $branches->push($trainer->branch_id);
+            }
+            $query->whereIn('branch_id', $branches->unique()->values());
+        } else {
+            $branchId = TenantContext::branchId();
+            abort_unless((int) $trainer->branch_id === (int) $branchId ||
+                $user->branches()->where('branches.tenant_id', $tenant->id)->where('branches.id', $branchId)->exists(), 403);
+            $query->where('branch_id', $branchId);
+        }
+        return $query;
+    }
+
+    public function searchMeasurementMembers(Request $request): JsonResponse
+    {
+        $validated = $request->validate(['q' => 'nullable|string|max:100']);
+        $term = trim($validated['q'] ?? '');
+        $query = $this->measurementMembers($request);
+        if ($term !== '') {
+            $query->where(function ($q) use ($term) {
+                foreach (preg_split('/\s+/', $term, -1, PREG_SPLIT_NO_EMPTY) as $word) {
+                    $q->where(fn ($part) => $part->where('first_name', 'like', '%'.$word.'%')
+                        ->orWhere('last_name', 'like', '%'.$word.'%')
+                        ->orWhere('member_code', 'like', '%'.$word.'%'));
+                }
+            });
+        }
+        $members = $query->orderBy('first_name')->orderBy('last_name')->orderBy('id')
+            ->paginate(25, ['id', 'first_name', 'last_name', 'member_code']);
+        return response()->json([
+            'members' => $members->getCollection()->map(fn ($member) => [
+                'id' => $member->id, 'name' => $member->full_name, 'code' => $member->member_code,
+            ])->values(),
+            'has_more' => $members->hasMorePages(),
+        ])->header('Cache-Control', 'no-store, private');
+    }
+
     public function storeMeasurement(Request $request, int $id): JsonResponse
     {
-        $user = auth()->user();
-        $member = $this->authorizeTrainerMember($user, $id, $request);
-
+        $user = $request->user();
         $validated = $request->validate(Member::measurementValidationRules(false));
 
-        $result = $member->recordMeasurement($validated, $user->name);
-        $entryDate = $result['entry']['date'];
+        return DB::transaction(function () use ($request, $user, $id, $validated): JsonResponse {
+            // A dedicated write path returns no medical history for unassigned clients.
+            $allMemberMode = $request->routeIs('trainer.measurements.store');
+            $member = $allMemberMode
+                ? $this->measurementMembers($request)->lockForUpdate()->findOrFail($id)
+                : $this->authorizeTrainerMember($user, $id, $request);
+            if (! $allMemberMode) {
+                $member = Member::where('tenant_id', $member->tenant_id)->lockForUpdate()->findOrFail($id);
+            }
+            $result = $member->recordMeasurement($validated, $user->name);
+            $entryDate = $result['entry']['date'];
+            ActivityLog::log('measurement_logged', "Logged body measurements for member {$member->full_name} for date {$entryDate}", $member);
 
-        ActivityLog::log('measurement_logged', "Logged body measurements for member {$member->full_name} for date {$entryDate}", $member);
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Measurement logged successfully!',
-            'measurement' => $result['entry'],
-            'measurements' => $result['measurements'],
-        ]);
+            return response()->json([
+                'success' => true,
+                'message' => 'Measurement logged successfully!',
+                'measurement' => $result['entry'],
+                ...($allMemberMode ? [] : ['measurements' => $result['measurements']]),
+            ]);
+        });
     }
 
     public function deleteMeasurement(Request $request, int $id, string $measurementId): JsonResponse
