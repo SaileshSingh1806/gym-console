@@ -134,7 +134,9 @@ class ReportService
         $totalMembers = (clone $membersQuery)->count();
         $activeMembers = (clone $membersQuery)->where('status', 'ACTIVE')->count();
         $inactiveMembers = (clone $membersQuery)->where('status', 'INACTIVE')->count();
-        $expiredMembers = (clone $membersQuery)->where('status', 'EXPIRED')->count();
+        $expiredMemberQuery = (clone $membersQuery)->where('status','EXPIRED')
+            ->whereDoesntHave('memberships', fn ($q) => $q->where('status','ACTIVE')->where('start_date','<=',now()->toDateString())->where('end_date','>=',now()->toDateString()));
+        $expiredMembers = (clone $expiredMemberQuery)->count();
 
         $todayRevenue = (float) (clone $paymentsQuery)->whereDate('payment_date', now()->toDateString())->sum('amount');
         $monthRevenue = (float) (clone $paymentsQuery)->whereBetween('payment_date', [now()->startOfMonth()->toDateString(), now()->toDateString()])->sum('amount');
@@ -290,14 +292,11 @@ class ReportService
             ->get();
 
         $recentlyExpiredList = (clone $membershipsQuery)
-            ->with(['member', 'plan'])
-            ->where(function ($q) {
-                $q->where('status', 'EXPIRED')
-                    ->orWhere('end_date', '<', now()->toDateString());
-            })
-            ->latest('end_date')
-            ->take(8)
-            ->get();
+            ->with(['member','plan'])
+            ->whereIn('member_id',(clone $expiredMemberQuery)->select('members.id'))
+            ->where('end_date','<',now()->toDateString())
+            ->orderByDesc('end_date')->orderByDesc('id')
+            ->get()->unique('member_id')->take(8)->values();
 
         $birthdayMembersList = (clone $membersQuery)
             ->whereNotNull('dob')
@@ -657,10 +656,10 @@ class ReportService
 
         // Multi-period trends for dashboard charts (30D / 90D / 6M / 1Y)
         $trendsByPeriod = [
-            '30d' => $this->buildDashboardTrendSeries($paymentsQuery, $membersQuery, $membershipsQuery, $baseAttendanceQuery, '30d'),
-            '90d' => $this->buildDashboardTrendSeries($paymentsQuery, $membersQuery, $membershipsQuery, $baseAttendanceQuery, '90d'),
-            '6m' => $this->buildDashboardTrendSeries($paymentsQuery, $membersQuery, $membershipsQuery, $baseAttendanceQuery, '6m'),
-            '1y' => $this->buildDashboardTrendSeries($paymentsQuery, $membersQuery, $membershipsQuery, $baseAttendanceQuery, '1y'),
+            '30d' => $this->buildDashboardTrendSeries($paymentsQuery, $membersQuery, $membershipsQuery, $baseAttendanceQuery, $expiredMemberQuery, '30d'),
+            '90d' => $this->buildDashboardTrendSeries($paymentsQuery, $membersQuery, $membershipsQuery, $baseAttendanceQuery, $expiredMemberQuery, '90d'),
+            '6m' => $this->buildDashboardTrendSeries($paymentsQuery, $membersQuery, $membershipsQuery, $baseAttendanceQuery, $expiredMemberQuery, '6m'),
+            '1y' => $this->buildDashboardTrendSeries($paymentsQuery, $membersQuery, $membershipsQuery, $baseAttendanceQuery, $expiredMemberQuery, '1y'),
         ];
         $defaultTrend = $trendsByPeriod['30d'];
 
@@ -880,7 +879,7 @@ class ReportService
      *
      * @return array<string, mixed>
      */
-    private function buildDashboardTrendSeries($paymentsQuery, $membersQuery, $membershipsQuery, $baseAttendanceQuery, string $period): array
+    private function buildDashboardTrendSeries($paymentsQuery, $membersQuery, $membershipsQuery, $baseAttendanceQuery, $expiredMemberQuery, string $period): array
     {
         $labels = [];
         $revenue = [];
@@ -924,9 +923,10 @@ class ReportService
             ->where('start_date','<=',$todayDate)
             ->orderBy('member_id')->orderBy('start_date')->orderBy('end_date')
             ->get(['member_id','start_date','end_date'])->groupBy('member_id');
+        $currentlyExpiredIds = (clone $expiredMemberQuery)->pluck('id')->flip();
         $lossByDate = [];
         $reactivatedByDate = [];
-        foreach ($coverage as $plans) {
+        foreach ($coverage as $memberId => $plans) {
             $merged = [];
             foreach ($plans as $plan) {
                 $start = $plan->start_date->toDateString();
@@ -941,7 +941,7 @@ class ReportService
             }
             foreach ($merged as $index => [$start,$end]) {
                 $loss = \Carbon\Carbon::parse($end)->addDay()->toDateString();
-                if ($loss >= $firstDate && $loss <= $todayDate) $lossByDate[$loss] = ($lossByDate[$loss] ?? 0) + 1;
+                if ($index === count($merged) - 1 && $currentlyExpiredIds->has($memberId) && $loss >= $firstDate && $loss <= $todayDate) $lossByDate[$loss] = ($lossByDate[$loss] ?? 0) + 1;
                 if ($index > 0 && $start >= $firstDate && $start <= $todayDate) $reactivatedByDate[$start] = ($reactivatedByDate[$start] ?? 0) + 1;
             }
         }
