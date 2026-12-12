@@ -74,6 +74,11 @@ class MemberImportExportService
                     ->whereDoesntHave('attendances', function ($q) {
                         $q->where('date', '>=', now()->subDays(14)->toDateString());
                     });
+            } elseif ($filter === 'absent_7d') {
+                $sevenDaysAgo = now()->subDays(7)->toDateString();
+                $query->where('status', 'ACTIVE')
+                    ->whereHas('attendances', fn ($q) => $q->whereNotNull('device_id'))
+                    ->whereDoesntHave('attendances', fn ($q) => $q->where('date', '>=', $sevenDaysAgo));
             }
         }
 

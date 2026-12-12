@@ -398,7 +398,8 @@ class AppController extends Controller
         if ($user && ($user->role === 'trainer' || ($user->isTrainer() && !$user->isGymOwner() && !$user->isSuperAdmin()))) {
             return redirect()->route('trainer.workspace', ['tab' => 'members']);
         }
-        $query = Member::with(['branch', 'activeMembership.plan', 'activeMembership.payments', 'latestMembership.plan', 'latestMembership.payments']);
+        $query = Member::with(['branch', 'activeMembership.plan', 'activeMembership.payments', 'latestMembership.plan', 'latestMembership.payments'])
+            ->withMax(['attendances as last_biometric_date' => fn ($q) => $q->whereNotNull('device_id')], 'date');
 
         $partial = $request->header('X-Member-Results') === '1';
         $search = trim((string) $request->input('search', ''));
@@ -451,6 +452,15 @@ class AppController extends Controller
                 ->whereDoesntHave('attendances', function ($q) {
                     $q->where('date', '>=', now()->subDays(14)->toDateString());
                 });
+        } elseif ($request->filter === 'absent_7d') {
+            $sevenDaysAgo = now()->subDays(7)->toDateString();
+            $query->where('status', 'ACTIVE')
+                ->whereHas('attendances', function ($q) {
+                    $q->whereNotNull('device_id');
+                })
+                ->whereDoesntHave('attendances', function ($q) use ($sevenDaysAgo) {
+                    $q->where('date', '>=', $sevenDaysAgo);
+                });
         } elseif ($request->filter === 'new') {
             $df = $request->get('date_filter');
             if ($df === 'today') {
@@ -481,6 +491,8 @@ class AppController extends Controller
             $query->orderBy('first_name', 'asc')->orderBy('last_name', 'asc');
         } elseif ($sortBy === 'join_date_desc') {
             $query->orderBy('join_date', 'desc')->orderBy('id', 'desc');
+        } elseif ($request->filter === 'absent_7d' && ! $request->has('sort')) {
+            $query->orderByDesc('last_biometric_date')->orderBy('first_name');
         } else {
             // Default: Member ID latest to old (descending)
             $query->orderByRaw("CASE WHEN member_code REGEXP '[0-9]+' THEN CAST(REGEXP_REPLACE(member_code, '[^0-9]', '') AS UNSIGNED) ELSE 0 END DESC, id DESC");
@@ -496,8 +508,13 @@ class AppController extends Controller
         $members = $query->paginate(15)->withQueryString();
         $branches = Branch::all();
         $membershipPlans = MembershipPlan::where('is_active', true)->get();
+        $sevenDaysAgo = now()->subDays(7)->toDateString();
+        $absent7dCount = Member::where('status', 'ACTIVE')
+            ->whereHas('attendances', fn ($q) => $q->whereNotNull('device_id'))
+            ->whereDoesntHave('attendances', fn ($q) => $q->where('date', '>=', $sevenDaysAgo))
+            ->count();
 
-        return view('app.members.index', compact('members', 'branches', 'membershipPlans'));
+        return view('app.members.index', compact('members', 'branches', 'membershipPlans', 'absent7dCount'));
     }
 
     public function createMember(Request $request): View
