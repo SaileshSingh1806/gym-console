@@ -105,6 +105,7 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
     Route::prefix('fuel-bar')->name('app.fuel.')->group(function () {
         Route::get('/', [\App\Http\Controllers\Web\FuelBarController::class, 'admin'])->name('index');
         Route::post('/items/{id?}', [\App\Http\Controllers\Web\FuelBarController::class, 'saveItem'])->whereNumber('id')->middleware('throttle:20,1')->name('items.save');
+        Route::post('/collection-hours', [\App\Http\Controllers\Web\FuelBarController::class, 'saveSchedule'])->middleware('throttle:10,1')->name('schedule.save');
         Route::post('/payment-account', [\App\Http\Controllers\Web\FuelBarController::class, 'configure'])->middleware('throttle:5,1')->name('configure');
         Route::post('/orders/{id}/status', [\App\Http\Controllers\Web\FuelBarController::class, 'status'])->whereNumber('id')->middleware('throttle:10,1')->name('status');
     });
