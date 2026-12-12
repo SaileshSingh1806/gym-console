@@ -16,17 +16,14 @@
             <p class="rounded-xl border member-border-line p-3 text-sm member-text-muted">Preview checkout · No real payment will be collected.</p>
         @endif
         <section class="rounded-2xl border member-border-line member-bg-surface p-4 space-y-3">
-            <h2 class="font-semibold">Choose pickup date</h2>
-            <div class="grid grid-cols-4 gap-2" role="group" aria-label="Pickup date">
-                @foreach($pickupDates as $index => $date)
-                    <button type="button" @click="pickupDate = @js($date)" :aria-pressed="pickupDate === @js($date)" :class="pickupDate === @js($date) ? 'member-bg-brand member-text-on-brand' : 'member-bg-raised member-text-fg'" class="rounded-xl border member-border-line p-2 text-center min-h-20">
-                        <span class="block text-xs">{{ $index === 0 ? 'Today' : ($index === 1 ? 'Tomorrow' : \Carbon\Carbon::parse($date)->format('D')) }}</span>
-                        <span class="block text-xl font-semibold">{{ \Carbon\Carbon::parse($date)->format('d') }}</span>
-                        <span class="block text-xs">{{ \Carbon\Carbon::parse($date)->format('M') }}</span>
-                    </button>
+            <p class="text-xs font-semibold member-text-accent">ADVANCE BOOKING</p>
+            <h2 class="text-xl font-semibold">{{ \Carbon\Carbon::parse($pickupDates[0])->format('l, d M') }}</h2>
+            <p class="text-sm member-text-muted">Orders close daily at 8 PM. Collect at your gym.</p>
+            <div class="grid grid-cols-2 gap-2" role="group" aria-label="Collection time">
+                @foreach(['morning'=>'Morning','evening'=>'Evening'] as $slot=>$label)
+                    <button type="button" @click="pickup = @js($slot)" :aria-pressed="pickup === @js($slot)" :class="pickup === @js($slot) ? 'member-bg-brand member-text-on-brand' : 'member-bg-raised member-text-fg'" class="min-h-12 rounded-xl border member-border-line font-semibold">{{ $label }}</button>
                 @endforeach
             </div>
-            <p class="text-xs member-text-muted">Reserve your food for collection at the gym.</p>
         </section>
         <template x-if="!showCart">
             <div class="space-y-4">
@@ -88,10 +85,9 @@
                     </template>
                     <p x-show="count===0" class="member-text-muted">Your bag is empty.</p>
                 </div>
-                <fieldset class="rounded-xl border member-border-line member-bg-surface p-4 space-y-3"><legend class="text-sm font-semibold">Pickup preference</legend><label class="flex items-center gap-2"><input type="radio" x-model="pickup" value="asap"> Prepare for pickup</label><label class="flex items-center gap-2"><input type="radio" x-model="pickup" value="after"> Pickup after workout</label></fieldset>
-                <label class="block text-sm font-semibold">Preparation instructions<textarea maxlength="500" x-model="note" placeholder="E.g. No salt, extra black pepper" class="block w-full mt-2 rounded-xl border member-border-line member-bg-surface member-text-fg p-3"></textarea></label>
+                <p class="text-sm member-text-muted" x-show="!pickup">Select Morning or Evening above to continue.</p><label class="block text-sm font-semibold">Preparation instructions<textarea maxlength="500" x-model="note" placeholder="E.g. No salt, extra black pepper" class="block w-full mt-2 rounded-xl border member-border-line member-bg-surface member-text-fg p-3"></textarea></label>
                 <div class="rounded-xl border member-border-line member-bg-surface p-4 space-y-2"><div class="flex justify-between"><span>Item total</span><span x-text="'₹'+money(total)"></span></div><div class="flex justify-between text-sm member-text-muted"><span>Pickup fee</span><span>Free</span></div><div class="flex justify-between border-t member-border-line pt-3 font-semibold text-lg"><span>To pay</span><span x-text="'₹'+money(total)"></span></div></div>
-                <button type="button" @click="checkout()" :disabled="busy||count===0||!@js($paymentReady)" class="w-full min-h-12 rounded-xl member-bg-brand member-text-on-brand font-semibold disabled:opacity-50" x-text="busy?'Please wait…':'Pay ₹'+money(total)"></button>
+                <button type="button" @click="checkout()" :disabled="busy||count===0||!pickup||!@js($paymentReady)" class="w-full min-h-12 rounded-xl member-bg-brand member-text-on-brand font-semibold disabled:opacity-50" x-text="busy?'Please wait…':'Pay ₹'+money(total)"></button>
             </section>
         </template>
         <p role="alert" x-show="error" x-text="error" class="text-sm text-rose-400"></p>
@@ -100,7 +96,7 @@
     <script>
     function fuelMenu(items, checkoutUrl, dates) {
         return {
-            items, search:'', category:'All', basket:{}, showCart:false, pickup:'asap', pickupDate:dates[0], note:'', busy:false, error:'',
+            items, search:'', category:'All', basket:{}, showCart:false, pickup:'', pickupDate:dates[0], note:'', busy:false, error:'',
             get categories(){ return ['All',...new Set(this.items.map(i=>i.category))]; },
             get selectedItems(){ return this.items.filter(i=>this.qty(i.id)>0); },
             get count(){ return this.selectedItems.reduce((sum,i)=>sum+this.qty(i.id),0); },
@@ -109,7 +105,7 @@
             money(value){return (value/100).toFixed(2);},
             visible(id){const i=this.items.find(i=>i.id===id);return i && (this.category==='All'||this.category===i.category)&&i.name.toLowerCase().includes(this.search.trim().toLowerCase());},
             change(id,n){const i=this.items.find(i=>i.id===id);if(i)this.basket={...this.basket,[id]:Math.max(0,Math.min(i.stock,20,this.qty(id)+n))};},
-            async checkout(){if(this.busy||!this.count)return;this.busy=true;this.error='';try{await window.fuelCheckout(checkoutUrl,{items:this.selectedItems.map(i=>({id:i.id,qty:this.qty(i.id)})),pickup:this.pickup,pickup_date:this.pickupDate,note:this.note});}catch(e){this.error=e.message;}finally{this.busy=false;}}
+            async checkout(){if(this.busy||!this.count||!this.pickup)return;this.busy=true;this.error='';try{await window.fuelCheckout(checkoutUrl,{items:this.selectedItems.map(i=>({id:i.id,qty:this.qty(i.id)})),pickup:this.pickup,pickup_date:this.pickupDate,note:this.note});}catch(e){this.error=e.message;}finally{this.busy=false;}}
         };
     }
     </script>
