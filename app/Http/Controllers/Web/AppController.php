@@ -1515,8 +1515,14 @@ class AppController extends Controller
         $trainers = Trainer::where('status', 'ACTIVE')->get();
         $staff = User::activeStaffForTenant($tenant->id)->get();
 
+        $activePtTrainer = $member->memberPtPackages
+            ->where('status', 'ACTIVE')
+            ->sortByDesc('id')
+            ->first(fn ($pkg) => ! empty($pkg->trainer_id))
+            ?->trainer;
+
         $trainerId = $member->trainer_id ?? ($member->metadata['trainer_id'] ?? null);
-        $assignedTrainer = $member->assignedTrainer ?? ($trainerId ? Trainer::find($trainerId) : null);
+        $assignedTrainer = $activePtTrainer ?? $member->assignedTrainer ?? ($trainerId ? Trainer::find($trainerId) : null);
 
         $salesRepId = $member->metadata['sales_rep_id'] ?? null;
         $salesRep = $salesRepId ? User::where('tenant_id', $tenant->id)->find($salesRepId) : null;
@@ -2103,7 +2109,7 @@ class AppController extends Controller
                 'notes' => $validated['notes'] ?? null,
             ]);
 
-            if ($trainer && empty($member->trainer_id)) {
+            if ($trainer) {
                 $member->update(['trainer_id' => $trainer->id]);
             }
 
@@ -2989,7 +2995,7 @@ class AppController extends Controller
                     'status' => 'ACTIVE',
                 ]);
 
-                if ($trainer && empty($member->trainer_id)) {
+                if ($trainer) {
                     $member->update(['trainer_id' => $trainer->id]);
                 }
 
@@ -3651,8 +3657,13 @@ class AppController extends Controller
             'notes' => $validated['notes'] ?? null,
         ]);
 
-        if (empty($member->trainer_id)) {
-            $member->update(['trainer_id' => $trainer->id]);
+        if ($trainer) {
+            $meta = $member->metadata ?? [];
+            $meta['trainer_id'] = $trainer->id;
+            $member->update([
+                'trainer_id' => $trainer->id,
+                'metadata' => $meta,
+            ]);
         }
 
         // If payment collected, record MemberPayment receipt
