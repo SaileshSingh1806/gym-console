@@ -165,6 +165,24 @@ class AttendanceService
                 ->get();
 
             $latest = $rows->last();
+            if (! $latest) {
+                $yesterday = $eventTime->copy()->subDay()->toDateString();
+                $prevVisit = Attendance::withoutGlobalScopes()
+                    ->where('tenant_id', $member->tenant_id)
+                    ->where('member_id', $member->id)
+                    ->where('date', $yesterday)
+                    ->orderByDesc('check_in')
+                    ->orderByDesc('id')
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($prevVisit) {
+                    $prevLastSeen = $prevVisit->last_seen_at ?? $prevVisit->check_in;
+                    if ($eventTime->lt($prevLastSeen->copy()->addHours(5))) {
+                        $latest = $prevVisit;
+                    }
+                }
+            }
             if ($latest) {
                 $lastSeen = $latest->last_seen_at ?? $latest->check_in;
                 // Existing rows predate last_seen_at. Recover the previous granted scan
