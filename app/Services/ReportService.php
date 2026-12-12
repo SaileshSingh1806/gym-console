@@ -104,22 +104,22 @@ class ReportService
             ];
         }
 
-        $membersQuery = Member::query();
-        $paymentsQuery = MemberPayment::query()->where(function ($q) {
+        $membersQuery = Member::query()->where('tenant_id', $tenant->id);
+        $paymentsQuery = MemberPayment::query()->where('tenant_id', $tenant->id)->where(function ($q) {
             $q->whereNull('notes')->orWhere(function ($nq) {
                 $nq->where('notes', 'not like', '%REVERSED%')
                    ->where('notes', 'not like', '%CANCELLED%')
                    ->where('notes', 'not like', '%TRANSFERRED%');
             });
         });
-        $expensesQuery = Expense::query();
-        $membershipsQuery = Membership::query()->whereNotIn('status', ['CANCELLED', 'TRANSFERRED']);
+        $expensesQuery = Expense::query()->where('tenant_id', $tenant->id);
+        $membershipsQuery = Membership::query()->where('tenant_id', $tenant->id)->whereNotIn('status', ['CANCELLED', 'TRANSFERRED']);
         // Original demo bills remain historical; subtract applied credits from new billed totals only.
         $billedExpression = 'COALESCE(final_amount, price)';
         if (\Illuminate\Support\Facades\Schema::hasTable('membership_payment_credits')) {
             $billedExpression .= ' - COALESCE((SELECT SUM(mpc.amount_cents) FROM membership_payment_credits mpc WHERE mpc.target_membership_id = memberships.id AND mpc.tenant_id = memberships.tenant_id), 0) / 100.0';
         }
-        $baseAttendanceQuery = Attendance::query();
+        $baseAttendanceQuery = Attendance::query()->where('tenant_id', $tenant->id);
 
         if ($branchId) {
             $membersQuery->where('branch_id', $branchId);
@@ -137,10 +137,10 @@ class ReportService
         $expiredMembers = (clone $membersQuery)->where('status', 'EXPIRED')->count();
 
         $todayRevenue = (float) (clone $paymentsQuery)->whereDate('payment_date', now()->toDateString())->sum('amount');
-        $monthRevenue = (float) (clone $paymentsQuery)->where('payment_date', '>=', now()->startOfMonth()->toDateString())->sum('amount');
+        $monthRevenue = (float) (clone $paymentsQuery)->whereBetween('payment_date', [now()->startOfMonth()->toDateString(), now()->toDateString()])->sum('amount');
 
         $todayExpense = (float) (clone $expensesQuery)->whereDate('expense_date', now()->toDateString())->sum('amount');
-        $monthExpense = (float) (clone $expensesQuery)->where('expense_date', '>=', now()->startOfMonth()->toDateString())->sum('amount');
+        $monthExpense = (float) (clone $expensesQuery)->whereBetween('expense_date', [now()->startOfMonth()->toDateString(), now()->toDateString()])->sum('amount');
         $netProfit = $monthRevenue - $monthExpense;
 
         // Last 6 months Income vs Expense trend
@@ -152,7 +152,7 @@ class ReportService
         for ($i = 5; $i >= 0; $i--) {
             $dt = now()->startOfMonth()->subMonths($i);
             $start = $dt->copy()->startOfMonth()->toDateString();
-            $end = $dt->copy()->endOfMonth()->toDateString();
+            $end = min($dt->copy()->endOfMonth()->toDateString(), now()->toDateString());
 
             $inc = (float) (clone $paymentsQuery)->whereBetween('payment_date', [$start, $end])->sum('amount');
             $exp = (float) (clone $expensesQuery)->whereBetween('expense_date', [$start, $end])->sum('amount');
@@ -889,73 +889,83 @@ class ReportService
         $joins = [];
         $expired = [];
         $attendance = [];
-        $todayDate = now()->toDateString();
-
-        $countExpiredInRange = function (string $startDate, string $endDate) use ($membershipsQuery, $todayDate): int {
-            if ($startDate > $todayDate) {
-                return 0;
-            }
-            $cappedEnd = min($endDate, $todayDate);
-
-            return (clone $membershipsQuery)
-                ->whereBetween('end_date', [$startDate, $cappedEnd])
-                ->where(function ($q) use ($todayDate) {
-                    $q->where('end_date', '<', $todayDate)
-                        ->orWhere('status', 'EXPIRED');
-                })
-                ->count();
-        };
-
-        if ($period === '90d') {
-            $today = now()->startOfDay();
-            $first = $today->copy()->subDays(89);
-            for ($offset = 0; $offset < 90; $offset += 7) {
-                $start = $first->copy()->addDays($offset);
-                $end = $start->copy()->addDays(min(6, 89 - $offset))->endOfDay();
-                $prevStart = $start->copy()->subDays(90);
-                $prevEnd = $end->copy()->subDays(90);
-
-                $labels[] = $start->format('d M');
-                $prevLabels[] = $prevStart->format('d M') . ' – ' . $prevEnd->format('d M');
-                $revenue[] = round((float) (clone $paymentsQuery)->whereBetween('payment_date', [$start->toDateString(), $end->toDateString()])->sum('amount'), 2);
-                $prevRevenue[] = round((float) (clone $paymentsQuery)->whereBetween('payment_date', [$prevStart->toDateString(), $prevEnd->toDateString()])->sum('amount'), 2);
-                $joins[] = (clone $membersQuery)->whereBetween('created_at', [$start, $end])->count();
-                $expired[] = $countExpiredInRange($start->toDateString(), $end->toDateString());
-                $attendance[] = (clone $baseAttendanceQuery)->whereBetween('date', [$start->toDateString(), $end->toDateString()])->count();
-            }
-        } elseif ($period === '6m' || $period === '1y') {
-            $monthsCount = $period === '1y' ? 12 : 6;
-            for ($m = $monthsCount - 1; $m >= 0; $m--) {
-                $dt = now()->startOfMonth()->subMonths($m);
-                $start = $dt->copy()->startOfMonth();
-                $end = $dt->copy()->endOfMonth();
-                $prevDt = $dt->copy()->subMonths($monthsCount);
-                $prevStart = $prevDt->copy()->startOfMonth();
-                $prevEnd = $prevDt->copy()->endOfMonth();
-
-                $labels[] = $dt->format($period === '1y' ? 'M y' : 'M Y');
-                $prevLabels[] = $prevDt->format('M Y');
-                $revenue[] = round((float) (clone $paymentsQuery)->whereBetween('payment_date', [$start->toDateString(), $end->toDateString()])->sum('amount'), 2);
-                $prevRevenue[] = round((float) (clone $paymentsQuery)->whereBetween('payment_date', [$prevStart->toDateString(), $prevEnd->toDateString()])->sum('amount'), 2);
-                $joins[] = (clone $membersQuery)->whereBetween('created_at', [$start, $end])->count();
-                $expired[] = $countExpiredInRange($start->toDateString(), $end->toDateString());
-                $attendance[] = (clone $baseAttendanceQuery)->whereBetween('date', [$start->toDateString(), $end->toDateString()])->count();
+        $today = now()->startOfDay();
+        $todayDate = $today->toDateString();
+        $ranges = [];
+        if ($period === '6m' || $period === '1y') {
+            $months = $period === '1y' ? 12 : 6;
+            for ($m = $months - 1; $m >= 0; $m--) {
+                $start = $today->copy()->startOfMonth()->subMonthsNoOverflow($m);
+                $end = $m === 0 ? $today->copy() : $start->copy()->endOfMonth()->startOfDay();
+                $prevStart = $start->copy()->subMonthsNoOverflow($months);
+                $prevEnd = $m === 0
+                    ? $prevStart->copy()->addDays(min($today->day - 1, $prevStart->daysInMonth - 1))
+                    : $prevStart->copy()->endOfMonth()->startOfDay();
+                $ranges[] = [$start,$end,$prevStart,$prevEnd,$start->format($period === '1y' ? 'M y' : 'M Y')];
             }
         } else {
-            // 30d daily
-            for ($i = 29; $i >= 0; $i--) {
-                $day = now()->subDays($i);
-                $dayDate = $day->toDateString();
-                $prevDayDate = $day->copy()->subDays(30)->toDateString();
-
-                $labels[] = $day->format('d M');
-                $prevLabels[] = $day->copy()->subDays(30)->format('d M Y');
-                $revenue[] = round((float) (clone $paymentsQuery)->whereDate('payment_date', $dayDate)->sum('amount'), 2);
-                $prevRevenue[] = round((float) (clone $paymentsQuery)->whereDate('payment_date', $prevDayDate)->sum('amount'), 2);
-                $joins[] = (clone $membersQuery)->whereDate('created_at', $dayDate)->count();
-                $expired[] = $countExpiredInRange($dayDate, $dayDate);
-                $attendance[] = (clone $baseAttendanceQuery)->whereDate('date', $dayDate)->count();
+            $days = $period === '90d' ? 90 : 30;
+            $step = $period === '90d' ? 7 : 1;
+            $first = $today->copy()->subDays($days - 1);
+            for ($offset = 0; $offset < $days; $offset += $step) {
+                $start = $first->copy()->addDays($offset);
+                $end = $start->copy()->addDays(min($step - 1, $days - 1 - $offset));
+                $ranges[] = [$start,$end,$start->copy()->subDays($days),$end->copy()->subDays($days),$start->format('d M')];
             }
+        }
+
+        // Derive coverage transitions from the recorded inclusive membership dates.
+        // Merge contiguous/overlapping renewals, so a plan ending is not itself a member loss.
+        $firstDate = $ranges[0][0]->toDateString();
+        $memberIds = (clone $membersQuery)->select('members.id');
+        $coverage = (clone $membershipsQuery)->whereIn('member_id',$memberIds)
+            ->whereNotIn('status',['CANCELLED','TRANSFERRED','PENDING'])
+            ->whereNotNull('start_date')->whereNotNull('end_date')
+            ->where('start_date','<=',$todayDate)
+            ->orderBy('member_id')->orderBy('start_date')->orderBy('end_date')
+            ->get(['member_id','start_date','end_date'])->groupBy('member_id');
+        $lossByDate = [];
+        $reactivatedByDate = [];
+        foreach ($coverage as $plans) {
+            $merged = [];
+            foreach ($plans as $plan) {
+                $start = $plan->start_date->toDateString();
+                $end = $plan->end_date->toDateString();
+                if ($end < $start) continue;
+                $last = count($merged) - 1;
+                if ($last >= 0 && $start <= \Carbon\Carbon::parse($merged[$last][1])->addDay()->toDateString()) {
+                    $merged[$last][1] = max($merged[$last][1],$end);
+                } else {
+                    $merged[] = [$start,$end];
+                }
+            }
+            foreach ($merged as $index => [$start,$end]) {
+                $loss = \Carbon\Carbon::parse($end)->addDay()->toDateString();
+                if ($loss >= $firstDate && $loss <= $todayDate) $lossByDate[$loss] = ($lossByDate[$loss] ?? 0) + 1;
+                if ($index > 0 && $start >= $firstDate && $start <= $todayDate) $reactivatedByDate[$start] = ($reactivatedByDate[$start] ?? 0) + 1;
+            }
+        }
+        $reactivated = [];
+        $daysInPeriod = 0;
+        foreach ($ranges as [$start,$end,$prevStart,$prevEnd,$label]) {
+            $from = $start->toDateString();
+            $to = $end->toDateString();
+            $labels[] = $label;
+            $prevLabels[] = $prevStart->format('d M Y') . ($prevStart->eq($prevEnd) ? '' : ' – '.$prevEnd->format('d M Y'));
+            $revenue[] = round((float)(clone $paymentsQuery)->whereBetween('payment_date',[$from,$to])->sum('amount'),2);
+            $prevRevenue[] = round((float)(clone $paymentsQuery)->whereBetween('payment_date',[$prevStart->toDateString(),$prevEnd->toDateString()])->sum('amount'),2);
+            $joins[] = (clone $membersQuery)->whereRaw('COALESCE(join_date, DATE(created_at)) BETWEEN ? AND ?',[$from,$to])->count();
+            $losses = 0;
+            $returns = 0;
+            for ($day = $start->copy(); $day->lte($end); $day->addDay()) {
+                $date = $day->toDateString();
+                $losses += $lossByDate[$date] ?? 0;
+                $returns += $reactivatedByDate[$date] ?? 0;
+                $daysInPeriod++;
+            }
+            $expired[] = $losses;
+            $reactivated[] = $returns;
+            $attendance[] = (clone $baseAttendanceQuery)->whereBetween('date',[$from,$to])->count();
         }
 
         $totalRev = round(array_sum($revenue), 2);
@@ -966,7 +976,7 @@ class ReportService
         $totalJoins = array_sum($joins);
         $totalExpired = array_sum($expired);
         $totalAtt = array_sum($attendance);
-        $avgAtt = count($attendance) > 0 ? round($totalAtt / count($attendance), 1) : 0;
+        $avgAtt = $daysInPeriod > 0 ? round($totalAtt / $daysInPeriod, 1) : 0;
 
         return [
             'labels' => $labels,
@@ -981,7 +991,9 @@ class ReportService
             'rev_change_pct' => $revChangePct,
             'total_joins' => $totalJoins,
             'total_expired' => $totalExpired,
-            'net_growth' => $totalJoins - $totalExpired,
+            'reactivated' => $reactivated,
+            'total_reactivated' => array_sum($reactivated),
+            'net_growth' => $totalJoins + array_sum($reactivated) - $totalExpired,
             'avg_attendance' => $avgAtt,
         ];
     }
