@@ -82,8 +82,9 @@ jobs:
           ready="$remote_dir/$digest.tar.gz"
           remote() { timeout 45s ssh -T "${opts[@]}" "$target" "$1" </dev/null; }
           echo "Compressed archive: $total bytes; SHA-256: $digest"
-          for attempt in 1 2; do
-            echo "Asset transfer attempt $attempt of 2"
+          for attempt in 1 2 3; do
+            echo "Asset transfer attempt $attempt of 3"
+            if (( attempt > 1 )); then sleep 10; fi
             if ! remote "umask 077; mkdir -p '$remote_dir' && chmod 700 '$remote_dir'"; then continue; fi
             if remote "test -f '$ready' && printf '%s  %s\n' '$digest' '$ready' | sha256sum -c --status && tar -tzf '$ready' >/dev/null"; then
               echo "Verified archive already available."
@@ -119,7 +120,7 @@ jobs:
             printf 'DEPLOY_ARCHIVE_SHA=%s\n' "$digest" >> "$GITHUB_ENV"
             exit 0
           done
-          echo "::error::Hostinger transfer incomplete after two attempts; verified partial can resume on retry."
+          echo "::error::Hostinger transfer incomplete after three attempts; verified partial can resume on retry."
           exit 1
 
       - name: 🚀 Deploy Laravel Application on Hostinger
