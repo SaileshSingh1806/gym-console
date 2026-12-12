@@ -32,6 +32,8 @@
         .attendance-workspace .attendance-table thead { background:rgb(var(--c-raised)); position:sticky; top:0; z-index:1; }
         .attendance-workspace .attendance-table th { padding:10px 12px; font-size:12px; font-weight:500; white-space:nowrap; }
         .attendance-workspace .attendance-table td { padding:12px; vertical-align:middle; }
+        .attendance-workspace .attendance-profile-link:hover { text-decoration:underline; }
+        .attendance-workspace .attendance-profile-link:focus-visible { outline:2px solid rgb(var(--c-accent)); outline-offset:3px; border-radius:4px; }
         .attendance-workspace .attendance-member-avatar { border:1px solid rgb(var(--c-line)); color:rgb(var(--c-fg-muted)); background:rgb(var(--c-raised)); }
         .attendance-workspace .attendance-checkout { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:34px; border-radius:8px; padding:6px 10px; font-size:12px; font-weight:500; white-space:nowrap; color:rgb(var(--c-warning)); background:rgb(var(--c-warning)/.10); border:1px solid rgb(var(--c-warning)/.24); cursor:pointer; }
         .attendance-workspace .attendance-checkout:hover { background:rgb(var(--c-warning)/.18); }
@@ -384,7 +386,11 @@
                                     </div>
                                 @endif
                                 <div class="min-w-0">
-                                    <span class="font-semibold text-fg text-sm block truncate">{{ $att->member->full_name ?? 'Member' }}</span>
+                                    @if($att->member && auth()->user()->hasPermission('members.view'))
+                                        <a href="{{ route('app.members.show', $att->member->id) }}" class="attendance-profile-link font-semibold text-accent-fg text-sm inline-flex items-center gap-1 max-w-full" title="View member profile"><span class="truncate">{{ $att->member->full_name }}</span><svg aria-hidden="true" class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17 17 7M7 7h10v10"/></svg></a>
+                                    @else
+                                        <span class="font-semibold text-fg text-sm block truncate">{{ $att->member->full_name ?? 'Member' }}</span>
+                                    @endif
                                     @if($att->member)
                                         <span class="block text-xs font-medium {{ $signedDeclarationMemberIds->has($att->member_id) ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400' }}">{{ $signedDeclarationMemberIds->has($att->member_id) ? 'Declaration Signed' : 'Declaration Not Signed' }}</span>
                                     @endif
@@ -466,7 +472,11 @@
                                             </div>
                                         @endif
                                         <div>
-                                            <span class="font-semibold text-fg text-xs block">{{ $att->member->full_name ?? 'Member' }}</span>
+                                            @if($att->member && auth()->user()->hasPermission('members.view'))
+                                        <a href="{{ route('app.members.show', $att->member->id) }}" class="attendance-profile-link font-semibold text-accent-fg text-sm inline-flex items-center gap-1 max-w-full" title="View member profile"><span class="truncate">{{ $att->member->full_name }}</span><svg aria-hidden="true" class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17 17 7M7 7h10v10"/></svg></a>
+                                    @else
+                                        <span class="font-semibold text-fg text-xs block">{{ $att->member->full_name ?? 'Member' }}</span>
+                                    @endif
                                             @if($att->member)
                                                 <span class="block text-xs font-medium {{ $signedDeclarationMemberIds->has($att->member_id) ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400' }}">{{ $signedDeclarationMemberIds->has($att->member_id) ? 'Declaration Signed' : 'Declaration Not Signed' }}</span>
                                             @endif
