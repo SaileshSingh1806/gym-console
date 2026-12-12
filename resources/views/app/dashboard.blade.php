@@ -637,15 +637,13 @@
                             <span class="text-xs font-semibold text-fg-muted block">Member growth</span>
                             <span class="text-xl sm:text-2xl font-semibold text-fg">{{ $metrics['active_members'] }} active now</span>
                         </div>
-                        <span class="px-2.5 py-0.5 rounded-full border text-xs font-semibold tabular-nums"
-                              :class="(trendsByPeriod[trendPeriod]?.net_growth ?? 0) >= 0 ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30' : 'bg-rose-500/15 text-rose-400 border-rose-500/30'"
-                              x-text="((trendsByPeriod[trendPeriod]?.net_growth ?? 0) >= 0 ? '↑ +' : '↓ −') + Math.abs(trendsByPeriod[trendPeriod]?.net_growth ?? 0) + ' net events'"></span>
+                        <span class="px-2.5 py-0.5 rounded-full border border-line text-xs font-semibold tabular-nums text-fg-muted" x-text="(trendsByPeriod[trendPeriod]?.total_joins ?? 0) + ' new'"></span>
                     </div>
                     <div class="owner-chart-plot">
                         <canvas id="chartGrowth"></canvas>
                     </div>
                     <div class="text-center text-xs text-fg-subtle tabular-nums">
-                        <span x-text="(trendsByPeriod[trendPeriod]?.total_joins ?? {{ (int) ($metrics['new_clients_count'] ?? 0) }}) + ' new, ' + (trendsByPeriod[trendPeriod]?.total_reactivated ?? 0) + ' reactivated, ' + (trendsByPeriod[trendPeriod]?.total_expired ?? 0) + ' expired'"></span>
+                        <span x-text="(trendsByPeriod[trendPeriod]?.total_joins ?? {{ (int) ($metrics['new_clients_count'] ?? 0) }}) + ' new, ' + (trendsByPeriod[trendPeriod]?.total_reactivated ?? 0) + ' reactivated, ' + (trendsByPeriod[trendPeriod]?.total_expired ?? 0) + ' currently expired'"></span>
                     </div>
                 </div>
                 @endif
@@ -1594,21 +1592,21 @@ WhatsApp
                         labels: trendData.labels || [],
                         datasets: [
                             {
-                                label: 'New Joins',
+                                label: 'New Members',
                                 data: trendData.joins || [],
                                 backgroundColor: '#10b981',
                                 borderRadius: 3,
                                 maxBarThickness: 18
                             },
                             {
-                                label: 'Coverage ended',
+                                label: 'Expired Members',
                                 data: (trendData.expired || []).map(v => -Math.abs(v)),
                                 backgroundColor: '#ef4444',
                                 borderRadius: 3,
                                 maxBarThickness: 18
                             },
                             {
-                                label: 'Reactivated',
+                                label: 'Reactivated Members',
                                 data: trendData.reactivated || [],
                                 backgroundColor: '#38bdf8',
                                 borderRadius: 3,
