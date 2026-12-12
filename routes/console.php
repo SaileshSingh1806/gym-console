@@ -80,3 +80,8 @@ Artisan::command('system:purge-dummy-data', function () {
 
     $this->info('System reset complete! Only Super Admin account exists.');
 })->purpose('Purge all tenant/dummy data and keep only Super Admin login & clean SaaS system configs');
+
+Artisan::command('fuel:recover-expired', function () {
+    app(\App\Http\Controllers\Web\FuelBarController::class)->recoverExpiredReservations();
+})->purpose('Recover expired Fuel Bar reservations');
+Schedule::command('fuel:recover-expired')->everyFiveMinutes()->withoutOverlapping(10);

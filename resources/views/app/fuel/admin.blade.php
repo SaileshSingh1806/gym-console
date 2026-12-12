@@ -53,7 +53,7 @@
         </section>
     @elseif($tab==='menu')
         <div class="flex items-center justify-between"><h2 class="text-xl font-semibold">Food menu</h2><p class="text-sm text-fg-muted">{{ $items->count() }} products</p></div>
-        <details @if(request()->boolean('add')) open @endif class="rounded-2xl border border-line bg-surface p-5"><summary class="cursor-pointer font-semibold text-accent-fg">＋ Add new food item</summary>@include('app.fuel.item-form',['item'=>null])</details>
+        <details @if(request()->boolean('add') || old('_fuel_form')==='new') open @endif class="rounded-2xl border border-line bg-surface p-5"><summary class="cursor-pointer font-semibold text-accent-fg">＋ Add new food item</summary>@include('app.fuel.item-form',['item'=>null])</details>
         <div class="grid xl:grid-cols-2 gap-4">
             @forelse($items as $item)
                 <article class="rounded-2xl border border-line bg-surface p-4 space-y-3">
@@ -61,7 +61,7 @@
                         @if($item->photo_path)<img src="{{ asset('storage/'.$item->photo_path) }}" alt="{{ $item->name }}" class="w-28 h-28 object-cover rounded-xl shrink-0">@else<div class="w-28 h-28 rounded-xl bg-canvas border border-line shrink-0 flex items-center justify-center text-xs text-fg-muted">No photo</div>@endif
                         <div class="flex-1 min-w-0 space-y-1"><p class="text-xs text-fg-muted">{{ $item->category }} · {{ ['veg'=>'Vegetarian','egg'=>'Egg','non_veg'=>'Non-vegetarian'][$item->dietary_type] ?? '' }}</p><h3 class="text-lg font-semibold break-words">{{ $item->name }}</h3><p class="text-sm text-fg-muted">{{ $item->portion_label ?: 'Portion pending' }}</p><p class="text-xl font-semibold">₹{{ number_format($item->price_paise/100,2) }}</p><p class="text-xs {{ $item->available && $item->stock>0 && filled($item->portion_label)?'text-emerald-500':'text-fg-muted' }}">{{ !$item->available?'Hidden':(!filled($item->portion_label)?'Portion pending':($item->stock>0?'Available':'Sold out')) }} · {{ $item->stock }} servings</p></div>
                     </div>
-                    <details class="border-t border-line pt-3"><summary class="cursor-pointer font-medium text-accent-fg text-sm">Edit food item</summary>@include('app.fuel.item-form',['item'=>$item])</details>
+                    <details @if((string)old('_fuel_form')===(string)$item->id) open @endif class="border-t border-line pt-3"><summary class="cursor-pointer font-medium text-accent-fg text-sm">Edit food item</summary>@include('app.fuel.item-form',['item'=>$item])</details>
                 </article>
             @empty<p class="text-fg-muted">No food items added yet.</p>@endforelse
         </div>
@@ -100,11 +100,13 @@
         <section class="rounded-2xl border border-line bg-surface p-5 space-y-4">
             <div class="flex justify-between items-center"><h3 class="text-lg font-semibold">Online payments</h3><span class="text-xs text-fg-muted">{{ $paymentReady?'Test account configured':'Not connected' }}</span></div>
             <p class="text-sm text-fg-muted">Razorpay · This gym's own merchant account. Test mode only until live payment safeguards are completed.</p>
+            <p class="text-xs text-fg-muted break-all">Webhook URL: {{ url('/api/fuel/webhook/'.$tenant->id) }} · payment.captured</p>
             @unless($paymentReady)
                 <form method="POST" action="{{ route('app.fuel.configure') }}" class="space-y-3">@csrf
-                    <label class="block text-sm">Test key ID<input required name="key" autocomplete="off" placeholder="rzp_test_…" class="block w-full rounded-lg border border-line bg-canvas p-3 mt-1"></label>
-                    <label class="block text-sm">Test key secret<input required type="password" name="password" autocomplete="new-password" class="block w-full rounded-lg border border-line bg-canvas p-3 mt-1"></label>
-                    <button class="rounded-xl bg-accent text-accent-on px-5 py-3 font-semibold">Connect test account</button>
+                    <label class="block text-sm">Merchant key ID<input required name="key" autocomplete="off" placeholder="rzp_test_… or rzp_live_…" class="block w-full rounded-lg border border-line bg-canvas p-3 mt-1"></label>
+                    <label class="block text-sm">Merchant key secret<input required type="password" name="password" autocomplete="new-password" class="block w-full rounded-lg border border-line bg-canvas p-3 mt-1"></label>
+                    <label class="block text-sm">Webhook signing secret (required for live)<input type="password" name="webhook_password" autocomplete="new-password" class="block w-full rounded-lg border border-line bg-canvas p-3 mt-1"></label>
+                    <button class="rounded-xl bg-accent text-accent-on px-5 py-3 font-semibold">Verify and save account</button>
                 </form>
             @endunless
         </section>
