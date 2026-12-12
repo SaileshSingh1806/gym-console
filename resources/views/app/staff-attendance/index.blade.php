@@ -140,9 +140,19 @@
                             <tr class="hover:bg-raised/40">
                                 <td class="px-4 py-3.5 align-top">
                                     <div class="font-semibold text-fg dark:text-white">{{ $row['name'] }}</div>
-                                    <div class="flex items-center gap-1.5 mt-1">
+                                    <div class="flex flex-wrap items-center gap-1.5 mt-1">
                                         <span class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-raised border border-line text-fg-muted">{{ $row['role'] }}</span>
                                         <span class="text-[11px] font-mono text-fg-muted">Z305: {{ $row['machine_user_id'] }}</span>
+                                        @if(!empty($row['target']))
+                                            <form action="{{ route('app.staff-attendance.night-shift') }}" method="POST" class="inline">
+                                                @csrf
+                                                <input type="hidden" name="target" value="{{ $row['target'] }}">
+                                                <button type="submit" title="Click to toggle Night Shift (10 PM → 7 AM overnight pairing)"
+                                                        class="px-2 py-0.5 rounded-md text-[11px] font-semibold border cursor-pointer transition-colors {{ $row['is_night_shift'] ? 'bg-indigo-500/15 text-indigo-400 border-indigo-500/30' : 'bg-raised text-fg-muted border-line hover:text-fg' }}">
+                                                    {{ $row['is_night_shift'] ? '🌙 Night Shift: ON' : '🌙 Night Shift' }}
+                                                </button>
+                                            </form>
+                                        @endif
                                     </div>
                                 </td>
                                 <td class="px-4 py-3.5 align-top">

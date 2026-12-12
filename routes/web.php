@@ -461,6 +461,7 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
         Route::post('/staff-attendance/map', [StaffAttendanceController::class, 'mapMachineId'])->name('app.staff-attendance.map');
         Route::post('/staff-attendance/manual', [StaffAttendanceController::class, 'storeManualPunch'])->name('app.staff-attendance.manual');
         Route::post('/staff-attendance/import', [StaffAttendanceController::class, 'importCsv'])->name('app.staff-attendance.import');
+        Route::post('/staff-attendance/night-shift', [StaffAttendanceController::class, 'toggleNightShift'])->name('app.staff-attendance.night-shift');
     });
 
     // 17. Roles & Permissions Management (Owner Only)

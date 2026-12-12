@@ -150,7 +150,7 @@ class StaffAttendanceTest extends TestCase
         $this->assertEquals('00000193', $this->trainer->biometric_id); // Hikvision ID untouched
     }
 
-    public function test_overnight_night_shift_pairs_10pm_with_next_morning_7am(): void
+    public function test_overnight_night_shift_pairs_10pm_with_next_morning_7am_only_when_enabled(): void
     {
         $day1 = now()->toDateString();
         $day2 = now()->addDay()->toDateString();
@@ -163,8 +163,18 @@ class StaffAttendanceTest extends TestCase
                 ],
             ])->assertOk();
 
+        // By default (is_night_shift = false), same-day pairing does NOT pair overnight.
+        $this->assertFalse($this->trainer->fresh()->is_night_shift);
         $d1Logs = StaffAttendanceLog::where('tenant_id', $this->tenant->id)->whereDate('punch_date', $day1)->get();
         $d2Logs = StaffAttendanceLog::where('tenant_id', $this->tenant->id)->whereDate('punch_date', $day2)->get();
+        $defaultDay1 = StaffAttendanceService::pairDailyShifts($d1Logs);
+        $this->assertNull($defaultDay1['shifts'][0]['out']);
+
+        // Enable Night Shift toggle via endpoint -> overnight pairing kicks in.
+        $this->actingAs($this->owner)->post(route('app.staff-attendance.night-shift'), [
+            'target' => 'trainer:' . $this->trainer->id,
+        ])->assertSessionHas('success');
+        $this->assertTrue($this->trainer->fresh()->is_night_shift);
 
         $pairedDay1 = StaffAttendanceService::pairDailyShifts($d1Logs, collect(), $d2Logs);
         $this->assertCount(1, $pairedDay1['shifts']);

@@ -59,10 +59,12 @@ class StaffAttendanceController extends Controller
         $dailyRows = $grouped->map(function ($punches, $key) use ($prevByPerson, $nextByPerson) {
             /** @var StaffAttendanceLog $first */
             $first = $punches->first();
+            $isNightShift = (bool) ($first->trainer?->is_night_shift ?? $first->user?->is_night_shift ?? false);
+
             $paired = StaffAttendanceService::pairDailyShifts(
                 $punches,
-                $prevByPerson->get($key),
-                $nextByPerson->get($key)
+                $isNightShift ? $prevByPerson->get($key) : null,
+                $isNightShift ? $nextByPerson->get($key) : null
             );
 
             if ($paired['punch_count'] === 0) {
@@ -77,8 +79,14 @@ class StaffAttendanceController extends Controller
                 ? 'Trainer'
                 : ($first->user ? ucfirst(str_replace('_', ' ', (string) $first->user->role)) : 'Unmapped');
 
+            $target = $first->trainer_id
+                ? ('trainer:' . $first->trainer_id)
+                : ($first->user_id ? ('user:' . $first->user_id) : null);
+
             return [
                 'key' => $key,
+                'target' => $target,
+                'is_night_shift' => $isNightShift,
                 'name' => $name,
                 'role' => $roleLabel,
                 'machine_user_id' => $first->machine_user_id,
@@ -287,5 +295,39 @@ class StaffAttendanceController extends Controller
         }
 
         return back()->with('success', "Imported {$inserted} punch(es) ({$duplicates} duplicates skipped).");
+    }
+
+    public function toggleNightShift(Request $request): RedirectResponse
+    {
+        $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
+
+        $validated = $request->validate([
+            'target' => 'required|string',
+        ]);
+
+        [$type, $id] = array_pad(explode(':', $validated['target'], 2), 2, null);
+        if (! in_array($type, ['trainer', 'user'], true) || ! is_numeric($id)) {
+            return back()->with('error', 'Select a valid trainer or staff member.');
+        }
+
+        if ($type === 'trainer') {
+            $trainer = Trainer::where('tenant_id', $tenant->id)->findOrFail((int) $id);
+            $next = ! (bool) $trainer->is_night_shift;
+            $trainer->update(['is_night_shift' => $next]);
+            if ($trainer->user_id) {
+                User::where('tenant_id', $tenant->id)->whereKey($trainer->user_id)->update(['is_night_shift' => $next]);
+            }
+            $name = $trainer->full_name;
+        } else {
+            $user = User::where('tenant_id', $tenant->id)->findOrFail((int) $id);
+            $next = ! (bool) $user->is_night_shift;
+            $user->update(['is_night_shift' => $next]);
+            Trainer::where('tenant_id', $tenant->id)->where('user_id', $user->id)->update(['is_night_shift' => $next]);
+            $name = $user->name;
+        }
+
+        return back()->with('success', $next
+            ? "Night Shift enabled for {$name} (overnight 10 PM → 7 AM pairing active)."
+            : "Night Shift disabled for {$name} (standard same-day / split-shift pairing active).");
     }
 }

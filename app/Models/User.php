@@ -37,6 +37,7 @@ class User extends Authenticatable
         'email',
         'phone',
         'attendance_machine_id',
+        'is_night_shift',
         'avatar_url',
         'role',
         'status',
@@ -54,6 +55,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'is_night_shift' => 'boolean',
             'metadata' => 'array',
         ];
     }

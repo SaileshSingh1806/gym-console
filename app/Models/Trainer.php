@@ -34,6 +34,7 @@ class Trainer extends Model
         'joining_date',
         'status',
         'biometric_access_blocked',
+        'is_night_shift',
         'is_featured',
         'bio',
         'photo_path',
@@ -44,6 +45,7 @@ class Trainer extends Model
         'salary' => 'decimal:2',
         'commission_percent' => 'decimal:2',
         'biometric_access_blocked' => 'boolean',
+        'is_night_shift' => 'boolean',
         'is_featured' => 'boolean',
         'joining_date' => 'date:Y-m-d',
     ];
