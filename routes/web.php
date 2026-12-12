@@ -93,6 +93,21 @@ Route::middleware('auth')->group(function () {
 Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->group(function () {
     Route::get('/dashboard', [AppController::class, 'dashboard'])->name('app.dashboard');
     Route::get('/portal', [AppController::class, 'memberPortal'])->name('app.portal');
+
+    Route::prefix('portal/fuel')->name('app.portal.fuel.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Web\FuelBarController::class, 'index'])->name('index');
+        Route::get('/orders', [\App\Http\Controllers\Web\FuelBarController::class, 'history'])->name('orders');
+        Route::post('/checkout', [\App\Http\Controllers\Web\FuelBarController::class, 'checkout'])->middleware('throttle:6,1')->name('checkout');
+        Route::post('/{reference}/resume', [\App\Http\Controllers\Web\FuelBarController::class, 'resume'])->middleware('throttle:6,1')->name('resume');
+        Route::post('/{reference}/verify', [\App\Http\Controllers\Web\FuelBarController::class, 'verify'])->middleware('throttle:10,1')->name('verify');
+    });
+    Route::prefix('fuel-bar')->name('app.fuel.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Web\FuelBarController::class, 'admin'])->name('index');
+        Route::post('/items/{id?}', [\App\Http\Controllers\Web\FuelBarController::class, 'saveItem'])->whereNumber('id')->middleware('throttle:20,1')->name('items.save');
+        Route::post('/payment-account', [\App\Http\Controllers\Web\FuelBarController::class, 'configure'])->middleware('throttle:5,1')->name('configure');
+        Route::post('/orders/{id}/status', [\App\Http\Controllers\Web\FuelBarController::class, 'status'])->whereNumber('id')->middleware('throttle:10,1')->name('status');
+    });
+
     Route::middleware('feature:group_classes')->prefix('portal/sessions')->group(function () {
         Route::get('/', [\App\Http\Controllers\Web\MemberSessionController::class, 'index'])->name('app.portal.sessions');
         Route::post('/{id}/book', [\App\Http\Controllers\Web\MemberSessionController::class, 'store'])->whereNumber('id')->middleware('throttle:20,1')->name('app.portal.sessions.store');
