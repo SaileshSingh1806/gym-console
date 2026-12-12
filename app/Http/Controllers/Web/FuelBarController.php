@@ -248,6 +248,9 @@ class FuelBarController extends Controller
         abort_unless(strtoupper($tenant->currency ?? 'INR') === 'INR', 422);
         $credentials = $this->credentials($tenant);
         abort_unless($credentials, 503, 'Online food payments are not configured.');
+        // Release expired sandbox reservations before attempting another checkout.
+        $stale = DB::table('fuel_orders')->where('tenant_id',$tenant->id)->where('member_id',$member->id)->where('status','pending_payment')->where(fn($q)=>$q->where('pickup_date','!=',$this->nextPickupDate())->orWhereNull('pickup_date'))->pluck('id');
+        foreach ($stale as $id) $this->cancelPending($tenant,(int)$id);
         // Lock tenant to serialize credential setup and member checkout. Reserve stock before payment.
         $order = DB::transaction(function () use ($tenant, $member, $data, $credentials) {
             $lockedTenant = \App\Models\Tenant::whereKey($tenant->id)->lockForUpdate()->firstOrFail();
@@ -275,23 +278,46 @@ class FuelBarController extends Controller
     {
         $member = $this->member($request, false);
         $tenant = $this->tenant($request);
-        $result = DB::transaction(function () use ($member,$tenant,$reference) {
-            $order = DB::table('fuel_orders')->where('tenant_id',$tenant->id)->where('member_id',$member->id)->where('reference',$reference)->lockForUpdate()->first();
+        $order = DB::table('fuel_orders')->where('tenant_id',$tenant->id)->where('member_id',$member->id)->where('reference',$reference)->first();
+        abort_unless($order,404);
+        $result = $this->cancelPending($tenant,$order->id);
+        return match($result) {
+            'cancelled' => back()->with('success','Order cancelled and stock released.'),
+            'paid' => back()->with('success','Payment was already captured. Your order is confirmed.'),
+            default => back()->with('error','Payment status is uncertain. Please check again or contact your gym before cancelling.'),
+        };
+    }
+
+    private function cancelPending($tenant, int $id): string
+    {
+        return DB::transaction(function () use ($tenant,$id) {
+            $order = DB::table('fuel_orders')->where('tenant_id',$tenant->id)->where('id',$id)->lockForUpdate()->first();
             abort_unless($order,404);
             if ($order->status === 'cancelled') return 'cancelled';
-            abort_unless($order->status === 'pending_payment',409,'Only unpaid orders can be cancelled.');
-            // Razorpay orders cannot be assumed closed just because the popup was dismissed.
-            // Without a gateway order there is no payable session. Issued orders remain
-            // recoverable until gateway finality/refund handling is implemented.
-            if ($order->gateway_order_id) return 'issued';
-            $lines = DB::table('fuel_order_items')->where('fuel_order_id',$order->id)->orderBy('fuel_item_id')->get();
-            foreach ($lines as $line) {
+            if ($order->status !== 'pending_payment') return $order->gateway_payment_id ? 'paid' : 'uncertain';
+            if ($order->gateway_order_id) {
+                $credentials = $this->credentials($tenant);
+                // Issued sessions can only be released under the current sandbox-only policy.
+                if (!$credentials || !str_starts_with($credentials[0],'rzp_test_')) return 'uncertain';
+                try {
+                    $response = Http::timeout(15)->withBasicAuth(...$credentials)->get('https://api.razorpay.com/v1/orders/'.$order->gateway_order_id.'/payments');
+                } catch (\Throwable $e) { report($e); return 'uncertain'; }
+                if (!$response->successful() || !is_array($response->json('items'))) return 'uncertain';
+                foreach ($response->json('items') as $payment) {
+                    if (($payment['status'] ?? null) === 'captured' && ($payment['order_id'] ?? null) === $order->gateway_order_id && ($payment['currency'] ?? null) === 'INR' && (int)($payment['amount'] ?? -1) === (int)$order->amount_paise && (int)($payment['amount_refunded'] ?? -1) === 0 && is_string($payment['id'] ?? null) && preg_match('/^pay_[A-Za-z0-9]+$/D',$payment['id'])) {
+                        $this->recordCaptured($order,$payment['id']);
+                        return 'paid';
+                    }
+                    // Do not release any order with an in-flight, refunded or unknown payment.
+                    if (($payment['status'] ?? null) !== 'failed') return 'uncertain';
+                }
+            }
+            foreach (DB::table('fuel_order_items')->where('fuel_order_id',$order->id)->orderBy('fuel_item_id')->get() as $line) {
                 $this->menu($tenant->id,$order->branch_id)->where('id',$line->fuel_item_id)->increment('stock',$line->quantity);
             }
             DB::table('fuel_orders')->where('id',$order->id)->update(['status'=>'cancelled','updated_at'=>now()]);
             return 'cancelled';
         });
-        return $result === 'cancelled' ? back()->with('success','Order cancelled and stock released.') : back()->with('error','A payment session already exists. Check payment status or contact your gym before cancelling.');
     }
 
     public function resume(Request $request, string $reference)
@@ -348,7 +374,7 @@ class FuelBarController extends Controller
         $tenant = $this->tenant($request);
         $order = DB::table('fuel_orders')->where('tenant_id',$tenant->id)->where('member_id',$member->id)->where('reference',$reference)->first();
         abort_unless($order, 404);
-        if ($order->status !== 'pending_payment') return back()->with('success','Order already updated.');
+        if (!in_array($order->status,['pending_payment','cancelled'],true)) return back()->with('success','Order already updated.');
         $credentials = $this->credentials($tenant);
         abort_unless($credentials && $order->gateway_order_id, 422, 'No payment session exists yet.');
         $response = Http::timeout(15)->withBasicAuth(...$credentials)->get('https://api.razorpay.com/v1/orders/'.$order->gateway_order_id.'/payments');
@@ -368,6 +394,11 @@ class FuelBarController extends Controller
         DB::transaction(function () use ($order,$paymentId) {
             $locked = DB::table('fuel_orders')->where('id',$order->id)->lockForUpdate()->first();
             if ($locked->gateway_payment_id === $paymentId) return;
+            if ($locked->status === 'cancelled' && !$locked->gateway_payment_id) {
+                // A late sandbox capture must not re-deduct released stock or enter the kitchen.
+                DB::table('fuel_orders')->where('id',$order->id)->update(['status'=>'payment_review','gateway_payment_id'=>$paymentId,'paid_at'=>now(),'updated_at'=>now()]);
+                return;
+            }
             abort_unless($locked->status === 'pending_payment' && !$locked->gateway_payment_id, 409);
             $pin = (string) random_int(100000,999999);
             DB::table('fuel_orders')->where('id',$order->id)->update(['status'=>'paid','gateway_payment_id'=>$paymentId,'paid_at'=>now(),'pickup_pin_hash'=>Hash::make($pin),'pickup_pin_encrypted'=>Crypt::encryptString($pin),'updated_at'=>now()]);
