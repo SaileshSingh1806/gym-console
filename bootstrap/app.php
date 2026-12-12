@@ -17,7 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        $middleware->dontFlash(['current_password','password','password_confirmation','webhook_password']);
         $middleware->web(append: [
             TenantMiddleware::class,
         ]);
