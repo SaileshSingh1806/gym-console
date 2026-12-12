@@ -49,7 +49,8 @@ class FuelBarController extends Controller
         if (!$config) return null;
         try {
             $secret = Crypt::decryptString($config->secret_encrypted);
-            if (!preg_match('/^rzp_test_[A-Za-z0-9]+$/D', $config->key_id) || !$secret) return null;
+            if (!preg_match('/^rzp_(test|live)_[A-Za-z0-9]+$/D', $config->key_id) || !$secret) return null;
+            if (str_starts_with($config->key_id,'rzp_live_') && (!$config->live_enabled || !$config->webhook_secret_encrypted || !config('services.fuel.live_enabled'))) return null;
             return [$config->key_id, $secret];
         } catch (\Throwable $e) { return null; }
     }
@@ -228,14 +229,55 @@ class FuelBarController extends Controller
     public function configure(Request $request)
     {
         [$tenant] = $this->owner($request);
-        $data = $request->validate(['key'=>'required|regex:/^rzp_test_[A-Za-z0-9]+$/D|max:100', 'password'=>'required|string|max:255']);
-        // No silent switch of merchant accounts once orders exist.
-        DB::transaction(function () use ($tenant, $data) {
-            $locked = \App\Models\Tenant::whereKey($tenant->id)->lockForUpdate()->firstOrFail();
-            abort_if(DB::table('fuel_orders')->where('tenant_id', $tenant->id)->exists(), 409, 'Contact support before changing an existing payment account.');
-            DB::table('fuel_payment_accounts')->updateOrInsert(['tenant_id'=>$tenant->id], ['key_id'=>$data['key'],'secret_encrypted'=>Crypt::encryptString($data['password']),'created_at'=>now(),'updated_at'=>now()]);
+        $data = $request->validate([
+            'key'=>'required|regex:/^rzp_(test|live)_[A-Za-z0-9]+$/D|max:100',
+            'password'=>'required|string|max:255',
+            'webhook_password'=>'nullable|string|min:16|max:255',
+        ]);
+        $live = str_starts_with($data['key'],'rzp_live_');
+        abort_if($live && empty($data['webhook_password']),422,'A webhook signing secret is required for live accounts.');
+        // Verify the merchant credentials via a read-only API request before saving.
+        $probe = Http::timeout(15)->withBasicAuth($data['key'],$data['password'])->get('https://api.razorpay.com/v1/orders',['count'=>1]);
+        abort_unless($probe->successful(),422,'Payment account verification failed.');
+        DB::transaction(function () use ($tenant,$data,$live) {
+            \App\Models\Tenant::withoutGlobalScopes()->whereKey($tenant->id)->lockForUpdate()->firstOrFail();
+            $existing = DB::table('fuel_payment_accounts')->where('tenant_id',$tenant->id)->first();
+            if ($existing && DB::table('fuel_orders')->where('tenant_id',$tenant->id)->whereNotNull('gateway_order_id')->exists()) {
+                abort_unless($existing->key_id === $data['key'] && hash_equals(Crypt::decryptString($existing->secret_encrypted),$data['password']),409,'Contact support to migrate an existing payment account.');
+            }
+            DB::table('fuel_payment_accounts')->updateOrInsert(['tenant_id'=>$tenant->id], [
+                'key_id'=>$data['key'],'secret_encrypted'=>Crypt::encryptString($data['password']),
+                'webhook_secret_encrypted'=>!empty($data['webhook_password']) ? Crypt::encryptString($data['webhook_password']) : ($existing->webhook_secret_encrypted ?? null),
+                'live_enabled'=>false,'created_at'=>now(),'updated_at'=>now()
+            ]);
         });
-        return back()->with('success', 'Food payment account saved.');
+        return back()->with('success',$live?'Live credentials verified and saved. Activation requires deployment safety checks.':'Test payment account saved.');
+    }
+
+    public function paymentWebhook(Request $request, int $tenantId)
+    {
+        $account = DB::table('fuel_payment_accounts')->where('tenant_id',$tenantId)->first();
+        abort_unless($account && $account->webhook_secret_encrypted,404);
+        $raw = $request->getContent();
+        $signature = (string)$request->header('X-Razorpay-Signature');
+        abort_unless(preg_match('/^[a-f0-9]{64}$/D',$signature) && hash_equals(hash_hmac('sha256',$raw,Crypt::decryptString($account->webhook_secret_encrypted)),$signature),401);
+        $event = json_decode($raw,true);
+        abort_unless(is_array($event),400);
+        if (($event['event'] ?? null) !== 'payment.captured') return response()->json(['ok'=>true]);
+        $payment = $event['payload']['payment']['entity'] ?? [];
+        $order = DB::table('fuel_orders')->where('tenant_id',$tenantId)->where('gateway_order_id',$payment['order_id'] ?? '')->first();
+        if (!$order) return response()->json(['ok'=>true]);
+        abort_unless($this->validCaptured($order,$payment),422);
+        $this->recordCaptured($order,$payment['id']);
+        return response()->json(['ok'=>true]);
+    }
+
+    private function validCaptured($order, array $payment): bool
+    {
+        return is_string($payment['id'] ?? null) && preg_match('/^pay_[A-Za-z0-9]+$/D',$payment['id'])
+            && ($payment['status'] ?? null)==='captured' && ($payment['order_id'] ?? null)===$order->gateway_order_id
+            && ($payment['currency'] ?? null)==='INR' && (int)($payment['amount'] ?? -1)===(int)$order->amount_paise
+            && (int)($payment['amount_refunded'] ?? -1)===0;
     }
 
     public function checkout(Request $request)
@@ -394,6 +436,13 @@ class FuelBarController extends Controller
         DB::transaction(function () use ($order,$paymentId) {
             $locked = DB::table('fuel_orders')->where('id',$order->id)->lockForUpdate()->first();
             if ($locked->gateway_payment_id === $paymentId) return;
+            if ($locked->status === 'pending_payment' && $locked->pickup_date && $locked->pickup_date < now('Asia/Kolkata')->toDateString()) {
+                foreach (DB::table('fuel_order_items')->where('fuel_order_id',$locked->id)->orderBy('fuel_item_id')->get() as $line) {
+                    $this->menu($locked->tenant_id,$locked->branch_id)->where('id',$line->fuel_item_id)->increment('stock',$line->quantity);
+                }
+                DB::table('fuel_orders')->where('id',$locked->id)->update(['status'=>'payment_review','gateway_payment_id'=>$paymentId,'paid_at'=>now(),'updated_at'=>now()]);
+                return;
+            }
             if ($locked->status === 'cancelled' && !$locked->gateway_payment_id) {
                 // A late sandbox capture must not re-deduct released stock or enter the kitchen.
                 DB::table('fuel_orders')->where('id',$order->id)->update(['status'=>'payment_review','gateway_payment_id'=>$paymentId,'paid_at'=>now(),'updated_at'=>now()]);
