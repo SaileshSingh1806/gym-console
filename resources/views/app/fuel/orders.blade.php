@@ -2,6 +2,8 @@
     <div class="max-w-xl mx-auto member-text-fg space-y-4">
         <div class="flex items-center justify-between"><a href="{{ route('app.portal.fuel.index') }}" class="min-h-11 flex items-center member-text-accent">← Fuel Bar</a><a href="{{ route('app.portal.fuel.orders') }}" class="min-h-11 flex items-center member-text-accent">Refresh</a></div>
         <h1 class="text-2xl font-semibold">My food orders</h1>
+        @if(session('success'))<p role="status" class="text-sm">{{ session('success') }}</p>@endif
+        @if(session('error'))<p role="alert" class="text-sm text-rose-400">{{ session('error') }}</p>@endif
         @forelse($orders as $order)
         <article class="rounded-2xl border member-border-line member-bg-surface p-4 space-y-3" x-data="{busy:false,error:''}">
             <div class="flex justify-between gap-2"><div><p class="text-xs member-text-muted">Order #{{ $order->id }}</p><p class="font-semibold">{{ ucfirst(str_replace('_',' ',$order->status)) }}</p></div><p class="text-lg font-semibold">₹{{ number_format($order->amount_paise/100,2) }}</p></div>
@@ -11,6 +13,7 @@
             @if($order->status === 'pending_payment')
                 <p class="text-xs member-text-muted">If you have already been charged, do not retry payment before contacting the gym.</p>
                 <button type="button" :disabled="busy" @click="busy=true;error='';window.fuelCheckout(@js(route('app.portal.fuel.resume',$order->reference))).catch(e=>error=e.message).finally(()=>busy=false)" class="min-h-11 w-full rounded-lg member-bg-brand member-text-on-brand font-semibold">Resume test payment</button>
+                @if($order->gateway_order_id)<form method="POST" action="{{ route('app.portal.fuel.reconcile',$order->reference) }}">@csrf<button class="min-h-11 w-full rounded-lg border member-border-line member-text-accent">Check payment status</button></form>@endif
                 <p role="alert" x-text="error" class="text-sm text-rose-400"></p>
             @elseif(in_array($order->status,['paid','preparing','ready','collected'],true))
                 <p class="text-xs member-text-muted">Test payment confirmed · {{ $order->paid_at }}</p>
