@@ -162,7 +162,6 @@ class FuelBarController extends Controller
         abort_unless($credentials, 503, 'Online food payments are not configured.');
         // Lock tenant to serialize credential setup and member checkout. Reserve stock before payment.
         $order = DB::transaction(function () use ($tenant, $member, $data, $credentials) {
-            abort_unless($data['pickup_date'] === $this->nextPickupDate(), 422, 'Booking cutoff passed. Refresh the menu.');
             $lockedTenant = \App\Models\Tenant::whereKey($tenant->id)->lockForUpdate()->firstOrFail();
             abort_unless($data['pickup_date'] === $this->nextPickupDate(), 422, 'Booking cutoff passed. Refresh the menu.');
             abort_unless($this->credentials($lockedTenant) === $credentials, 409, 'Payment configuration changed. Refresh and retry.');
@@ -201,8 +200,8 @@ class FuelBarController extends Controller
         return DB::transaction(function () use ($tenant, $order, $credentials) {
             $order = DB::table('fuel_orders')->where('id',$order->id)->where('tenant_id',$tenant->id)->lockForUpdate()->first();
             abort_unless($order && $order->status === 'pending_payment', 409);
+            abort_unless($order->pickup_date === $this->nextPickupDate(), 422, 'Booking cutoff passed. Check payment status or contact your gym to resolve this pending order.');
             if (!$order->gateway_order_id) {
-                abort_unless($order->pickup_date === $this->nextPickupDate(), 422, 'Booking cutoff passed. Contact your gym to resolve this pending order.');
                 $response = Http::timeout(15)->withBasicAuth(...$credentials)->post('https://api.razorpay.com/v1/orders', [
                     'amount'=>$order->amount_paise,'currency'=>'INR','receipt'=>$order->reference,
                     'notes'=>['purpose'=>'fuel_bar','tenant_id'=>(string)$tenant->id],
