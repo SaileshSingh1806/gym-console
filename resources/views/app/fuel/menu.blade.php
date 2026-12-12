@@ -42,12 +42,12 @@
                             <h3 class="text-base font-semibold break-words">{{ $item->name }}</h3>
                             <p class="text-sm member-text-muted break-words">{{ $item->description }}</p>
                             @if(filled($item->portion_label))
-                            <p class="text-sm font-medium member-text-fg">{{ $item->portion_label }} @if($item->serving_weight) · {{ number_format($item->serving_weight, 0) }} g @endif</p>
+                            <p class="text-sm font-medium member-text-fg">{{ $item->portion_label }} @if($item->serving_weight) · {{ (float) $item->serving_weight }} g @endif</p>
                             @endif
                             @if($item->nutrition_verified)
                             <div class="grid grid-cols-2 gap-1 text-xs member-text-muted">
                                 @foreach(['calories'=>'kcal','protein'=>'g protein','carbs'=>'g carbs','fat'=>'g fat','fiber'=>'g fiber'] as $key=>$unit)
-                                    @if($item->$key !== null)<span class="rounded-md member-bg-raised px-2 py-1">{{ rtrim(rtrim(number_format($item->$key,2,'.',''),'0'),'.') }} {{ $unit }}</span>@endif
+                                    @if($item->$key !== null)<span class="rounded-md member-bg-raised px-2 py-1">{{ (float) $item->$key }} {{ $unit }}</span>@endif
                                 @endforeach
                             </div>
                             <p class="text-xs member-text-muted">Nutrition per serving · estimated</p>
