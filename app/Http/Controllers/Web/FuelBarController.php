@@ -21,7 +21,7 @@ class FuelBarController extends Controller
         return $tenant;
     }
 
-    private function member(Request $request): Member
+    private function member(Request $request, bool $requireCurrent = true): Member
     {
         $tenant = $this->tenant($request);
         abort_unless($request->user()->role === 'member', 403);
@@ -30,6 +30,7 @@ class FuelBarController extends Controller
         abort_unless($members->count() === 1 && $members->first()->branch_id, 403);
         $member = $members->first();
         abort_unless(app(\App\Services\FeatureGateService::class)->getAllowedBranches($tenant)->contains('id', $member->branch_id), 403);
+        abort_if($requireCurrent && $member->hasExpiredMembership(), 403, 'Renew your membership to order food.');
         return $member;
     }
 
@@ -82,7 +83,7 @@ class FuelBarController extends Controller
 
     public function history(Request $request)
     {
-        $member = $this->member($request);
+        $member = $this->member($request, false);
         $orders = DB::table('fuel_orders')->where('tenant_id', $member->tenant_id)->where('member_id', $member->id)->latest('id')->paginate(20);
         $lines = DB::table('fuel_order_items')->whereIn('fuel_order_id', $orders->pluck('id'))->get()->groupBy('fuel_order_id');
         return response()->view('app.fuel.orders', compact('orders', 'lines'))->header('Cache-Control', 'private, no-store');
@@ -192,6 +193,7 @@ class FuelBarController extends Controller
                 throw \Illuminate\Validation\ValidationException::withMessages(['protein'=>'Nutrients cannot exceed the total serving weight. Check your per-serving values.']);
             }
         }
+        if ($id) abort_unless($this->menu($tenant->id,$branch)->where('id',$id)->exists(),404);
         $photo = $request->file('photo')?->store('fuel/'.$tenant->id.'/'.$branch, 'public');
         $values = collect($data)->except(['price','photo','available'])->all();
         $values['price_paise'] = (int) round($data['price'] * 100);
@@ -199,12 +201,26 @@ class FuelBarController extends Controller
         $values['nutrition_verified'] = $request->boolean('nutrition_verified');
         $values['updated_at'] = now();
         if ($photo) $values['photo_path'] = $photo;
-        if ($id) {
-            $query = $this->menu($tenant->id, $branch)->where('id', $id);
-            abort_unless($query->exists(), 404);
-            $query->update($values);
-        } else {
-            DB::table('fuel_items')->insert($values + ['tenant_id'=>$tenant->id,'branch_id'=>$branch,'created_at'=>now()]);
+        try {
+            $oldPhoto = DB::transaction(function () use ($tenant,$branch,$id,$values) {
+                if ($id) {
+                    $query = $this->menu($tenant->id,$branch)->where('id',$id);
+                    $old = $query->lockForUpdate()->first();
+                    abort_unless($old,404);
+                    $query->update($values);
+                    return $old->photo_path;
+                }
+                DB::table('fuel_items')->insert($values + ['tenant_id'=>$tenant->id,'branch_id'=>$branch,'created_at'=>now()]);
+                return null;
+            });
+        } catch (\Throwable $e) {
+            if ($photo) \Illuminate\Support\Facades\Storage::disk('public')->delete($photo);
+            throw $e;
+        }
+        if ($photo && $oldPhoto && $oldPhoto !== $photo && str_starts_with($oldPhoto,'fuel/'.$tenant->id.'/'.$branch.'/') && !str_contains($oldPhoto,'..')) {
+            try {
+                if (!DB::table('fuel_items')->where('photo_path',$oldPhoto)->exists()) \Illuminate\Support\Facades\Storage::disk('public')->delete($oldPhoto);
+            } catch (\Throwable $e) { report($e); }
         }
         return back()->with('success', 'Food item saved.');
     }
@@ -255,6 +271,29 @@ class FuelBarController extends Controller
         return $this->gatewayCheckout($tenant, $order, $credentials);
     }
 
+    public function cancel(Request $request, string $reference)
+    {
+        $member = $this->member($request, false);
+        $tenant = $this->tenant($request);
+        $result = DB::transaction(function () use ($member,$tenant,$reference) {
+            $order = DB::table('fuel_orders')->where('tenant_id',$tenant->id)->where('member_id',$member->id)->where('reference',$reference)->lockForUpdate()->first();
+            abort_unless($order,404);
+            if ($order->status === 'cancelled') return 'cancelled';
+            abort_unless($order->status === 'pending_payment',409,'Only unpaid orders can be cancelled.');
+            // Razorpay orders cannot be assumed closed just because the popup was dismissed.
+            // Without a gateway order there is no payable session. Issued orders remain
+            // recoverable until gateway finality/refund handling is implemented.
+            if ($order->gateway_order_id) return 'issued';
+            $lines = DB::table('fuel_order_items')->where('fuel_order_id',$order->id)->orderBy('fuel_item_id')->get();
+            foreach ($lines as $line) {
+                $this->menu($tenant->id,$order->branch_id)->where('id',$line->fuel_item_id)->increment('stock',$line->quantity);
+            }
+            DB::table('fuel_orders')->where('id',$order->id)->update(['status'=>'cancelled','updated_at'=>now()]);
+            return 'cancelled';
+        });
+        return $result === 'cancelled' ? back()->with('success','Order cancelled and stock released.') : back()->with('error','A payment session already exists. Check payment status or contact your gym before cancelling.');
+    }
+
     public function resume(Request $request, string $reference)
     {
         $member = $this->member($request);
@@ -289,7 +328,7 @@ class FuelBarController extends Controller
 
     public function verify(Request $request, string $reference)
     {
-        $member = $this->member($request);
+        $member = $this->member($request, false);
         $tenant = $this->tenant($request);
         $data = $request->validate(['razorpay_payment_id'=>'required|regex:/^pay_[A-Za-z0-9]+$/D|max:100','razorpay_order_id'=>'required|regex:/^order_[A-Za-z0-9]+$/D|max:100','razorpay_signature'=>'required|regex:/^[a-f0-9]{64}$/D']);
         $order = DB::table('fuel_orders')->where('tenant_id',$tenant->id)->where('member_id',$member->id)->where('reference',$reference)->first();
@@ -305,7 +344,7 @@ class FuelBarController extends Controller
 
     public function reconcile(Request $request, string $reference)
     {
-        $member = $this->member($request);
+        $member = $this->member($request, false);
         $tenant = $this->tenant($request);
         $order = DB::table('fuel_orders')->where('tenant_id',$tenant->id)->where('member_id',$member->id)->where('reference',$reference)->first();
         abort_unless($order, 404);
