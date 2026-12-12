@@ -121,12 +121,12 @@ class FuelBarController extends Controller
     public function configure(Request $request)
     {
         [$tenant] = $this->owner($request);
-        $data = $request->validate(['key'=>'required|regex:/^rzp_test_[A-Za-z0-9]+$/D|max:100', 'secret'=>'required|string|max:255']);
+        $data = $request->validate(['key'=>'required|regex:/^rzp_test_[A-Za-z0-9]+$/D|max:100', 'password'=>'required|string|max:255']);
         // No silent switch of merchant accounts once orders exist.
         DB::transaction(function () use ($tenant, $data) {
             $locked = \App\Models\Tenant::whereKey($tenant->id)->lockForUpdate()->firstOrFail();
             abort_if(DB::table('fuel_orders')->where('tenant_id', $tenant->id)->exists(), 409, 'Contact support before changing an existing payment account.');
-            DB::table('fuel_payment_accounts')->updateOrInsert(['tenant_id'=>$tenant->id], ['key_id'=>$data['key'],'secret_encrypted'=>Crypt::encryptString($data['secret']),'created_at'=>now(),'updated_at'=>now()]);
+            DB::table('fuel_payment_accounts')->updateOrInsert(['tenant_id'=>$tenant->id], ['key_id'=>$data['key'],'secret_encrypted'=>Crypt::encryptString($data['password']),'created_at'=>now(),'updated_at'=>now()]);
         });
         return back()->with('success', 'Food payment account saved.');
     }
