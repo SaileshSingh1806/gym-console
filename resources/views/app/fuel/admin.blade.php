@@ -35,17 +35,19 @@
             @endforeach
         </section>
         <section class="space-y-3">
+            <form method="GET" action="{{ route('app.fuel.index') }}" class="flex gap-2 items-end flex-wrap"><label class="text-sm">Pickup date<input type="date" name="pickup_date" value="{{ $pickupFilter }}" class="block rounded-lg bg-canvas border border-line p-2"></label><button class="rounded-lg border border-line p-2">Filter</button><a href="{{ route('app.fuel.index') }}" class="p-2 text-sm">All dates</a></form>
             <div class="flex justify-between items-center"><h2 class="text-xl font-semibold">Kitchen orders</h2><a href="{{ route('app.fuel.index') }}" class="text-sm text-accent-fg">Refresh orders</a></div>
             @forelse($orders as $order)
                 <article class="rounded-xl border border-line bg-surface p-4 space-y-3">
                     <div class="flex justify-between gap-3"><div><h3 class="font-semibold">#{{ $order->id }} · {{ ucfirst(str_replace('_',' ',$order->status)) }}</h3><p class="text-xs text-fg-muted">Member #{{ $order->member_id }} · {{ $order->created_at }}</p></div><p class="font-semibold">₹{{ number_format($order->amount_paise/100,2) }}</p></div>
-                    @foreach($lines->get($order->id,collect()) as $line)<p class="text-sm">{{ $line->quantity }} × {{ $line->name }}</p>@endforeach
+                    @foreach($lines->get($order->id,collect()) as $line)<p class="text-sm">{{ $line->quantity }} × {{ $line->name }} @if($line->portion_label) · {{ $line->portion_label }} @endif</p>@endforeach
+                    <p class="font-semibold">Pickup: {{ $order->pickup_date ? \Carbon\Carbon::parse($order->pickup_date)->format('D, d M Y') : 'Not specified' }}</p>
                     <p class="text-sm text-fg-muted">{{ $order->pickup_preference==='after'?'Pickup after workout':'Prepare now' }}</p>
                     @if($order->preparation_note)<p class="text-sm">Instructions: {{ $order->preparation_note }}</p>@endif
                     @php
                         $next = ['paid'=>'preparing','preparing'=>'ready','ready'=>'collected'][$order->status] ?? null;
                     @endphp
-                    @if($next)
+                    @if($next && (!$order->pickup_date || $order->pickup_date <= now('Asia/Kolkata')->toDateString()))
                         <form action="{{ route('app.fuel.status',$order->id) }}" method="POST" class="flex gap-2 flex-wrap">@csrf<input type="hidden" name="status" value="{{ $next }}">
                         @if($next==='collected')<input name="pin" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Pickup code" class="rounded-lg border border-line bg-canvas p-2">@endif
                         <button class="rounded-lg bg-accent text-accent-on p-3 text-sm font-semibold">{{ ['preparing'=>'Start preparing','ready'=>'Mark ready','collected'=>'Verify & collect'][$next] }}</button></form>
