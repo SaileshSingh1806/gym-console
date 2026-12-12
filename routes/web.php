@@ -568,6 +568,9 @@ Route::prefix('admin')->middleware(['auth', 'role:super_admin'])->group(function
 Route::get('/scripts/hikvision-mac-sync.sh', function () {
     $path = base_path('public/scripts/hikvision-mac-sync.sh');
     abort_unless(is_file($path), 404);
+    if (ob_get_level() > 0) {
+        @ob_clean();
+    }
 
     return response(str_replace("\r\n", "\n", (string) file_get_contents($path)), 200, [
         'Content-Type' => 'text/x-shellscript; charset=utf-8',
