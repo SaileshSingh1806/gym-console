@@ -26,6 +26,7 @@ Route::prefix('v1')->group(function () {
     Route::post('/devices/events', [DeviceWebhookController::class, 'handleEvent']);
     Route::get('/devices/bridge/commands', [DeviceBridgeController::class, 'pendingCommands']);
     Route::post('/devices/bridge/commands/{id}/ack', [DeviceBridgeController::class, 'ackCommand'])->whereNumber('id');
+    Route::post('/devices/bridge/staff-punches', [DeviceBridgeController::class, 'pushStaffPunches']);
 
     // Authenticated Routes
     Route::middleware(['auth:sanctum', 'tenant', 'subscription.active'])->group(function () {

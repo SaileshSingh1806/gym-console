@@ -23,6 +23,7 @@ class Trainer extends Model
         'email',
         'phone',
         'biometric_id',
+        'attendance_machine_id',
         'specialization',
         'certification',
         'hourly_rate',

@@ -36,6 +36,7 @@ class User extends Authenticatable
         'name',
         'email',
         'phone',
+        'attendance_machine_id',
         'avatar_url',
         'role',
         'status',

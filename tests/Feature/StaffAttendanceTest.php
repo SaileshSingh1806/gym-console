@@ -1,0 +1,152 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Branch;
+use App\Models\Plan;
+use App\Models\StaffAttendanceLog;
+use App\Models\Tenant;
+use App\Models\Trainer;
+use App\Models\User;
+use App\Services\StaffAttendanceService;
+use App\Services\SubscriptionService;
+use App\Services\TenantContext;
+use Carbon\Carbon;
+use Database\Seeders\PermissionSeeder;
+use Database\Seeders\PlanSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Tests\TestCase;
+
+class StaffAttendanceTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected Tenant $tenant;
+
+    protected Branch $branch;
+
+    protected User $owner;
+
+    protected Trainer $trainer;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->seed(PlanSeeder::class);
+        $this->seed(PermissionSeeder::class);
+
+        $proPlan = Plan::where('slug', 'pro')->first() ?? Plan::create([
+            'name' => 'Pro Unlimited',
+            'slug' => 'pro',
+            'price_monthly' => 4999,
+            'price_yearly' => 49990,
+            'trial_days' => 14,
+            'member_limit' => -1,
+            'branch_limit' => 10,
+            'staff_limit' => 50,
+            'is_active' => true,
+        ]);
+
+        $this->tenant = Tenant::create([
+            'name' => 'Z305 Test Gym',
+            'slug' => 'z305-test-gym',
+            'email' => 'owner@z305test.com',
+            'phone' => '9876543210',
+            'currency' => 'INR',
+            'timezone' => 'Asia/Kolkata',
+            'status' => 'ACTIVE',
+            'settings' => ['mac_bridge_secret' => 'z305-bridge-secret-1234567890'],
+        ]);
+
+        $this->branch = $this->tenant->branches()->create([
+            'name' => 'Main Branch',
+            'code' => 'MAIN',
+            'is_main' => true,
+            'is_active' => true,
+        ]);
+
+        $this->owner = User::create([
+            'tenant_id' => $this->tenant->id,
+            'name' => 'Owner',
+            'email' => 'owner@z305test.com',
+            'phone' => '9876543210',
+            'password' => Hash::make('Password@123'),
+            'role' => 'gym_owner',
+            'status' => 'ACTIVE',
+        ]);
+
+        TenantContext::setTenant($this->tenant);
+        app(SubscriptionService::class)->activateSubscription(
+            $this->tenant,
+            $proPlan,
+            'yearly',
+            'manual',
+            'TXN-Z305-INIT',
+            49990
+        );
+
+        $this->trainer = Trainer::create([
+            'tenant_id' => $this->tenant->id,
+            'branch_id' => $this->branch->id,
+            'first_name' => 'Himanshu',
+            'last_name' => 'Yadav',
+            'phone' => '8849179492',
+            'biometric_id' => '00000193', // Hikvision door ID
+            'attendance_machine_id' => '5', // Separate Z305 ID
+            'status' => 'ACTIVE',
+        ]);
+    }
+
+    public function test_four_punches_pair_into_two_shifts_and_dedupe_double_tap(): void
+    {
+        $date = now()->toDateString();
+
+        $res = $this->withHeaders(['X-Bridge-Secret' => 'z305-bridge-secret-1234567890'])
+            ->postJson('/api/v1/devices/bridge/staff-punches', [
+                'punches' => [
+                    ['machine_user_id' => '5', 'punch_time' => "{$date} 06:00:00"],
+                    ['machine_user_id' => '5', 'punch_time' => "{$date} 06:01:00"], // duplicate within 2 min
+                    ['machine_user_id' => '5', 'punch_time' => "{$date} 10:00:00"],
+                    ['machine_user_id' => '5', 'punch_time' => "{$date} 17:00:00"],
+                    ['machine_user_id' => '5', 'punch_time' => "{$date} 22:00:00"],
+                ],
+            ]);
+
+        $res->assertOk();
+        $res->assertJsonPath('inserted', 4);
+        $res->assertJsonPath('duplicates', 1);
+
+        $logs = StaffAttendanceLog::where('tenant_id', $this->tenant->id)
+            ->where('trainer_id', $this->trainer->id)
+            ->get();
+        $this->assertCount(4, $logs);
+
+        $paired = StaffAttendanceService::pairDailyShifts($logs);
+        $this->assertCount(2, $paired['shifts']);
+        $this->assertEquals(540, $paired['total_minutes']); // 4h + 5h = 9h
+        $this->assertEquals('9h 00m', $paired['formatted_total']);
+    }
+
+    public function test_unmapped_z305_id_can_be_mapped_without_overwriting_hikvision_id(): void
+    {
+        $date = now()->toDateString();
+
+        $this->withHeaders(['X-Bridge-Secret' => 'z305-bridge-secret-1234567890'])
+            ->postJson('/api/v1/devices/bridge/staff-punches', [
+                'punches' => [
+                    ['machine_user_id' => '12', 'machine_user_name' => 'Reception', 'punch_time' => "{$date} 09:00:00"],
+                ],
+            ])->assertOk();
+
+        $this->actingAs($this->owner)->post(route('app.staff-attendance.map'), [
+            'machine_user_id' => '12',
+            'target' => 'trainer:' . $this->trainer->id,
+        ])->assertSessionHas('success');
+
+        $this->trainer->refresh();
+        $this->assertEquals('12', $this->trainer->attendance_machine_id);
+        $this->assertEquals('00000193', $this->trainer->biometric_id); // Hikvision ID untouched
+    }
+}

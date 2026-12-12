@@ -1,0 +1,183 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\StaffAttendanceLog;
+use App\Models\Trainer;
+use App\Models\User;
+use Carbon\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+class StaffAttendanceService
+{
+    public const DEDUPE_SECONDS = 120;
+
+    /**
+     * Ingest a single staff/trainer punch with 2-minute duplicate-tap filtering.
+     *
+     * @return array{inserted: bool, duplicate: bool, log: ?StaffAttendanceLog}
+     */
+    public function ingestPunch(
+        int $tenantId,
+        string $machineUserId,
+        Carbon $punchTime,
+        ?string $machineUserName = null,
+        ?int $deviceId = null,
+        ?int $branchId = null,
+        string $source = 'z305_bridge',
+        ?array $rawPayload = null
+    ): array {
+        $machineId = trim($machineUserId);
+        if ($machineId === '') {
+            return ['inserted' => false, 'duplicate' => false, 'log' => null];
+        }
+
+        $windowStart = $punchTime->copy()->subSeconds(self::DEDUPE_SECONDS);
+        $windowEnd = $punchTime->copy()->addSeconds(self::DEDUPE_SECONDS);
+
+        $exists = StaffAttendanceLog::withoutGlobalScopes()
+            ->where('tenant_id', $tenantId)
+            ->where('machine_user_id', $machineId)
+            ->whereBetween('punch_time', [$windowStart, $windowEnd])
+            ->exists();
+
+        if ($exists) {
+            return ['inserted' => false, 'duplicate' => true, 'log' => null];
+        }
+
+        [$userId, $trainerId, $resolvedBranchId] = $this->resolveStaffOrTrainer($tenantId, $machineId);
+
+        $log = StaffAttendanceLog::create([
+            'tenant_id' => $tenantId,
+            'branch_id' => $branchId ?? $resolvedBranchId,
+            'user_id' => $userId,
+            'trainer_id' => $trainerId,
+            'device_id' => $deviceId,
+            'machine_user_id' => $machineId,
+            'machine_user_name' => $machineUserName ? mb_substr(trim($machineUserName), 0, 120) : null,
+            'punch_time' => $punchTime->toDateTimeString(),
+            'punch_date' => $punchTime->toDateString(),
+            'source' => $source,
+            'raw_payload' => $rawPayload,
+        ]);
+
+        return ['inserted' => true, 'duplicate' => false, 'log' => $log];
+    }
+
+    /**
+     * Resolve trainer_id and user_id from Z305 attendance_machine_id.
+     *
+     * @return array{0: ?int, 1: ?int, 2: ?int}
+     */
+    public function resolveStaffOrTrainer(int $tenantId, string $machineUserId): array
+    {
+        $trimmed = trim($machineUserId);
+        $normalized = ltrim($trimmed, '0') ?: $trimmed;
+        $candidates = array_values(array_unique([$trimmed, $normalized]));
+
+        $trainer = Trainer::withoutGlobalScopes()
+            ->where('tenant_id', $tenantId)
+            ->whereIn('attendance_machine_id', $candidates)
+            ->first();
+
+        $user = User::where('tenant_id', $tenantId)
+            ->whereIn('attendance_machine_id', $candidates)
+            ->first();
+
+        if (! $user && $trainer?->user_id) {
+            $user = User::where('tenant_id', $tenantId)->find($trainer->user_id);
+        }
+
+        return [
+            $user?->id,
+            $trainer?->id,
+            $trainer?->branch_id,
+        ];
+    }
+
+    /**
+     * Map a Z305 machine ID to a Trainer or Staff User and backfill unmapped logs.
+     */
+    public function mapMachineId(int $tenantId, string $machineUserId, ?int $trainerId = null, ?int $userId = null): int
+    {
+        $machineId = trim($machineUserId);
+
+        return DB::transaction(function () use ($tenantId, $machineId, $trainerId, $userId): int {
+            $resolvedUserId = $userId;
+            $resolvedTrainerId = $trainerId;
+
+            if ($trainerId) {
+                $trainer = Trainer::withoutGlobalScopes()->where('tenant_id', $tenantId)->findOrFail($trainerId);
+                $trainer->update(['attendance_machine_id' => $machineId]);
+                if (! $resolvedUserId && $trainer->user_id) {
+                    $resolvedUserId = $trainer->user_id;
+                }
+            }
+
+            if ($resolvedUserId) {
+                $user = User::where('tenant_id', $tenantId)->find($resolvedUserId);
+                if ($user) {
+                    $user->update(['attendance_machine_id' => $machineId]);
+                    if (! $resolvedTrainerId) {
+                        $linkedTrainer = Trainer::withoutGlobalScopes()
+                            ->where('tenant_id', $tenantId)
+                            ->where('user_id', $user->id)
+                            ->first();
+                        $resolvedTrainerId = $linkedTrainer?->id;
+                    }
+                }
+            }
+
+            return StaffAttendanceLog::withoutGlobalScopes()
+                ->where('tenant_id', $tenantId)
+                ->where('machine_user_id', $machineId)
+                ->update([
+                    'user_id' => $resolvedUserId,
+                    'trainer_id' => $resolvedTrainerId,
+                ]);
+        });
+    }
+
+    /**
+     * Group a single day's chronological punches into Shift 1, Shift 2, ... pairs.
+     *
+     * @param  Collection<int, StaffAttendanceLog>  $punches
+     * @return array{
+     *   shifts: array<int, array{shift: int, in: Carbon, out: ?Carbon, minutes: int}>,
+     *   total_minutes: int,
+     *   formatted_total: string,
+     *   punch_count: int
+     * }
+     */
+    public static function pairDailyShifts(Collection $punches): array
+    {
+        $sorted = $punches->sortBy('punch_time')->values();
+        $shifts = [];
+        $totalMinutes = 0;
+
+        for ($i = 0; $i < $sorted->count(); $i += 2) {
+            $in = Carbon::parse($sorted[$i]->punch_time);
+            $out = isset($sorted[$i + 1]) ? Carbon::parse($sorted[$i + 1]->punch_time) : null;
+            $minutes = $out ? max(0, (int) $in->diffInMinutes($out)) : 0;
+            $totalMinutes += $minutes;
+
+            $shifts[] = [
+                'shift' => (int) ($i / 2) + 1,
+                'in' => $in,
+                'out' => $out,
+                'minutes' => $minutes,
+            ];
+        }
+
+        $hours = intdiv($totalMinutes, 60);
+        $mins = $totalMinutes % 60;
+
+        return [
+            'shifts' => $shifts,
+            'total_minutes' => $totalMinutes,
+            'formatted_total' => sprintf('%dh %02dm', $hours, $mins),
+            'punch_count' => $sorted->count(),
+        ];
+    }
+}

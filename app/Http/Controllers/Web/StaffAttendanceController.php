@@ -1,0 +1,278 @@
+<?php
+
+namespace App\Http\Controllers\Web;
+
+use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
+use App\Models\StaffAttendanceLog;
+use App\Models\Trainer;
+use App\Models\User;
+use App\Services\StaffAttendanceService;
+use App\Services\TenantContext;
+use Carbon\Carbon;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Illuminate\View\View;
+
+class StaffAttendanceController extends Controller
+{
+    public function __construct(
+        protected StaffAttendanceService $staffAttendanceService
+    ) {}
+
+    public function index(Request $request): View
+    {
+        $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
+        if (empty($tenant->settings['mac_bridge_secret'])) {
+            $settings = $tenant->settings ?? [];
+            $settings['mac_bridge_secret'] = Str::random(40);
+            $tenant->update(['settings' => $settings]);
+        }
+
+        $selectedDate = $request->filled('date') ? Carbon::parse($request->input('date'))->toDateString() : now()->toDateString();
+        $personFilter = $request->input('person', 'all');
+
+        $logs = StaffAttendanceLog::where('tenant_id', $tenant->id)
+            ->with(['user', 'trainer', 'device'])
+            ->whereDate('punch_date', $selectedDate)
+            ->orderBy('punch_time')
+            ->get();
+
+        // Group punches by person (or machine_user_id if unmapped)
+        $grouped = $logs->groupBy(function (StaffAttendanceLog $log): string {
+            if ($log->trainer_id) {
+                return 'trainer_' . $log->trainer_id;
+            }
+            if ($log->user_id) {
+                return 'user_' . $log->user_id;
+            }
+
+            return 'unmapped_' . $log->machine_user_id;
+        });
+
+        $dailyRows = $grouped->map(function ($punches, $key) {
+            /** @var StaffAttendanceLog $first */
+            $first = $punches->first();
+            $paired = StaffAttendanceService::pairDailyShifts($punches);
+
+            $name = $first->trainer?->full_name
+                ?? $first->user?->name
+                ?? ($first->machine_user_name ?: ('Machine ID #' . $first->machine_user_id));
+
+            $roleLabel = $first->trainer
+                ? 'Trainer'
+                : ($first->user ? ucfirst(str_replace('_', ' ', (string) $first->user->role)) : 'Unmapped');
+
+            return [
+                'key' => $key,
+                'name' => $name,
+                'role' => $roleLabel,
+                'machine_user_id' => $first->machine_user_id,
+                'is_mapped' => (bool) ($first->trainer_id || $first->user_id),
+                'punches' => $punches->sortBy('punch_time')->values(),
+                'shifts' => $paired['shifts'],
+                'total_minutes' => $paired['total_minutes'],
+                'formatted_total' => $paired['formatted_total'],
+                'punch_count' => $paired['punch_count'],
+            ];
+        })->when($personFilter !== 'all', function ($rows) use ($personFilter) {
+            if ($personFilter === 'trainers') {
+                return $rows->filter(fn ($r) => $r['role'] === 'Trainer');
+            }
+            if ($personFilter === 'staff') {
+                return $rows->filter(fn ($r) => $r['is_mapped'] && $r['role'] !== 'Trainer');
+            }
+            if ($personFilter === 'unmapped') {
+                return $rows->filter(fn ($r) => ! $r['is_mapped']);
+            }
+
+            return $rows;
+        })->sortBy('name')->values();
+
+        // Recent unmapped machine IDs across all dates
+        $unmappedMachines = StaffAttendanceLog::where('tenant_id', $tenant->id)
+            ->whereNull('user_id')
+            ->whereNull('trainer_id')
+            ->selectRaw('machine_user_id, MAX(machine_user_name) as machine_user_name, MAX(punch_time) as last_punch, COUNT(*) as total_punches')
+            ->groupBy('machine_user_id')
+            ->orderByDesc('last_punch')
+            ->get();
+
+        $trainers = Trainer::where('tenant_id', $tenant->id)->orderBy('first_name')->get(['id', 'first_name', 'last_name', 'phone', 'attendance_machine_id', 'user_id']);
+        $staffUsers = User::where('tenant_id', $tenant->id)
+            ->whereNotIn('role', ['member', 'super_admin'])
+            ->orderBy('name')
+            ->get(['id', 'name', 'role', 'phone', 'attendance_machine_id']);
+
+        $bridgeSecret = $tenant->settings['mac_bridge_secret'] ?? '';
+
+        return view('app.staff-attendance.index', compact(
+            'tenant',
+            'selectedDate',
+            'personFilter',
+            'dailyRows',
+            'unmappedMachines',
+            'trainers',
+            'staffUsers',
+            'bridgeSecret'
+        ));
+    }
+
+    public function mapMachineId(Request $request): RedirectResponse
+    {
+        $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
+
+        $validated = $request->validate([
+            'machine_user_id' => 'required|string|max:64',
+            'target' => 'required|string', // trainer:<id> or user:<id>
+        ]);
+
+        [$type, $id] = array_pad(explode(':', $validated['target'], 2), 2, null);
+        if (! in_array($type, ['trainer', 'user'], true) || ! is_numeric($id)) {
+            return back()->with('error', 'Select a valid trainer or staff member to map.');
+        }
+
+        $trainerId = $type === 'trainer' ? (int) $id : null;
+        $userId = $type === 'user' ? (int) $id : null;
+
+        $updated = $this->staffAttendanceService->mapMachineId(
+            $tenant->id,
+            $validated['machine_user_id'],
+            $trainerId,
+            $userId
+        );
+
+        ActivityLog::log('staff_attendance_mapped', "Mapped Z305 Machine ID '{$validated['machine_user_id']}' ({$updated} historical punches linked)");
+
+        return back()->with('success', "Mapped Machine ID {$validated['machine_user_id']} and updated {$updated} punch log(s).");
+    }
+
+    public function storeManualPunch(Request $request): RedirectResponse
+    {
+        $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
+
+        $validated = $request->validate([
+            'target' => 'required|string',
+            'punch_date' => 'required|date',
+            'punch_time' => 'required|date_format:H:i',
+        ]);
+
+        [$type, $id] = array_pad(explode(':', $validated['target'], 2), 2, null);
+        if (! in_array($type, ['trainer', 'user'], true) || ! is_numeric($id)) {
+            return back()->with('error', 'Select a valid trainer or staff member.');
+        }
+
+        $machineId = null;
+        $name = null;
+        $branchId = null;
+        $trainerId = null;
+        $userId = null;
+
+        if ($type === 'trainer') {
+            $trainer = Trainer::where('tenant_id', $tenant->id)->findOrFail((int) $id);
+            $trainerId = $trainer->id;
+            $userId = $trainer->user_id;
+            $branchId = $trainer->branch_id;
+            $name = $trainer->full_name;
+            $machineId = $trainer->attendance_machine_id ?: ('T-' . $trainer->id);
+            if (! $trainer->attendance_machine_id) {
+                $trainer->update(['attendance_machine_id' => $machineId]);
+            }
+        } else {
+            $user = User::where('tenant_id', $tenant->id)->findOrFail((int) $id);
+            $userId = $user->id;
+            $name = $user->name;
+            $machineId = $user->attendance_machine_id ?: ('U-' . $user->id);
+            if (! $user->attendance_machine_id) {
+                $user->update(['attendance_machine_id' => $machineId]);
+            }
+        }
+
+        $dt = Carbon::parse($validated['punch_date'] . ' ' . $validated['punch_time']);
+        $res = $this->staffAttendanceService->ingestPunch(
+            $tenant->id,
+            $machineId,
+            $dt,
+            $name,
+            null,
+            $branchId,
+            'manual'
+        );
+
+        if ($res['duplicate']) {
+            return back()->with('error', 'A punch already exists within 2 minutes of that time.');
+        }
+
+        if ($res['log'] && (! $res['log']->trainer_id || ! $res['log']->user_id)) {
+            $res['log']->update([
+                'trainer_id' => $res['log']->trainer_id ?? $trainerId,
+                'user_id' => $res['log']->user_id ?? $userId,
+            ]);
+        }
+
+        return back()->with('success', "Recorded punch for {$name} at {$dt->format('h:i A')}.");
+    }
+
+    public function importCsv(Request $request): RedirectResponse
+    {
+        $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
+
+        $request->validate([
+            'file' => 'required|file|mimes:csv,txt|max:5120',
+        ]);
+
+        $lines = file($request->file('file')->getRealPath(), FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+        if (! $lines) {
+            return back()->with('error', 'Uploaded file is empty.');
+        }
+
+        $inserted = 0;
+        $duplicates = 0;
+        foreach ($lines as $idx => $line) {
+            $cols = str_getcsv($line);
+            if (count($cols) < 2) {
+                continue;
+            }
+            if ($idx === 0 && ! is_numeric(trim($cols[0])) && stripos($cols[0], 'id') !== false) {
+                continue; // skip header row
+            }
+
+            $machineId = trim((string) $cols[0]);
+            // Support either (id, datetime, [name]) or (id, name, datetime)
+            $timeRaw = trim((string) ($cols[1] ?? ''));
+            $name = isset($cols[2]) ? trim((string) $cols[2]) : null;
+            try {
+                $dt = Carbon::parse($timeRaw);
+            } catch (\Throwable $e) {
+                if (isset($cols[2])) {
+                    try {
+                        $dt = Carbon::parse(trim((string) $cols[2]));
+                        $name = $timeRaw;
+                    } catch (\Throwable $e2) {
+                        continue;
+                    }
+                } else {
+                    continue;
+                }
+            }
+
+            $res = $this->staffAttendanceService->ingestPunch(
+                $tenant->id,
+                $machineId,
+                $dt,
+                $name,
+                null,
+                null,
+                'csv_import'
+            );
+            if ($res['inserted']) {
+                $inserted++;
+            } elseif ($res['duplicate']) {
+                $duplicates++;
+            }
+        }
+
+        return back()->with('success', "Imported {$inserted} punch(es) ({$duplicates} duplicates skipped).");
+    }
+}

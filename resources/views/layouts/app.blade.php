@@ -345,9 +345,10 @@
                     <x-nav-item :href="route('app.schedule-requests.index')" icon="calendar" :active="$is('app.schedule-requests.*')">Leave &amp; weekly offs</x-nav-item>
                 @endif
                 @if($user->hasAnyPermission(['staff.view', 'staff.create', 'roles.manage']) && $user->hasFeature('staff_roles'))
-                    <x-nav-group label="Staff & roles" icon="team" :active="$is('app.staff.*', 'app.roles.*', 'app.payroll.*')">
+                    <x-nav-group label="Staff & roles" icon="team" :active="$is('app.staff.*', 'app.staff-attendance.*', 'app.roles.*', 'app.payroll.*')">
                         @if($user->hasAnyPermission(['staff.view', 'staff.create', 'staff.edit']))
                             <x-nav-sub :href="route('app.staff.index')" :active="$is('app.staff.*')">Staff members</x-nav-sub>
+                            <x-nav-sub :href="route('app.staff-attendance.index')" :active="$is('app.staff-attendance.*')">Staff attendance</x-nav-sub>
                         @endif
                         @if($user->hasPermission('roles.manage'))
                             <x-nav-sub :href="route('app.roles.index')" :active="$is('app.roles.*')">Roles &amp; permissions</x-nav-sub>

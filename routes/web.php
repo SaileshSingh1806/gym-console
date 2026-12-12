@@ -8,6 +8,7 @@ use App\Http\Controllers\Web\PayrollController;
 use App\Http\Controllers\Web\PublicAgreementController;
 use App\Http\Controllers\Web\PublicController;
 use App\Http\Controllers\Web\PwaController;
+use App\Http\Controllers\Web\StaffAttendanceController;
 use App\Http\Controllers\Web\TrainerController;
 use App\Http\Controllers\Web\WhatsAppController;
 use Illuminate\Support\Facades\Route;
@@ -452,6 +453,14 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
         Route::delete('/staff/{id}', [AppController::class, 'deleteStaff'])->name('app.staff.delete')->middleware('permission:staff.delete');
         Route::post('/staff/{id}/toggle-status', [AppController::class, 'toggleStaffStatus'])->name('app.staff.toggle-status')->middleware('permission:staff.edit');
         Route::post('/staff/{id}/reset-password', [AppController::class, 'resetStaffPassword'])->name('app.staff.reset-password')->middleware('permission:staff.edit');
+    });
+
+    // Staff & Trainer Multi-Shift Attendance (Z305 / Bridge)
+    Route::middleware(['role:super_admin,gym_owner,gym_manager,receptionist,staff'])->group(function () {
+        Route::get('/staff-attendance', [StaffAttendanceController::class, 'index'])->name('app.staff-attendance.index');
+        Route::post('/staff-attendance/map', [StaffAttendanceController::class, 'mapMachineId'])->name('app.staff-attendance.map');
+        Route::post('/staff-attendance/manual', [StaffAttendanceController::class, 'storeManualPunch'])->name('app.staff-attendance.manual');
+        Route::post('/staff-attendance/import', [StaffAttendanceController::class, 'importCsv'])->name('app.staff-attendance.import');
     });
 
     // 17. Roles & Permissions Management (Owner Only)

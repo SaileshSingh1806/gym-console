@@ -111,4 +111,48 @@ class DeviceBridgeController extends Controller
 
         return response()->json(['success' => true]);
     }
+
+    public function pushStaffPunches(Request $request, \App\Services\StaffAttendanceService $service): JsonResponse
+    {
+        $tenant = $this->authenticateBridge($request);
+        if (! $tenant) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized bridge secret.'], 401);
+        }
+
+        $validated = $request->validate([
+            'punches' => 'required|array|min:1|max:500',
+            'punches.*.machine_user_id' => 'required|string|max:64',
+            'punches.*.machine_user_name' => 'nullable|string|max:120',
+            'punches.*.punch_time' => 'required|date',
+            'punches.*.device_id' => 'nullable|integer',
+        ]);
+
+        $inserted = 0;
+        $duplicates = 0;
+
+        foreach ($validated['punches'] as $row) {
+            $res = $service->ingestPunch(
+                $tenant->id,
+                $row['machine_user_id'],
+                \Carbon\Carbon::parse($row['punch_time']),
+                $row['machine_user_name'] ?? null,
+                $row['device_id'] ?? null,
+                null,
+                'z305_bridge',
+                $row
+            );
+
+            if ($res['inserted']) {
+                $inserted++;
+            } elseif ($res['duplicate']) {
+                $duplicates++;
+            }
+        }
+
+        return response()->json([
+            'success' => true,
+            'inserted' => $inserted,
+            'duplicates' => $duplicates,
+        ]);
+    }
 }
