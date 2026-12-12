@@ -29,7 +29,7 @@ class FuelBarController extends Controller
             ->where('tenant_id', $tenant->id)->where('user_id', $request->user()->id)->limit(2)->get();
         abort_unless($members->count() === 1 && $members->first()->branch_id, 403);
         $member = $members->first();
-        abort_unless($tenant->branches()->whereKey($member->branch_id)->exists(), 403);
+        abort_unless(app(\App\Services\FeatureGateService::class)->getAllowedBranches($tenant)->contains('id', $member->branch_id), 403);
         return $member;
     }
 
@@ -204,14 +204,40 @@ class FuelBarController extends Controller
         $response = Http::timeout(15)->withBasicAuth(...$credentials)->get('https://api.razorpay.com/v1/payments/'.$data['razorpay_payment_id']);
         $payment = $response->json();
         abort_unless($response->successful() && ($payment['id'] ?? null) === $data['razorpay_payment_id'] && ($payment['status'] ?? null) === 'captured' && ($payment['order_id'] ?? null) === $order->gateway_order_id && ($payment['currency'] ?? null) === 'INR' && (int)($payment['amount'] ?? -1) === (int)$order->amount_paise && (int)($payment['amount_refunded'] ?? -1) === 0, 422, 'Payment not yet verified. Contact your gym if charged.');
-        DB::transaction(function () use ($order,$data) {
+        $this->recordCaptured($order, $data['razorpay_payment_id']);
+        return response()->json(['success'=>true]);
+    }
+
+    public function reconcile(Request $request, string $reference)
+    {
+        $member = $this->member($request);
+        $tenant = $this->tenant($request);
+        $order = DB::table('fuel_orders')->where('tenant_id',$tenant->id)->where('member_id',$member->id)->where('reference',$reference)->first();
+        abort_unless($order, 404);
+        if ($order->status !== 'pending_payment') return back()->with('success','Order already updated.');
+        $credentials = $this->credentials($tenant);
+        abort_unless($credentials && $order->gateway_order_id, 422, 'No payment session exists yet.');
+        $response = Http::timeout(15)->withBasicAuth(...$credentials)->get('https://api.razorpay.com/v1/orders/'.$order->gateway_order_id.'/payments');
+        abort_unless($response->successful(), 503, 'Could not check payment. Try again later.');
+        $payment = collect($response->json('items', []))->first(fn ($p) =>
+            is_string($p['id'] ?? null) && preg_match('/^pay_[A-Za-z0-9]+$/D',$p['id']) &&
+            ($p['status'] ?? null) === 'captured' && ($p['order_id'] ?? null) === $order->gateway_order_id &&
+            ($p['currency'] ?? null) === 'INR' && (int)($p['amount'] ?? -1) === (int)$order->amount_paise &&
+            (int)($p['amount_refunded'] ?? -1) === 0);
+        if (!$payment) return back()->with('error','No captured payment found. If already charged, contact your gym before retrying.');
+        $this->recordCaptured($order,$payment['id']);
+        return back()->with('success','Payment verified.');
+    }
+
+    private function recordCaptured($order, string $paymentId): void
+    {
+        DB::transaction(function () use ($order,$paymentId) {
             $locked = DB::table('fuel_orders')->where('id',$order->id)->lockForUpdate()->first();
-            if ($locked->gateway_payment_id === $data['razorpay_payment_id']) return;
+            if ($locked->gateway_payment_id === $paymentId) return;
             abort_unless($locked->status === 'pending_payment' && !$locked->gateway_payment_id, 409);
             $pin = (string) random_int(100000,999999);
-            DB::table('fuel_orders')->where('id',$order->id)->update(['status'=>'paid','gateway_payment_id'=>$data['razorpay_payment_id'],'paid_at'=>now(),'pickup_pin_hash'=>Hash::make($pin),'pickup_pin_encrypted'=>Crypt::encryptString($pin),'updated_at'=>now()]);
+            DB::table('fuel_orders')->where('id',$order->id)->update(['status'=>'paid','gateway_payment_id'=>$paymentId,'paid_at'=>now(),'pickup_pin_hash'=>Hash::make($pin),'pickup_pin_encrypted'=>Crypt::encryptString($pin),'updated_at'=>now()]);
         });
-        return response()->json(['success'=>true]);
     }
 
     public function status(Request $request, int $id)
