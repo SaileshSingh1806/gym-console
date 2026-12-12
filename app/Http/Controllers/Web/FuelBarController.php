@@ -44,12 +44,12 @@ class FuelBarController extends Controller
 
     private function credentials($tenant): ?array
     {
-        $config = $tenant->settings['fuel_payment'] ?? [];
-        if (!is_array($config) || empty($config['key']) || empty($config['secret'])) return null;
+        $config = DB::table('fuel_payment_accounts')->where('tenant_id', $tenant->id)->first();
+        if (!$config) return null;
         try {
-            $secret = Crypt::decryptString($config['secret']);
-            if (!preg_match('/^rzp_(test|live)_[A-Za-z0-9]+$/D', $config['key']) || !$secret) return null;
-            return [$config['key'], $secret];
+            $secret = Crypt::decryptString($config->secret_encrypted);
+            if (!preg_match('/^rzp_test_[A-Za-z0-9]+$/D', $config->key_id) || !$secret) return null;
+            return [$config->key_id, $secret];
         } catch (\Throwable $e) { return null; }
     }
 
@@ -121,14 +121,12 @@ class FuelBarController extends Controller
     public function configure(Request $request)
     {
         [$tenant] = $this->owner($request);
-        $data = $request->validate(['key'=>'required|regex:/^rzp_(test|live)_[A-Za-z0-9]+$/D|max:100', 'secret'=>'required|string|max:255']);
+        $data = $request->validate(['key'=>'required|regex:/^rzp_test_[A-Za-z0-9]+$/D|max:100', 'secret'=>'required|string|max:255']);
         // No silent switch of merchant accounts once orders exist.
         DB::transaction(function () use ($tenant, $data) {
             $locked = \App\Models\Tenant::whereKey($tenant->id)->lockForUpdate()->firstOrFail();
             abort_if(DB::table('fuel_orders')->where('tenant_id', $tenant->id)->exists(), 409, 'Contact support before changing an existing payment account.');
-            $settings = $locked->settings ?? [];
-            $settings['fuel_payment'] = ['key'=>$data['key'], 'secret'=>Crypt::encryptString($data['secret'])];
-            $locked->update(['settings'=>$settings]);
+            DB::table('fuel_payment_accounts')->updateOrInsert(['tenant_id'=>$tenant->id], ['key_id'=>$data['key'],'secret_encrypted'=>Crypt::encryptString($data['secret']),'created_at'=>now(),'updated_at'=>now()]);
         });
         return back()->with('success', 'Food payment account saved.');
     }
