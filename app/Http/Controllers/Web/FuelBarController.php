@@ -454,6 +454,21 @@ class FuelBarController extends Controller
         });
     }
 
+    public function recoverExpiredReservations(): void
+    {
+        DB::table('fuel_orders')->where('status','pending_payment')
+            ->where(fn($q)=>$q->whereNull('pickup_date')->orWhere('pickup_date','<',$this->nextPickupDate()))
+            ->where(fn($q)=>$q->whereNull('recovery_checked_at')->orWhere('recovery_checked_at','<',now()->subMinutes(15)))
+            ->orderBy('id')->limit(30)->get()->each(function ($order) {
+                try {
+                    $tenant = \App\Models\Tenant::withoutGlobalScopes()->find($order->tenant_id);
+                    if (!$tenant) return;
+                    DB::table('fuel_orders')->where('id',$order->id)->update(['recovery_checked_at'=>now()]);
+                    $this->cancelPending($tenant,(int)$order->id);
+                } catch (\Throwable $e) { report($e); }
+            });
+    }
+
     public function status(Request $request, int $id)
     {
         [$tenant,$branch] = $this->owner($request);
