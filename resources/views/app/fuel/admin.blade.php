@@ -53,7 +53,7 @@
         </section>
     @elseif($tab==='menu')
         <div class="flex items-center justify-between"><h2 class="text-xl font-semibold">Food menu</h2><p class="text-sm text-fg-muted">{{ $items->count() }} products</p></div>
-        <details @if(request()->boolean('add')) open @endif class="rounded-2xl border border-line bg-surface p-5"><summary class="cursor-pointer font-semibold text-accent-fg">＋ Add new food item</summary>@include('app.fuel.item-form',['item'=>null])</details>
+        <details @if(request()->boolean('add') || old('_fuel_form')==='new') open @endif class="rounded-2xl border border-line bg-surface p-5"><summary class="cursor-pointer font-semibold text-accent-fg">＋ Add new food item</summary>@include('app.fuel.item-form',['item'=>null])</details>
         <div class="grid xl:grid-cols-2 gap-4">
             @forelse($items as $item)
                 <article class="rounded-2xl border border-line bg-surface p-4 space-y-3">
@@ -61,7 +61,7 @@
                         @if($item->photo_path)<img src="{{ asset('storage/'.$item->photo_path) }}" alt="{{ $item->name }}" class="w-28 h-28 object-cover rounded-xl shrink-0">@else<div class="w-28 h-28 rounded-xl bg-canvas border border-line shrink-0 flex items-center justify-center text-xs text-fg-muted">No photo</div>@endif
                         <div class="flex-1 min-w-0 space-y-1"><p class="text-xs text-fg-muted">{{ $item->category }} · {{ ['veg'=>'Vegetarian','egg'=>'Egg','non_veg'=>'Non-vegetarian'][$item->dietary_type] ?? '' }}</p><h3 class="text-lg font-semibold break-words">{{ $item->name }}</h3><p class="text-sm text-fg-muted">{{ $item->portion_label ?: 'Portion pending' }}</p><p class="text-xl font-semibold">₹{{ number_format($item->price_paise/100,2) }}</p><p class="text-xs {{ $item->available && $item->stock>0 && filled($item->portion_label)?'text-emerald-500':'text-fg-muted' }}">{{ !$item->available?'Hidden':(!filled($item->portion_label)?'Portion pending':($item->stock>0?'Available':'Sold out')) }} · {{ $item->stock }} servings</p></div>
                     </div>
-                    <details class="border-t border-line pt-3"><summary class="cursor-pointer font-medium text-accent-fg text-sm">Edit food item</summary>@include('app.fuel.item-form',['item'=>$item])</details>
+                    <details @if((string)old('_fuel_form')===(string)$item->id) open @endif class="border-t border-line pt-3"><summary class="cursor-pointer font-medium text-accent-fg text-sm">Edit food item</summary>@include('app.fuel.item-form',['item'=>$item])</details>
                 </article>
             @empty<p class="text-fg-muted">No food items added yet.</p>@endforelse
         </div>
