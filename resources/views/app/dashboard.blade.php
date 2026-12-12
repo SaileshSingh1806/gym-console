@@ -604,17 +604,27 @@
                 <!-- Chart 1: Revenue -->
                 @if($canSeeRevTrends)
                 <div class="owner-chart space-y-3">
-                    <div class="flex items-center justify-between">
+                    <div class="flex items-center justify-between gap-2">
                         <div>
                             <span class="text-xs font-semibold text-fg-muted block">Revenue</span>
                             <span class="text-xl sm:text-2xl font-semibold text-fg tabular-nums" x-text="formatMoney(trendsByPeriod[trendPeriod]?.total_revenue ?? {{ (float) ($metrics['month_revenue'] ?? 0) }})">{{ $currency }}{{ number_format($metrics['month_revenue'], 2) }}</span>
                         </div>
-                        <span class="px-2 py-0.5 rounded-full bg-raised text-fg-muted border border-line text-xs font-semibold">
-                            <span x-text="({'30d':'Last 30 days','90d':'Last 90 days','6m':'Last 6 months','1y':'Last 12 months'})[trendPeriod]"></span>
-                        </span>
+                        <template x-if="trendsByPeriod[trendPeriod]?.rev_change_pct !== null && trendsByPeriod[trendPeriod]?.rev_change_pct !== undefined">
+                            <span class="px-2.5 py-0.5 rounded-full border text-xs font-semibold tabular-nums"
+                                  :class="(trendsByPeriod[trendPeriod]?.rev_change_pct ?? 0) >= 0 ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30' : 'bg-rose-500/15 text-rose-400 border-rose-500/30'"
+                                  x-text="((trendsByPeriod[trendPeriod]?.rev_change_pct ?? 0) >= 0 ? '↑ ' : '↓ ') + Math.abs(trendsByPeriod[trendPeriod]?.rev_change_pct ?? 0).toFixed(1) + '%'"></span>
+                        </template>
+                        <template x-if="trendsByPeriod[trendPeriod]?.rev_change_pct === null || trendsByPeriod[trendPeriod]?.rev_change_pct === undefined">
+                            <span class="px-2 py-0.5 rounded-full bg-raised text-fg-muted border border-line text-xs font-semibold">
+                                <span x-text="({'30d':'Last 30 days','90d':'Last 90 days','6m':'Last 6 months','1y':'Last 12 months'})[trendPeriod]"></span>
+                            </span>
+                        </template>
                     </div>
                     <div class="owner-chart-plot">
                         <canvas id="chartRevenue"></canvas>
+                    </div>
+                    <div class="text-center text-xs text-fg-subtle tabular-nums">
+                        Previous: <span x-text="formatMoney(trendsByPeriod[trendPeriod]?.prev_total_revenue ?? 0)"></span>
                     </div>
                 </div>
                 @endif
@@ -622,17 +632,20 @@
                 <!-- Chart 2: Member growth -->
                 @if($canSeeGrowthTrends)
                 <div class="owner-chart space-y-3">
-                    <div class="flex items-center justify-between">
+                    <div class="flex items-center justify-between gap-2">
                         <div>
                             <span class="text-xs font-semibold text-fg-muted block">Member growth</span>
                             <span class="text-xl sm:text-2xl font-semibold text-fg">{{ $metrics['active_members'] }} active</span>
                         </div>
-                        <span class="px-2 py-0.5 rounded-full bg-raised text-fg-muted border border-line text-xs font-semibold tabular-nums">
-                            <span x-text="trendsByPeriod[trendPeriod]?.total_joins ?? {{ (int) ($metrics['new_clients_count'] ?? 0) }}">{{ $metrics['new_clients_count'] }}</span> joins
-                        </span>
+                        <span class="px-2.5 py-0.5 rounded-full border text-xs font-semibold tabular-nums"
+                              :class="(trendsByPeriod[trendPeriod]?.net_growth ?? 0) >= 0 ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30' : 'bg-rose-500/15 text-rose-400 border-rose-500/30'"
+                              x-text="((trendsByPeriod[trendPeriod]?.net_growth ?? 0) >= 0 ? '↑ +' : '↓ ') + (trendsByPeriod[trendPeriod]?.net_growth ?? 0) + ' net'"></span>
                     </div>
                     <div class="owner-chart-plot">
                         <canvas id="chartGrowth"></canvas>
+                    </div>
+                    <div class="text-center text-xs text-fg-subtle tabular-nums">
+                        <span x-text="(trendsByPeriod[trendPeriod]?.total_joins ?? {{ (int) ($metrics['new_clients_count'] ?? 0) }}) + ' new, ' + (trendsByPeriod[trendPeriod]?.total_expired ?? 0) + ' expired'"></span>
                     </div>
                 </div>
                 @endif
@@ -1543,25 +1556,28 @@ WhatsApp
                         labels: trendData.labels || [],
                         datasets: [
                             {
-                                label: 'Current revenue',
+                                label: 'Current',
                                 data: trendData.revenue || [],
                                 borderColor: token('--c-accent'),
-                                backgroundColor: token('--c-accent', 0.08),
-                                fill: false,
-                                tension: 0,
+                                backgroundColor: token('--c-accent', 0.10),
+                                fill: true,
+                                tension: 0.25,
                                 borderWidth: 2.5,
-                                pointRadius: 0
+                                pointRadius: 2.5,
+                                pointHoverRadius: 4
                             },
                             {
-                                label: 'Previous period (click to compare)',
-                                hidden: true,
+                                label: 'Previous',
+                                hidden: false,
                                 data: trendData.prev_revenue || [],
                                 periodLabels: trendData.prev_labels || [],
                                 borderColor: token('--c-fg-subtle'),
                                 borderDash: [4, 4],
-                                tension: 0,
+                                fill: false,
+                                tension: 0.25,
                                 borderWidth: 1.5,
-                                pointRadius: 0
+                                pointRadius: 0,
+                                pointHoverRadius: 3
                             }
                         ]
                     },
@@ -1569,26 +1585,54 @@ WhatsApp
                 });
             }
 
-            // 2. Member growth Chart
+            // 2. Member growth Chart (New Joins vs Expired)
             const ctxGrowth = document.getElementById('chartGrowth');
             if (ctxGrowth) {
                 window._dashCharts.growth = new Chart(ctxGrowth, {
-                    type: 'line',
+                    type: 'bar',
                     data: {
                         labels: trendData.labels || [],
                         datasets: [
                             {
-                                label: 'New joins',
+                                label: 'New Joins',
                                 data: trendData.joins || [],
-                                borderColor: token('--c-accent'),
-                                borderWidth: 2,
-                                pointRadius: 0,
-                                tension: .25,
-                                fill: false
+                                backgroundColor: '#10b981',
+                                borderRadius: 3,
+                                maxBarThickness: 18
+                            },
+                            {
+                                label: 'Expired',
+                                data: (trendData.expired || []).map(v => -Math.abs(v)),
+                                backgroundColor: '#ef4444',
+                                borderRadius: 3,
+                                maxBarThickness: 18
                             }
                         ]
                     },
-                    options: chartConfig
+                    options: {
+                        ...chartConfig,
+                        interaction: { mode: 'index', intersect: false },
+                        plugins: {
+                            legend: {
+                                display: true,
+                                labels: { color: token('--c-fg-muted'), boxWidth: 10, boxHeight: 10, padding: 12 }
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: context => context.dataset.label + ': ' + Math.abs(context.parsed.y)
+                                }
+                            }
+                        },
+                        scales: {
+                            x: { ...chartConfig.scales.x, stacked: true },
+                            y: {
+                                ...chartConfig.scales.y,
+                                beginAtZero: false,
+                                stacked: true,
+                                ticks: { ...chartConfig.scales.y.ticks, precision: 0 }
+                            }
+                        }
+                    }
                 });
             }
 
@@ -1625,6 +1669,7 @@ WhatsApp
                 if (window._dashCharts.growth) {
                     window._dashCharts.growth.data.labels = next.labels || [];
                     window._dashCharts.growth.data.datasets[0].data = next.joins || [];
+                    window._dashCharts.growth.data.datasets[1].data = (next.expired || []).map(v => -Math.abs(v));
                     window._dashCharts.growth.update();
                 }
                 if (window._dashCharts.attendance) {

@@ -876,7 +876,7 @@ class ReportService
     }
 
     /**
-     * Build revenue, joins, and attendance chart series for a given period key.
+     * Build revenue, joins, expired, and attendance chart series for a given period key.
      *
      * @return array<string, mixed>
      */
@@ -887,7 +887,24 @@ class ReportService
         $prevRevenue = [];
         $prevLabels = [];
         $joins = [];
+        $expired = [];
         $attendance = [];
+        $todayDate = now()->toDateString();
+
+        $countExpiredInRange = function (string $startDate, string $endDate) use ($membersQuery, $todayDate): int {
+            if ($startDate > $todayDate) {
+                return 0;
+            }
+            $cappedEnd = min($endDate, $todayDate);
+
+            return (clone $membersQuery)
+                ->whereBetween('end_date', [$startDate, $cappedEnd])
+                ->where(function ($q) use ($todayDate) {
+                    $q->where('end_date', '<', $todayDate)
+                        ->orWhere('status', 'EXPIRED');
+                })
+                ->count();
+        };
 
         if ($period === '90d') {
             $today = now()->startOfDay();
@@ -903,6 +920,7 @@ class ReportService
                 $revenue[] = round((float) (clone $paymentsQuery)->whereBetween('payment_date', [$start->toDateString(), $end->toDateString()])->sum('amount'), 2);
                 $prevRevenue[] = round((float) (clone $paymentsQuery)->whereBetween('payment_date', [$prevStart->toDateString(), $prevEnd->toDateString()])->sum('amount'), 2);
                 $joins[] = (clone $membersQuery)->whereBetween('created_at', [$start, $end])->count();
+                $expired[] = $countExpiredInRange($start->toDateString(), $end->toDateString());
                 $attendance[] = (clone $baseAttendanceQuery)->whereBetween('date', [$start->toDateString(), $end->toDateString()])->count();
             }
         } elseif ($period === '6m' || $period === '1y') {
@@ -920,6 +938,7 @@ class ReportService
                 $revenue[] = round((float) (clone $paymentsQuery)->whereBetween('payment_date', [$start->toDateString(), $end->toDateString()])->sum('amount'), 2);
                 $prevRevenue[] = round((float) (clone $paymentsQuery)->whereBetween('payment_date', [$prevStart->toDateString(), $prevEnd->toDateString()])->sum('amount'), 2);
                 $joins[] = (clone $membersQuery)->whereBetween('created_at', [$start, $end])->count();
+                $expired[] = $countExpiredInRange($start->toDateString(), $end->toDateString());
                 $attendance[] = (clone $baseAttendanceQuery)->whereBetween('date', [$start->toDateString(), $end->toDateString()])->count();
             }
         } else {
@@ -934,10 +953,18 @@ class ReportService
                 $revenue[] = round((float) (clone $paymentsQuery)->whereDate('payment_date', $dayDate)->sum('amount'), 2);
                 $prevRevenue[] = round((float) (clone $paymentsQuery)->whereDate('payment_date', $prevDayDate)->sum('amount'), 2);
                 $joins[] = (clone $membersQuery)->whereDate('created_at', $dayDate)->count();
+                $expired[] = $countExpiredInRange($dayDate, $dayDate);
                 $attendance[] = (clone $baseAttendanceQuery)->whereDate('date', $dayDate)->count();
             }
         }
 
+        $totalRev = round(array_sum($revenue), 2);
+        $prevTotalRev = round(array_sum($prevRevenue), 2);
+        $revChangePct = $prevTotalRev > 0
+            ? round((($totalRev - $prevTotalRev) / $prevTotalRev) * 100, 1)
+            : null;
+        $totalJoins = array_sum($joins);
+        $totalExpired = array_sum($expired);
         $totalAtt = array_sum($attendance);
         $avgAtt = count($attendance) > 0 ? round($totalAtt / count($attendance), 1) : 0;
 
@@ -947,9 +974,14 @@ class ReportService
             'prev_revenue' => $prevRevenue,
             'prev_labels' => $prevLabels,
             'joins' => $joins,
+            'expired' => $expired,
             'attendance' => $attendance,
-            'total_revenue' => round(array_sum($revenue), 2),
-            'total_joins' => array_sum($joins),
+            'total_revenue' => $totalRev,
+            'prev_total_revenue' => $prevTotalRev,
+            'rev_change_pct' => $revChangePct,
+            'total_joins' => $totalJoins,
+            'total_expired' => $totalExpired,
+            'net_growth' => $totalJoins - $totalExpired,
             'avg_attendance' => $avgAtt,
         ];
     }
