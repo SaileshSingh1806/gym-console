@@ -7,6 +7,12 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration {
     public function up(): void
     {
+        Schema::create('fuel_payment_accounts', function (Blueprint $table) {
+            $table->foreignId('tenant_id')->primary()->constrained()->restrictOnDelete();
+            $table->string('key_id', 100);
+            $table->text('secret_encrypted');
+            $table->timestamps();
+        });
         Schema::create('fuel_items', function (Blueprint $table) {
             $table->id();
             $table->foreignId('tenant_id')->constrained()->restrictOnDelete();
@@ -60,5 +66,6 @@ return new class extends Migration {
         Schema::dropIfExists('fuel_order_items');
         Schema::dropIfExists('fuel_orders');
         Schema::dropIfExists('fuel_items');
+        Schema::dropIfExists('fuel_payment_accounts');
     }
 };
