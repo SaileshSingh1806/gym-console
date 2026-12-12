@@ -25,17 +25,24 @@
                 @endforeach
             </div>
         </section>
+        @foreach(array_values(array_unique([$today, \Carbon\Carbon::parse($today)->addDay()->toDateString(), $nextDate])) as $sheetDate)
+            @php
+                $sheet = $preparationByDate->get($sheetDate,collect());
+            @endphp
+            @if($sheetDate === $nextDate || $sheet->isNotEmpty())
         <section class="rounded-2xl border border-line bg-surface p-5 space-y-4">
-            <div class="flex justify-between items-center"><div><h2 class="text-lg font-semibold">Preparation summary</h2><p class="text-xs text-fg-muted mt-1">Confirmed orders for {{ \Carbon\Carbon::parse($nextDate)->format('d M') }}</p></div></div>
+            <div class="flex justify-between items-center"><div><h2 class="text-lg font-semibold">Preparation summary</h2><p class="text-xs text-fg-muted mt-1">Confirmed orders for {{ \Carbon\Carbon::parse($sheetDate)->format('d M') }}</p></div></div>
             <div class="overflow-x-auto"><table class="w-full text-sm text-left"><thead class="text-xs text-fg-muted border-b border-line"><tr><th class="py-3 pr-3">Food item</th><th class="text-right px-2">Morning</th><th class="text-right px-2">Evening</th><th class="text-right px-2">Other</th><th class="text-right pl-2">Total</th></tr></thead><tbody>
-                @forelse($preparation as $row)
+                @forelse($sheet as $row)
                     <tr class="border-b border-line"><td class="py-3 pr-3 font-medium">{{ $row['name'] }}</td><td class="text-right px-2">{{ $row['morning'] }}</td><td class="text-right px-2">{{ $row['evening'] }}</td><td class="text-right px-2">{{ $row['other'] }}</td><td class="text-right font-semibold">{{ $row['total'] }}</td></tr>
                 @empty
                     <tr><td colspan="5" class="py-8 text-center text-fg-muted">No confirmed orders for this date yet.</td></tr>
                 @endforelse
-                @if($preparation->isNotEmpty())<tr class="font-semibold"><td class="py-3">Total servings</td><td class="text-right px-2">{{ $preparation->sum('morning') }}</td><td class="text-right px-2">{{ $preparation->sum('evening') }}</td><td class="text-right px-2">{{ $preparation->sum('other') }}</td><td class="text-right">{{ $preparation->sum('total') }}</td></tr>@endif
+                @if($sheet->isNotEmpty())<tr class="font-semibold"><td class="py-3">Total servings</td><td class="text-right px-2">{{ $sheet->sum('morning') }}</td><td class="text-right px-2">{{ $sheet->sum('evening') }}</td><td class="text-right px-2">{{ $sheet->sum('other') }}</td><td class="text-right">{{ $sheet->sum('total') }}</td></tr>@endif
             </tbody></table></div><p class="text-xs text-fg-muted">Unpaid orders are excluded. Totals include confirmed, preparing, ready and collected orders.</p>
         </section>
+            @endif
+        @endforeach
         <section class="rounded-2xl border border-line bg-surface p-5 space-y-4"><div class="flex justify-between items-center"><h2 class="text-lg font-semibold">Menu availability</h2><a class="text-sm text-accent-fg" href="{{ route('app.fuel.index',['tab'=>'menu']) }}">Manage menu →</a></div>
             @forelse($items->take(5) as $item)
                 <div class="flex items-center gap-3 border-b border-line pb-3">
