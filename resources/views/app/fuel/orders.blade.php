@@ -14,6 +14,11 @@
                 <p class="text-xs member-text-muted">If you have already been charged, do not retry payment before contacting the gym.</p>
                 <button type="button" :disabled="busy" @click="busy=true;error='';window.fuelCheckout(@js(route('app.portal.fuel.resume',$order->reference))).catch(e=>error=e.message).finally(()=>busy=false)" class="min-h-11 w-full rounded-lg member-bg-brand member-text-on-brand font-semibold">Resume payment</button>
                 @if($order->gateway_order_id)<form method="POST" action="{{ route('app.portal.fuel.reconcile',$order->reference) }}">@csrf<button class="min-h-11 w-full rounded-lg border member-border-line member-text-accent">Check payment status</button></form>@endif
+                @if(!$order->gateway_order_id)
+                    <form method="POST" action="{{ route('app.portal.fuel.cancel',$order->reference) }}" onsubmit="return confirm('Cancel this unpaid order?')">@csrf<button class="min-h-11 w-full rounded-lg border member-border-line text-rose-500">Cancel order</button></form>
+                @else
+                    <p class="text-xs member-text-muted">Payment session issued. Check payment status before requesting cancellation from your gym.</p>
+                @endif
                 <p role="alert" x-text="error" class="text-sm text-rose-400"></p>
             @elseif(in_array($order->status,['paid','preparing','ready','collected'],true))
                 <p class="text-xs member-text-muted">Payment confirmed (preview) · {{ $order->paid_at }}</p>
