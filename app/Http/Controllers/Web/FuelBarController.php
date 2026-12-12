@@ -386,7 +386,7 @@ class FuelBarController extends Controller
             (int)($p['amount_refunded'] ?? -1) === 0);
         if (!$payment) return back()->with('error','No captured payment found. If already charged, contact your gym before retrying.');
         $this->recordCaptured($order,$payment['id']);
-        return back()->with('success','Payment verified.');
+        return back()->with('success', $order->status === 'cancelled' ? 'Payment received after cancellation. Contact your gym for review.' : 'Payment verified.');
     }
 
     private function recordCaptured($order, string $paymentId): void
