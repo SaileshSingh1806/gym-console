@@ -100,11 +100,13 @@
         <section class="rounded-2xl border border-line bg-surface p-5 space-y-4">
             <div class="flex justify-between items-center"><h3 class="text-lg font-semibold">Online payments</h3><span class="text-xs text-fg-muted">{{ $paymentReady?'Test account configured':'Not connected' }}</span></div>
             <p class="text-sm text-fg-muted">Razorpay · This gym's own merchant account. Test mode only until live payment safeguards are completed.</p>
+            <p class="text-xs text-fg-muted break-all">Webhook URL: {{ url('/api/fuel/webhook/'.$tenant->id) }} · payment.captured</p>
             @unless($paymentReady)
                 <form method="POST" action="{{ route('app.fuel.configure') }}" class="space-y-3">@csrf
-                    <label class="block text-sm">Test key ID<input required name="key" autocomplete="off" placeholder="rzp_test_…" class="block w-full rounded-lg border border-line bg-canvas p-3 mt-1"></label>
-                    <label class="block text-sm">Test key secret<input required type="password" name="password" autocomplete="new-password" class="block w-full rounded-lg border border-line bg-canvas p-3 mt-1"></label>
-                    <button class="rounded-xl bg-accent text-accent-on px-5 py-3 font-semibold">Connect test account</button>
+                    <label class="block text-sm">Merchant key ID<input required name="key" autocomplete="off" placeholder="rzp_test_… or rzp_live_…" class="block w-full rounded-lg border border-line bg-canvas p-3 mt-1"></label>
+                    <label class="block text-sm">Merchant key secret<input required type="password" name="password" autocomplete="new-password" class="block w-full rounded-lg border border-line bg-canvas p-3 mt-1"></label>
+                    <label class="block text-sm">Webhook signing secret (required for live)<input type="password" name="webhook_password" autocomplete="new-password" class="block w-full rounded-lg border border-line bg-canvas p-3 mt-1"></label>
+                    <button class="rounded-xl bg-accent text-accent-on px-5 py-3 font-semibold">Verify and save account</button>
                 </form>
             @endunless
         </section>
