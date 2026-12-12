@@ -140,25 +140,61 @@ class StaffAttendanceService
     }
 
     /**
-     * Group a single day's chronological punches into Shift 1, Shift 2, ... pairs.
+     * Group a single day's chronological punches into Shift 1, Shift 2, ... pairs,
+     * automatically pairing overnight night shifts (e.g. 10 PM -> 7 AM next day).
      *
      * @param  Collection<int, StaffAttendanceLog>  $punches
+     * @param  Collection<int, StaffAttendanceLog>|null  $prevDayPunches
+     * @param  Collection<int, StaffAttendanceLog>|null  $nextDayPunches
      * @return array{
-     *   shifts: array<int, array{shift: int, in: Carbon, out: ?Carbon, minutes: int}>,
+     *   shifts: array<int, array{shift: int, in: Carbon, out: ?Carbon, minutes: int, overnight: bool}>,
      *   total_minutes: int,
      *   formatted_total: string,
-     *   punch_count: int
+     *   punch_count: int,
+     *   effective_punches: Collection<int, StaffAttendanceLog>
      * }
      */
-    public static function pairDailyShifts(Collection $punches): array
-    {
+    public static function pairDailyShifts(
+        Collection $punches,
+        ?Collection $prevDayPunches = null,
+        ?Collection $nextDayPunches = null
+    ): array {
         $sorted = $punches->sortBy('punch_time')->values();
+
+        // If previous day ended with an unpaired evening/night IN punch (>= 18:00),
+        // the first early-morning punch today (<= 11:00) is its OUT punch, not today's IN.
+        if ($prevDayPunches && $prevDayPunches->isNotEmpty() && $sorted->isNotEmpty()) {
+            $prevSorted = $prevDayPunches->sortBy('punch_time')->values();
+            if ($prevSorted->count() % 2 === 1) {
+                $prevLast = Carbon::parse($prevSorted->last()->punch_time);
+                $todayFirst = Carbon::parse($sorted->first()->punch_time);
+                if ($prevLast->hour >= 18 && $todayFirst->hour <= 11) {
+                    $sorted = $sorted->slice(1)->values();
+                }
+            }
+        }
+
+        $effectivePunches = $sorted->values();
         $shifts = [];
         $totalMinutes = 0;
 
         for ($i = 0; $i < $sorted->count(); $i += 2) {
             $in = Carbon::parse($sorted[$i]->punch_time);
             $out = isset($sorted[$i + 1]) ? Carbon::parse($sorted[$i + 1]->punch_time) : null;
+            $overnight = false;
+
+            // If this is an unpaired evening/night IN punch (>= 18:00), pair with next morning's first punch (<= 11:00).
+            if (! $out && $in->hour >= 18 && $nextDayPunches && $nextDayPunches->isNotEmpty()) {
+                $nextFirst = $nextDayPunches->sortBy('punch_time')->first();
+                if ($nextFirst) {
+                    $nextOut = Carbon::parse($nextFirst->punch_time);
+                    if ($nextOut->hour <= 11) {
+                        $out = $nextOut;
+                        $overnight = true;
+                    }
+                }
+            }
+
             $minutes = $out ? max(0, (int) $in->diffInMinutes($out)) : 0;
             $totalMinutes += $minutes;
 
@@ -167,6 +203,7 @@ class StaffAttendanceService
                 'in' => $in,
                 'out' => $out,
                 'minutes' => $minutes,
+                'overnight' => $overnight,
             ];
         }
 
@@ -177,7 +214,8 @@ class StaffAttendanceService
             'shifts' => $shifts,
             'total_minutes' => $totalMinutes,
             'formatted_total' => sprintf('%dh %02dm', $hours, $mins),
-            'punch_count' => $sorted->count(),
+            'punch_count' => $effectivePunches->count(),
+            'effective_punches' => $effectivePunches,
         ];
     }
 }

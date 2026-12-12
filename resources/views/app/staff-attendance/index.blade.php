@@ -148,7 +148,7 @@
                                 <td class="px-4 py-3.5 align-top">
                                     @if($s1)
                                         <div class="font-semibold text-fg dark:text-white tabular-nums">
-                                            {{ $s1['in']->format('h:i A') }} → {{ $s1['out'] ? $s1['out']->format('h:i A') : 'In Shift' }}
+                                            {{ $s1['in']->format('h:i A') }} → {{ $s1['out'] ? $s1['out']->format('h:i A') : 'In Shift' }}@if(!empty($s1['overnight'])) <span class="text-[10px] font-medium text-indigo-400">(+1d)</span>@endif
                                         </div>
                                         @if($s1['out'])
                                             <div class="text-[11px] text-emerald-500 mt-0.5 tabular-nums">{{ intdiv($s1['minutes'], 60) }}h {{ sprintf('%02d', $s1['minutes'] % 60) }}m</div>
@@ -162,7 +162,7 @@
                                 <td class="px-4 py-3.5 align-top">
                                     @if($s2)
                                         <div class="font-semibold text-fg dark:text-white tabular-nums">
-                                            {{ $s2['in']->format('h:i A') }} → {{ $s2['out'] ? $s2['out']->format('h:i A') : 'In Shift' }}
+                                            {{ $s2['in']->format('h:i A') }} → {{ $s2['out'] ? $s2['out']->format('h:i A') : 'In Shift' }}@if(!empty($s2['overnight'])) <span class="text-[10px] font-medium text-indigo-400">(+1d)</span>@endif
                                         </div>
                                         @if($s2['out'])
                                             <div class="text-[11px] text-emerald-500 mt-0.5 tabular-nums">{{ intdiv($s2['minutes'], 60) }}h {{ sprintf('%02d', $s2['minutes'] % 60) }}m</div>

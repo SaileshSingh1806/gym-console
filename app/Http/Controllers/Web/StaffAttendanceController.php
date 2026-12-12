@@ -31,16 +31,17 @@ class StaffAttendanceController extends Controller
         }
 
         $selectedDate = $request->filled('date') ? Carbon::parse($request->input('date'))->toDateString() : now()->toDateString();
+        $prevDate = Carbon::parse($selectedDate)->subDay()->toDateString();
+        $nextDate = Carbon::parse($selectedDate)->addDay()->toDateString();
         $personFilter = $request->input('person', 'all');
 
-        $logs = StaffAttendanceLog::where('tenant_id', $tenant->id)
+        $windowLogs = StaffAttendanceLog::where('tenant_id', $tenant->id)
             ->with(['user', 'trainer', 'device'])
-            ->whereDate('punch_date', $selectedDate)
+            ->whereBetween('punch_date', [$prevDate, $nextDate])
             ->orderBy('punch_time')
             ->get();
 
-        // Group punches by person (or machine_user_id if unmapped)
-        $grouped = $logs->groupBy(function (StaffAttendanceLog $log): string {
+        $personKey = function (StaffAttendanceLog $log): string {
             if ($log->trainer_id) {
                 return 'trainer_' . $log->trainer_id;
             }
@@ -49,12 +50,24 @@ class StaffAttendanceController extends Controller
             }
 
             return 'unmapped_' . $log->machine_user_id;
-        });
+        };
 
-        $dailyRows = $grouped->map(function ($punches, $key) {
+        $prevByPerson = $windowLogs->filter(fn ($l) => $l->punch_date->toDateString() === $prevDate)->groupBy($personKey);
+        $nextByPerson = $windowLogs->filter(fn ($l) => $l->punch_date->toDateString() === $nextDate)->groupBy($personKey);
+        $grouped = $windowLogs->filter(fn ($l) => $l->punch_date->toDateString() === $selectedDate)->groupBy($personKey);
+
+        $dailyRows = $grouped->map(function ($punches, $key) use ($prevByPerson, $nextByPerson) {
             /** @var StaffAttendanceLog $first */
             $first = $punches->first();
-            $paired = StaffAttendanceService::pairDailyShifts($punches);
+            $paired = StaffAttendanceService::pairDailyShifts(
+                $punches,
+                $prevByPerson->get($key),
+                $nextByPerson->get($key)
+            );
+
+            if ($paired['punch_count'] === 0) {
+                return null;
+            }
 
             $name = $first->trainer?->full_name
                 ?? $first->user?->name
@@ -70,13 +83,13 @@ class StaffAttendanceController extends Controller
                 'role' => $roleLabel,
                 'machine_user_id' => $first->machine_user_id,
                 'is_mapped' => (bool) ($first->trainer_id || $first->user_id),
-                'punches' => $punches->sortBy('punch_time')->values(),
+                'punches' => $paired['effective_punches'],
                 'shifts' => $paired['shifts'],
                 'total_minutes' => $paired['total_minutes'],
                 'formatted_total' => $paired['formatted_total'],
                 'punch_count' => $paired['punch_count'],
             ];
-        })->when($personFilter !== 'all', function ($rows) use ($personFilter) {
+        })->filter()->when($personFilter !== 'all', function ($rows) use ($personFilter) {
             if ($personFilter === 'trainers') {
                 return $rows->filter(fn ($r) => $r['role'] === 'Trainer');
             }

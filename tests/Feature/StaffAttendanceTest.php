@@ -149,4 +149,31 @@ class StaffAttendanceTest extends TestCase
         $this->assertEquals('12', $this->trainer->attendance_machine_id);
         $this->assertEquals('00000193', $this->trainer->biometric_id); // Hikvision ID untouched
     }
+
+    public function test_overnight_night_shift_pairs_10pm_with_next_morning_7am(): void
+    {
+        $day1 = now()->toDateString();
+        $day2 = now()->addDay()->toDateString();
+
+        $this->withHeaders(['X-Bridge-Secret' => 'z305-bridge-secret-1234567890'])
+            ->postJson('/api/v1/devices/bridge/staff-punches', [
+                'punches' => [
+                    ['machine_user_id' => '5', 'punch_time' => "{$day1} 22:00:00"],
+                    ['machine_user_id' => '5', 'punch_time' => "{$day2} 07:00:00"],
+                ],
+            ])->assertOk();
+
+        $d1Logs = StaffAttendanceLog::where('tenant_id', $this->tenant->id)->whereDate('punch_date', $day1)->get();
+        $d2Logs = StaffAttendanceLog::where('tenant_id', $this->tenant->id)->whereDate('punch_date', $day2)->get();
+
+        $pairedDay1 = StaffAttendanceService::pairDailyShifts($d1Logs, collect(), $d2Logs);
+        $this->assertCount(1, $pairedDay1['shifts']);
+        $this->assertTrue($pairedDay1['shifts'][0]['overnight']);
+        $this->assertEquals(540, $pairedDay1['total_minutes']); // 9 hours
+        $this->assertEquals('9h 00m', $pairedDay1['formatted_total']);
+
+        // Next day morning 7 AM should be consumed as Day 1's OUT, not a stray IN on Day 2.
+        $pairedDay2 = StaffAttendanceService::pairDailyShifts($d2Logs, $d1Logs, collect());
+        $this->assertEquals(0, $pairedDay2['punch_count']);
+    }
 }
