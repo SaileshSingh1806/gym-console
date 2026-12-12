@@ -635,17 +635,17 @@
                     <div class="flex items-center justify-between gap-2">
                         <div>
                             <span class="text-xs font-semibold text-fg-muted block">Member growth</span>
-                            <span class="text-xl sm:text-2xl font-semibold text-fg">{{ $metrics['active_members'] }} active</span>
+                            <span class="text-xl sm:text-2xl font-semibold text-fg">{{ $metrics['active_members'] }} active now</span>
                         </div>
                         <span class="px-2.5 py-0.5 rounded-full border text-xs font-semibold tabular-nums"
                               :class="(trendsByPeriod[trendPeriod]?.net_growth ?? 0) >= 0 ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30' : 'bg-rose-500/15 text-rose-400 border-rose-500/30'"
-                              x-text="((trendsByPeriod[trendPeriod]?.net_growth ?? 0) >= 0 ? '↑ +' : '↓ ') + (trendsByPeriod[trendPeriod]?.net_growth ?? 0) + ' net'"></span>
+                              x-text="((trendsByPeriod[trendPeriod]?.net_growth ?? 0) >= 0 ? '↑ +' : '↓ −') + Math.abs(trendsByPeriod[trendPeriod]?.net_growth ?? 0) + ' net events'"></span>
                     </div>
                     <div class="owner-chart-plot">
                         <canvas id="chartGrowth"></canvas>
                     </div>
                     <div class="text-center text-xs text-fg-subtle tabular-nums">
-                        <span x-text="(trendsByPeriod[trendPeriod]?.total_joins ?? {{ (int) ($metrics['new_clients_count'] ?? 0) }}) + ' new, ' + (trendsByPeriod[trendPeriod]?.total_expired ?? 0) + ' expired'"></span>
+                        <span x-text="(trendsByPeriod[trendPeriod]?.total_joins ?? {{ (int) ($metrics['new_clients_count'] ?? 0) }}) + ' new, ' + (trendsByPeriod[trendPeriod]?.total_reactivated ?? 0) + ' reactivated, ' + (trendsByPeriod[trendPeriod]?.total_expired ?? 0) + ' expired'"></span>
                     </div>
                 </div>
                 @endif
@@ -655,8 +655,8 @@
                 <div class="owner-chart space-y-3">
                     <div class="flex items-center justify-between">
                         <div>
-                            <span class="text-xs font-semibold text-fg-muted block">Daily attendance</span>
-                            <span class="text-xl sm:text-2xl font-semibold text-fg">{{ $metrics['today_attendance'] }}/day</span>
+                            <span class="text-xs font-semibold text-fg-muted block">Attendance · selected period</span>
+                            <span class="text-xl sm:text-2xl font-semibold text-fg"><span x-text="(trendsByPeriod[trendPeriod]?.avg_attendance ?? 0) + '/day avg'"></span></span>
                         </div>
                         <span class="px-2 py-0.5 rounded-full bg-raised text-fg-muted border border-line text-xs font-semibold tabular-nums">
                             {{ !empty($metrics['avg_attendance_minutes']) ? 'Avg: ' . $metrics['avg_attendance_minutes'] . ' min' : 'Avg: —' }}
@@ -1601,9 +1601,16 @@ WhatsApp
                                 maxBarThickness: 18
                             },
                             {
-                                label: 'Expired',
+                                label: 'Coverage ended',
                                 data: (trendData.expired || []).map(v => -Math.abs(v)),
                                 backgroundColor: '#ef4444',
+                                borderRadius: 3,
+                                maxBarThickness: 18
+                            },
+                            {
+                                label: 'Reactivated',
+                                data: trendData.reactivated || [],
+                                backgroundColor: '#38bdf8',
                                 borderRadius: 3,
                                 maxBarThickness: 18
                             }
@@ -1645,7 +1652,7 @@ WhatsApp
                         labels: trendData.labels || [],
                         datasets: [
                             {
-                                label: 'Attendance',
+                                label: 'Check-ins per interval',
                                 data: trendData.attendance || [],
                                 backgroundColor: token('--c-accent', 0.8),
                                 borderRadius: 3,
@@ -1670,6 +1677,7 @@ WhatsApp
                     window._dashCharts.growth.data.labels = next.labels || [];
                     window._dashCharts.growth.data.datasets[0].data = next.joins || [];
                     window._dashCharts.growth.data.datasets[1].data = (next.expired || []).map(v => -Math.abs(v));
+                    window._dashCharts.growth.data.datasets[2].data = next.reactivated || [];
                     window._dashCharts.growth.update();
                 }
                 if (window._dashCharts.attendance) {
