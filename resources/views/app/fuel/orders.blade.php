@@ -8,15 +8,15 @@
         <article class="rounded-2xl border member-border-line member-bg-surface p-4 space-y-3" x-data="{busy:false,error:''}">
             <div class="flex justify-between gap-2"><div><p class="text-xs member-text-muted">Order #{{ $order->id }}</p><p class="font-semibold">{{ ucfirst(str_replace('_',' ',$order->status)) }}</p></div><p class="text-lg font-semibold">₹{{ number_format($order->amount_paise/100,2) }}</p></div>
             @foreach($lines->get($order->id, collect()) as $line)
-            <div class="flex justify-between text-sm"><span>{{ $line->quantity }} × {{ $line->name }}</span><span>₹{{ number_format($line->quantity*$line->unit_price_paise/100,2) }}</span></div>
+            <div class="flex justify-between text-sm"><span>{{ $line->quantity }} × {{ $line->name }} @if($line->portion_label)<small class="block member-text-muted">{{ $line->portion_label }} @if($line->serving_weight) · {{ $line->serving_weight * $line->quantity }} g total @endif</small>@endif</span><span>₹{{ number_format($line->quantity*$line->unit_price_paise/100,2) }}</span></div>
             @endforeach
             @if($order->status === 'pending_payment')
                 <p class="text-xs member-text-muted">If you have already been charged, do not retry payment before contacting the gym.</p>
-                <button type="button" :disabled="busy" @click="busy=true;error='';window.fuelCheckout(@js(route('app.portal.fuel.resume',$order->reference))).catch(e=>error=e.message).finally(()=>busy=false)" class="min-h-11 w-full rounded-lg member-bg-brand member-text-on-brand font-semibold">Resume test payment</button>
+                <button type="button" :disabled="busy" @click="busy=true;error='';window.fuelCheckout(@js(route('app.portal.fuel.resume',$order->reference))).catch(e=>error=e.message).finally(()=>busy=false)" class="min-h-11 w-full rounded-lg member-bg-brand member-text-on-brand font-semibold">Resume payment</button>
                 @if($order->gateway_order_id)<form method="POST" action="{{ route('app.portal.fuel.reconcile',$order->reference) }}">@csrf<button class="min-h-11 w-full rounded-lg border member-border-line member-text-accent">Check payment status</button></form>@endif
                 <p role="alert" x-text="error" class="text-sm text-rose-400"></p>
             @elseif(in_array($order->status,['paid','preparing','ready','collected'],true))
-                <p class="text-xs member-text-muted">Test payment confirmed · {{ $order->paid_at }}</p>
+                <p class="text-xs member-text-muted">Payment confirmed (preview) · {{ $order->paid_at }}</p>
                 <div class="grid grid-cols-4 gap-1 text-center text-xs member-text-muted">
                 @foreach(['paid'=>'Paid','preparing'=>'Preparing','ready'=>'Ready','collected'=>'Collected'] as $state=>$label)
                 <div class="space-y-1"><div class="h-1 rounded {{ array_search($state,['paid','preparing','ready','collected']) <= array_search($order->status,['paid','preparing','ready','collected']) ? 'member-bg-brand':'member-bg-raised' }}"></div><span>{{ $label }}</span></div>
@@ -26,6 +26,7 @@
                     <div class="rounded-xl member-bg-raised p-4 text-center"><p class="text-xs member-text-muted">YOUR PICKUP CODE</p><p class="text-3xl font-semibold tracking-widest">{{ \Illuminate\Support\Facades\Crypt::decryptString($order->pickup_pin_encrypted) }}</p><p class="text-xs member-text-muted">Show this at the counter.</p></div>
                 @endif
             @endif
+            <p class="text-sm font-semibold">Pickup: {{ $order->pickup_date ? \Carbon\Carbon::parse($order->pickup_date)->format('D, d M Y') : 'Not specified' }}</p>
             <p class="text-xs member-text-muted">{{ $order->pickup_preference==='after'?'Pickup after workout':'Prepare now' }} · {{ $order->created_at }}</p>
         </article>
         @empty
