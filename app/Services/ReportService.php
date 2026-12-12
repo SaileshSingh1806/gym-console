@@ -657,10 +657,10 @@ class ReportService
 
         // Multi-period trends for dashboard charts (30D / 90D / 6M / 1Y)
         $trendsByPeriod = [
-            '30d' => $this->buildDashboardTrendSeries($paymentsQuery, $membersQuery, $baseAttendanceQuery, '30d'),
-            '90d' => $this->buildDashboardTrendSeries($paymentsQuery, $membersQuery, $baseAttendanceQuery, '90d'),
-            '6m' => $this->buildDashboardTrendSeries($paymentsQuery, $membersQuery, $baseAttendanceQuery, '6m'),
-            '1y' => $this->buildDashboardTrendSeries($paymentsQuery, $membersQuery, $baseAttendanceQuery, '1y'),
+            '30d' => $this->buildDashboardTrendSeries($paymentsQuery, $membersQuery, $membershipsQuery, $baseAttendanceQuery, '30d'),
+            '90d' => $this->buildDashboardTrendSeries($paymentsQuery, $membersQuery, $membershipsQuery, $baseAttendanceQuery, '90d'),
+            '6m' => $this->buildDashboardTrendSeries($paymentsQuery, $membersQuery, $membershipsQuery, $baseAttendanceQuery, '6m'),
+            '1y' => $this->buildDashboardTrendSeries($paymentsQuery, $membersQuery, $membershipsQuery, $baseAttendanceQuery, '1y'),
         ];
         $defaultTrend = $trendsByPeriod['30d'];
 
@@ -880,7 +880,7 @@ class ReportService
      *
      * @return array<string, mixed>
      */
-    private function buildDashboardTrendSeries($paymentsQuery, $membersQuery, $baseAttendanceQuery, string $period): array
+    private function buildDashboardTrendSeries($paymentsQuery, $membersQuery, $membershipsQuery, $baseAttendanceQuery, string $period): array
     {
         $labels = [];
         $revenue = [];
@@ -891,13 +891,13 @@ class ReportService
         $attendance = [];
         $todayDate = now()->toDateString();
 
-        $countExpiredInRange = function (string $startDate, string $endDate) use ($membersQuery, $todayDate): int {
+        $countExpiredInRange = function (string $startDate, string $endDate) use ($membershipsQuery, $todayDate): int {
             if ($startDate > $todayDate) {
                 return 0;
             }
             $cappedEnd = min($endDate, $todayDate);
 
-            return (clone $membersQuery)
+            return (clone $membershipsQuery)
                 ->whereBetween('end_date', [$startDate, $cappedEnd])
                 ->where(function ($q) use ($todayDate) {
                     $q->where('end_date', '<', $todayDate)
