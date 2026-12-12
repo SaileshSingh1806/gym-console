@@ -1015,7 +1015,7 @@
     <!-- Mobile Bottom Navigation Bar (Visible only on mobile/tablet) -->
     <nav x-data="{
             activeTab: @js(request()->routeIs('app.portal.sessions*') ? 'classes' : request()->query('tab', 'overview')),
-            trainerTab: {{ \Illuminate\Support\Js::from(request()->routeIs('trainer.payslips.*') ? 'profile' : request()->query('tab', 'today')) }},
+            trainerTab: {{ \Illuminate\Support\Js::from(request()->routeIs('trainer.payslips.*') ? 'profile' : (in_array(request()->query('tab'), ['today','members','sessions','profile'], true) ? request()->query('tab') : 'today')) }},
             navigate(tabName, url) {
                 this.activeTab = tabName;
                 if (window.location.pathname.replace(/\/$/, '') === @js(parse_url(route('app.portal'), PHP_URL_PATH))) {
@@ -1035,7 +1035,7 @@
             },
             navigateTrainer(tabName, url) {
                 this.trainerTab = tabName;
-                if (window.location.pathname.replace(/\/$/, '') === '/app/trainer') {
+                if (window.location.pathname.replace(/\/$/, '') === @js(rtrim(parse_url(route('trainer.workspace'), PHP_URL_PATH), '/'))) {
                     window.dispatchEvent(new CustomEvent('trainer-tab-changed', { detail: tabName }));
                     if (window.history && window.history.replaceState) {
                         const newUrl = new URL(window.location);
@@ -1052,7 +1052,7 @@
             }
          }"
          x-on:portal-tab-changed.window="activeTab = $event.detail"
-         x-on:trainer-tab-changed.window="trainerTab = $event.detail"
+         x-on:trainer-active-tab.window="trainerTab = $event.detail"
          class="fixed bottom-0 inset-x-0 z-40 {{ $isStealthApp ? ($isMemberUser ? 'bg-[#141518] border-t border-neutral-800' : 'bg-[#141518] border-t border-[#26282D]') : 'lg:hidden bg-surface border-t border-line' }} px-1 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
          style="position: fixed !important; bottom: 0 !important; left: 0 !important; right: 0 !important; z-index: 40 !important;">
         <div class="grid {{ $isPureTrainer ? 'grid-cols-4' : 'grid-cols-5' }} items-center gap-1 max-w-lg mx-auto">
@@ -1127,6 +1127,7 @@
                 <!-- 1. Today -->
                 <button type="button" 
                         @click="navigateTrainer('today', '{{ route('trainer.workspace', ['tab' => 'today']) }}')"
+                        :aria-current="trainerTab === 'today' ? 'page' : null"
                         :class="trainerTab === 'today' ? 'text-[#F5A524] font-semibold' : 'text-neutral-400 hover:text-white'"
                         class="flex flex-col items-center justify-center min-h-12 py-1 px-1 rounded-xl transition-all cursor-pointer">
                     <div class="relative p-1">
@@ -1139,6 +1140,7 @@
                 <!-- 2. Members -->
                 <button type="button" 
                         @click="navigateTrainer('members', '{{ route('trainer.workspace', ['tab' => 'members']) }}')"
+                        :aria-current="trainerTab === 'members' ? 'page' : null"
                         :class="trainerTab === 'members' ? 'text-[#F5A524] font-semibold' : 'text-neutral-400 hover:text-white'"
                         class="flex flex-col items-center justify-center min-h-12 py-1 px-1 rounded-xl transition-all cursor-pointer">
                     <div class="relative p-1">
@@ -1151,6 +1153,7 @@
                 <!-- 3. PT Sessions -->
                 <button type="button" 
                         @click="navigateTrainer('sessions', '{{ route('trainer.workspace', ['tab' => 'sessions']) }}')"
+                        :aria-current="trainerTab === 'sessions' ? 'page' : null"
                         :class="trainerTab === 'sessions' ? 'text-[#F5A524] font-semibold' : 'text-neutral-400 hover:text-white'"
                         class="flex flex-col items-center justify-center min-h-12 py-1 px-1 rounded-xl transition-all cursor-pointer">
                     <div class="relative p-1">
@@ -1163,6 +1166,7 @@
                 <!-- 4. Profile -->
                 <button type="button" 
                         @click="navigateTrainer('profile', '{{ route('trainer.workspace', ['tab' => 'profile']) }}')"
+                        :aria-current="trainerTab === 'profile' ? 'page' : null"
                         :class="trainerTab === 'profile' ? 'text-[#F5A524] font-semibold' : 'text-neutral-400 hover:text-white'"
                         class="flex flex-col items-center justify-center min-h-12 py-1 px-1 rounded-xl transition-all cursor-pointer">
                     <div class="relative p-1">
