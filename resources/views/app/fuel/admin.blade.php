@@ -42,7 +42,7 @@
                     <div class="flex justify-between gap-3"><div><h3 class="font-semibold">#{{ $order->id }} · {{ ucfirst(str_replace('_',' ',$order->status)) }}</h3><p class="text-xs text-fg-muted">Member #{{ $order->member_id }} · {{ $order->created_at }}</p></div><p class="font-semibold">₹{{ number_format($order->amount_paise/100,2) }}</p></div>
                     @foreach($lines->get($order->id,collect()) as $line)<p class="text-sm">{{ $line->quantity }} × {{ $line->name }} @if($line->portion_label) · {{ $line->portion_label }} @endif</p>@endforeach
                     <p class="font-semibold">Pickup: {{ $order->pickup_date ? \Carbon\Carbon::parse($order->pickup_date)->format('D, d M Y') : 'Not specified' }}</p>
-                    <p class="text-sm text-fg-muted">{{ $order->pickup_preference==='after'?'Pickup after workout':'Prepare now' }}</p>
+                    <p class="text-sm text-fg-muted">{{ ['morning'=>'Morning','evening'=>'Evening','after'=>'Pickup after workout','asap'=>'Prepare now'][$order->pickup_preference] ?? 'Not specified' }}</p>
                     @if($order->preparation_note)<p class="text-sm">Instructions: {{ $order->preparation_note }}</p>@endif
                     @php
                         $next = ['paid'=>'preparing','preparing'=>'ready','ready'=>'collected'][$order->status] ?? null;

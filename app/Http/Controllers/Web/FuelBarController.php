@@ -63,12 +63,18 @@ class FuelBarController extends Controller
         return DB::table('fuel_orders')->where('tenant_id', $tenantId)->where('branch_id', $branchId);
     }
 
+    private function nextPickupDate(): string
+    {
+        $now = now('Asia/Kolkata');
+        return $now->copy()->addDays($now->hour >= 20 ? 2 : 1)->toDateString();
+    }
+
     public function index(Request $request)
     {
         $member = $this->member($request);
         $tenant = $this->tenant($request);
         $items = $this->menu($tenant->id, $member->branch_id)->where('available', true)->orderBy('category')->orderBy('name')->get();
-        $pickupDates = collect(range(0,3))->map(fn ($offset) => now('Asia/Kolkata')->addDays($offset)->toDateString())->all();
+        $pickupDates = [$this->nextPickupDate()];
         $paymentReady = $this->credentials($tenant) !== null && strtoupper($tenant->currency ?? 'INR') === 'INR';
         return response()->view('app.fuel.menu', compact('member', 'tenant', 'items', 'paymentReady', 'pickupDates'))->header('Cache-Control', 'private, no-store');
     }
@@ -148,15 +154,16 @@ class FuelBarController extends Controller
     {
         $member = $this->member($request);
         $tenant = $this->tenant($request);
-        $data = $request->validate(['items'=>'required|array|min:1|max:20','items.*.id'=>'required|integer|distinct','items.*.qty'=>'required|integer|min:1|max:20','pickup'=>'required|in:asap,after','pickup_date'=>'required|date_format:Y-m-d','note'=>'nullable|string|max:500']);
-        $allowedDates = collect(range(0,3))->map(fn ($offset) => now('Asia/Kolkata')->addDays($offset)->toDateString())->all();
-        abort_unless(in_array($data['pickup_date'], $allowedDates, true), 422, 'Choose a pickup date within the next three days.');
+        $data = $request->validate(['items'=>'required|array|min:1|max:20','items.*.id'=>'required|integer|distinct','items.*.qty'=>'required|integer|min:1|max:20','pickup'=>'required|in:morning,evening','pickup_date'=>'required|date_format:Y-m-d','note'=>'nullable|string|max:500']);
+        $allowedDates = [$this->nextPickupDate()];
+        abort_unless(in_array($data['pickup_date'], $allowedDates, true), 422, 'Booking date has changed at the 8 PM cutoff. Refresh the menu and try again.');
         abort_unless(strtoupper($tenant->currency ?? 'INR') === 'INR', 422);
         $credentials = $this->credentials($tenant);
         abort_unless($credentials, 503, 'Online food payments are not configured.');
         // Lock tenant to serialize credential setup and member checkout. Reserve stock before payment.
         $order = DB::transaction(function () use ($tenant, $member, $data, $credentials) {
             $lockedTenant = \App\Models\Tenant::whereKey($tenant->id)->lockForUpdate()->firstOrFail();
+            abort_unless($data['pickup_date'] === $this->nextPickupDate(), 422, 'Booking cutoff passed. Refresh the menu.');
             abort_unless($this->credentials($lockedTenant) === $credentials, 409, 'Payment configuration changed. Refresh and retry.');
             abort_if(DB::table('fuel_orders')->where('tenant_id', $tenant->id)->where('member_id', $member->id)->where('status', 'pending_payment')->exists(), 409, 'You have a pending order. Open My orders to resume payment.');
             $rows = $this->menu($tenant->id, $member->branch_id)->whereIn('id', array_column($data['items'],'id'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
@@ -193,6 +200,7 @@ class FuelBarController extends Controller
         return DB::transaction(function () use ($tenant, $order, $credentials) {
             $order = DB::table('fuel_orders')->where('id',$order->id)->where('tenant_id',$tenant->id)->lockForUpdate()->first();
             abort_unless($order && $order->status === 'pending_payment', 409);
+            abort_unless($order->pickup_date === $this->nextPickupDate(), 422, 'Booking cutoff passed. Check payment status or contact your gym to resolve this pending order.');
             if (!$order->gateway_order_id) {
                 $response = Http::timeout(15)->withBasicAuth(...$credentials)->post('https://api.razorpay.com/v1/orders', [
                     'amount'=>$order->amount_paise,'currency'=>'INR','receipt'=>$order->reference,

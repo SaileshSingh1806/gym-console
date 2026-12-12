@@ -27,7 +27,7 @@
                 @endif
             @endif
             <p class="text-sm font-semibold">Pickup: {{ $order->pickup_date ? \Carbon\Carbon::parse($order->pickup_date)->format('D, d M Y') : 'Not specified' }}</p>
-            <p class="text-xs member-text-muted">{{ $order->pickup_preference==='after'?'Pickup after workout':'Prepare now' }} · {{ $order->created_at }}</p>
+            <p class="text-xs member-text-muted">{{ ['morning'=>'Morning','evening'=>'Evening','after'=>'Pickup after workout','asap'=>'Prepare now'][$order->pickup_preference] ?? 'Not specified' }} · {{ $order->created_at }}</p>
         </article>
         @empty
         <p class="text-center py-8 member-text-muted">No food orders yet.</p>
