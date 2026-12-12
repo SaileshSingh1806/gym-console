@@ -14,6 +14,7 @@ class DeviceAccessCommand extends Model
         'tenant_id',
         'device_id',
         'member_id',
+        'trainer_id',
         'employee_no',
         'action',
         'status',
@@ -38,6 +39,11 @@ class DeviceAccessCommand extends Model
     public function member(): BelongsTo
     {
         return $this->belongsTo(Member::class);
+    }
+
+    public function trainer(): BelongsTo
+    {
+        return $this->belongsTo(Trainer::class);
     }
 
     public function requestedBy(): BelongsTo

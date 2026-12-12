@@ -4156,8 +4156,11 @@ class AppController extends Controller
             ->get();
 
         $branches = Branch::where('tenant_id', $tenant->id)->get();
+        $hikvisionDevicesCount = Device::where('tenant_id', $tenant->id)
+            ->whereIn('type', ['hikvision_facial', 'hikvision_turnstile'])
+            ->count();
 
-        return view('app.trainers.index', compact('trainers', 'members', 'tenant', 'branches'));
+        return view('app.trainers.index', compact('trainers', 'members', 'tenant', 'branches', 'hikvisionDevicesCount'));
     }
 
     public function storeTrainer(Request $request): RedirectResponse
@@ -4181,6 +4184,7 @@ class AppController extends Controller
             'first_name' => 'required|string|max:100',
             'last_name' => 'nullable|string|max:100',
             'phone' => 'required|string|max:30',
+            'biometric_id' => 'nullable|string|max:64',
             'email' => 'nullable|email|max:150',
             'specialization' => 'nullable|string|max:150',
             'certification' => 'nullable|string|max:150',
@@ -4296,6 +4300,7 @@ class AppController extends Controller
             'first_name' => 'required|string|max:100',
             'last_name' => 'nullable|string|max:100',
             'phone' => 'required|string|max:30',
+            'biometric_id' => 'nullable|string|max:64',
             'email' => 'nullable|email|max:150',
             'specialization' => 'nullable|string|max:150',
             'certification' => 'nullable|string|max:150',
@@ -4433,6 +4438,65 @@ class AppController extends Controller
         ActivityLog::log('trainer_deleted', "Deleted trainer '{$name}'");
 
         return back()->with('success', "Trainer '{$name}' deleted successfully.");
+    }
+
+    public function toggleTrainerBiometricAccess(Request $request, int $id): RedirectResponse
+    {
+        $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
+        $trainer = Trainer::where('tenant_id', $tenant->id)->findOrFail($id);
+
+        $employeeNo = trim((string) ($trainer->biometric_id ?? ''));
+        if ($employeeNo === '') {
+            return back()->with('error', 'Set the trainer\'s Biometric / Machine ID in Edit Trainer first.');
+        }
+
+        $devices = Device::where('tenant_id', $tenant->id)
+            ->whereIn('type', ['hikvision_facial', 'hikvision_turnstile'])
+            ->when($trainer->branch_id, fn ($q) => $q->where(function ($sub) use ($trainer) {
+                $sub->where('branch_id', $trainer->branch_id)->orWhereNull('branch_id');
+            }))
+            ->get();
+
+        if ($devices->isEmpty()) {
+            return back()->with('error', 'No Hikvision access device is registered for this branch.');
+        }
+
+        $block = $request->filled('action')
+            ? $request->input('action') === 'block'
+            : ! (bool) $trainer->biometric_access_blocked;
+
+        $action = $block ? 'block' : 'unblock';
+
+        DB::transaction(function () use ($tenant, $trainer, $devices, $employeeNo, $block, $action): void {
+            $trainer->update(['biometric_access_blocked' => $block]);
+
+            \App\Models\DeviceAccessCommand::where('tenant_id', $tenant->id)
+                ->where('trainer_id', $trainer->id)
+                ->where('status', 'pending')
+                ->update(['status' => 'cancelled']);
+
+            foreach ($devices as $device) {
+                \App\Models\DeviceAccessCommand::create([
+                    'tenant_id' => $tenant->id,
+                    'device_id' => $device->id,
+                    'trainer_id' => $trainer->id,
+                    'employee_no' => $employeeNo,
+                    'action' => $action,
+                    'status' => 'pending',
+                    'requested_by_user_id' => auth()->id(),
+                ]);
+            }
+        });
+
+        ActivityLog::log(
+            $block ? 'trainer_biometric_blocked' : 'trainer_biometric_unblocked',
+            ($block ? 'Queued machine access block' : 'Queued machine access unblock')." for trainer {$trainer->full_name} (ID: {$employeeNo}) across {$devices->count()} Hikvision device(s)",
+            $trainer
+        );
+
+        return back()->with('success', $block
+            ? "Door access block queued for trainer {$trainer->full_name}. Mac Mini sync will apply it within 30 seconds."
+            : "Door access unblock queued for trainer {$trainer->full_name}. Mac Mini sync will restore access within 30 seconds.");
     }
 
     public function assignTrainerMembers(Request $request, int $id): RedirectResponse

@@ -35,7 +35,7 @@ class DeviceBridgeController extends Controller
         }
 
         $commands = DeviceAccessCommand::withoutGlobalScopes()
-            ->with(['device', 'member'])
+            ->with(['device', 'member', 'trainer'])
             ->where('tenant_id', $tenant->id)
             ->where('status', 'pending')
             ->where('attempts', '<', 5)
@@ -69,7 +69,7 @@ class DeviceBridgeController extends Controller
                 'username' => $device->username ?: 'admin',
                 'password' => (string) ($device->password ?? ''),
                 'employee_no' => $cmd->employee_no,
-                'member_name' => $cmd->member?->full_name ?? 'Member',
+                'member_name' => $cmd->member?->full_name ?? $cmd->trainer?->full_name ?? 'User',
                 'action' => $cmd->action,
             ];
         }

@@ -240,6 +240,7 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
         Route::get('/trainers', [AppController::class, 'trainers'])->name('app.trainers.index')->middleware('permission:trainers.view');
         Route::post('/trainers', [AppController::class, 'storeTrainer'])->name('app.trainers.store')->middleware('permission:trainers.create');
         Route::post('/trainers/{id}', [AppController::class, 'updateTrainer'])->name('app.trainers.update')->middleware('permission:trainers.edit');
+        Route::post('/trainers/{id}/biometric-access', [AppController::class, 'toggleTrainerBiometricAccess'])->name('app.trainers.biometric-access')->whereNumber('id')->middleware('permission:trainers.edit');
         Route::delete('/trainers/{id}', [AppController::class, 'deleteTrainer'])->name('app.trainers.delete')->middleware('permission:trainers.delete');
         Route::post('/trainers/{id}/assign-members', [AppController::class, 'assignTrainerMembers'])->name('app.trainers.assign-members')->middleware('permission:trainers.assign,trainers.edit');
     });

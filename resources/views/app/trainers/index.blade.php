@@ -150,6 +150,7 @@
                 first_name: trainer.first_name || '',
                 last_name: trainer.last_name || '',
                 phone: trainer.phone || '',
+                biometric_id: trainer.biometric_id || '',
                 email: trainer.email || '',
                 specialization: trainer.specialization || '',
                 certification: trainer.certification || '',
@@ -295,6 +296,16 @@
                                 
                                 <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
                                     <span class="text-xs font-medium {{ $trainer->status === 'ACTIVE' ? 'text-emerald-600 dark:text-emerald-400' : 'text-fg-muted' }}">{{ ucfirst(strtolower($trainer->status)) }}</span>
+                                    @if($trainer->biometric_access_blocked)
+                                        <span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30">
+                                            🚫 Door Blocked
+                                        </span>
+                                    @endif
+                                    @if(!empty($trainer->biometric_id))
+                                        <span class="px-2 py-0.5 rounded-md text-xs font-mono bg-raised text-fg-muted border border-line" title="Hikvision Machine ID">
+                                            ID: {{ $trainer->biometric_id }}
+                                        </span>
+                                    @endif
                                     @if($canViewStaff)
                                     <a href="{{ route('app.staff.index', ['search' => $trainer->phone]) }}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-raised text-fg-muted border border-line hover:text-fg transition-colors">
                                         Staff profile
@@ -358,6 +369,21 @@
                         </button>
                         @endif
 
+                        @if($canEditTrainer && ($hikvisionDevicesCount ?? 0) > 0 && !empty($trainer->biometric_id))
+                        <form action="{{ route('app.trainers.biometric-access', $trainer->id) }}" method="POST"
+                              data-confirm="{{ $trainer->biometric_access_blocked ? 'Restore door access for trainer ' . addslashes($trainer->full_name) . '?' : 'Block door access for trainer ' . addslashes($trainer->full_name) . ' on all Hikvision terminals?' }}"
+                              data-confirm-title="{{ $trainer->biometric_access_blocked ? 'Unblock Trainer Door Access' : 'Block Trainer Door Access' }}"
+                              data-confirm-btn="{{ $trainer->biometric_access_blocked ? 'Yes, Unblock' : 'Yes, Block Door' }}"
+                              data-confirm-type="{{ $trainer->biometric_access_blocked ? 'info' : 'danger' }}"
+                              class="inline">
+                            @csrf
+                            <input type="hidden" name="action" value="{{ $trainer->biometric_access_blocked ? 'unblock' : 'block' }}">
+                            <button type="submit" title="{{ $trainer->biometric_access_blocked ? 'Unblock Door Access' : 'Block Door Access' }}" class="py-2 px-2.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer {{ $trainer->biometric_access_blocked ? 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600 dark:text-emerald-400 border-emerald-500/30' : 'bg-rose-50 hover:bg-rose-100 text-rose-600 border-rose-200 dark:bg-rose-500/15 dark:hover:bg-rose-500/25 dark:text-rose-400 dark:border-rose-500/30' }}">
+                                {{ $trainer->biometric_access_blocked ? '🔓' : '🚫' }}
+                            </button>
+                        </form>
+                        @endif
+
                         @if($canDeleteTrainer)
                         <button type="button" @click="confirmDelete({{ $trainer->id }}, '{{ addslashes($trainer->full_name) }}')" title="Delete Trainer" class="p-2 rounded-xl bg-raised dark:bg-surface hover:bg-rose-50 dark:hover:bg-rose-500/20 text-fg-muted hover:text-rose-600 dark:hover:text-rose-400 border border-line dark:border-line hover:border-rose-200 dark:hover:border-rose-500/30 transition-all cursor-pointer">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
@@ -403,9 +429,15 @@
                             <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-1">Full Name *</label>
                             <input type="text" name="full_name" required placeholder="e.g. Aditya Sharma" class="w-full px-3.5 py-2.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs placeholder-fg-subtle dark:placeholder-fg-subtle focus:border-accent focus:outline-none">
                         </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-1">Phone Number *</label>
-                            <input type="text" name="phone" required placeholder="e.g. 9876543210" class="w-full px-3.5 py-2.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs placeholder-fg-subtle dark:placeholder-fg-subtle focus:border-accent focus:outline-none">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-1">Phone *</label>
+                                <input type="text" name="phone" required placeholder="e.g. 9876543210" class="w-full px-3.5 py-2.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs placeholder-fg-subtle dark:placeholder-fg-subtle focus:border-accent focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-1">Biometric / Machine ID</label>
+                                <input type="text" name="biometric_id" placeholder="e.g. 00000193" class="w-full px-3.5 py-2.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs placeholder-fg-subtle dark:placeholder-fg-subtle focus:border-accent focus:outline-none">
+                            </div>
                         </div>
                     </div>
 
@@ -570,7 +602,7 @@
                     </div>
 
                     <div class="space-y-4">
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                             <div>
                                 <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-1">Full Name *</label>
                                 <input type="text" name="full_name" x-model="trainerForm.full_name" required placeholder="e.g. Aditya" class="w-full px-3.5 py-2.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs focus:border-accent focus:outline-none">
@@ -582,6 +614,10 @@
                             <div>
                                 <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-1">Phone *</label>
                                 <input type="text" name="phone" x-model="trainerForm.phone" required placeholder="e.g. 9090909090" class="w-full px-3.5 py-2.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs focus:border-accent focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-1">Biometric / Machine ID</label>
+                                <input type="text" name="biometric_id" x-model="trainerForm.biometric_id" placeholder="e.g. 00000193" class="w-full px-3.5 py-2.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs focus:border-accent focus:outline-none">
                             </div>
                         </div>
 

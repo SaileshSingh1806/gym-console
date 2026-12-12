@@ -22,6 +22,7 @@ class Trainer extends Model
         'last_name',
         'email',
         'phone',
+        'biometric_id',
         'specialization',
         'certification',
         'hourly_rate',
@@ -31,6 +32,7 @@ class Trainer extends Model
         'salary_pay_day',
         'joining_date',
         'status',
+        'biometric_access_blocked',
         'is_featured',
         'bio',
         'photo_path',
@@ -40,6 +42,7 @@ class Trainer extends Model
         'hourly_rate' => 'decimal:2',
         'salary' => 'decimal:2',
         'commission_percent' => 'decimal:2',
+        'biometric_access_blocked' => 'boolean',
         'is_featured' => 'boolean',
         'joining_date' => 'date:Y-m-d',
     ];
