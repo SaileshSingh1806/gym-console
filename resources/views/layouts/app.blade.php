@@ -249,6 +249,9 @@
                     <x-nav-item :href="route('app.diets.index')" icon="book" :active="$is('app.diets.*')">Diet &amp; nutrition</x-nav-item>
                 @endif
 
+                @if(auth()->user()->role === 'gym_owner')
+                    <x-nav-item :href="route('app.fuel.index')" icon="grid" :active="$is('app.fuel.*')">Fuel Bar</x-nav-item>
+                @endif
                 @if($user->hasPermission('services.view') && $user->hasFeature('gym_services'))
                     <x-nav-item :href="route('app.services.index')" icon="grid" :active="$is('app.services.*')">Services</x-nav-item>
                 @endif
