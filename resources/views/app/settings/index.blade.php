@@ -790,6 +790,27 @@
                 </button>
             </div>
 
+            <!-- Mac Mini / Local LAN Door Block Bridge Box -->
+            @php
+                $macBridgeSecret = $tenant->settings['mac_bridge_secret'] ?? '';
+                $macOneLiner = "curl -fsSL " . url('/scripts/hikvision-mac-sync.sh') . " -o ~/hikvision-mac-sync.sh && chmod +x ~/hikvision-mac-sync.sh && ~/hikvision-mac-sync.sh --install '" . url('/api/v1/devices/bridge') . "' '" . $macBridgeSecret . "'";
+            @endphp
+            <div class="p-6 rounded-xl bg-surface dark:bg-surface border border-line dark:border-line space-y-3">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <h4 class="text-xs font-semibold text-fg dark:text-white">Mac Mini Local Bridge (CRM → Hikvision Block / Unblock)</h4>
+                        <p class="text-xs text-fg-muted dark:text-fg-muted mt-0.5">Run this one-time command in Terminal on the gym Mac Mini (same Wi-Fi/LAN as your Hikvision machines). It syncs Block/Unblock every 30 seconds in the background.</p>
+                    </div>
+                    <button type="button"
+                            @click="navigator.clipboard.writeText(@js($macOneLiner)); copiedToken = 'mac_bridge'; setTimeout(() => copiedToken = '', 2500)"
+                            class="px-3 py-2 rounded-xl bg-accent text-accent-on text-xs font-semibold cursor-pointer shrink-0">
+                        <span x-show="copiedToken !== 'mac_bridge'">Copy Mac Setup Command</span>
+                        <span x-show="copiedToken === 'mac_bridge'" x-cloak>✓ Copied</span>
+                    </button>
+                </div>
+                <pre class="p-3 rounded-xl bg-raised dark:bg-slate-950 border border-line text-[11px] font-mono text-fg dark:text-slate-300 overflow-x-auto select-all">{{ $macOneLiner }}</pre>
+            </div>
+
             <!-- Desktop Middleware & Push API Integration Box -->
             <div class="p-6 rounded-xl bg-raised dark:bg-gradient-to-br dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/40 border border-line dark:border-indigo-500/20 space-y-4">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-line dark:border-line pb-4">

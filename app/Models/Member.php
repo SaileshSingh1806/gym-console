@@ -34,6 +34,7 @@ class Member extends Model
         'emergency_contact_phone',
         'join_date',
         'status',
+        'biometric_access_blocked',
         'notes',
         'qr_code_token',
         'metadata',
@@ -42,6 +43,7 @@ class Member extends Model
     protected $casts = [
         'dob' => 'date',
         'join_date' => 'date',
+        'biometric_access_blocked' => 'boolean',
         'metadata' => 'array',
     ];
 

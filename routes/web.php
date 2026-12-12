@@ -168,6 +168,7 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
         Route::post('/members/{id}/enroll-class', [AppController::class, 'enrollMemberInClass'])->name('app.members.enroll-class')->middleware('permission:classes.book');
         Route::post('/members/{id}/generate-portal-link', [AppController::class, 'generateMemberPortalLink'])->name('app.members.generate-portal-link')->middleware('permission:members.edit,members.view');
         Route::post('/members/{id}/update-password', [AppController::class, 'updateMemberPassword'])->name('app.members.update-password')->middleware('permission:members.edit');
+        Route::post('/members/{id}/biometric-access', [AppController::class, 'toggleMemberBiometricAccess'])->name('app.members.biometric-access')->whereNumber('id')->middleware('permission:members.edit');
         Route::post('/members/{id}/reset-portal-password', [AppController::class, 'resetMemberPortalPassword'])->whereNumber('id')->middleware(['permission:members.edit','throttle:6,1'])->name('app.members.reset-portal-password');
 
         // Digital Member Agreements & Health Declarations
@@ -563,3 +564,12 @@ Route::prefix('admin')->middleware(['auth', 'role:super_admin'])->group(function
     Route::post('/settings/gemini/test', [AdminController::class, 'testAdminGeminiConnection'])->name('admin.settings.gemini.test');
     Route::post('/settings/password', [AdminController::class, 'updatePassword'])->name('admin.settings.password');
 });
+
+Route::get('/scripts/hikvision-mac-sync.sh', function () {
+    $path = base_path('public/scripts/hikvision-mac-sync.sh');
+    abort_unless(is_file($path), 404);
+
+    return response(str_replace("\r\n", "\n", (string) file_get_contents($path)), 200, [
+        'Content-Type' => 'text/x-shellscript; charset=utf-8',
+    ]);
+})->name('scripts.hikvision-mac-sync');

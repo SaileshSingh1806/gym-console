@@ -1594,6 +1594,17 @@ class AppController extends Controller
             }
         }
 
+        $hikvisionDevicesCount = Device::where('tenant_id', $tenant->id)
+            ->whereIn('type', ['hikvision_facial', 'hikvision_turnstile'])
+            ->count();
+
+        $pendingBiometricCommandCount = \Illuminate\Support\Facades\Schema::hasTable('device_access_commands')
+            ? \App\Models\DeviceAccessCommand::where('tenant_id', $tenant->id)
+                ->where('member_id', $member->id)
+                ->where('status', 'pending')
+                ->count()
+            : 0;
+
         return view('app.members.show', compact(
             'member',
             'latestAgreement',
@@ -1612,7 +1623,9 @@ class AppController extends Controller
             'allGymClasses',
             'availableServices',
             'templateWorkoutPlans',
-            'templateDietPlans'
+            'templateDietPlans',
+            'hikvisionDevicesCount',
+            'pendingBiometricCommandCount'
         ));
     }
 
@@ -7612,9 +7625,73 @@ class AppController extends Controller
         abort(410);
     }
 
+    public function toggleMemberBiometricAccess(Request $request, int $id): RedirectResponse
+    {
+        $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
+        $member = Member::where('tenant_id', $tenant->id)->findOrFail($id);
+
+        $employeeNo = trim((string) ($member->metadata['biometric_id'] ?? $member->member_code ?? ''));
+        if ($employeeNo === '') {
+            return back()->with('error', 'Member does not have a biometric ID or member code linked.');
+        }
+
+        $devices = Device::where('tenant_id', $tenant->id)
+            ->whereIn('type', ['hikvision_facial', 'hikvision_turnstile'])
+            ->when($member->branch_id, fn ($q) => $q->where(function ($sub) use ($member) {
+                $sub->where('branch_id', $member->branch_id)->orWhereNull('branch_id');
+            }))
+            ->get();
+
+        if ($devices->isEmpty()) {
+            return back()->with('error', 'No Hikvision access device is registered for this branch.');
+        }
+
+        $block = $request->filled('action')
+            ? $request->input('action') === 'block'
+            : ! (bool) $member->biometric_access_blocked;
+
+        $action = $block ? 'block' : 'unblock';
+
+        DB::transaction(function () use ($tenant, $member, $devices, $employeeNo, $block, $action): void {
+            $member->update(['biometric_access_blocked' => $block]);
+
+            \App\Models\DeviceAccessCommand::where('tenant_id', $tenant->id)
+                ->where('member_id', $member->id)
+                ->where('status', 'pending')
+                ->update(['status' => 'cancelled']);
+
+            foreach ($devices as $device) {
+                \App\Models\DeviceAccessCommand::create([
+                    'tenant_id' => $tenant->id,
+                    'device_id' => $device->id,
+                    'member_id' => $member->id,
+                    'employee_no' => $employeeNo,
+                    'action' => $action,
+                    'status' => 'pending',
+                    'requested_by_user_id' => auth()->id(),
+                ]);
+            }
+        });
+
+        ActivityLog::log(
+            $block ? 'member_biometric_blocked' : 'member_biometric_unblocked',
+            ($block ? 'Queued machine access block' : 'Queued machine access unblock')." for {$member->full_name} (ID: {$employeeNo}) across {$devices->count()} Hikvision device(s)",
+            $member
+        );
+
+        return back()->with('success', $block
+            ? "Door access block queued for {$member->full_name}. Mac Mini sync will apply it to {$devices->count()} device(s) within 30 seconds."
+            : "Door access unblock queued for {$member->full_name}. Mac Mini sync will restore access within 30 seconds.");
+    }
+
     public function settings(Request $request): View
     {
         $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
+        if (empty($tenant->settings['mac_bridge_secret'])) {
+            $settings = $tenant->settings ?? [];
+            $settings['mac_bridge_secret'] = \Illuminate\Support\Str::random(40);
+            $tenant->update(['settings' => $settings]);
+        }
         $branches = $tenant->branches()->orderByDesc('is_main')->orderBy('id')->get();
         $branchQuota = $this->featureGateService->checkQuota($tenant, 'branches');
         $allowedBranchIds = $this->featureGateService->getAllowedBranches($tenant)->pluck('id')->all();

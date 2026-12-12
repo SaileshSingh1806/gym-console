@@ -785,6 +785,17 @@
                             </span>
                         @endif
 
+                        @if($member->biometric_access_blocked)
+                            <span class="px-2.5 py-1 rounded-full bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-400 font-semibold text-xs flex items-center gap-1.5 shrink-0">
+                                <span>🚫</span>
+                                <span>Door Blocked{{ ($pendingBiometricCommandCount ?? 0) > 0 ? ' (Syncing…)' : '' }}</span>
+                            </span>
+                        @elseif(($pendingBiometricCommandCount ?? 0) > 0)
+                            <span class="px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 text-amber-700 dark:text-amber-400 font-semibold text-xs flex items-center gap-1.5 shrink-0">
+                                <span>⏳ Door Unblock Syncing…</span>
+                            </span>
+                        @endif
+
                         <!-- ID Badge -->
                         <span class="p-1 rounded-md bg-blue-50 dark:bg-blue-500/15 border border-blue-200 dark:border-blue-500/30 text-blue-700 dark:text-blue-400 text-xs font-semibold shrink-0" title="Digital ID Card">
                             💳
@@ -903,6 +914,24 @@
                         <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
                         <span>Portal access</span>
                     </button>
+
+                    @if(($hikvisionDevicesCount ?? 0) > 0 && (!empty($member->metadata['biometric_id']) || !empty($member->member_code)))
+                        <form action="{{ route('app.members.biometric-access', $member->id) }}" method="POST"
+                              data-confirm="{{ $member->biometric_access_blocked ? 'Restore door access for ' . addslashes($member->full_name) . ' on all Hikvision terminals?' : 'Block door access for ' . addslashes($member->full_name) . ' on all Hikvision terminals? Their face/fingerprint template stays saved and can be unblocked anytime.' }}"
+                              data-confirm-title="{{ $member->biometric_access_blocked ? 'Unblock Door Access' : 'Block Door Access' }}"
+                              data-confirm-btn="{{ $member->biometric_access_blocked ? 'Yes, Unblock' : 'Yes, Block Door' }}"
+                              data-confirm-type="{{ $member->biometric_access_blocked ? 'info' : 'danger' }}"
+                              class="w-full sm:w-auto">
+                            @csrf
+                            <input type="hidden" name="action" value="{{ $member->biometric_access_blocked ? 'unblock' : 'block' }}">
+                            <button type="submit"
+                                    title="Block or unblock member on Hikvision door terminals"
+                                    class="w-full sm:w-auto px-3 py-2 sm:py-2.5 rounded-xl font-semibold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer border {{ $member->biometric_access_blocked ? 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-400 border-emerald-500/30' : 'bg-rose-50 hover:bg-rose-100 text-rose-600 border-rose-200 dark:bg-rose-500/15 dark:hover:bg-rose-500/25 dark:text-rose-400 dark:border-rose-500/30' }}">
+                                <span>{{ $member->biometric_access_blocked ? '🔓' : '🚫' }}</span>
+                                <span>{{ $member->biometric_access_blocked ? 'Unblock Door' : 'Block Door' }}</span>
+                            </button>
+                        </form>
+                    @endif
 
                     <!-- Actions: Delete -->
                     <form action="{{ route('app.members.delete', $member->id) }}" method="POST" 

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\AttendanceController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\DeviceBridgeController;
 use App\Http\Controllers\Api\V1\DeviceWebhookController;
 use App\Http\Controllers\Api\V1\DietController;
 use App\Http\Controllers\Api\V1\MemberController;
@@ -21,8 +22,10 @@ Route::prefix('v1')->group(function () {
     // Public Authentication
     Route::post('/auth/login', [AuthController::class, 'login']);
 
-    // IoT & Device Webhook (External device ingestion)
+    // IoT & Device Webhook (External device ingestion & Local Mac/PC bridge)
     Route::post('/devices/events', [DeviceWebhookController::class, 'handleEvent']);
+    Route::get('/devices/bridge/commands', [DeviceBridgeController::class, 'pendingCommands']);
+    Route::post('/devices/bridge/commands/{id}/ack', [DeviceBridgeController::class, 'ackCommand'])->whereNumber('id');
 
     // Authenticated Routes
     Route::middleware(['auth:sanctum', 'tenant', 'subscription.active'])->group(function () {
