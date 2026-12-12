@@ -178,7 +178,7 @@ class AttendanceService
 
                 if ($prevVisit) {
                     $prevLastSeen = $prevVisit->last_seen_at ?? $prevVisit->check_in;
-                    if ($eventTime->lt($prevLastSeen->copy()->addHours(5))) {
+                    if ($eventTime->lt($prevLastSeen->copy()->addHours(3))) {
                         $latest = $prevVisit;
                     }
                 }
@@ -216,7 +216,7 @@ class AttendanceService
                     return $latest;
                 }
 
-                if ($eventTime->lt($lastSeen->copy()->addHours(5))) {
+                if ($eventTime->lt($lastSeen->copy()->addHours(3))) {
                     $updates = ['last_seen_at' => $eventTime];
                     // An identical replay cannot reopen a closed visit.
                     if ($eventTime->gt($lastSeen)) {
