@@ -75,8 +75,9 @@ class FuelBarController extends Controller
         $tenant = $this->tenant($request);
         $items = $this->menu($tenant->id, $member->branch_id)->where('available', true)->orderBy('category')->orderBy('name')->get();
         $pickupDates = [$this->nextPickupDate()];
+        $hours = $this->collectionHours($tenant,(int)$member->branch_id);
         $paymentReady = $this->credentials($tenant) !== null && strtoupper($tenant->currency ?? 'INR') === 'INR';
-        return response()->view('app.fuel.menu', compact('member', 'tenant', 'items', 'paymentReady', 'pickupDates'))->header('Cache-Control', 'private, no-store');
+        return response()->view('app.fuel.menu', compact('member', 'tenant', 'items', 'paymentReady', 'pickupDates', 'hours'))->header('Cache-Control', 'private, no-store');
     }
 
     public function history(Request $request)
@@ -87,20 +88,89 @@ class FuelBarController extends Controller
         return response()->view('app.fuel.orders', compact('orders', 'lines'))->header('Cache-Control', 'private, no-store');
     }
 
+    private function collectionHours($tenant, int $branch): array
+    {
+        $hours = $tenant->settings['fuel_collection_hours'][$branch] ?? [];
+        return is_array($hours) ? array_intersect_key($hours, array_flip(['morning_start','morning_end','evening_start','evening_end'])) : [];
+    }
+
+    public function saveSchedule(Request $request)
+    {
+        [$tenant, $branch] = $this->owner($request);
+        $data = $request->validate([
+            'morning_start'=>'required|date_format:H:i',
+            'morning_end'=>'required|date_format:H:i|after:morning_start',
+            'evening_start'=>'required|date_format:H:i|after_or_equal:morning_end',
+            'evening_end'=>'required|date_format:H:i|after:evening_start',
+        ]);
+        DB::transaction(function () use ($tenant,$branch,$data) {
+            $locked = \App\Models\Tenant::whereKey($tenant->id)->lockForUpdate()->firstOrFail();
+            $settings = $locked->settings ?? [];
+            $settings['fuel_collection_hours'][$branch] = $data;
+            $locked->update(['settings'=>$settings]);
+        });
+        return back()->with('success','Collection hours saved.');
+    }
+
     public function admin(Request $request)
     {
         [$tenant, $branch] = $this->owner($request);
-        $items = $this->menu($tenant->id, $branch)->latest('id')->get();
-        $pickupFilter = $request->query('pickup_date');
-        $query = $this->orders($tenant->id, $branch);
-        if (is_string($pickupFilter) && preg_match('/^\d{4}-\d{2}-\d{2}$/D', $pickupFilter)) {
-            $query->where('pickup_date', $pickupFilter);
+        $filters = $request->validate([
+            'tab'=>'nullable|in:overview,kitchen,menu,history,settings',
+            'period'=>'nullable|in:today,upcoming,overdue',
+            'slot'=>'nullable|in:all,morning,evening',
+            'from'=>'nullable|date_format:Y-m-d',
+            'to'=>'nullable|date_format:Y-m-d|after_or_equal:from',
+        ]);
+        $tab = $filters['tab'] ?? 'overview';
+        $period = $filters['period'] ?? 'today';
+        $slot = $filters['slot'] ?? 'all';
+        $today = now('Asia/Kolkata')->toDateString();
+        $nextDate = $this->nextPickupDate();
+        $tomorrow = now('Asia/Kolkata')->addDay()->toDateString();
+        $bookingCloses = now('Asia/Kolkata')->hour >= 20 ? $tomorrow : $today;
+        $collectionDate = $period === 'upcoming' ? $nextDate : $today;
+        $items = $this->menu($tenant->id,$branch)->latest('id')->get();
+        $paidStates = ['paid','preparing','ready','collected'];
+        $base = $this->orders($tenant->id,$branch);
+        $upcoming = (clone $base)->where('pickup_date',$nextDate)->whereIn('status',$paidStates)->whereNotNull('paid_at');
+        $upcomingCount = (clone $upcoming)->count();
+        $prep = DB::table('fuel_order_items as li')->join('fuel_orders as o','o.id','=','li.fuel_order_id')
+            ->where('o.tenant_id',$tenant->id)->where('o.branch_id',$branch)
+            ->where('o.pickup_date',$nextDate)->whereIn('o.status',$paidStates)->whereNotNull('o.paid_at')
+            ->select('li.fuel_item_id','li.name','o.pickup_preference')
+            ->selectRaw('SUM(li.quantity) as servings')->groupBy('li.fuel_item_id','li.name','o.pickup_preference')->get();
+        $preparation = $prep->groupBy('fuel_item_id')->map(function ($rows) {
+            return ['name'=>$rows->first()->name,'morning'=>(int)$rows->where('pickup_preference','morning')->sum('servings'),'evening'=>(int)$rows->where('pickup_preference','evening')->sum('servings'),'other'=>(int)$rows->whereNotIn('pickup_preference',['morning','evening'])->sum('servings'),'total'=>(int)$rows->sum('servings')];
+        })->values();
+        $slotCounts = [];
+        foreach (['morning','evening'] as $s) {
+            $slotCounts[$s] = ['orders'=>(clone $upcoming)->where('pickup_preference',$s)->count(),'servings'=>$preparation->sum($s)];
         }
-        $orders = $query->latest('id')->paginate(25)->withQueryString();
-        $lines = DB::table('fuel_order_items')->whereIn('fuel_order_id', $orders->pluck('id'))->get()->groupBy('fuel_order_id');
-        $revenue = $this->orders($tenant->id, $branch)->whereDate('paid_at', now()->toDateString())->sum('amount_paise');
+        $query = clone $base;
+        if ($tab === 'kitchen') {
+            $query->whereIn('status',$paidStates)->whereNotNull('paid_at');
+            if ($period === 'overdue') {
+                $query->where(fn($q)=>$q->where('pickup_date','<',$today)->orWhereNull('pickup_date'))->where('status','!=','collected');
+            } elseif ($period === 'upcoming') {
+                // Include tomorrow even after the 8 PM booking cutoff advances.
+                $query->where('pickup_date','>',$today);
+            } else {
+                $query->where('pickup_date',$today);
+            }
+            if ($slot !== 'all') $query->where('pickup_preference',$slot);
+        } elseif ($tab === 'history') {
+            if (!empty($filters['from'])) $query->whereDate('created_at','>=',$filters['from']);
+            if (!empty($filters['to'])) $query->whereDate('created_at','<=',$filters['to']);
+        }
+        $statusCounts = (clone $query)->select('status')->selectRaw('COUNT(*) as total')->groupBy('status')->pluck('total','status');
+        $orders = in_array($tab,['kitchen','history'],true) ? $query->orderBy('pickup_date')->orderByDesc('id')->paginate(25)->withQueryString() : collect();
+        $lines = DB::table('fuel_order_items')->whereIn('fuel_order_id',$orders->pluck('id'))->get()->groupBy('fuel_order_id');
+        $members = Member::withoutGlobalScopes()->where('tenant_id',$tenant->id)->whereIn('id',$orders->pluck('member_id'))->get()->keyBy('id');
+        $revenue = (clone $base)->whereDate('paid_at',$today)->whereIn('status',$paidStates)->sum('amount_paise');
         $paymentReady = $this->credentials($tenant) !== null;
-        return view('app.fuel.admin', compact('tenant', 'items', 'orders', 'lines', 'revenue', 'paymentReady', 'pickupFilter'));
+        $hours = $this->collectionHours($tenant,$branch);
+        return view('app.fuel.admin', compact('tenant','items','orders','lines','members','revenue','paymentReady','tab','period','slot','today','nextDate','bookingCloses','collectionDate','upcomingCount','preparation','slotCounts','statusCounts','filters','hours'));
     }
 
     public function saveItem(Request $request, ?int $id = null)
