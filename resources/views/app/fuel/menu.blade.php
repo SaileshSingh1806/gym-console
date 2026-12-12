@@ -82,11 +82,12 @@
                         <button type="button" @click="pickup = @js($slot)" :aria-pressed="pickup === @js($slot)" :class="pickup === @js($slot) ? 'member-border-brand member-bg-brand-10 member-text-accent' : 'member-border-line member-bg-raised member-text-fg'" class="border rounded-xl p-3 text-left min-h-20 flex flex-col gap-2">
                             <div class="flex items-center justify-between w-full"><svg aria-hidden="true" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 18h18M5 14h2m10 0h2M12 4v3M5 6l2 2m10 0 2-2M7 14a5 5 0 0 1 10 0"/><path d="{{ $slot === 'morning' ? 'M10 5l2-2 2 2' : 'M10 3l2 2 2-2' }}"/></svg><span aria-hidden="true" x-text="pickup === @js($slot) ? '✓' : '○'"></span></div>
                             <span class="font-semibold text-sm">{{ $label }}</span>
+                            @if(isset($hours[$slot.'_start'], $hours[$slot.'_end']))<span class="text-xs">{{ \Carbon\Carbon::createFromFormat('H:i', $hours[$slot.'_start'])->format('g:i A') }} – {{ \Carbon\Carbon::createFromFormat('H:i', $hours[$slot.'_end'])->format('g:i A') }}</span>@endif
                         </button>
                     @endforeach
                     </div>
                     <p class="text-xs member-text-muted" x-show="!pickup">Select a collection time to continue.</p>
-                    <p class="text-xs member-text-muted">Exact collection hours are confirmed by your gym.</p>
+                    @if(count($hours) !== 4)<p class="text-xs member-text-muted">Exact collection hours are confirmed by your gym.</p>@endif
                     </fieldset>
                     <p class="text-xs member-text-muted">Orders close at 8 PM IST daily.</p>
                 </section><label class="block text-sm font-semibold">Preparation instructions<textarea maxlength="500" x-model="note" placeholder="E.g. No salt, extra black pepper" class="block w-full mt-2 rounded-xl border member-border-line member-bg-surface member-text-fg p-3"></textarea></label>
