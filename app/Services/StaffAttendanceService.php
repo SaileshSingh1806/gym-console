@@ -36,9 +36,11 @@ class StaffAttendanceService
         $windowStart = $punchTime->copy()->subSeconds(self::DEDUPE_SECONDS);
         $windowEnd = $punchTime->copy()->addSeconds(self::DEDUPE_SECONDS);
 
+        $candidates = self::idVariants($machineId);
+
         $exists = StaffAttendanceLog::withoutGlobalScopes()
             ->where('tenant_id', $tenantId)
-            ->where('machine_user_id', $machineId)
+            ->whereIn('machine_user_id', $candidates)
             ->whereBetween('punch_time', [$windowStart, $windowEnd])
             ->exists();
 
@@ -66,15 +68,41 @@ class StaffAttendanceService
     }
 
     /**
+     * Build candidate machine ID variants (raw, unpadded, and 8-digit zero-padded).
+     *
+     * @return array<int, string>
+     */
+    public static function idVariants(string $machineUserId): array
+    {
+        $trimmed = trim($machineUserId);
+        if ($trimmed === '') {
+            return [];
+        }
+
+        $unpadded = ltrim($trimmed, '0');
+        if ($unpadded === '') {
+            $unpadded = '0';
+        }
+
+        $variants = [$trimmed, $unpadded];
+        if (ctype_digit($unpadded) && strlen($unpadded) < 8) {
+            $variants[] = str_pad($unpadded, 8, '0', STR_PAD_LEFT);
+        }
+
+        return array_values(array_unique($variants));
+    }
+
+    /**
      * Resolve trainer_id and user_id from Z305 attendance_machine_id.
      *
      * @return array{0: ?int, 1: ?int, 2: ?int}
      */
     public function resolveStaffOrTrainer(int $tenantId, string $machineUserId): array
     {
-        $trimmed = trim($machineUserId);
-        $normalized = ltrim($trimmed, '0') ?: $trimmed;
-        $candidates = array_values(array_unique([$trimmed, $normalized]));
+        $candidates = self::idVariants($machineUserId);
+        if (empty($candidates)) {
+            return [null, null, null];
+        }
 
         $trainer = Trainer::withoutGlobalScopes()
             ->where('tenant_id', $tenantId)
@@ -129,9 +157,11 @@ class StaffAttendanceService
                 }
             }
 
+            $candidates = self::idVariants($machineId);
+
             return StaffAttendanceLog::withoutGlobalScopes()
                 ->where('tenant_id', $tenantId)
-                ->where('machine_user_id', $machineId)
+                ->whereIn('machine_user_id', $candidates)
                 ->update([
                     'user_id' => $resolvedUserId,
                     'trainer_id' => $resolvedTrainerId,
