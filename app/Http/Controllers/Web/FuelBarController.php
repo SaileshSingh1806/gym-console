@@ -120,7 +120,7 @@ class FuelBarController extends Controller
             'period'=>'nullable|in:today,upcoming,overdue',
             'slot'=>'nullable|in:all,morning,evening',
             'from'=>'nullable|date_format:Y-m-d',
-            'to'=>'nullable|date_format:Y-m-d|after_or_equal:from',
+            'to'=>['nullable','date_format:Y-m-d', \Illuminate\Validation\Rule::when($request->filled('from'), 'after_or_equal:from')],
         ]);
         $tab = $filters['tab'] ?? 'overview';
         $period = $filters['period'] ?? 'today';
@@ -137,12 +137,13 @@ class FuelBarController extends Controller
         $upcomingCount = (clone $upcoming)->count();
         $prep = DB::table('fuel_order_items as li')->join('fuel_orders as o','o.id','=','li.fuel_order_id')
             ->where('o.tenant_id',$tenant->id)->where('o.branch_id',$branch)
-            ->where('o.pickup_date',$nextDate)->whereIn('o.status',$paidStates)->whereNotNull('o.paid_at')
-            ->select('li.fuel_item_id','li.name','o.pickup_preference')
-            ->selectRaw('SUM(li.quantity) as servings')->groupBy('li.fuel_item_id','li.name','o.pickup_preference')->get();
-        $preparation = $prep->groupBy('fuel_item_id')->map(function ($rows) {
+            ->whereIn('o.pickup_date',array_values(array_unique([$today,$tomorrow,$nextDate])))->whereIn('o.status',$paidStates)->whereNotNull('o.paid_at')
+            ->select('li.fuel_item_id','li.name','o.pickup_preference','o.pickup_date')
+            ->selectRaw('SUM(li.quantity) as servings')->groupBy('li.fuel_item_id','li.name','o.pickup_preference','o.pickup_date')->get();
+        $preparationByDate = $prep->groupBy('pickup_date')->map(fn ($dateRows) => $dateRows->groupBy('fuel_item_id')->map(function ($rows) {
             return ['name'=>$rows->first()->name,'morning'=>(int)$rows->where('pickup_preference','morning')->sum('servings'),'evening'=>(int)$rows->where('pickup_preference','evening')->sum('servings'),'other'=>(int)$rows->whereNotIn('pickup_preference',['morning','evening'])->sum('servings'),'total'=>(int)$rows->sum('servings')];
-        })->values();
+        })->values());
+        $preparation = $preparationByDate->get($nextDate,collect());
         $slotCounts = [];
         foreach (['morning','evening'] as $s) {
             $slotCounts[$s] = ['orders'=>(clone $upcoming)->where('pickup_preference',$s)->count(),'servings'=>$preparation->sum($s)];
@@ -164,13 +165,14 @@ class FuelBarController extends Controller
             if (!empty($filters['to'])) $query->whereDate('created_at','<=',$filters['to']);
         }
         $statusCounts = (clone $query)->select('status')->selectRaw('COUNT(*) as total')->groupBy('status')->pluck('total','status');
-        $orders = in_array($tab,['kitchen','history'],true) ? $query->orderBy('pickup_date')->orderByDesc('id')->paginate(25)->withQueryString() : collect();
+        if ($tab === 'kitchen') $query->orderBy('pickup_date');
+        $orders = in_array($tab,['kitchen','history'],true) ? $query->orderByDesc('id')->paginate(25)->withQueryString() : collect();
         $lines = DB::table('fuel_order_items')->whereIn('fuel_order_id',$orders->pluck('id'))->get()->groupBy('fuel_order_id');
         $members = Member::withoutGlobalScopes()->where('tenant_id',$tenant->id)->whereIn('id',$orders->pluck('member_id'))->get()->keyBy('id');
         $revenue = (clone $base)->whereDate('paid_at',$today)->whereIn('status',$paidStates)->sum('amount_paise');
         $paymentReady = $this->credentials($tenant) !== null;
         $hours = $this->collectionHours($tenant,$branch);
-        return view('app.fuel.admin', compact('tenant','items','orders','lines','members','revenue','paymentReady','tab','period','slot','today','nextDate','bookingCloses','collectionDate','upcomingCount','preparation','slotCounts','statusCounts','filters','hours'));
+        return view('app.fuel.admin', compact('tenant','items','orders','lines','members','revenue','paymentReady','tab','period','slot','today','nextDate','bookingCloses','collectionDate','upcomingCount','preparation','slotCounts','statusCounts','filters','hours','preparationByDate'));
     }
 
     public function saveItem(Request $request, ?int $id = null)
