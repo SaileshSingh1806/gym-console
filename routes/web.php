@@ -98,6 +98,7 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
         Route::get('/', [\App\Http\Controllers\Web\FuelBarController::class, 'index'])->name('index');
         Route::get('/orders', [\App\Http\Controllers\Web\FuelBarController::class, 'history'])->name('orders');
         Route::post('/checkout', [\App\Http\Controllers\Web\FuelBarController::class, 'checkout'])->middleware('throttle:6,1')->name('checkout');
+        Route::post('/{reference}/cancel', [\App\Http\Controllers\Web\FuelBarController::class, 'cancel'])->middleware('throttle:6,1')->name('cancel');
         Route::post('/{reference}/resume', [\App\Http\Controllers\Web\FuelBarController::class, 'resume'])->middleware('throttle:6,1')->name('resume');
         Route::post('/{reference}/reconcile', [\App\Http\Controllers\Web\FuelBarController::class, 'reconcile'])->middleware('throttle:6,1')->name('reconcile');
         Route::post('/{reference}/verify', [\App\Http\Controllers\Web\FuelBarController::class, 'verify'])->middleware('throttle:10,1')->name('verify');
