@@ -68,8 +68,9 @@ class FuelBarController extends Controller
         $member = $this->member($request);
         $tenant = $this->tenant($request);
         $items = $this->menu($tenant->id, $member->branch_id)->where('available', true)->orderBy('category')->orderBy('name')->get();
+        $pickupDates = collect(range(0,3))->map(fn ($offset) => now('Asia/Kolkata')->addDays($offset)->toDateString())->all();
         $paymentReady = $this->credentials($tenant) !== null && strtoupper($tenant->currency ?? 'INR') === 'INR';
-        return response()->view('app.fuel.menu', compact('member', 'tenant', 'items', 'paymentReady'))->header('Cache-Control', 'private, no-store');
+        return response()->view('app.fuel.menu', compact('member', 'tenant', 'items', 'paymentReady', 'pickupDates'))->header('Cache-Control', 'private, no-store');
     }
 
     public function history(Request $request)
@@ -84,11 +85,16 @@ class FuelBarController extends Controller
     {
         [$tenant, $branch] = $this->owner($request);
         $items = $this->menu($tenant->id, $branch)->latest('id')->get();
-        $orders = $this->orders($tenant->id, $branch)->latest('id')->paginate(25);
+        $pickupFilter = $request->query('pickup_date');
+        $query = $this->orders($tenant->id, $branch);
+        if (is_string($pickupFilter) && preg_match('/^\d{4}-\d{2}-\d{2}$/D', $pickupFilter)) {
+            $query->where('pickup_date', $pickupFilter);
+        }
+        $orders = $query->latest('id')->paginate(25)->withQueryString();
         $lines = DB::table('fuel_order_items')->whereIn('fuel_order_id', $orders->pluck('id'))->get()->groupBy('fuel_order_id');
         $revenue = $this->orders($tenant->id, $branch)->whereDate('paid_at', now()->toDateString())->sum('amount_paise');
         $paymentReady = $this->credentials($tenant) !== null;
-        return view('app.fuel.admin', compact('tenant', 'items', 'orders', 'lines', 'revenue', 'paymentReady'));
+        return view('app.fuel.admin', compact('tenant', 'items', 'orders', 'lines', 'revenue', 'paymentReady', 'pickupFilter'));
     }
 
     public function saveItem(Request $request, ?int $id = null)
@@ -99,13 +105,20 @@ class FuelBarController extends Controller
             'description'=>'required|string|max:2000', 'dietary_type'=>'required|in:veg,non_veg,egg',
             'allergens'=>'nullable|string|max:255', 'price'=>'required|numeric|min:1|max:10000|decimal:0,2',
             'stock'=>'required|integer|min:0|max:100000', 'calories'=>'nullable|integer|min:0|max:5000',
-            'protein'=>'nullable|numeric|min:0|max:500', 'available'=>'nullable|boolean',
+            'protein'=>'nullable|numeric|min:0|max:500', 'portion_label'=>'required|string|max:120', 'serving_weight'=>'nullable|numeric|min:1|max:5000', 'carbs'=>'nullable|numeric|min:0|max:5000', 'fat'=>'nullable|numeric|min:0|max:5000', 'fiber'=>'nullable|numeric|min:0|max:5000', 'nutrition_verified'=>'nullable|boolean', 'available'=>'nullable|boolean',
             'photo'=>'nullable|image|mimes:jpeg,png,webp|max:4096',
         ]);
+        if ($request->boolean('nutrition_verified')) {
+            $macros = (float)($data['protein'] ?? 0) + (float)($data['carbs'] ?? 0) + (float)($data['fat'] ?? 0);
+            if (isset($data['serving_weight']) && ($macros > (float)$data['serving_weight'] || (float)($data['fiber'] ?? 0) > (float)$data['serving_weight'])) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['protein'=>'Nutrients cannot exceed the total serving weight. Check your per-serving values.']);
+            }
+        }
         $photo = $request->file('photo')?->store('fuel/'.$tenant->id.'/'.$branch, 'public');
         $values = collect($data)->except(['price','photo','available'])->all();
         $values['price_paise'] = (int) round($data['price'] * 100);
         $values['available'] = $request->boolean('available');
+        $values['nutrition_verified'] = $request->boolean('nutrition_verified');
         $values['updated_at'] = now();
         if ($photo) $values['photo_path'] = $photo;
         if ($id) {
@@ -135,7 +148,9 @@ class FuelBarController extends Controller
     {
         $member = $this->member($request);
         $tenant = $this->tenant($request);
-        $data = $request->validate(['items'=>'required|array|min:1|max:20','items.*.id'=>'required|integer|distinct','items.*.qty'=>'required|integer|min:1|max:20','pickup'=>'required|in:asap,after','note'=>'nullable|string|max:500']);
+        $data = $request->validate(['items'=>'required|array|min:1|max:20','items.*.id'=>'required|integer|distinct','items.*.qty'=>'required|integer|min:1|max:20','pickup'=>'required|in:asap,after','pickup_date'=>'required|date_format:Y-m-d','note'=>'nullable|string|max:500']);
+        $allowedDates = collect(range(0,3))->map(fn ($offset) => now('Asia/Kolkata')->addDays($offset)->toDateString())->all();
+        abort_unless(in_array($data['pickup_date'], $allowedDates, true), 422, 'Choose a pickup date within the next three days.');
         abort_unless(strtoupper($tenant->currency ?? 'INR') === 'INR', 422);
         $credentials = $this->credentials($tenant);
         abort_unless($credentials, 503, 'Online food payments are not configured.');
@@ -148,13 +163,13 @@ class FuelBarController extends Controller
             $total = 0; $lines = [];
             foreach ($data['items'] as $line) {
                 $item = $rows->get($line['id']);
-                abort_unless($item && $item->available && $item->stock >= $line['qty'], 422, 'An item is unavailable or out of stock.');
+                abort_unless($item && $item->available && filled($item->portion_label) && $item->stock >= $line['qty'], 422, 'An item is unavailable or out of stock.');
                 $total += $item->price_paise * $line['qty'];
-                $lines[] = ['fuel_item_id'=>$item->id,'name'=>$item->name,'quantity'=>$line['qty'],'unit_price_paise'=>$item->price_paise,'created_at'=>now(),'updated_at'=>now()];
+                $lines[] = ['fuel_item_id'=>$item->id,'name'=>$item->name,'quantity'=>$line['qty'],'unit_price_paise'=>$item->price_paise,'portion_label'=>$item->portion_label,'serving_weight'=>$item->serving_weight,'created_at'=>now(),'updated_at'=>now()];
                 $this->menu($tenant->id, $member->branch_id)->where('id',$item->id)->decrement('stock',$line['qty']);
             }
             abort_unless($total > 0 && $total <= 5000000, 422, 'Order total exceeds limit.');
-            $id = DB::table('fuel_orders')->insertGetId(['tenant_id'=>$tenant->id,'branch_id'=>$member->branch_id,'member_id'=>$member->id,'reference'=>(string) Str::uuid(),'amount_paise'=>$total,'pickup_preference'=>$data['pickup'],'preparation_note'=>$data['note'] ?? null,'created_at'=>now(),'updated_at'=>now()]);
+            $id = DB::table('fuel_orders')->insertGetId(['tenant_id'=>$tenant->id,'branch_id'=>$member->branch_id,'member_id'=>$member->id,'reference'=>(string) Str::uuid(),'amount_paise'=>$total,'pickup_preference'=>$data['pickup'],'pickup_date'=>$data['pickup_date'],'preparation_note'=>$data['note'] ?? null,'created_at'=>now(),'updated_at'=>now()]);
             DB::table('fuel_order_items')->insert(array_map(fn ($line) => $line + ['fuel_order_id'=>$id], $lines));
             return DB::table('fuel_orders')->where('id',$id)->first();
         });
@@ -247,6 +262,7 @@ class FuelBarController extends Controller
         DB::transaction(function () use ($tenant,$branch,$id,$data) {
             $order = $this->orders($tenant->id,$branch)->where('id',$id)->lockForUpdate()->first();
             abort_unless($order,404);
+            abort_if($order->pickup_date && $order->pickup_date > now('Asia/Kolkata')->toDateString(), 422, 'This order is scheduled for a future date.');
             $next = ['paid'=>'preparing','preparing'=>'ready','ready'=>'collected'];
             abort_unless(($next[$order->status] ?? null) === $data['status'],409);
             if ($data['status'] === 'collected') abort_unless($order->pickup_pin_hash && Hash::check((string)($data['pin'] ?? ''),$order->pickup_pin_hash),422,'Invalid pickup code.');
