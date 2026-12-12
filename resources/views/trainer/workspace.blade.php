@@ -259,7 +259,9 @@
         assignedMembersList: {{ Js::from(array_values($memberPayloads ?? [])) }},
 
         setTab(newTab) {
+            if (!['today', 'members', 'sessions', 'profile'].includes(newTab)) return;
             this.tab = newTab;
+            window.dispatchEvent(new CustomEvent('trainer-active-tab', { detail: newTab }));
             if (window.history && window.history.replaceState) {
                 const url = new URL(window.location);
                 if (newTab === 'today') {
