@@ -13,7 +13,7 @@ window.fuelCheckout = async function(url, payload = {}) {
     const verifyTemplate=@js(route('app.portal.fuel.verify',['reference'=>'__REF__']));
     const historyUrl=@js(route('app.portal.fuel.orders'));
     await new Promise((resolve,reject)=>{
-        const checkout=new Razorpay({key:order.key,order_id:order.order_id,amount:order.amount,currency:order.currency,name:order.name,description:'Fuel Bar order (test)',handler:async response=>{
+        const checkout=new Razorpay({key:order.key,order_id:order.order_id,amount:order.amount,currency:order.currency,name:order.name,description:'Fuel Bar order',handler:async response=>{
             try { await post(verifyTemplate.replace('__REF__',encodeURIComponent(order.reference)),response);window.location.assign(historyUrl);resolve(); }
             catch(e){reject(new Error('Payment verification incomplete. If charged, do not pay again. Open My orders or contact your gym.'));}
         },modal:{ondismiss:()=>{window.location.assign(historyUrl);resolve();}}});
