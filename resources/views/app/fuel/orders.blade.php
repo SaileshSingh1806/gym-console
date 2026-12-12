@@ -1,0 +1,34 @@
+<x-app-layout header="My food orders">
+    <div class="max-w-xl mx-auto member-text-fg space-y-4">
+        <div class="flex items-center justify-between"><a href="{{ route('app.portal.fuel.index') }}" class="min-h-11 flex items-center member-text-accent">← Fuel Bar</a><a href="{{ route('app.portal.fuel.orders') }}" class="min-h-11 flex items-center member-text-accent">Refresh</a></div>
+        <h1 class="text-2xl font-semibold">My food orders</h1>
+        @forelse($orders as $order)
+        <article class="rounded-2xl border member-border-line member-bg-surface p-4 space-y-3" x-data="{busy:false,error:''}">
+            <div class="flex justify-between gap-2"><div><p class="text-xs member-text-muted">Order #{{ $order->id }}</p><p class="font-semibold">{{ ucfirst(str_replace('_',' ',$order->status)) }}</p></div><p class="text-lg font-semibold">₹{{ number_format($order->amount_paise/100,2) }}</p></div>
+            @foreach($lines->get($order->id, collect()) as $line)
+            <div class="flex justify-between text-sm"><span>{{ $line->quantity }} × {{ $line->name }}</span><span>₹{{ number_format($line->quantity*$line->unit_price_paise/100,2) }}</span></div>
+            @endforeach
+            @if($order->status === 'pending_payment')
+                <p class="text-xs member-text-muted">If you have already been charged, do not retry payment before contacting the gym.</p>
+                <button type="button" :disabled="busy" @click="busy=true;error='';window.fuelCheckout(@js(route('app.portal.fuel.resume',$order->reference))).catch(e=>error=e.message).finally(()=>busy=false)" class="min-h-11 w-full rounded-lg member-bg-brand member-text-on-brand font-semibold">Resume test payment</button>
+                <p role="alert" x-text="error" class="text-sm text-rose-400"></p>
+            @elseif(in_array($order->status,['paid','preparing','ready','collected'],true))
+                <p class="text-xs member-text-muted">Test payment confirmed · {{ $order->paid_at }}</p>
+                <div class="grid grid-cols-4 gap-1 text-center text-xs member-text-muted">
+                @foreach(['paid'=>'Paid','preparing'=>'Preparing','ready'=>'Ready','collected'=>'Collected'] as $state=>$label)
+                <div class="space-y-1"><div class="h-1 rounded {{ array_search($state,['paid','preparing','ready','collected']) <= array_search($order->status,['paid','preparing','ready','collected']) ? 'member-bg-brand':'member-bg-raised' }}"></div><span>{{ $label }}</span></div>
+                @endforeach
+                </div>
+                @if($order->status === 'ready' && $order->pickup_pin_encrypted)
+                    <div class="rounded-xl member-bg-raised p-4 text-center"><p class="text-xs member-text-muted">YOUR PICKUP CODE</p><p class="text-3xl font-semibold tracking-widest">{{ \Illuminate\Support\Facades\Crypt::decryptString($order->pickup_pin_encrypted) }}</p><p class="text-xs member-text-muted">Show this at the counter.</p></div>
+                @endif
+            @endif
+            <p class="text-xs member-text-muted">{{ $order->pickup_preference==='after'?'Pickup after workout':'Prepare now' }} · {{ $order->created_at }}</p>
+        </article>
+        @empty
+        <p class="text-center py-8 member-text-muted">No food orders yet.</p>
+        @endforelse
+        {{ $orders->links() }}
+    </div>
+    @include('app.fuel.checkout-script')
+</x-app-layout>
