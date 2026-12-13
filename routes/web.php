@@ -93,6 +93,7 @@ Route::middleware('auth')->group(function () {
 // Gym Application Routes (Scoped to Active Tenant & Active Subscription)
 Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->group(function () {
     Route::get('/dashboard', [AppController::class, 'dashboard'])->name('app.dashboard');
+    Route::post('/dashboard/revenue-target', [AppController::class, 'saveDashboardRevenueTarget'])->middleware('throttle:10,1')->name('app.dashboard.revenue-target');
     Route::get('/portal', [AppController::class, 'memberPortal'])->name('app.portal');
 
     Route::prefix('portal/fuel')->name('app.portal.fuel.')->group(function () {
