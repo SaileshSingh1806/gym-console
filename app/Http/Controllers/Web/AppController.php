@@ -1703,13 +1703,9 @@ class AppController extends Controller
         $membership = $payment->membership ?? $member->activeMembership ?? $member->memberships()->latest()->first();
         $plan = $membership?->plan;
 
-        $ptPackage = null;
-        if (empty($payment->membership_id) || str_contains($payment->notes ?? '', 'PT Package') || str_contains($payment->notes ?? '', 'Personal Training')) {
-            $ptPackage = MemberPtPackage::with(['trainer', 'ptPlan'])
-                ->where('tenant_id', $tenant->id)
-                ->where('member_id', $member->id)
-                ->latest('id')
-                ->first();
+        $ptPackage = app(\App\Services\FinancialCalculationService::class)->resolvePtPackage($payment);
+        if ($ptPackage) {
+            $membership = $plan = null;
         }
 
         return view('app.invoices.show', compact('payment', 'member', 'membership', 'plan', 'tenant', 'ptPackage'));
@@ -1725,14 +1721,10 @@ class AppController extends Controller
         $member = $ptPackage->member;
         $this->authorizeInvoiceAccess(auth()->user(), $member, ['payments.invoice_view', 'payments.view', 'pt.view']);
 
-        $payment = MemberPayment::where('tenant_id', $tenant->id)
-            ->where('member_id', $member->id)
-            ->where(function ($q) use ($ptPackage) {
-                $q->where('notes', 'like', "%{$ptPackage->package_name}%")
-                  ->orWhere('notes', 'like', '%PT Package%');
-            })
-            ->latest('id')
-            ->first();
+        $financial = app(\App\Services\FinancialCalculationService::class);
+        $payment = MemberPayment::where('tenant_id', $tenant->id)->where('member_id', $member->id)
+            ->collected()->personalTraining()->latest('payment_date')->latest('id')->get()
+            ->first(fn ($receipt) => $financial->resolvePtPackage($receipt)?->id === $ptPackage->id);
 
         abort_unless($payment, 404, 'No recorded payment receipt for this PT package.');
 
@@ -1755,13 +1747,9 @@ class AppController extends Controller
         $membership = $payment->membership ?? $member?->activeMembership ?? $member?->memberships()->latest()->first();
         $plan = $membership?->plan;
 
-        $ptPackage = null;
-        if (empty($payment->membership_id) || str_contains($payment->notes ?? '', 'PT Package') || str_contains($payment->notes ?? '', 'Personal Training')) {
-            $ptPackage = MemberPtPackage::with(['trainer', 'ptPlan'])
-                ->where('tenant_id', $tenant->id)
-                ->where('member_id', $member->id)
-                ->latest('id')
-                ->first();
+        $ptPackage = app(\App\Services\FinancialCalculationService::class)->resolvePtPackage($payment);
+        if ($ptPackage) {
+            $membership = $plan = null;
         }
 
         return view('app.invoices.show', compact('payment', 'member', 'membership', 'plan', 'tenant', 'ptPackage'));
@@ -2086,6 +2074,8 @@ class AppController extends Controller
         ]);
 
         try {
+            return DB::transaction(function () use ($validated, $member, $tenant) {
+            Member::where('tenant_id', $tenant->id)->lockForUpdate()->findOrFail($member->id);
             $trainer = Trainer::findOrFail($validated['trainer_id']);
             $startDate = Carbon::parse($validated['start_date']);
             $validity = (int) ($validated['validity_days'] ?? 30);
@@ -2156,6 +2146,7 @@ class AppController extends Controller
                     'branch_id' => $member->branch_id,
                     'member_id' => $member->id,
                     'membership_id' => null,
+                    'member_pt_package_id' => $ptRecord->id,
                     'invoice_number' => $invoiceNumber,
                     'amount' => $collected,
                     'payment_date' => now()->toDateString(),
@@ -2169,6 +2160,7 @@ class AppController extends Controller
             ActivityLog::log('pt_package_assigned', "Assigned PT Package '{$validated['pt_package_name']}' to {$member->full_name}");
 
             return back()->with('success', "Personal Training package assigned to '{$member->full_name}' successfully!");
+            });
         } catch (\Exception $e) {
             return back()->with('error', $e->getMessage())->withInput();
         }
@@ -2849,23 +2841,23 @@ class AppController extends Controller
 
         // Clone for aggregates
         $aggQuery = clone $query;
-        $totalCollected = (float) (clone $aggQuery)->where(function ($q) {
-            $q->whereNull('notes')->orWhere(function ($nq) {
-                $nq->where('notes', 'not like', '%[REVERSED]%')
-                   ->where('notes', 'not like', '%[CANCELLED]%')
-                   ->where('notes', 'not like', '%[TRANSFERRED]%');
-            });
-        })->sum('amount');
+        $totalCollected = (float) (clone $aggQuery)->collected()->sum('amount');
 
-        // Total Due calculation across filtered records
+        // Current balances represented by the filtered receipts, not period closing dues.
         $allPaymentsForDue = (clone $query)->with('membership')->get();
         $totalDue = 0.0;
-        $countedMemberships = [];
+        $counted = [];
+        $financial = app(\App\Services\FinancialCalculationService::class);
         foreach ($allPaymentsForDue as $pay) {
-            if ($pay->membership && ! isset($countedMemberships[$pay->membership_id])) {
-                $countedMemberships[$pay->membership_id] = true;
-                $due = max(0, (float) $pay->membership->final_amount - (float) $pay->membership->paid_amount);
-                $totalDue += $due;
+            $isPt = $pay->member_pt_package_id || preg_match('/PT Package|Personal Training/i', $pay->notes ?? '');
+            $package = $isPt ? $financial->resolvePtPackage($pay) : $pay->membership;
+            if (! $package || $package->trashed() || in_array($package->status, ['CANCELLED', 'TRANSFERRED'], true)) {
+                continue;
+            }
+            $key = ($isPt ? 'pt:' : 'gym:').$package->id;
+            if (! isset($counted[$key])) {
+                $counted[$key] = true;
+                $totalDue += max(0, (float) ($package->final_amount ?? $package->price) - (float) $package->paid_amount);
             }
         }
 
@@ -2874,6 +2866,7 @@ class AppController extends Controller
         $membershipPlans = MembershipPlan::where('is_active', true)->get();
         $trainers = Trainer::where('status', 'ACTIVE')->get();
         $members = Member::with(['activeMembership.plan', 'branch'])->where('status', '!=', 'DELETED')->get();
+        $ptDuePackages = MemberPtPackage::where('tenant_id', $tenant->id)->whereNotIn('status', ['CANCELLED'])->whereRaw('COALESCE(final_amount, price) > COALESCE(paid_amount, 0)')->get();
 
         return view('app.payments.index', compact(
             'payments',
@@ -2881,6 +2874,7 @@ class AppController extends Controller
             'membershipPlans',
             'trainers',
             'totalCollected',
+            'ptDuePackages',
             'totalDue'
         ));
     }
@@ -2891,9 +2885,11 @@ class AppController extends Controller
 
         $validated = $request->validate([
             'member_id' => 'required|exists:members,id',
+            'submission_token' => 'nullable|uuid',
             'membership_id' => 'nullable|exists:memberships,id',
             'payment_date' => 'nullable|date',
-            'item_type' => 'nullable|string|in:membership,pt,service,custom,due',
+            'item_type' => 'nullable|string|in:membership,pt,pt_due,service,custom,due',
+            'member_pt_package_id' => 'required_if:item_type,pt_due|nullable|integer',
             'membership_plan_id' => 'nullable|exists:membership_plans,id',
             'start_date' => 'nullable|date',
             'end_date' => 'nullable|date',
@@ -2924,11 +2920,27 @@ class AppController extends Controller
         ]);
 
         try {
-            $member = Member::with(['activeMembership', 'memberships'])->findOrFail($validated['member_id']);
+            return DB::transaction(function () use ($request, $validated, $tenant) {
+            $member = Member::where('tenant_id', $tenant->id)->lockForUpdate()->findOrFail($validated['member_id']);
+            $ptRecord = null;
             $itemType = $validated['item_type'] ?? 'membership';
             $membership = null;
             $paymentDate = $validated['payment_date'] ?? now()->toDateString();
+            if ($paymentDate > now()->toDateString()) {
+                throw ValidationException::withMessages(['payment_date' => 'Payment date cannot be in the future.']);
+            }
             $collectedAmount = (float) $validated['collected_amount'];
+            if ($request->boolean('is_split_payment')) {
+                $collectedAmount = round((float) $request->input('split_amount_1', $request->input('split_cash_amount', 0))
+                    + (float) $request->input('split_amount_2', $request->input('split_online_amount', 0)), 2);
+            }
+            $submissionKey = $request->filled('submission_token') ? hash('sha256', (string) $request->input('submission_token')) : null;
+            if ($submissionKey && MemberPayment::where('tenant_id', $tenant->id)
+                ->where('member_id', $member->id)->where('submission_key', $submissionKey)
+                ->exists()) {
+                return back()->with('success', 'Payment was already recorded successfully!');
+            }
+
             $notes = $validated['notes'] ?? '';
             $itemLabel = 'Fee Payment';
 
@@ -3012,7 +3024,7 @@ class AppController extends Controller
                 $meta['pt_packages'] = $ptPackages;
                 $member->update(['metadata' => $meta]);
 
-                MemberPtPackage::create([
+                $ptRecord = MemberPtPackage::create([
                     'tenant_id' => $tenant->id,
                     'branch_id' => $member->branch_id,
                     'member_id' => $member->id,
@@ -3034,8 +3046,18 @@ class AppController extends Controller
                     $member->update(['trainer_id' => $trainer->id]);
                 }
 
-                $membership = $membership ?? $member->activeMembership;
+                $membership = null;
                 $itemLabel = "PT Package: {$validated['pt_package_name']}".($trainer ? " ({$trainer->full_name})" : '');
+            } elseif ($itemType === 'pt_due') {
+                $ptRecord = MemberPtPackage::where('tenant_id', $tenant->id)->where('member_id', $member->id)
+                    ->whereNotIn('status', ['CANCELLED'])->lockForUpdate()->findOrFail($validated['member_pt_package_id']);
+                $due = max(0, round((float) ($ptRecord->final_amount ?? $ptRecord->price) - (float) $ptRecord->paid_amount, 2));
+                if ($collectedAmount <= 0 || $collectedAmount > $due) {
+                    throw ValidationException::withMessages(['collected_amount' => 'Enter a positive payment no greater than the remaining PT balance.']);
+                }
+                $ptRecord->update(['paid_amount' => round((float) $ptRecord->paid_amount + $collectedAmount, 2)]);
+                $membership = null;
+                $itemLabel = 'PT Package: '.$ptRecord->package_name;
             } elseif ($itemType === 'due') {
                 $membership = $membership ?? $member->activeMembership ?? $member->memberships()->latest()->first();
                 $itemLabel = ! empty($validated['custom_item_name']) ? $validated['custom_item_name'] : 'Due Payment Clearance';
@@ -3069,6 +3091,8 @@ class AppController extends Controller
                     'branch_id' => $member->branch_id,
                     'member_id' => $member->id,
                     'membership_id' => $membership?->id,
+                    'member_pt_package_id' => $ptRecord?->id,
+                    'submission_key' => $submissionKey,
                     'invoice_number' => $invoiceNumber,
                     'amount' => $totalSplit,
                     'payment_method' => 'split',
@@ -3089,18 +3113,6 @@ class AppController extends Controller
             }
 
             if ($collectedAmount > 0) {
-                // Prevent concurrent double submission
-                $existingRecentPayment = MemberPayment::where('tenant_id', $tenant->id)
-                    ->where('member_id', $member->id)
-                    ->where('amount', $collectedAmount)
-                    ->where('payment_date', $paymentDate)
-                    ->where('created_at', '>=', now()->subSeconds(6))
-                    ->first();
-
-                if ($existingRecentPayment) {
-                    return back()->with('success', 'Payment was already recorded successfully!');
-                }
-
                 $invoiceNumber = 'RCP'.date('Ymd').rand(1000, 9999);
                 $notesCombined = trim($itemLabel.($notes ? " | {$notes}" : ''));
 
@@ -3109,6 +3121,8 @@ class AppController extends Controller
                     'branch_id' => $member->branch_id,
                     'member_id' => $member->id,
                     'membership_id' => $membership?->id,
+                    'member_pt_package_id' => $ptRecord?->id,
+                    'submission_key' => $submissionKey,
                     'invoice_number' => $invoiceNumber,
                     'amount' => $collectedAmount,
                     'payment_method' => $validated['payment_method'] ?? 'cash',
@@ -3129,6 +3143,7 @@ class AppController extends Controller
             $currency = $tenant->currency_symbol ?? '₹';
 
             return back()->with('success', "Payment of {$currency}".number_format($collectedAmount, 2)." recorded and receipt issued for {$member->full_name}!");
+            });
         } catch (\Exception $e) {
             return back()->with('error', $e->getMessage())->withInput();
         }
@@ -3149,7 +3164,7 @@ class AppController extends Controller
                 return back()->with('error', 'This payment receipt is already marked as reversed.');
             }
     
-            if ($payment->membership) {
+            if (! app(\App\Services\FinancialCalculationService::class)->reversePackageBalance($payment) && $payment->membership) {
                 $newPaid = max(0, (float) $payment->membership->paid_amount - (float) $payment->amount);
                 $payment->membership->update(['paid_amount' => $newPaid]);
             }
@@ -3183,7 +3198,7 @@ class AppController extends Controller
                 return back()->with('error', 'This receipt is linked to a membership credit and cannot be reversed or deleted.');
             }
     
-            if ($payment->membership && ! str_contains($payment->notes ?? '', '[REVERSED]')) {
+            if (! str_contains($payment->notes ?? '', '[REVERSED]') && ! app(\App\Services\FinancialCalculationService::class)->reversePackageBalance($payment) && $payment->membership) {
                 $newPaid = max(0, (float) $payment->membership->paid_amount - (float) $payment->amount);
                 $payment->membership->update(['paid_amount' => $newPaid]);
             }
@@ -3286,9 +3301,9 @@ class AppController extends Controller
             ->whereBetween('end_date', [now()->toDateString(), now()->addDays(7)->toDateString()])
             ->count();
 
-        $revenueMtd = (float) MemberPtPackage::where('tenant_id', $tenant->id)
-            ->whereBetween('created_at', [now()->startOfMonth(), now()->endOfMonth()])
-            ->sum('paid_amount');
+        $revenueMtd = (float) app(\App\Services\FinancialCalculationService::class)
+            ->receipts((int) $tenant->id, $branch?->id)->personalTraining()
+            ->whereBetween('payment_date', [now()->startOfMonth()->toDateString(), now()->toDateString()])->sum('amount');
 
         // Filtered Packages Query
         $packagesQuery = MemberPtPackage::with(['member.branch', 'trainer', 'ptPlan'])
@@ -3654,7 +3669,8 @@ class AppController extends Controller
             'trainer_id.exists' => 'The selected Trainer / Coach does not exist.',
         ]);
 
-        $member = Member::where('tenant_id', $tenant->id)->findOrFail($validated['member_id']);
+        return DB::transaction(function () use ($request, $validated, $tenant) {
+        $member = Member::where('tenant_id', $tenant->id)->lockForUpdate()->findOrFail($validated['member_id']);
         $startDate = Carbon::parse($validated['start_date']);
         $validityDays = (int) $validated['validity_days'];
         $endDate = $startDate->copy()->addDays($validityDays);
@@ -3710,6 +3726,7 @@ class AppController extends Controller
                 'tenant_id' => $tenant->id,
                 'branch_id' => $member->branch_id,
                 'member_id' => $member->id,
+                'member_pt_package_id' => $package->id,
                 'invoice_number' => $invoiceNumber,
                 'amount' => $paidAmount,
                 'payment_method' => $paymentMethod,
@@ -3725,6 +3742,7 @@ class AppController extends Controller
         ActivityLog::log('pt_package_assigned', "Assigned PT Package '{$package->package_name}' to {$member->full_name}", $package);
 
         return redirect()->route('app.pt.index', ['tab' => 'packages'])->with('success', "Personal Training package '{$package->package_name}' assigned to {$member->full_name} successfully!");
+        });
     }
 
     public function logPtSession(Request $request, int $id): JsonResponse|RedirectResponse
@@ -5601,7 +5619,7 @@ class AppController extends Controller
                 ]);
             } else {
                 $leadRev = (float) \App\Models\Lead::where('tenant_id', $tenant->id)->where('assigned_to_user_id', $stf->id)->whereBetween('updated_at', [$thisMonthStart, $thisMonthEnd])->whereIn('stage', ['PAID', 'CONVERTED'])->sum('estimated_value');
-                $payRev = (float) \App\Models\MemberPayment::where('tenant_id', $tenant->id)->where('received_by_user_id', $stf->id)->whereBetween('payment_date', [$thisMonthStart, $thisMonthEnd])->sum('amount');
+                $payRev = (float) \App\Models\MemberPayment::where('tenant_id', $tenant->id)->where('received_by_user_id', $stf->id)->collected()->whereBetween('payment_date', [$thisMonthStart, $thisMonthEnd])->sum('amount');
                 $leadAdm = (int) \App\Models\Lead::where('tenant_id', $tenant->id)->where('assigned_to_user_id', $stf->id)->whereBetween('updated_at', [$thisMonthStart, $thisMonthEnd])->whereIn('stage', ['PAID', 'CONVERTED'])->count();
 
                 $teamTargetLeaderboard[] = [
@@ -5610,7 +5628,7 @@ class AppController extends Controller
                     'role' => $stf->role ?? 'Staff',
                     'has_target' => false,
                     'target_revenue' => 0,
-                    'achieved_revenue' => max($leadRev, $payRev),
+                    'achieved_revenue' => $payRev,
                     'remaining_revenue' => 0,
                     'revenue_pct' => 0,
                     'target_admissions' => 0,
@@ -6849,7 +6867,7 @@ class AppController extends Controller
             ->distinct('member_id')
             ->count('member_id');
 
-        $avgSession = 68;
+        $avgSession = app(\App\Services\FinancialCalculationService::class)->averageSessionMinutes((int) $tenant->id, $branchId, $startDate, $endDate);
 
         $plans = MembershipPlan::where('tenant_id', $tenant->id)
             ->withCount(['memberships' => function ($q) use ($branchId, $tenant) {
@@ -6983,7 +7001,7 @@ class AppController extends Controller
             ->distinct('member_id')
             ->count('member_id');
 
-        $avgSession = 68;
+        $avgSession = app(\App\Services\FinancialCalculationService::class)->averageSessionMinutes((int) $tenant->id, $branchId, $startDate, $endDate);
 
         $plans = MembershipPlan::where('tenant_id', $tenant->id)
             ->withCount(['memberships' => function ($q) use ($branchId, $tenant) {

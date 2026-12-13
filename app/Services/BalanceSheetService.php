@@ -24,16 +24,10 @@ class BalanceSheetService
 
     private function income(int $tenantId, ?int $branchId, CarbonImmutable $start, CarbonImmutable $end): array
     {
-        $payments = $this->scoped(MemberPayment::class, $tenantId, $branchId)
-            ->whereBetween('payment_date', [$start->toDateString(), $end->toDateString()])
-            ->where(fn ($q) => $q->whereNull('notes')->orWhere(fn ($q) => $q
-                ->where('notes', 'not like', '%REVERSED%')
-                ->where('notes', 'not like', '%CANCELLED%')
-                ->where('notes', 'not like', '%TRANSFERRED%')
-                ->where('notes', 'not like', '%[REFUNDED]%')));
-        $pt = (clone $payments)->where(fn ($q) => $q->where('notes', 'like', '%PT Package%')
-            ->orWhere('notes', 'like', '%Personal Training%'));
-        $ptIncome = (float) $pt->sum('amount');
+        $financial = app(FinancialCalculationService::class);
+        $payments = $financial->receipts($tenantId, $branchId)
+            ->whereBetween('payment_date', [$start->toDateString(), $end->toDateString()]);
+        $ptIncome = (float) (clone $payments)->personalTraining()->sum('amount');
         $membershipIncome = (float) (clone $payments)->sum('amount') - $ptIncome;
 
         // Legacy services have no immutable payment date or branch. Use creation date
@@ -44,28 +38,8 @@ class BalanceSheetService
             ->whereRaw('COALESCE(paid_at, created_at) < ?', [$end->addDay()->startOfDay()->toDateTimeString()])
             ->sum('amount_paid');
 
-        // A stock movement is not a receipt. Only explicitly recorded sales qualify.
-        $posSales = (float) ($this->scoped(InventoryLog::class, $tenantId, $branchId)
-            ->where('type', 'OUT')->where('is_sale', true)
-            ->where('created_at', '>=', $start->startOfDay())
-            ->where('created_at', '<', $end->addDay()->startOfDay())
-            ->selectRaw('COALESCE(SUM(quantity * unit_price), 0) as total')->value('total') ?? 0);
-
-        $fuelIncome = 0.0;
-        if (Schema::hasTable('fuel_orders')) {
-            $fuel = DB::table('fuel_orders')->where('tenant_id', $tenantId)
-                ->when($branchId !== null, fn ($q) => $q->where('branch_id', $branchId));
-            $paid = (clone $fuel)->whereNotNull('gateway_payment_id')
-                ->whereIn('status', ['paid', 'preparing', 'ready', 'collected', 'refunded'])
-                ->where('paid_at', '>=', $start->startOfDay())
-                ->where('paid_at', '<', $end->addDay()->startOfDay())->sum('amount_paise');
-            $refunds = Schema::hasColumn('fuel_orders', 'refunded_at')
-                ? (clone $fuel)->whereNotNull('paid_at')->whereNotNull('refund_id')
-                    ->where('refunded_at', '>=', $start->startOfDay())
-                    ->where('refunded_at', '<', $end->addDay()->startOfDay())->sum('amount_paise')
-                : 0;
-            $fuelIncome = ((int) $paid - (int) $refunds) / 100;
-        }
+        ['posSales' => $posSales, 'fuelIncome' => $fuelIncome] = $financial->merchandise(
+            $tenantId, $branchId, $start->toDateString(), $end->toDateString());
 
         $otherIncome = $serviceIncome + $ptIncome + $fuelIncome;
         $totalIncome = round($membershipIncome + $posSales + $otherIncome, 2);

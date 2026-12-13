@@ -897,6 +897,7 @@
 
                     <form action="{{ route('app.payments.store') }}" method="POST" class="space-y-6">
                         @csrf
+                        <input type="hidden" name="submission_token" value="{{ old('submission_token', (string) \Illuminate\Support\Str::uuid()) }}">
                         
                         <!-- Header Section: Gym Info & INVOICE -->
                         <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-line dark:border-line pb-5 pr-10">
@@ -1008,6 +1009,7 @@
                                             class="w-full px-3 py-2 rounded-lg bg-surface dark:bg-surface border border-line dark:border-line font-semibold text-fg dark:text-white text-xs focus:border-accent focus:outline-none">
                                         <option value="membership">Membership</option>
                                         <option value="pt">Personal Training</option>
+                                        <option value="pt_due">Collect PT Due Balance</option>
                                         <option value="due">Collect Due Balance</option>
                                         <option value="custom">Service / Custom</option>
                                     </select>
@@ -1017,6 +1019,14 @@
                                 <div class="flex-1 min-w-0 space-y-2.5">
                                     <label class="block sm:hidden text-xs font-semibold text-fg-muted dark:text-fg-muted mb-1">Description</label>
                                     
+                                    <template x-if="itemType === 'pt_due'">
+                                        <select name="member_pt_package_id" required class="w-full px-3 py-2 rounded-lg bg-surface border border-line text-fg text-xs">
+                                            <option value="">Select outstanding PT package</option>
+                                            @foreach($ptDuePackages as $pkg)
+                                                <option value="{{ $pkg->id }}" x-show="selectedMember && Number(selectedMember.id) === {{ $pkg->member_id }}" :disabled="!selectedMember || Number(selectedMember.id) !== {{ $pkg->member_id }}">{{ $pkg->package_name }} — {{ $currency }}{{ number_format(max(0, (float) ($pkg->final_amount ?? $pkg->price) - (float) $pkg->paid_amount), 2) }}</option>
+                                            @endforeach
+                                        </select>
+                                    </template>
                                     <!-- When Membership selected -->
                                     <template x-if="itemType === 'membership'">
                                         <div class="space-y-2.5">

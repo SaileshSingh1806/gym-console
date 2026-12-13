@@ -229,7 +229,7 @@
 
                     <!-- Avg Session -->
                     <div class="p-4 sm:p-5 rounded-xl bg-raised dark:bg-slate-950/80 border border-line dark:border-line text-center">
-                        <div class="text-2xl sm:text-3xl lg:text-4xl font-semibold text-pink-600 dark:text-pink-400 leading-none">{{ $avgSession }} min</div>
+                        <div class="text-2xl sm:text-3xl lg:text-4xl font-semibold text-pink-600 dark:text-pink-400 leading-none">{{ $avgSession === null ? 'N/A' : $avgSession.' min' }}</div>
                         <div class="text-xs font-semibold text-fg-muted dark:text-fg-muted mt-2">Avg Workout Duration</div>
                     </div>
                 </div>

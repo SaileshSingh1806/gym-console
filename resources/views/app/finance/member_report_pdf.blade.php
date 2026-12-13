@@ -137,7 +137,7 @@
                         <td class="py-2.5 px-3 border border-black">{{ $currentlyIn }}</td>
                         <td class="py-2.5 px-3 border border-black">{{ $checkedOut }}</td>
                         <td class="py-2.5 px-3 border border-black">{{ $uniqueThisWeek }}</td>
-                        <td class="py-2.5 px-3 border border-black">{{ $avgSession }} min</td>
+                        <td class="py-2.5 px-3 border border-black">{{ $avgSession === null ? 'N/A' : $avgSession.' min' }}</td>
                     </tr>
                 </tbody>
             </table>

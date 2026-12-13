@@ -21,6 +21,13 @@ class MemberPaymentService
         ?string $notes = null
     ): MemberPayment {
         return DB::transaction(function () use ($member, $amount, $paymentMethod, $membership, $reference, $notes) {
+            Member::where('tenant_id', $member->tenant_id)->lockForUpdate()->findOrFail($member->id);
+            if ($membership) {
+                $membership = Membership::where('tenant_id', $member->tenant_id)->where('member_id', $member->id)->lockForUpdate()->findOrFail($membership->id);
+            }
+            if ($amount <= 0) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['amount' => 'Payment must be positive.']);
+            }
             $invoiceNumber = MemberPayment::generateInvoiceNumber((int) $member->tenant_id);
 
             $payment = MemberPayment::create([

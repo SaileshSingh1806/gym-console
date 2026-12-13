@@ -84,12 +84,12 @@ class StaffSalesTarget extends Model
 
         // 2. Payments collected by this staff in this period (fallback or additive verification)
         $paymentRevenue = (float) MemberPayment::where('tenant_id', $this->tenant_id)
-            ->where('received_by_user_id', $this->user_id)
+            ->where('received_by_user_id', $this->user_id)->collected()
             ->whereBetween('payment_date', [$start, $end])
             ->sum('amount');
 
         // Total achieved revenue (use maximum of leads deal value or payments collected)
-        $achievedRevenue = max($leadRevenue, $paymentRevenue);
+        $achievedRevenue = $paymentRevenue;
 
         $targetRevenue = (float) $this->target_revenue;
         $targetAdmissions = (int) $this->target_admissions;
