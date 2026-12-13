@@ -40,7 +40,7 @@ class TrainerController extends Controller
         $trainer = $this->resolveTrainer($user, $request);
 
         $activeTab = $request->query('tab', 'today');
-        if (! in_array($activeTab, ['today', 'members', 'sessions', 'profile'])) {
+        if (! in_array($activeTab, ['today', 'members', 'sessions', 'attendance', 'profile'])) {
             $activeTab = 'today';
         }
 
@@ -253,85 +253,20 @@ class TrainerController extends Controller
             });
         })->values();
 
-        // Biometric Staff/Trainer Attendance (last 14 days, including overnight night shifts)
-        $isNightShift = (bool) ($trainer?->is_night_shift ?? $user->is_night_shift ?? false);
-        $shiftHours = $trainer?->shift_hours ?? $user->shift_hours ?? null;
-        $shiftHours = $shiftHours !== null ? (float) $shiftHours : null;
-        $machineVariants = StaffAttendanceService::idVariants($trainer?->attendance_machine_id ?? $user->attendance_machine_id);
-        $attWindowStart = now()->subDays(14)->toDateString();
-        $attWindowEnd = now()->addDay()->toDateString();
-
-        $attLogs = StaffAttendanceLog::where('tenant_id', $tenant->id)
-            ->whereBetween('punch_date', [$attWindowStart, $attWindowEnd])
-            ->where(function ($q) use ($trainer, $user, $machineVariants) {
-                $q->where('user_id', $user->id);
-                if ($trainer) {
-                    $q->orWhere('trainer_id', $trainer->id);
-                }
-                if (! empty($machineVariants)) {
-                    $q->orWhereIn('machine_user_id', $machineVariants);
-                }
-            })
-            ->orderBy('punch_time')
-            ->get()
-            ->groupBy(fn (StaffAttendanceLog $log) => $log->punch_date->toDateString());
-
-        $myAttendanceDays = collect();
-        $totalAttMinutes14d = 0;
-        $presentDays14d = 0;
-        $todayStr = now()->toDateString();
-
-        for ($d = 0; $d < 14; $d++) {
-            $dt = now()->subDays($d);
-            $dateStr = $dt->toDateString();
-            $prevStr = $dt->copy()->subDay()->toDateString();
-            $nextStr = $dt->copy()->addDay()->toDateString();
-
-            $paired = StaffAttendanceService::pairDailyShifts(
-                $attLogs->get($dateStr, collect()),
-                $isNightShift ? $attLogs->get($prevStr, collect()) : null,
-                $isNightShift ? $attLogs->get($nextStr, collect()) : null,
-                $isNightShift,
-                $dateStr
-            );
-
-            $hasActiveShift = ($dateStr >= $todayStr)
-                && collect($paired['shifts'])->contains(fn ($s) => empty($s['out']));
-            $targetEval = ($paired['punch_count'] > 0)
-                ? StaffAttendanceService::evaluateShiftTarget($paired['total_minutes'], $shiftHours, $hasActiveShift)
-                : StaffAttendanceService::evaluateShiftTarget(0, null, false);
-
-            if ($paired['punch_count'] > 0) {
-                $presentDays14d++;
-                $totalAttMinutes14d += $paired['total_minutes'];
-            }
-
-            if ($paired['punch_count'] > 0 || $dateStr === $todayStr) {
-                $myAttendanceDays->push([
-                    'date' => $dateStr,
-                    'label' => $dateStr === $todayStr ? 'Today (' . $dt->format('d M') . ')' : $dt->format('D, d M'),
-                    'shifts' => $paired['shifts'],
-                    'formatted_total' => $paired['formatted_total'],
-                    'punch_count' => $paired['punch_count'],
-                    'has_active_shift' => $hasActiveShift,
-                    'target_eval' => $targetEval,
-                ]);
-            }
+        // Read-only attendance presentation. Keep device ingestion and shift pairing unchanged.
+        $attendanceUser = $trainer?->user_id
+            ? User::where('tenant_id', $tenant->id)->find($trainer->user_id)
+            : ($user->role === 'trainer' ? $user : null);
+        $attendanceMonthInput = $request->query('attendance_month');
+        $attendanceMonth = now()->startOfMonth();
+        if (is_string($attendanceMonthInput) && preg_match('/^\\d{4}-(0[1-9]|1[0-2])$/D', $attendanceMonthInput)
+            && $attendanceMonthInput <= now()->format('Y-m') && $attendanceMonthInput >= '2000-01') {
+            $attendanceMonth = Carbon::createFromFormat('!Y-m', $attendanceMonthInput)->startOfMonth();
         }
-
-        $todayAtt = $myAttendanceDays->firstWhere('date', $todayStr);
-        $lastTodayShift = ($todayAtt && ! empty($todayAtt['shifts'])) ? end($todayAtt['shifts']) : null;
-        $todayAttStatus = ! $lastTodayShift
-            ? 'Not punched'
-            : ($lastTodayShift['out'] ? 'Checked out' : 'In shift');
-
-        $myAttendanceSummary = [
-            'present_days' => $presentDays14d,
-            'total_formatted' => sprintf('%dh %02dm', intdiv($totalAttMinutes14d, 60), $totalAttMinutes14d % 60),
-            'is_night_shift' => $isNightShift,
-            'shift_target' => $shiftHours ? rtrim(rtrim(number_format($shiftHours, 2, '.', ''), '0'), '.') . 'h' : null,
-            'today_status' => $todayAttStatus,
-        ];
+        $attendance = app(\App\Services\TrainerAttendanceOverview::class)->build($tenant, $trainer, $attendanceUser, $attendanceMonth);
+        $myAttendanceDays = $attendance['days'];
+        $myAttendanceSummary = $attendance['summary'];
+        $todayAttendance = $attendance['today'];
 
         return view('trainer.workspace', compact(
             'tenant',
@@ -372,7 +307,9 @@ class TrainerController extends Controller
             'workoutPresets',
             'dietPresets',
             'myAttendanceDays',
-            'myAttendanceSummary'
+            'myAttendanceSummary',
+            'todayAttendance',
+            'attendanceMonth'
         ));
     }
 

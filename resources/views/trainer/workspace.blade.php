@@ -259,7 +259,7 @@
         assignedMembersList: {{ Js::from(array_values($memberPayloads ?? [])) }},
 
         setTab(newTab) {
-            if (!['today', 'members', 'sessions', 'profile'].includes(newTab)) return;
+            if (!['today', 'members', 'sessions', 'attendance', 'profile'].includes(newTab)) return;
             this.tab = newTab;
             window.dispatchEvent(new CustomEvent('trainer-active-tab', { detail: newTab }));
             if (window.history && window.history.replaceState) {
@@ -1432,6 +1432,7 @@
                 <button type="button" @click="setTab('sessions')" :class="tab === 'sessions' ? 'bg-[#0D0E10] text-[#F5A524] border border-[#26282D]  font-semibold' : 'text-neutral-400 hover:text-white'" class="flex-1 py-2 px-3 rounded-lg transition-all text-center cursor-pointer">
                     Sessions
                 </button>
+                <button type="button" @click="setTab('attendance')" :aria-current="tab === 'attendance' ? 'page' : null" :class="tab === 'attendance' ? 'text-[#F5A524] font-semibold' : 'text-neutral-400'" class="flex-1 py-2 px-2 rounded-lg text-center">Attendance</button>
                 <button type="button" @click="setTab('profile')" :class="tab === 'profile' ? 'bg-[#0D0E10] text-[#F5A524] border border-[#26282D]  font-semibold' : 'text-neutral-400 hover:text-white'" class="flex-1 py-2 px-3 rounded-lg transition-all text-center cursor-pointer">
                     Profile
                 </button>
@@ -1443,6 +1444,7 @@
             <div x-show="tab === 'today'" x-cloak class="trainer-screen trainer-screen-today space-y-5">
                 
                 <div class="trainer-page-intro"><h1>Today</h1><p>Your coaching day at a glance.</p></div>
+                @include('trainer.partials.attendance-today')
                 <!-- 1. Coach Daily Briefing & Progress Card -->
                 <div class="trainer-hero p-5 rounded-2xl bg-[#141518] text-white border border-[#26282D] relative overflow-hidden">
                     
@@ -2108,6 +2110,7 @@
             <!-- ========================================================= -->
             <!-- SCREEN 4: PROFILE (Account, Security & Sign Out)          -->
             <!-- ========================================================= -->
+            @include('trainer.partials.attendance-screen')
             <div x-show="tab === 'profile'" x-cloak class="trainer-screen trainer-screen-profile space-y-5">
                 <h1 class="text-2xl font-semibold tracking-tight text-white">Profile</h1>
                 <p class="text-sm text-neutral-400">Your coaching performance and account.</p>
@@ -2228,66 +2231,7 @@
                 </div>
 
                 <h2 class="text-base font-semibold text-white">Staff services</h2>
-                <div class="p-4 rounded-2xl bg-[#141518] border border-[#26282D] space-y-3">
-                    <div class="flex items-center justify-between gap-2">
-                        <div>
-                            <h3 class="text-sm font-semibold text-white">My Attendance</h3>
-                            <p class="text-[11px] text-neutral-400 mt-0.5">
-                                Last 14 days: {{ $myAttendanceSummary['present_days'] ?? 0 }} days · {{ $myAttendanceSummary['total_formatted'] ?? '0h 00m' }}
-                                @if(!empty($myAttendanceSummary['shift_target']))
-                                    · Target: {{ $myAttendanceSummary['shift_target'] }}/day
-                                @endif
-                                @if(!empty($myAttendanceSummary['is_night_shift']))
-                                    · <span class="text-indigo-300">Night Shift</span>
-                                @endif
-                            </p>
-                        </div>
-                        @php $attBadge = $myAttendanceSummary['today_status'] ?? 'Not punched'; @endphp
-                        <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold border {{ $attBadge === 'In shift' ? 'bg-amber-500/15 text-amber-300 border-amber-500/30' : ($attBadge === 'Checked out' ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' : 'bg-[#0D0E10] text-neutral-400 border-[#26282D]') }}">
-                            {{ $attBadge }}
-                        </span>
-                    </div>
-
-                    <div class="space-y-2 max-h-64 overflow-y-auto pr-1">
-                        @forelse(($myAttendanceDays ?? collect()) as $attDay)
-                            @php $dayEval = $attDay['target_eval'] ?? ['has_target' => false, 'is_short' => false]; @endphp
-                            <div class="p-2.5 rounded-xl bg-[#0D0E10] border {{ !empty($dayEval['is_short']) ? 'border-rose-500/40' : 'border-[#26282D]' }} flex items-center justify-between gap-3">
-                                <div class="min-w-0">
-                                    <p class="text-xs font-semibold text-white">{{ $attDay['label'] }}</p>
-                                    @if(!empty($attDay['shifts']))
-                                        <div class="text-[11px] text-neutral-400 mt-0.5 space-y-0.5">
-                                            @foreach($attDay['shifts'] as $sh)
-                                                <div>
-                                                    Shift {{ $sh['shift'] }}:
-                                                    <span class="text-neutral-200">{{ $sh['in']->format('h:i A') }}</span>
-                                                    →
-                                                    @if($sh['out'])
-                                                        <span class="text-neutral-200">{{ $sh['out']->format('h:i A') }}</span>
-                                                        @if($sh['overnight'])<span class="text-indigo-300">(+1d)</span>@endif
-                                                    @else
-                                                        <span class="text-amber-400">In Shift</span>
-                                                    @endif
-                                                </div>
-                                            @endforeach
-                                        </div>
-                                    @else
-                                        <p class="text-[11px] text-neutral-500 mt-0.5">No punch recorded yet</p>
-                                    @endif
-                                </div>
-                                <div class="text-right shrink-0">
-                                    <span class="text-xs font-semibold tabular-nums {{ !empty($dayEval['is_short']) ? 'text-rose-400' : ($attDay['punch_count'] > 0 ? 'text-emerald-400' : 'text-neutral-500') }}">
-                                        {{ $attDay['formatted_total'] }}
-                                    </span>
-                                    @if(!empty($dayEval['is_short']))
-                                        <p class="text-[10px] font-semibold text-rose-400">-{{ $dayEval['formatted_short'] }} short</p>
-                                    @endif
-                                </div>
-                            </div>
-                        @empty
-                            <p class="text-xs text-neutral-400">No biometric punches found in the last 14 days.</p>
-                        @endforelse
-                    </div>
-                </div>
+                <button type="button" @click="setTab('attendance')" class="w-full text-left p-4 rounded-xl border border-[#26282D] bg-[#141518] text-white text-sm font-semibold">My attendance <span class="float-right text-neutral-400">›</span></button>
                 @if($user->role === 'trainer')
                 <a href="{{ route('trainer.payslips.index') }}" class="block p-4 rounded-xl border border-[#26282D] bg-[#141518] text-white text-sm font-semibold">My payslips <span class="float-right text-neutral-400">›</span></a>
                 @endif

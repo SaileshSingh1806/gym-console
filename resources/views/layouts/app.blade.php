@@ -1015,7 +1015,7 @@
     <!-- Mobile Bottom Navigation Bar (Visible only on mobile/tablet) -->
     <nav x-data="{
             activeTab: @js(request()->routeIs('app.portal.sessions*') ? 'classes' : request()->query('tab', 'overview')),
-            trainerTab: {{ \Illuminate\Support\Js::from(request()->routeIs('trainer.payslips.*') ? 'profile' : (in_array(request()->query('tab'), ['today','members','sessions','profile'], true) ? request()->query('tab') : 'today')) }},
+            trainerTab: {{ \Illuminate\Support\Js::from(request()->routeIs('trainer.schedule-requests.*') ? 'attendance' : (request()->routeIs('trainer.payslips.*') ? 'profile' : (in_array(request()->query('tab'), ['today','members','sessions','attendance','profile'], true) ? request()->query('tab') : 'today'))) }},
             navigate(tabName, url) {
                 this.activeTab = tabName;
                 if (window.location.pathname.replace(/\/$/, '') === @js(parse_url(route('app.portal'), PHP_URL_PATH))) {
@@ -1055,7 +1055,7 @@
          x-on:trainer-active-tab.window="trainerTab = $event.detail"
          class="fixed bottom-0 inset-x-0 z-40 {{ $isStealthApp ? ($isMemberUser ? 'bg-[#141518] border-t border-neutral-800' : 'bg-[#141518] border-t border-[#26282D]') : 'lg:hidden bg-surface border-t border-line' }} px-1 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
          style="position: fixed !important; bottom: 0 !important; left: 0 !important; right: 0 !important; z-index: 40 !important;">
-        <div class="grid {{ $isPureTrainer ? 'grid-cols-4' : 'grid-cols-5' }} items-center gap-1 max-w-lg mx-auto">
+        <div class="grid grid-cols-5 items-center gap-1 max-w-lg mx-auto">
             @if(auth()->user()->isMember())
                 <!-- Member Fitness App Navigation (Option 2 Luxury Studio) -->
                 <!-- 1. Home -->
@@ -1163,7 +1163,11 @@
                     <span class="text-[11px] tracking-tight mt-0.5 truncate">PT Sessions</span>
                 </button>
 
-                <!-- 4. Profile -->
+                <button type="button" @click="navigateTrainer('attendance', '{{ route('trainer.workspace', ['tab' => 'attendance']) }}')" :aria-current="trainerTab === 'attendance' ? 'page' : null" :class="trainerTab === 'attendance' ? 'text-[#F5A524] font-semibold' : 'text-neutral-400'" class="flex flex-col items-center justify-center min-h-12 py-1 px-0 min-w-0 rounded-xl">
+                    <div class="relative p-1"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2" stroke-width="2"/><path d="M7 3v4m10-4v4M3 10h18m-12 5 2 2 4-4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+                    <span class="text-[10px] tracking-tight mt-0.5">Attendance</span>
+                </button>
+                <!-- 5. Profile -->
                 <button type="button" 
                         @click="navigateTrainer('profile', '{{ route('trainer.workspace', ['tab' => 'profile']) }}')"
                         :aria-current="trainerTab === 'profile' ? 'page' : null"
