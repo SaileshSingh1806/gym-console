@@ -569,6 +569,70 @@
             </section>
         @endif
 
+        @if((auth()->user()->hasPermission('dashboard.financials') || auth()->user()->isGymOwner()) && isset($metrics['revenue_breakdown']))
+            @php
+                $rb = $metrics['revenue_breakdown'];
+                $targetAmount = $rb['target'];
+                $achieved = $targetAmount > 0 ? round($rb['total'] / $targetAmount * 100, 1) : 0;
+                $remaining = max(0, $targetAmount - $rb['total']);
+                $segments = [
+                    ['name'=>'Membership', 'amount'=>$rb['membership'], 'color'=>'#10b981'],
+                    ['name'=>'Personal training', 'amount'=>$rb['pt'], 'color'=>'#60a5fa'],
+                    ['name'=>'Other receipts', 'amount'=>$rb['other'], 'color'=>'#a78bfa'],
+                ];
+                $canChart = $rb['total'] > 0 && collect($segments)->every(fn($seg)=>$seg['amount'] >= 0);
+                $cursor = 0;
+                $stops = [];
+                if ($canChart) {
+                    foreach ($segments as $seg) {
+                        $end = $cursor + $seg['amount'] / $rb['total'] * 100;
+                        $stops[] = $seg['color'].' '.$cursor.'% '.$end.'%';
+                        $cursor = $end;
+                    }
+                }
+            @endphp
+            <section class="space-y-3" aria-label="Monthly revenue breakdown and target">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="font-semibold text-fg text-sm sm:text-base">Revenue breakdown &amp; targets</h3>
+                    <span class="text-xs text-fg-muted">{{ now()->format('F Y') }} · {{ $branch?->name ?? 'All branches' }} · Month to date</span>
+                </div>
+                <div class="owner-charts">
+                    <div class="owner-chart space-y-4">
+                        <div><span class="text-xs text-fg-muted">Recorded member payments</span><div class="text-2xl font-semibold text-fg tabular-nums">{{ $currency }}{{ number_format($rb['total'],2) }}</div></div>
+                        <div class="flex flex-wrap items-center gap-5">
+                            <div class="relative w-32 h-32 rounded-full shrink-0 mx-auto" style="background:{{ $canChart ? 'conic-gradient('.implode(',',$stops).')' : 'rgb(var(--c-line))' }}">
+                                <div class="absolute inset-4 rounded-full bg-surface flex items-center justify-center text-center p-2"><span class="text-xs font-semibold text-fg-muted">{{ $canChart ? 'Collected' : 'No chart' }}</span></div>
+                            </div>
+                            <div class="flex-1 min-w-[160px] space-y-3">
+                                @foreach($segments as $seg)
+                                    <div class="flex items-center justify-between gap-2 text-xs"><span class="flex items-center gap-2 text-fg-muted"><span class="w-2.5 h-2.5 rounded-sm shrink-0" style="background:{{ $seg['color'] }}"></span>{{ $seg['name'] }}</span><span class="text-fg font-semibold tabular-nums">{{ $currency }}{{ number_format($seg['amount'],2) }}</span></div>
+                                @endforeach
+                            </div>
+                        </div>
+                        <p class="text-xs text-fg-muted">Based on recorded member receipts. Inventory movements and unverified Fuel Bar payments are not included. PT is classified using existing receipt descriptions.</p>
+                    </div>
+                    <div class="owner-chart space-y-4">
+                        <div class="flex justify-between gap-2 items-start"><div><span class="text-xs text-fg-muted">Monthly collection target</span><div class="text-2xl font-semibold text-fg tabular-nums">{{ $targetAmount > 0 ? $currency.number_format($targetAmount,2) : 'Not set' }}</div></div>@if($targetAmount > 0)<span class="ds-badge ds-badge-neutral">{{ $achieved }}%</span>@endif</div>
+                        @if($targetAmount > 0)
+                            <div class="h-3 rounded-full bg-raised overflow-hidden" role="progressbar" aria-label="Monthly target completion" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ max(0,min(100,$achieved)) }}"><div class="h-full rounded-full bg-accent" style="width:{{ max(0,min(100,$achieved)) }}%"></div></div>
+                            <div class="flex flex-wrap justify-between gap-2 text-xs text-fg-muted"><span>{{ $currency }}{{ number_format($rb['total'],2) }} collected</span><span>{{ $currency }}{{ number_format($remaining,2) }} remaining</span></div>
+                        @else
+                            <p class="text-sm text-fg-muted">Set a target for this branch and month to track collection progress.</p>
+                        @endif
+                        @if(auth()->user()->isGymOwner() && !auth()->user()->isSuperAdmin())
+                            <form method="POST" action="{{ route('app.dashboard.revenue-target') }}" class="space-y-2">
+                                @csrf
+                                <label for="dashboard-revenue-target" class="text-xs font-semibold text-fg-muted">Set monthly target ({{ $currency }})</label>
+                                <div class="flex flex-wrap gap-2"><input id="dashboard-revenue-target" name="target" type="number" min="0" max="1000000000" step="0.01" required value="{{ old('target',$targetAmount > 0 ? $targetAmount : '') }}" class="flex-1 min-w-[120px] rounded-lg border border-line bg-canvas px-3 py-2 text-fg" placeholder="Enter amount"><button type="submit" class="ds-btn ds-btn-primary">Save target</button></div>
+                                @error('target')<p class="text-xs text-red-500">{{ $message }}</p>@enderror
+                                <p class="text-xs text-fg-muted">Enter 0 to clear this month's target.</p>
+                            </form>
+                        @endif
+                    </div>
+                </div>
+            </section>
+        @endif
+
         <!-- ROW 5: TRENDS & INSIGHTS (NEW) 4 ANALYTICS CHARTS -->
         @php
             $canSeeRevTrends = auth()->user()->hasPermission('dashboard.financials') || auth()->user()->isGymOwner();

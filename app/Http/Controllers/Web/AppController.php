@@ -145,6 +145,25 @@ class AppController extends Controller
         return view('app.dashboard', compact('tenant', 'branch', 'metrics', 'subscription', 'plan', 'quotas'));
     }
 
+    public function saveDashboardRevenueTarget(Request $request): RedirectResponse
+    {
+        abort_unless(auth()->user()->isGymOwner() && !auth()->user()->isSuperAdmin(),403);
+        $tenant = $this->resolveTenant();
+        abort_unless($tenant && (int)auth()->user()->tenant_id === (int)$tenant->id,403);
+        $branch = TenantContext::getBranch() ?? $tenant->branches()->first();
+        abort_unless(!$branch || (int)$branch->tenant_id === (int)$tenant->id,403);
+        $data = $request->validate(['target'=>'required|numeric|min:0|max:1000000000|decimal:0,2']);
+        $branchKey = (string)($branch?->id ?? 'all');
+        $month = now()->format('Y-m');
+        \Illuminate\Support\Facades\DB::transaction(function () use ($tenant,$data,$branchKey,$month) {
+            $locked = \App\Models\Tenant::whereKey($tenant->id)->lockForUpdate()->firstOrFail();
+            $settings = $locked->settings ?? [];
+            $settings['dashboard_revenue_targets'][$branchKey][$month] = round((float)$data['target'],2);
+            $locked->update(['settings'=>$settings]);
+        });
+        return redirect()->route('app.dashboard')->with('success','Monthly revenue target saved.');
+    }
+
     public function memberPortal(Request $request): View|RedirectResponse|\Illuminate\Http\Response
     {
         $user = auth()->user();
