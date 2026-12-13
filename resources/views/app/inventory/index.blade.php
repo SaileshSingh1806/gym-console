@@ -1098,6 +1098,14 @@
                             class="w-full bg-raised dark:bg-surface border border-line dark:border-line rounded-lg px-3 py-2 text-xs text-fg dark:text-white focus:outline-none focus:border-accent">
                     </div>
 
+                    <div x-show="adjustType === 'OUT'" class="space-y-2">
+                        <label class="flex items-center gap-2 text-xs font-semibold text-fg-muted">
+                            <input type="checkbox" name="is_sale" value="1" :disabled="adjustType !== 'OUT'">
+                            Record as paid sale (not damage or stock adjustment)
+                        </label>
+                        <label class="block text-xs text-fg-muted">Actual selling price per unit</label>
+                        <input type="number" name="unit_price" min="0" step="0.01" :disabled="adjustType !== 'OUT'" class="w-full bg-raised border border-line rounded-lg px-3 py-2 text-xs text-fg">
+                    </div>
                     <div>
                         <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-1">Reason / Note</label>
                         <input type="text" name="notes" placeholder="e.g. New stock arrived"

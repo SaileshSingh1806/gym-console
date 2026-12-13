@@ -14,6 +14,8 @@ class GymServiceBooking extends Model
 
     protected $fillable = [
         'tenant_id',
+        'branch_id',
+        'paid_at',
         'member_id',
         'gym_service_id',
         'booking_date',

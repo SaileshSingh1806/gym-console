@@ -47,12 +47,27 @@
                 <form action="{{ route('app.finance.balance-sheet') }}" method="GET" class="inline-flex">
                     <input type="hidden" name="period" value="{{ $period }}">
                     <input type="hidden" name="branch_id" value="{{ $branchId ?: 'all' }}">
+                    <input type="hidden" name="month" value="{{ $month }}">
+                    <input type="hidden" name="quarter" value="{{ $quarter }}">
                     <select name="year" onchange="this.form.submit()" class="px-3 py-1.5 rounded-xl bg-surface dark:bg-surface border border-line dark:border-line text-fg-muted dark:text-fg-muted text-xs font-semibold focus:border-accent focus:outline-none cursor-pointer">
                         @for($y = now()->year; $y >= now()->year - 4; $y--)
                             <option value="{{ $y }}" {{ $year === $y ? 'selected' : '' }}>{{ $y }}</option>
                         @endfor
                     </select>
                 </form>
+
+                @if($period !== 'year')
+                    <form action="{{ route('app.finance.balance-sheet') }}" method="GET" class="inline-flex">
+                        <input type="hidden" name="period" value="{{ $period }}">
+                        <input type="hidden" name="year" value="{{ $year }}">
+                        <input type="hidden" name="branch_id" value="{{ $branchId ?: 'all' }}">
+                        <select name="{{ $period === 'quarter' ? 'quarter' : 'month' }}" onchange="this.form.submit()" class="px-3 py-1.5 rounded-xl bg-surface dark:bg-surface border border-line dark:border-line text-fg-muted text-xs font-semibold">
+                            @foreach(range(1, $period === 'quarter' ? 4 : 12) as $option)
+                                <option value="{{ $option }}" @selected($option === ($period === 'quarter' ? $quarter : $month))>{{ $period === 'quarter' ? 'Q'.$option : \Carbon\Carbon::create($year, $option, 1)->format('F') }}</option>
+                            @endforeach
+                        </select>
+                    </form>
+                @endif
 
                 <!-- Gym Badge -->
                 <div class="px-3 py-1.5 rounded-xl bg-indigo-500/10 dark:bg-indigo-500/15 border border-indigo-500/20 dark:border-indigo-500/25 text-indigo-600 dark:text-indigo-400 text-xs font-semibold flex items-center gap-1.5">
@@ -64,6 +79,8 @@
                 <form action="{{ route('app.finance.balance-sheet') }}" method="GET" class="inline-flex">
                     <input type="hidden" name="period" value="{{ $period }}">
                     <input type="hidden" name="year" value="{{ $year }}">
+                    <input type="hidden" name="month" value="{{ $month }}">
+                    <input type="hidden" name="quarter" value="{{ $quarter }}">
                     <select name="branch_id" onchange="this.form.submit()" class="px-3 py-1.5 rounded-xl bg-surface dark:bg-surface border border-line dark:border-line text-fg-muted dark:text-fg-muted text-xs font-semibold focus:border-accent focus:outline-none cursor-pointer">
                         <option value="all" {{ empty($branchId) ? 'selected' : '' }}>🌐 All Branches</option>
                         @foreach($branches as $b)
@@ -73,7 +90,7 @@
                 </form>
 
                 <!-- Download PDF / Print -->
-                <a href="{{ route('app.finance.balance-sheet.pdf', ['period' => $period, 'year' => $year, 'branch_id' => $branchId ?: 'all', 'month' => request('month')]) }}" target="_blank" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer">
+                <a href="{{ route('app.finance.balance-sheet.pdf', ['period' => $period, 'year' => $year, 'branch_id' => $branchId ?: 'all', 'month' => $month, 'quarter' => $quarter]) }}" target="_blank" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer">
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                     <span>Download PDF</span>
                 </a>
@@ -119,7 +136,7 @@
                     {{ $currency }}{{ number_format($netProfit, 2) }}
                 </div>
                 <div class="text-xs text-fg-muted dark:text-fg-muted font-medium mt-1 truncate">
-                    {{ number_format($marginPercent, 1) }}% margin
+                    {{ $marginPercent === null ? 'N/A' : number_format($marginPercent, 1).'%' }} margin
                 </div>
             </div>
 
@@ -129,7 +146,7 @@
                     % Expense Ratio
                 </div>
                 <div class="text-xl sm:text-2xl lg:text-3xl font-semibold text-purple-600 dark:text-purple-400 tracking-tight truncate">
-                    {{ number_format($expenseRatio, 1) }}%
+                    {{ $expenseRatio === null ? 'N/A' : number_format($expenseRatio, 1).'%' }}
                 </div>
                 <div class="text-xs text-fg-muted dark:text-fg-muted font-medium mt-1 truncate">
                     of total income
@@ -146,7 +163,7 @@
                     </div>
                     <div class="min-w-0">
                         <h3 class="text-xs font-semibold text-fg dark:text-white truncate">Outstanding Receivables & Dues</h3>
-                        <p class="text-xs text-fg-muted dark:text-fg-muted truncate">Separated tracking for General Memberships and Personal Training (PT) packages</p>
+                        <p class="text-xs text-fg-muted dark:text-fg-muted truncate">Current outstanding balances (not historical closing balances)</p>
                     </div>
                 </div>
                 <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 shrink-0 self-start sm:self-auto">
@@ -245,6 +262,20 @@
                         </div>
                         <div class="w-full h-2 rounded-full bg-raised dark:bg-raised overflow-hidden">
                             <div class="h-full bg-amber-500 dark:bg-amber-400 rounded-full" style="width: {{ $ptPercent ?? 0 }}%"></div>
+                        </div>
+                    </div>
+
+                    <!-- Fuel Bar -->
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between">
+                            <span class="flex items-center gap-2 text-fg-muted dark:text-fg-muted font-medium">
+                                <span class="w-2 h-2 rounded-full bg-teal-500"></span>
+                                Fuel Bar (net of refunds)
+                            </span>
+                            <span class="font-semibold text-fg dark:text-white">{{ $currency }}{{ number_format($fuelIncome, 2) }}</span>
+                        </div>
+                        <div class="w-full h-2 rounded-full bg-raised dark:bg-raised overflow-hidden">
+                            <div class="h-full bg-teal-500 rounded-full" style="width: {{ $fuelPercent }}%"></div>
                         </div>
                     </div>
 
