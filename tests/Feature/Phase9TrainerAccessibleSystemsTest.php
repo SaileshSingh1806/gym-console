@@ -641,4 +641,29 @@ class Phase9TrainerAccessibleSystemsTest extends TestCase
             ->assertSee('Avoid heavy Valsalva maneuver during squats.')
             ->assertDontSee('UNASSIGNED_SECRET_CONDITION');
     }
+    public function test_trainer_leave_is_unpaid_even_without_leave_kind(): void
+    {
+        $date = now()->addDays(2)->toDateString();
+        $this->actingAs($this->trainerUser1)->post(route('trainer.schedule-requests.store'), [
+            'type' => 'LEAVE', 'start_date' => $date, 'end_date' => $date, 'reason' => 'Personal work',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('staff_schedule_requests', [
+            'tenant_id' => $this->tenantA->id, 'user_id' => $this->trainerUser1->id,
+            'type' => 'LEAVE', 'leave_kind' => 'UNPAID', 'status' => 'PENDING',
+        ]);
+    }
+
+    public function test_trainer_cannot_submit_paid_or_half_day_leave(): void
+    {
+        $date = now()->addDays(2)->toDateString();
+        foreach (['PAID', 'HALF_DAY'] as $kind) {
+            $this->actingAs($this->trainerUser1)->post(route('trainer.schedule-requests.store'), [
+                'type' => 'LEAVE', 'start_date' => $date, 'end_date' => $date,
+                'reason' => 'Personal work', 'leave_kind' => $kind,
+            ])->assertSessionHasErrors('leave_kind');
+        }
+        $this->assertDatabaseMissing('staff_schedule_requests', [
+            'tenant_id' => $this->tenantA->id, 'user_id' => $this->trainerUser1->id, 'type' => 'LEAVE',
+        ]);
+    }
 }
