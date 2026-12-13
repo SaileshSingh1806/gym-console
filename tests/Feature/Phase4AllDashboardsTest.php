@@ -738,4 +738,40 @@ class Phase4AllDashboardsTest extends TestCase
         $respExpired = $this->actingAs($this->ownerA)->get(route('app.members.index', ['status' => 'EXPIRED']));
         $respExpired->assertOk();
     }
+    public function test_pt_monthly_collection_uses_receipts_not_old_active_package_balances(): void
+    {
+        $member = Member::create([
+            'tenant_id' => $this->tenantA->id, 'branch_id' => $this->branchA1->id,
+            'member_code' => 'PT-RECEIPTS', 'first_name' => 'PT', 'last_name' => 'Ledger',
+            'phone' => '9811111129', 'join_date' => now()->subMonth()->toDateString(), 'status' => 'ACTIVE',
+        ]);
+        $package = \App\Models\MemberPtPackage::create([
+            'tenant_id' => $this->tenantA->id, 'branch_id' => $this->branchA1->id,
+            'member_id' => $member->id, 'package_name' => 'Strength',
+            'start_date' => now()->subMonth()->startOfMonth()->toDateString(),
+            'end_date' => now()->addMonth()->toDateString(),
+            'price' => 20000, 'final_amount' => 20000, 'paid_amount' => 15000,
+            'trainer_commission_percent' => 50, 'status' => 'ACTIVE',
+        ]);
+        $package->forceFill(['created_at' => now()->subMonth()->startOfMonth()])->save();
+        foreach ([
+            [now()->subMonth()->startOfMonth()->toDateString(), 10000, 'PT Package: Strength'],
+            [now()->toDateString(), 5000, 'PT Package: Strength'],
+            [now()->toDateString(), 1000, 'Personal Training: Unmatched'],
+            [now()->toDateString(), 2000, '[REVERSED] PT Package: Strength'],
+        ] as $i => [$date, $amount, $notes]) {
+            MemberPayment::create([
+                'tenant_id' => $this->tenantA->id, 'branch_id' => $this->branchA1->id,
+                'member_id' => $member->id, 'invoice_number' => 'PT-LEDGER-'.$i,
+                'payment_date' => $date, 'amount' => $amount, 'payment_method' => 'cash', 'notes' => $notes,
+            ]);
+        }
+        $metrics = $this->actingAs($this->ownerA)->get(route('app.dashboard'))->assertOk()->viewData('metrics');
+        $this->assertEquals(6000, $metrics['financial_periods']['mtd']['pt_collected']);
+        $this->assertEquals(6000, $metrics['pt_financials']['month_collected']);
+        $this->assertEquals(2500, $metrics['pt_financials']['total_trainer_commission']);
+        $this->assertEquals(2500, $metrics['pt_financials']['total_gym_profit']);
+        $this->assertEquals(1000, $metrics['pt_financials']['unallocated_collection']);
+        $this->assertEquals(5000, $metrics['pt_financials']['pending_dues']);
+    }
 }

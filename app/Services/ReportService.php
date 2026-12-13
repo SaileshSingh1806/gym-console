@@ -109,7 +109,8 @@ class ReportService
             $q->whereNull('notes')->orWhere(function ($nq) {
                 $nq->where('notes', 'not like', '%REVERSED%')
                    ->where('notes', 'not like', '%CANCELLED%')
-                   ->where('notes', 'not like', '%TRANSFERRED%');
+                   ->where('notes', 'not like', '%TRANSFERRED%')
+                    ->where('notes', 'not like', '%[REFUNDED]%');
             });
         });
         $expensesQuery = Expense::query()->where('tenant_id', $tenant->id);
@@ -461,7 +462,7 @@ class ReportService
         $periodsDef = [
             'today' => ['start' => now()->toDateString(), 'end' => now()->toDateString(), 'label' => 'Today'],
             'yesterday' => ['start' => now()->subDay()->toDateString(), 'end' => now()->subDay()->toDateString(), 'label' => 'Yesterday'],
-            'mtd' => ['start' => $monthStartStr, 'end' => null, 'label' => 'Month Till Date (MTD)'],
+            'mtd' => ['start' => $monthStartStr, 'end' => $todayStr, 'label' => 'Month Till Date (MTD)'],
             'last_month' => ['start' => now()->subMonth()->startOfMonth()->toDateString(), 'end' => now()->subMonth()->endOfMonth()->toDateString(), 'label' => 'Last Month'],
             '30d' => ['start' => now()->subDays(30)->toDateString(), 'end' => null, 'label' => 'Last 30 Days'],
             '90d' => ['start' => now()->subDays(90)->toDateString(), 'end' => null, 'label' => 'Last 90 Days'],
@@ -688,7 +689,7 @@ class ReportService
         // Monthly Personal Training (PT) Financial Overview
         // ----------------------------------------------------
         $selectedPtMonth = request('pt_month');
-        if ($selectedPtMonth && preg_match('/^\d{4}-\d{2}$/', $selectedPtMonth)) {
+        if (is_string($selectedPtMonth) && preg_match('/^\d{4}-(0[1-9]|1[0-2])$/D', $selectedPtMonth) && $selectedPtMonth <= now()->format('Y-m')) {
             $monthCarbon = \Carbon\Carbon::createFromFormat('Y-m', $selectedPtMonth)->startOfMonth();
             $monthStart = $monthCarbon->copy()->startOfMonth()->toDateString();
             $monthEnd = $monthCarbon->copy()->endOfMonth()->toDateString();
@@ -702,50 +703,62 @@ class ReportService
 
         $availableMonths = [];
         for ($i = 0; $i < 12; $i++) {
-            $c = now()->subMonths($i);
+            $c = now()->startOfMonth()->subMonths($i);
             $key = $c->format('Y-m');
             $label = $i === 0 ? 'This Month (' . $c->format('M Y') . ')' : ($i === 1 ? 'Last Month (' . $c->format('M Y') . ')' : $c->format('M Y'));
             $availableMonths[$key] = $label;
         }
 
-        $monthPtPaymentsQuery = (clone $paymentsQuery)
-            ->whereBetween('payment_date', [$monthStart, $monthEnd])
-            ->where('notes', 'like', '%PT Package%');
+        // Receipt dates, not cumulative package balances, define monthly collections.
+        $monthPtReceipts = (clone $paymentsQuery)
+            ->whereBetween('payment_date', [$monthStart, $isCurrentMonth ? now()->toDateString() : $monthEnd])
+            ->where(fn ($q) => $q->where('notes', 'like', '%PT Package%')
+                ->orWhere('notes', 'like', '%Personal Training%'))
+            ->get();
+        $monthPtTotalCollected = round((float) $monthPtReceipts->sum('amount'), 2);
 
-        $monthPtCollectedFromPayments = (float) (clone $monthPtPaymentsQuery)->sum('amount');
-
-        $allActiveOrRecentPtQuery = (clone $ptPackagesQuery)
-            ->with(['trainer', 'ptPlan', 'member']);
-
-        if ($isCurrentMonth) {
-            $allActiveOrRecentPtQuery->where(function ($q) use ($monthStart, $monthEnd) {
-                $q->whereBetween('created_at', [$monthStart . ' 00:00:00', $monthEnd . ' 23:59:59'])
-                  ->orWhere('status', 'ACTIVE');
-            });
-        } else {
-            $allActiveOrRecentPtQuery->where(function ($q) use ($monthStart, $monthEnd) {
-                $q->whereBetween('created_at', [$monthStart . ' 00:00:00', $monthEnd . ' 23:59:59'])
-                  ->orWhereBetween('start_date', [$monthStart, $monthEnd]);
-            });
-        }
-
-        $allActiveOrRecentPt = $allActiveOrRecentPtQuery->get();
-
-        $selectedMonthPackages = $allActiveOrRecentPt->filter(function ($pkg) use ($monthStart, $monthEnd, $isCurrentMonth) {
-            $created = $pkg->created_at ? $pkg->created_at->toDateString() : null;
-            if ($created && $created >= $monthStart && $created <= $monthEnd) {
-                return true;
+        $allPackages = (clone $ptPackagesQuery)->withTrashed()
+            ->with(['trainer', 'ptPlan', 'member'])->get();
+        $selectedMonthPackages = $allPackages->filter(function ($pkg) use ($monthStart, $monthEnd, $isCurrentMonth) {
+            if ($pkg->trashed() || $pkg->status === 'CANCELLED') {
+                return false;
             }
-            if ($pkg->start_date && $pkg->start_date >= $monthStart && $pkg->start_date <= $monthEnd) {
-                return true;
-            }
-            return $isCurrentMonth && $pkg->status === 'ACTIVE';
+            $created = $pkg->created_at?->toDateString();
+            $starts = $pkg->start_date?->toDateString();
+
+            return ($created && $created >= $monthStart && $created <= $monthEnd)
+                || ($starts && $starts >= $monthStart && $starts <= $monthEnd)
+                || ($isCurrentMonth && $pkg->status === 'ACTIVE');
         });
-
-        $monthPtCollectedFromPackages = (float) $selectedMonthPackages->sum('paid_amount');
-        $monthPtTotalCollected = max($monthPtCollectedFromPackages, $monthPtCollectedFromPayments);
         $monthPtTotalBilled = (float) $selectedMonthPackages->sum('final_amount');
-        $monthPtPendingDues = max(0, $monthPtTotalBilled - $monthPtTotalCollected);
+        // Current outstanding is intentionally independent of the selected collection month.
+        $monthPtPendingDues = $ptDueRemaining;
+        $allocation = [];
+        $unallocatedPtCollection = 0.0;
+        $packagesByMember = $allPackages->groupBy('member_id');
+        foreach ($monthPtReceipts as $receipt) {
+            // Legacy receipts have no package foreign key. Match only an unambiguous
+            // member/package name, never silently assign a receipt to the latest package.
+            $label = trim(explode('|', $receipt->notes ?? '')[0]);
+            $candidates = ($packagesByMember->get($receipt->member_id) ?? collect())
+                ->filter(function ($pkg) use ($receipt, $label) {
+                    if ((int) $pkg->branch_id !== (int) $receipt->branch_id) {
+                        return false;
+                    }
+                    $name = trim($pkg->package_name);
+
+                    return strcasecmp($label, 'PT Package: '.$name) === 0
+                        || strcasecmp($label, 'Personal Training: '.$name) === 0
+                        || strcasecmp($label, 'PT Package: '.$name.' ('.($pkg->trainer?->full_name ?? 'Trainer').')') === 0;
+                });
+            if ($candidates->count() !== 1) {
+                $unallocatedPtCollection += (float) $receipt->amount;
+                continue;
+            }
+            $pkg = $candidates->first();
+            $allocation[$pkg->id] = ($allocation[$pkg->id] ?? 0) + (float) $receipt->amount;
+        }
+        $reportPackages = $allPackages->filter(fn ($pkg) => $selectedMonthPackages->contains('id', $pkg->id) || array_key_exists($pkg->id, $allocation));
 
         $trainersPtBreakdown = [];
         $totalTrainerCommission = 0.0;
@@ -753,7 +766,7 @@ class ReportService
         $totalSessionsConducted = 0;
         $totalSessionsRemaining = 0;
 
-        foreach ($selectedMonthPackages as $pkg) {
+        foreach ($reportPackages as $pkg) {
             $trainer = $pkg->trainer;
             $trainerId = $trainer ? $trainer->id : 0;
             $trainerName = $trainer ? $trainer->full_name : 'Unassigned Trainer';
@@ -765,7 +778,7 @@ class ReportService
                 ?? $pkg->ptPlan?->trainer_commission_percent
                 ?? 40.0
             );
-            $paidAmt = (float) $pkg->paid_amount;
+            $paidAmt = round((float) ($allocation[$pkg->id] ?? 0), 2);
 
             $trainerCommission = round(($paidAmt * $commPercent) / 100, 2);
             $gymProfit = round($paidAmt - $trainerCommission, 2);
@@ -806,11 +819,13 @@ class ReportService
 
         uasort($trainersPtBreakdown, fn($a, $b) => $b['total_collected'] <=> $a['total_collected']);
 
-        $gymSharePercent = $monthPtTotalCollected > 0 ? round(($totalGymPtProfit / max(1, $monthPtTotalCollected)) * 100, 1) : 60.0;
-        $trainerSharePercent = round(100.0 - $gymSharePercent, 1);
+        $allocatedTotal = $totalGymPtProfit + $totalTrainerCommission;
+        $gymSharePercent = $allocatedTotal > 0 ? round($totalGymPtProfit / $allocatedTotal * 100, 1) : 0.0;
+        $trainerSharePercent = $allocatedTotal > 0 ? round(100.0 - $gymSharePercent, 1) : 0.0;
 
         $ptFinancials = [
             'month_collected' => $monthPtTotalCollected,
+            'unallocated_collection' => round($unallocatedPtCollection, 2),
             'month_billed' => $monthPtTotalBilled,
             'pending_dues' => $monthPtPendingDues,
             'total_trainer_commission' => $totalTrainerCommission,

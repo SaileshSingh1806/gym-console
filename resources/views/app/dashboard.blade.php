@@ -527,9 +527,9 @@
                 ];
                 $ptOverview = [
                     ['PT collection', $ptFin['month_collected'] ?? 0, 'wallet', 'success'],
-                    ['Pending dues', $ptFin['pending_dues'] ?? 0, 'clock', ($ptFin['pending_dues'] ?? 0) > 0 ? 'warning' : 'neutral'],
+                    ['Current pending dues', $ptFin['pending_dues'] ?? 0, 'clock', ($ptFin['pending_dues'] ?? 0) > 0 ? 'warning' : 'neutral'],
                     ['Gym earnings', $ptFin['total_gym_profit'] ?? 0, 'building', 'neutral'],
-                    ['Trainer payouts', $ptFin['total_trainer_commission'] ?? 0, 'users', 'neutral'],
+                    ['Trainer commission', $ptFin['total_trainer_commission'] ?? 0, 'users', 'neutral'],
                 ];
             @endphp
             <section id="pt-financial-section" class="ds-card overflow-hidden" aria-label="Personal training financial overview">
@@ -563,7 +563,11 @@
                     @endforeach
                 </div>
                 <div class="owner-pt-footer">
-                    <span class="ds-caption">Monthly personal training financials</span>
+                    <span class="ds-caption">Monthly receipt-based earnings and commissions. Dues are current balances.
+                        @if(($ptFin['unallocated_collection'] ?? 0) != 0)
+                            <span class="text-warning">{{ $currency }}{{ number_format($ptFin['unallocated_collection'], 2) }} in receipts require package matching; excluded from the earnings split.</span>
+                        @endif
+                    </span>
                     <a href="{{ route('app.pt.index') }}" class="finance-link text-xs font-medium text-accent-fg hover:underline inline-flex items-center gap-1">View PT details <x-icon name="arrow-right" :size="14" /></a>
                 </div>
             </section>
