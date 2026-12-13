@@ -87,44 +87,50 @@ print scalar(localtime()), " [Z305] Listening on TCP port 6016 -> $api/staff-pun
 while (my $cli = $srv->accept()) {
     my $buf = "";
     my $chunk = "";
-    $cli->timeout(2);
+    $cli->timeout(3);
     while (sysread($cli, $chunk, 4096)) {
         $buf .= $chunk;
-        last if index($buf, "</Message>") >= 0 || index($buf, "\0") >= 0 || length($buf) > 16384;
+        while ($buf =~ s/^(.*?<\/Message>)\s*\0?//si) {
+            my $msg = $1;
+            $msg =~ s/\0+//g;
+            my ($tid) = $msg =~ /<TransID>(.*?)<\/TransID>/i;
+            my ($evt) = $msg =~ /<Event>(.*?)<\/Event>/i;
+            my ($uid) = $msg =~ /<UserID>(.*?)<\/UserID>/i;
+            my ($yr)  = $msg =~ /<Year>(\d+)<\/Year>/i;
+            my ($mo)  = $msg =~ /<Month>(\d+)<\/Month>/i;
+            my ($dy)  = $msg =~ /<Day>(\d+)<\/Day>/i;
+            my ($hr)  = $msg =~ /<Hour>(\d+)<\/Hour>/i;
+            my ($mi)  = $msg =~ /<Minute>(\d+)<\/Minute>/i;
+            my ($sc)  = $msg =~ /<Second>(\d+)<\/Second>/i;
+
+            if (defined $uid && $uid ne "" && defined $yr && defined $mo && defined $dy && defined $hr && defined $mi && defined $sc) {
+                $uid =~ s/^\s+|\s+$//g;
+                my $ts = sprintf("%04d-%02d-%02d %02d:%02d:%02d", $yr, $mo, $dy, $hr, $mi, $sc);
+                my $safe_uid = $uid;
+                $safe_uid =~ s/\\/\\\\/g;
+                $safe_uid =~ s/"/\\"/g;
+                my $json = "{\"punches\":[{\"machine_user_id\":\"$safe_uid\",\"punch_time\":\"$ts\"}]}";
+
+                my $pid = open(my $fh, "-|", "/usr/bin/curl", "-sS", "--max-time", "10",
+                    "-X", "POST", "$api/staff-punches",
+                    "-H", "X-Bridge-Secret: $sec",
+                    "-H", "Content-Type: application/json",
+                    "-d", $json);
+                my $resp = $pid ? do { local $/; <$fh> } : "curl_spawn_failed";
+                close($fh) if $pid;
+                $resp =~ s/\s+/ /g;
+                print scalar(localtime()), " [Z305] Event=" . ($evt || "?") . " TransID=" . ($tid || "?") . " UserID=$uid Time=$ts => $resp\n";
+            } else {
+                print scalar(localtime()), " [Z305] Packet Event=" . ($evt || "?") . " TransID=" . ($tid || "?") . "\n";
+            }
+
+            my $ack_tid = defined $tid ? $tid : "0";
+            eval {
+                print $cli "<?xml version=\"1.0\"?><Message><Response>OK</Response><TransID>$ack_tid</TransID></Message>\0";
+            };
+        }
+        last if length($buf) > 32768;
     }
     close($cli);
-
-    $buf =~ s/\0+//g;
-    next unless $buf =~ /<Message>/i;
-
-    my ($evt) = $buf =~ /<Event>(.*?)<\/Event>/i;
-    my ($uid) = $buf =~ /<UserID>(.*?)<\/UserID>/i;
-    my ($yr)  = $buf =~ /<Year>(\d+)<\/Year>/i;
-    my ($mo)  = $buf =~ /<Month>(\d+)<\/Month>/i;
-    my ($dy)  = $buf =~ /<Day>(\d+)<\/Day>/i;
-    my ($hr)  = $buf =~ /<Hour>(\d+)<\/Hour>/i;
-    my ($mi)  = $buf =~ /<Minute>(\d+)<\/Minute>/i;
-    my ($sc)  = $buf =~ /<Second>(\d+)<\/Second>/i;
-
-    if (defined $uid && $uid ne "" && defined $yr && defined $mo && defined $dy && defined $hr && defined $mi && defined $sc) {
-        $uid =~ s/^\s+|\s+$//g;
-        my $ts = sprintf("%04d-%02d-%02d %02d:%02d:%02d", $yr, $mo, $dy, $hr, $mi, $sc);
-        my $safe_uid = $uid;
-        $safe_uid =~ s/\\/\\\\/g;
-        $safe_uid =~ s/"/\\"/g;
-        my $json = "{\"punches\":[{\"machine_user_id\":\"$safe_uid\",\"punch_time\":\"$ts\"}]}";
-
-        my $pid = open(my $fh, "-|", "/usr/bin/curl", "-sS", "--max-time", "10",
-            "-X", "POST", "$api/staff-punches",
-            "-H", "X-Bridge-Secret: $sec",
-            "-H", "Content-Type: application/json",
-            "-d", $json);
-        my $resp = $pid ? do { local $/; <$fh> } : "curl_spawn_failed";
-        close($fh) if $pid;
-        $resp =~ s/\s+/ /g;
-        print scalar(localtime()), " [Z305] Event=" . ($evt || "?") . " UserID=$uid Time=$ts => $resp\n";
-    } else {
-        print scalar(localtime()), " [Z305] Ignored packet (Event=" . ($evt || "?") . ")\n";
-    }
 }
 '
