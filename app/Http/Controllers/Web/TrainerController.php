@@ -9,10 +9,12 @@ use App\Models\Member;
 use App\Models\MemberAgreement;
 use App\Models\MemberPtPackage;
 use App\Models\PtSession;
+use App\Models\StaffAttendanceLog;
 use App\Models\TenantAgreementTemplate;
 use App\Models\Trainer;
 use App\Models\User;
 use App\Models\WorkoutPlan;
+use App\Services\StaffAttendanceService;
 use App\Services\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -251,6 +253,75 @@ class TrainerController extends Controller
             });
         })->values();
 
+        // Biometric Staff/Trainer Attendance (last 14 days, including overnight night shifts)
+        $isNightShift = (bool) ($trainer?->is_night_shift ?? $user->is_night_shift ?? false);
+        $machineVariants = StaffAttendanceService::idVariants($trainer?->attendance_machine_id ?? $user->attendance_machine_id);
+        $attWindowStart = now()->subDays(14)->toDateString();
+        $attWindowEnd = now()->addDay()->toDateString();
+
+        $attLogs = StaffAttendanceLog::where('tenant_id', $tenant->id)
+            ->whereBetween('punch_date', [$attWindowStart, $attWindowEnd])
+            ->where(function ($q) use ($trainer, $user, $machineVariants) {
+                $q->where('user_id', $user->id);
+                if ($trainer) {
+                    $q->orWhere('trainer_id', $trainer->id);
+                }
+                if (! empty($machineVariants)) {
+                    $q->orWhereIn('machine_user_id', $machineVariants);
+                }
+            })
+            ->orderBy('punch_time')
+            ->get()
+            ->groupBy(fn (StaffAttendanceLog $log) => $log->punch_date->toDateString());
+
+        $myAttendanceDays = collect();
+        $totalAttMinutes14d = 0;
+        $presentDays14d = 0;
+        $todayStr = now()->toDateString();
+
+        for ($d = 0; $d < 14; $d++) {
+            $dt = now()->subDays($d);
+            $dateStr = $dt->toDateString();
+            $prevStr = $dt->copy()->subDay()->toDateString();
+            $nextStr = $dt->copy()->addDay()->toDateString();
+
+            $paired = StaffAttendanceService::pairDailyShifts(
+                $attLogs->get($dateStr, collect()),
+                $isNightShift ? $attLogs->get($prevStr, collect()) : null,
+                $isNightShift ? $attLogs->get($nextStr, collect()) : null,
+                $isNightShift,
+                $dateStr
+            );
+
+            if ($paired['punch_count'] > 0) {
+                $presentDays14d++;
+                $totalAttMinutes14d += $paired['total_minutes'];
+            }
+
+            if ($paired['punch_count'] > 0 || $dateStr === $todayStr) {
+                $myAttendanceDays->push([
+                    'date' => $dateStr,
+                    'label' => $dateStr === $todayStr ? 'Today (' . $dt->format('d M') . ')' : $dt->format('D, d M'),
+                    'shifts' => $paired['shifts'],
+                    'formatted_total' => $paired['formatted_total'],
+                    'punch_count' => $paired['punch_count'],
+                ]);
+            }
+        }
+
+        $todayAtt = $myAttendanceDays->firstWhere('date', $todayStr);
+        $lastTodayShift = ($todayAtt && ! empty($todayAtt['shifts'])) ? end($todayAtt['shifts']) : null;
+        $todayAttStatus = ! $lastTodayShift
+            ? 'Not punched'
+            : ($lastTodayShift['out'] ? 'Checked out' : 'In shift');
+
+        $myAttendanceSummary = [
+            'present_days' => $presentDays14d,
+            'total_formatted' => sprintf('%dh %02dm', intdiv($totalAttMinutes14d, 60), $totalAttMinutes14d % 60),
+            'is_night_shift' => $isNightShift,
+            'today_status' => $todayAttStatus,
+        ];
+
         return view('trainer.workspace', compact(
             'tenant',
             'user',
@@ -288,7 +359,9 @@ class TrainerController extends Controller
             'workoutTemplates',
             'dietTemplates',
             'workoutPresets',
-            'dietPresets'
+            'dietPresets',
+            'myAttendanceDays',
+            'myAttendanceSummary'
         ));
     }
 
