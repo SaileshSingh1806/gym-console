@@ -187,8 +187,56 @@ class StaffAttendanceService
     public static function pairDailyShifts(
         Collection $punches,
         ?Collection $prevDayPunches = null,
-        ?Collection $nextDayPunches = null
+        ?Collection $nextDayPunches = null,
+        bool $isNightShift = false,
+        ?string $selectedDate = null
     ): array {
+        if ($isNightShift && $selectedDate) {
+            $windowStart = Carbon::parse($selectedDate)->setTime(12, 0, 0);
+            $windowEnd = Carbon::parse($selectedDate)->addDay()->setTime(11, 59, 59);
+
+            $combined = $punches->merge($nextDayPunches ?? collect());
+            $sorted = $combined
+                ->filter(function ($log) use ($windowStart, $windowEnd) {
+                    $t = Carbon::parse($log->punch_time);
+
+                    return $t->between($windowStart, $windowEnd);
+                })
+                ->sortBy('punch_time')
+                ->values();
+
+            $effectivePunches = $sorted;
+            $shifts = [];
+            $totalMinutes = 0;
+
+            for ($i = 0; $i < $sorted->count(); $i += 2) {
+                $in = Carbon::parse($sorted[$i]->punch_time);
+                $out = isset($sorted[$i + 1]) ? Carbon::parse($sorted[$i + 1]->punch_time) : null;
+                $overnight = $out ? ($out->toDateString() !== $in->toDateString()) : false;
+                $minutes = $out ? max(0, (int) $in->diffInMinutes($out)) : 0;
+                $totalMinutes += $minutes;
+
+                $shifts[] = [
+                    'shift' => (int) ($i / 2) + 1,
+                    'in' => $in,
+                    'out' => $out,
+                    'minutes' => $minutes,
+                    'overnight' => $overnight,
+                ];
+            }
+
+            $hours = intdiv($totalMinutes, 60);
+            $mins = $totalMinutes % 60;
+
+            return [
+                'shifts' => $shifts,
+                'total_minutes' => $totalMinutes,
+                'formatted_total' => sprintf('%dh %02dm', $hours, $mins),
+                'punch_count' => $effectivePunches->count(),
+                'effective_punches' => $effectivePunches,
+            ];
+        }
+
         $sorted = $punches->sortBy('punch_time')->values();
 
         // If previous day ended with an unpaired evening/night IN punch (>= 18:00),

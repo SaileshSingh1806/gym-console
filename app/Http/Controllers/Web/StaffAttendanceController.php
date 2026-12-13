@@ -56,7 +56,7 @@ class StaffAttendanceController extends Controller
         $nextByPerson = $windowLogs->filter(fn ($l) => $l->punch_date->toDateString() === $nextDate)->groupBy($personKey);
         $grouped = $windowLogs->filter(fn ($l) => $l->punch_date->toDateString() === $selectedDate)->groupBy($personKey);
 
-        $dailyRows = $grouped->map(function ($punches, $key) use ($prevByPerson, $nextByPerson) {
+        $dailyRows = $grouped->map(function ($punches, $key) use ($prevByPerson, $nextByPerson, $selectedDate) {
             /** @var StaffAttendanceLog $first */
             $first = $punches->first();
             $isNightShift = (bool) ($first->trainer?->is_night_shift ?? $first->user?->is_night_shift ?? false);
@@ -64,7 +64,9 @@ class StaffAttendanceController extends Controller
             $paired = StaffAttendanceService::pairDailyShifts(
                 $punches,
                 $isNightShift ? $prevByPerson->get($key) : null,
-                $isNightShift ? $nextByPerson->get($key) : null
+                $isNightShift ? $nextByPerson->get($key) : null,
+                $isNightShift,
+                $selectedDate
             );
 
             if ($paired['punch_count'] === 0) {
