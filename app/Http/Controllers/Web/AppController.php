@@ -7569,6 +7569,85 @@ class AppController extends Controller
         ));
     }
 
+    public function importExpenses(Request $request): RedirectResponse
+    {
+        $tenant = $this->resolveTenant();
+        abort_unless($tenant,403);
+        $request->validate(['csv'=>'required|file|max:2048|extensions:csv']);
+        $handle = fopen($request->file('csv')->getRealPath(),'rb');
+        abort_unless($handle,422);
+        $fail = static function (string $message) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['csv'=>$message]);
+        };
+        $expected = ['Title / Purpose','Category','Branch','Amount','Date','Payment Method','Notes'];
+        $rows = [];
+        $line = 0;
+        try {
+            $header = null;
+            while (($row = fgetcsv($handle,0,',','"','')) !== false) {
+                $line++;
+                $row = array_map(fn($v)=>trim((string)$v),$row);
+                $row[0] = preg_replace('/^\xEF\xBB\xBF/','',$row[0] ?? '');
+                if (count($row) === 1 && $row[0] === '') continue;
+                if ($header === null) {
+                    $header = $row;
+                    if ($header !== $expected) $fail('CSV headers must match the Expenses export template.');
+                    continue;
+                }
+                if (count($rows) >= 1000) $fail('Import at most 1,000 expenses per file.');
+                if (count($row) !== 7) $fail("Row {$line}: expected seven columns.");
+                if (!mb_check_encoding(implode('',$row),'UTF-8')) $fail("Row {$line}: save the CSV as UTF-8.");
+                [$title,$category,$branch,$amount,$date,$method,$notes] = $row;
+                $method = strtolower(str_replace(' ','_',$method));
+                $validator = \Illuminate\Support\Facades\Validator::make(compact('title','amount','date','method','notes'),[
+                    'title'=>'required|string|max:255',
+                    'amount'=>'required|numeric|min:0.01|max:99999999.99|decimal:0,2',
+                    'date'=>'required|date_format:Y-m-d',
+                    'method'=>'required|in:cash,bank_transfer,card,upi,other',
+                    'notes'=>'nullable|string|max:10000',
+                ]);
+                if ($validator->fails()) $fail("Row {$line}: ".$validator->errors()->first());
+                $rows[] = compact('line','title','category','branch','amount','date','method','notes');
+            }
+        } finally { fclose($handle); }
+        if (!$rows) $fail('The CSV contains no expense records.');
+
+        $result = \Illuminate\Support\Facades\DB::transaction(function () use ($tenant,$rows,$fail) {
+            \App\Models\Tenant::whereKey($tenant->id)->lockForUpdate()->firstOrFail();
+            $categories = ExpenseCategory::where('tenant_id',$tenant->id)->get();
+            $branches = Branch::where('tenant_id',$tenant->id)->get();
+            $added = 0;
+            $skipped = 0;
+            foreach ($rows as $row) {
+                $line = $row['line'];
+                $categoryMatches = $categories->filter(fn($c)=>strcasecmp(trim($c->name),$row['category'])===0);
+                $branchMatches = $branches->filter(fn($b)=>strcasecmp(trim($b->name),$row['branch'])===0);
+                if ($categoryMatches->count() > 1 || $branchMatches->count() > 1) $fail("Row {$line}: ambiguous category or branch name.");
+                if ($categoryMatches->isEmpty() && !in_array(strtolower($row['category']),['','general'],true)) $fail("Row {$line}: category does not exist in this gym.");
+                if ($branchMatches->isEmpty() && !in_array(strtolower($row['branch']),['','main'],true)) $fail("Row {$line}: branch does not exist in this gym.");
+                $categoryId = $categoryMatches->first()?->id;
+                $branchId = $branchMatches->first()?->id;
+                // 'Main' is the export fallback for records without a branch, not an instruction to assign one.
+                $values = [
+                    'tenant_id'=>$tenant->id,'expense_category_id'=>$categoryId,'branch_id'=>$branchId,
+                    'title'=>$row['title'],'amount'=>number_format((float)$row['amount'],2,'.',''),
+                    'expense_date'=>$row['date'],'payment_method'=>$row['method'],'notes'=>$row['notes'] ?: null,
+                ];
+                $existing = Expense::where('tenant_id',$tenant->id)
+                    ->where('expense_category_id',$categoryId)->where('branch_id',$branchId)
+                    ->where('title',$values['title'])->where('amount',$values['amount'])
+                    ->whereDate('expense_date',$values['expense_date'])->where('payment_method',$values['payment_method']);
+                if ($values['notes'] === null) $existing->where(fn($q)=>$q->whereNull('notes')->orWhere('notes',''));
+                else $existing->where('notes',$values['notes']);
+                if ($existing->exists()) { $skipped++; continue; }
+                Expense::create($values);
+                $added++;
+            }
+            return [$added,$skipped];
+        });
+        return redirect()->route('app.expenses.index',['period'=>'all'])->with('success',"Import complete: {$result[0]} added, {$result[1]} identical records skipped.");
+    }
+
     public function storeExpense(Request $request): RedirectResponse
     {
         $tenant = $this->resolveTenant();
