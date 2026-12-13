@@ -396,6 +396,7 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
         Route::get('/finance/expense-report/pdf', [AppController::class, 'memberReportPdf'])->name('app.finance.expense-report.pdf')->middleware('permission:reports.member_report,expenses.view');
         Route::get('/reports', [AppController::class, 'expenseReport'])->name('app.reports.index')->middleware('permission:reports.member_report,expenses.view');
         Route::get('/expenses', [AppController::class, 'expenses'])->name('app.expenses.index')->middleware('permission:expenses.view');
+        Route::post('/expenses/import', [AppController::class, 'importExpenses'])->name('app.expenses.import')->middleware('permission:expenses.create')->middleware('throttle:5,1');
         Route::post('/expenses', [AppController::class, 'storeExpense'])->name('app.expenses.store')->middleware('permission:expenses.create');
         Route::put('/expenses/{id}', [AppController::class, 'updateExpense'])->name('app.expenses.update')->whereNumber('id')->middleware('permission:expenses.edit,expenses.create');
         Route::delete('/expenses/{id}', [AppController::class, 'deleteExpense'])->name('app.expenses.delete')->whereNumber('id')->middleware('permission:expenses.delete');

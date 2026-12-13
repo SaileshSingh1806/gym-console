@@ -18,6 +18,7 @@
 
     <div class="space-y-5 w-full" x-data="{
         showExpenseModal: false,
+        showImportPanel: false,
         showCategoryModal: false,
         showEditModal: false,
         editData: {
@@ -102,6 +103,9 @@
                 </a>
 
                 @if(auth()->user()->isGymOwner() || auth()->user()->hasPermission('expenses.create'))
+                <button type="button" @click="showImportPanel = !showImportPanel" :aria-expanded="showImportPanel" class="px-3.5 py-2 rounded-xl bg-raised text-fg text-xs font-semibold border border-line flex items-center gap-1.5 cursor-pointer">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v4h16v-4M12 16V4m-4 4 4-4 4 4"/></svg> Import CSV
+                </button>
                 <!-- Record Expense -->
                 <button type="button" @click="showExpenseModal = true" class="px-4 py-2.5 rounded-lg bg-accent text-accent-on text-sm font-semibold flex items-center gap-2 transition-all cursor-pointer ops-primary">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
@@ -110,6 +114,20 @@
                 @endif
             </div>
         </div>
+
+        @if(auth()->user()->isGymOwner() || auth()->user()->hasPermission('expenses.create'))
+        <section x-show="showImportPanel" x-cloak class="rounded-xl border border-line bg-surface p-5 space-y-3">
+            <div class="flex justify-between items-center gap-2"><h2 class="font-semibold text-fg">Import expenses</h2><button type="button" @click="showImportPanel = false" class="text-fg-muted text-sm">Close</button></div>
+            <p class="text-sm text-fg-muted">Upload the same CSV format downloaded using Export CSV. Existing identical expenses will be skipped. Category and branch names must match this gym. Dates must use YYYY-MM-DD.</p>
+            <form method="POST" action="{{ route('app.expenses.import') }}" enctype="multipart/form-data" class="space-y-3" onsubmit="return confirm('Import expenses from this CSV? Identical records will be skipped.')">
+                @csrf
+                <label for="expense-import-csv" class="block text-xs font-semibold text-fg-muted">Expense CSV file (max 2 MB, 1,000 records)</label>
+                <input id="expense-import-csv" type="file" name="csv" accept=".csv,text/csv" required class="block w-full text-sm text-fg border border-line rounded-lg p-3 bg-canvas">
+                <button type="submit" class="ds-btn ds-btn-primary">Import expenses</button>
+            </form>
+            <p class="text-xs text-fg-muted">If any row is invalid, no expenses will be imported. Review the reported row and upload again.</p>
+        </section>
+        @endif
 
         <!-- ==================== 4 KPI STATS CARDS ==================== -->
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
