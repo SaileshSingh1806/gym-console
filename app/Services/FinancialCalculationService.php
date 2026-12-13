@@ -46,6 +46,23 @@ class FinancialCalculationService
         return ['posSales' => $posSales, 'fuelIncome' => $fuelIncome];
     }
 
+    public function resolvePtPackage(MemberPayment $payment): ?MemberPtPackage
+    {
+        $query = MemberPtPackage::withoutGlobalScope(BranchScope::class)->withTrashed()
+            ->where('tenant_id', $payment->tenant_id)->where('member_id', $payment->member_id);
+        if ($payment->member_pt_package_id) {
+            return $query->find($payment->member_pt_package_id);
+        }
+        $label = trim(explode('|', preg_replace('/^\\[REVERSED\\]\\s*/i', '', $payment->notes ?? ''))[0]);
+        $matches = $query->where('branch_id', $payment->branch_id)->with('trainer')->get()->filter(function ($pkg) use ($label) {
+            $name = trim($pkg->package_name);
+            return strcasecmp($label, 'PT Package: '.$name) === 0
+                || strcasecmp($label, 'Personal Training: '.$name) === 0
+                || strcasecmp($label, 'PT Package: '.$name.' ('.($pkg->trainer?->full_name ?? 'Trainer').')') === 0;
+        });
+        return $matches->count() === 1 ? $matches->first() : null;
+    }
+
     public function reversePackageBalance(MemberPayment $payment): bool
     {
         if (! $payment->member_pt_package_id) {

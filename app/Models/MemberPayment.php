@@ -172,14 +172,7 @@ class MemberPayment extends Model
         $currency = $tenant?->currency_symbol ?? '₹';
         $method = strtoupper((string) ($this->payment_method ?? 'CASH'));
 
-        $ptPackage = null;
-        if (str_contains($this->notes ?? '', 'PT Package') || str_contains($this->notes ?? '', 'Personal Training') || empty($this->membership_id)) {
-            $ptPackage = MemberPtPackage::with(['trainer'])
-                ->where('tenant_id', $this->tenant_id)
-                ->where('member_id', $this->member_id)
-                ->latest('id')
-                ->first();
-        }
+        $ptPackage = app(\App\Services\FinancialCalculationService::class)->resolvePtPackage($this);
 
         if ($ptPackage) {
             $cleanPkgName = trim($ptPackage->package_name);

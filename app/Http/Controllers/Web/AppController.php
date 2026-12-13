@@ -1703,13 +1703,9 @@ class AppController extends Controller
         $membership = $payment->membership ?? $member->activeMembership ?? $member->memberships()->latest()->first();
         $plan = $membership?->plan;
 
-        $ptPackage = null;
-        if (empty($payment->membership_id) || str_contains($payment->notes ?? '', 'PT Package') || str_contains($payment->notes ?? '', 'Personal Training')) {
-            $ptPackage = MemberPtPackage::with(['trainer', 'ptPlan'])
-                ->where('tenant_id', $tenant->id)
-                ->where('member_id', $member->id)
-                ->latest('id')
-                ->first();
+        $ptPackage = app(\App\Services\FinancialCalculationService::class)->resolvePtPackage($payment);
+        if ($ptPackage) {
+            $membership = $plan = null;
         }
 
         return view('app.invoices.show', compact('payment', 'member', 'membership', 'plan', 'tenant', 'ptPackage'));
@@ -1725,14 +1721,10 @@ class AppController extends Controller
         $member = $ptPackage->member;
         $this->authorizeInvoiceAccess(auth()->user(), $member, ['payments.invoice_view', 'payments.view', 'pt.view']);
 
-        $payment = MemberPayment::where('tenant_id', $tenant->id)
-            ->where('member_id', $member->id)
-            ->where(function ($q) use ($ptPackage) {
-                $q->where('notes', 'like', "%{$ptPackage->package_name}%")
-                  ->orWhere('notes', 'like', '%PT Package%');
-            })
-            ->latest('id')
-            ->first();
+        $financial = app(\App\Services\FinancialCalculationService::class);
+        $payment = MemberPayment::where('tenant_id', $tenant->id)->where('member_id', $member->id)
+            ->collected()->personalTraining()->latest('payment_date')->latest('id')->get()
+            ->first(fn ($receipt) => $financial->resolvePtPackage($receipt)?->id === $ptPackage->id);
 
         abort_unless($payment, 404, 'No recorded payment receipt for this PT package.');
 
@@ -1755,13 +1747,9 @@ class AppController extends Controller
         $membership = $payment->membership ?? $member?->activeMembership ?? $member?->memberships()->latest()->first();
         $plan = $membership?->plan;
 
-        $ptPackage = null;
-        if (empty($payment->membership_id) || str_contains($payment->notes ?? '', 'PT Package') || str_contains($payment->notes ?? '', 'Personal Training')) {
-            $ptPackage = MemberPtPackage::with(['trainer', 'ptPlan'])
-                ->where('tenant_id', $tenant->id)
-                ->where('member_id', $member->id)
-                ->latest('id')
-                ->first();
+        $ptPackage = app(\App\Services\FinancialCalculationService::class)->resolvePtPackage($payment);
+        if ($ptPackage) {
+            $membership = $plan = null;
         }
 
         return view('app.invoices.show', compact('payment', 'member', 'membership', 'plan', 'tenant', 'ptPackage'));
@@ -2855,15 +2843,21 @@ class AppController extends Controller
         $aggQuery = clone $query;
         $totalCollected = (float) (clone $aggQuery)->collected()->sum('amount');
 
-        // Total Due calculation across filtered records
+        // Current balances represented by the filtered receipts, not period closing dues.
         $allPaymentsForDue = (clone $query)->with('membership')->get();
         $totalDue = 0.0;
-        $countedMemberships = [];
+        $counted = [];
+        $financial = app(\App\Services\FinancialCalculationService::class);
         foreach ($allPaymentsForDue as $pay) {
-            if ($pay->membership && ! isset($countedMemberships[$pay->membership_id])) {
-                $countedMemberships[$pay->membership_id] = true;
-                $due = max(0, (float) $pay->membership->final_amount - (float) $pay->membership->paid_amount);
-                $totalDue += $due;
+            $isPt = $pay->member_pt_package_id || preg_match('/PT Package|Personal Training/i', $pay->notes ?? '');
+            $package = $isPt ? $financial->resolvePtPackage($pay) : $pay->membership;
+            if (! $package || $package->trashed() || in_array($package->status, ['CANCELLED', 'TRANSFERRED'], true)) {
+                continue;
+            }
+            $key = ($isPt ? 'pt:' : 'gym:').$package->id;
+            if (! isset($counted[$key])) {
+                $counted[$key] = true;
+                $totalDue += max(0, (float) ($package->final_amount ?? $package->price) - (float) $package->paid_amount);
             }
         }
 
@@ -2872,6 +2866,7 @@ class AppController extends Controller
         $membershipPlans = MembershipPlan::where('is_active', true)->get();
         $trainers = Trainer::where('status', 'ACTIVE')->get();
         $members = Member::with(['activeMembership.plan', 'branch'])->where('status', '!=', 'DELETED')->get();
+        $ptDuePackages = MemberPtPackage::where('tenant_id', $tenant->id)->whereNotIn('status', ['CANCELLED'])->whereRaw('COALESCE(final_amount, price) > COALESCE(paid_amount, 0)')->get();
 
         return view('app.payments.index', compact(
             'payments',
@@ -2879,6 +2874,7 @@ class AppController extends Controller
             'membershipPlans',
             'trainers',
             'totalCollected',
+            'ptDuePackages',
             'totalDue'
         ));
     }
@@ -2892,7 +2888,8 @@ class AppController extends Controller
             'submission_token' => 'nullable|uuid',
             'membership_id' => 'nullable|exists:memberships,id',
             'payment_date' => 'nullable|date',
-            'item_type' => 'nullable|string|in:membership,pt,service,custom,due',
+            'item_type' => 'nullable|string|in:membership,pt,pt_due,service,custom,due',
+            'member_pt_package_id' => 'required_if:item_type,pt_due|nullable|integer',
             'membership_plan_id' => 'nullable|exists:membership_plans,id',
             'start_date' => 'nullable|date',
             'end_date' => 'nullable|date',
@@ -2929,6 +2926,9 @@ class AppController extends Controller
             $itemType = $validated['item_type'] ?? 'membership';
             $membership = null;
             $paymentDate = $validated['payment_date'] ?? now()->toDateString();
+            if ($paymentDate > now()->toDateString()) {
+                throw ValidationException::withMessages(['payment_date' => 'Payment date cannot be in the future.']);
+            }
             $collectedAmount = (float) $validated['collected_amount'];
             if ($request->boolean('is_split_payment')) {
                 $collectedAmount = round((float) $request->input('split_amount_1', $request->input('split_cash_amount', 0))
@@ -3048,6 +3048,16 @@ class AppController extends Controller
 
                 $membership = null;
                 $itemLabel = "PT Package: {$validated['pt_package_name']}".($trainer ? " ({$trainer->full_name})" : '');
+            } elseif ($itemType === 'pt_due') {
+                $ptRecord = MemberPtPackage::where('tenant_id', $tenant->id)->where('member_id', $member->id)
+                    ->whereNotIn('status', ['CANCELLED'])->lockForUpdate()->findOrFail($validated['member_pt_package_id']);
+                $due = max(0, round((float) ($ptRecord->final_amount ?? $ptRecord->price) - (float) $ptRecord->paid_amount, 2));
+                if ($collectedAmount <= 0 || $collectedAmount > $due) {
+                    throw ValidationException::withMessages(['collected_amount' => 'Enter a positive payment no greater than the remaining PT balance.']);
+                }
+                $ptRecord->update(['paid_amount' => round((float) $ptRecord->paid_amount + $collectedAmount, 2)]);
+                $membership = null;
+                $itemLabel = 'PT Package: '.$ptRecord->package_name;
             } elseif ($itemType === 'due') {
                 $membership = $membership ?? $member->activeMembership ?? $member->memberships()->latest()->first();
                 $itemLabel = ! empty($validated['custom_item_name']) ? $validated['custom_item_name'] : 'Due Payment Clearance';

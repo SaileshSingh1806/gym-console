@@ -447,6 +447,8 @@ class ReportService
             ->whereRaw('COALESCE(final_amount, price) > COALESCE(paid_amount, 0)')
             ->distinct('member_id')->count('member_id');
 
+        $ptDueMemberIds = (clone $basePtPackages)->whereRaw('COALESCE(final_amount, price) > COALESCE(paid_amount, 0)')->distinct()->pluck('member_id')->all();
+        $combinedDueCount = count(array_unique(array_merge(array_keys($dueMemberIds), $ptDueMemberIds)));
         $periodsDef = [
             'today' => ['start' => now()->toDateString(), 'end' => now()->toDateString(), 'label' => 'Today'],
             'yesterday' => ['start' => now()->subDay()->toDateString(), 'end' => now()->subDay()->toDateString(), 'label' => 'Yesterday'],
@@ -552,7 +554,7 @@ class ReportService
                 'collected' => $totalCollected,
                 'collected_count' => $totalCollectedCount,
                 'pending_dues' => $periodGymPending + $periodPtPending,
-                'pending_count' => $periodGymPendingCount + $periodPtPendingCount,
+                'pending_count' => $combinedDueCount,
                 'new_clients' => $periodNewClients,
                 'renewals' => $periodRenewals,
 
@@ -564,7 +566,7 @@ class ReportService
                     'collected' => $totalCollected,
                     'collected_count' => $totalCollectedCount,
                     'pending_dues' => $periodGymPending + $periodPtPending,
-                    'pending_count' => $periodGymPendingCount + $periodPtPendingCount,
+                    'pending_count' => $combinedDueCount,
                     'new_clients' => $periodNewClients,
                     'renewals' => $periodRenewals,
                     'gym_billed' => $gymBilled,
