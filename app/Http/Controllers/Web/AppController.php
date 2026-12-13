@@ -1734,21 +1734,7 @@ class AppController extends Controller
             ->latest('id')
             ->first();
 
-        if (! $payment) {
-            $invoiceNumber = 'RCP-PT-'.date('Ymd', strtotime($ptPackage->start_date)).str_pad((string) $ptPackage->id, 4, '0', STR_PAD_LEFT);
-            $payment = MemberPayment::create([
-                'tenant_id' => $tenant->id,
-                'branch_id' => $ptPackage->branch_id ?? $member->branch_id,
-                'member_id' => $member->id,
-                'membership_id' => null,
-                'invoice_number' => $invoiceNumber,
-                'amount' => $ptPackage->paid_amount > 0 ? $ptPackage->paid_amount : $ptPackage->final_amount,
-                'payment_method' => 'cash',
-                'payment_date' => $ptPackage->start_date ?? now()->toDateString(),
-                'received_by_user_id' => auth()->id(),
-                'notes' => "PT Package: {$ptPackage->package_name}".($ptPackage->trainer ? " ({$ptPackage->trainer->full_name})" : ''),
-            ]);
-        }
+        abort_unless($payment, 404, 'No recorded payment receipt for this PT package.');
 
         $membership = null;
         $plan = null;
@@ -3728,7 +3714,7 @@ class AppController extends Controller
                 'amount' => $paidAmount,
                 'payment_method' => $paymentMethod,
                 'transaction_reference' => $validated['transaction_reference'] ?? null,
-                'payment_date' => $startDate->toDateString(),
+                'payment_date' => now()->toDateString(),
                 'received_by_user_id' => auth()->id(),
                 'notes' => "PT Package: {$package->package_name}".(! empty($validated['notes']) ? " | {$validated['notes']}" : ''),
             ]);
@@ -6782,349 +6768,46 @@ class AppController extends Controller
 
     public function balanceSheet(Request $request): View|RedirectResponse
     {
-        $tenant = $this->resolveTenant();
-        if (! $tenant) {
-            return redirect()->route('app.dashboard')->with('error', 'No active gym tenant found.');
-        }
-        $branches = Branch::where('tenant_id', $tenant->id)->get();
-
-        if ($request->has('branch_id')) {
-            $branchId = ($request->branch_id !== 'all' && ! empty($request->branch_id)) ? (int) $request->branch_id : null;
-        } else {
-            $branchId = session('active_branch_id') ?? TenantContext::getBranchId();
-        }
-
-        $activeBranch = $branchId ? $branches->firstWhere('id', $branchId) : null;
-
-        $period = $request->get('period', 'month');
-        $year = (int) $request->get('year', now()->year);
-
-        if ($period === 'quarter') {
-            $quarter = ceil(now()->month / 3);
-            $startDate = now()->setYear($year)->firstOfQuarter()->toDateString();
-            $endDate = now()->setYear($year)->lastOfQuarter()->toDateString();
-            $periodLabel = "Q{$quarter} {$year}";
-        } elseif ($period === 'year') {
-            $startDate = now()->setYear($year)->startOfYear()->toDateString();
-            $endDate = now()->setYear($year)->endOfYear()->toDateString();
-            $periodLabel = "Year {$year}";
-        } else {
-            $selectedMonth = $request->filled('month') ? (int) $request->month : now()->month;
-            $startDate = now()->setYear($year)->setMonth($selectedMonth)->startOfMonth()->toDateString();
-            $endDate = now()->setYear($year)->setMonth($selectedMonth)->endOfMonth()->toDateString();
-            $periodLabel = now()->setYear($year)->setMonth($selectedMonth)->format('F Y');
-        }
-
-        // 1. Membership Income
-        $paymentsQuery = MemberPayment::withoutGlobalScope(BranchScope::class)
-            ->where('tenant_id', $tenant->id)
-            ->whereBetween('payment_date', [$startDate, $endDate]);
-
-        // 2. Service Bookings Income (Lockers, Spa, Steam, etc.)
-        $serviceBookingsQuery = GymServiceBooking::where('gym_service_bookings.tenant_id', $tenant->id)
-            ->whereBetween('gym_service_bookings.created_at', [$startDate.' 00:00:00', $endDate.' 23:59:59']);
-
-        // 3. Personal Training Packages Income
-        $ptPackagesQuery = MemberPtPackage::withoutGlobalScope(BranchScope::class)
-            ->where('tenant_id', $tenant->id)
-            ->whereBetween('created_at', [$startDate.' 00:00:00', $endDate.' 23:59:59']);
-
-        // 4. POS / Inventory Sales Income (Real sold products)
-        $posSalesQuery = InventoryLog::where('inventory_logs.tenant_id', $tenant->id)
-            ->where('inventory_logs.type', 'OUT')
-            ->whereBetween('inventory_logs.created_at', [$startDate.' 00:00:00', $endDate.' 23:59:59']);
-
-        // 5. Expenses
-        $expensesQuery = Expense::withoutGlobalScope(BranchScope::class)
-            ->where('tenant_id', $tenant->id)
-            ->whereBetween('expense_date', [$startDate, $endDate]);
-
-        if ($branchId) {
-            $paymentsQuery->where('branch_id', $branchId);
-            $serviceBookingsQuery->whereHas('member', fn ($q) => $q->withoutGlobalScope(BranchScope::class)->where('branch_id', $branchId));
-            $ptPackagesQuery->where('branch_id', $branchId);
-            $posSalesQuery->whereHas('item', fn ($q) => $q->where('branch_id', $branchId));
-            $expensesQuery->where('branch_id', $branchId);
-        }
-
-        // 1. Membership Income (General Gym Memberships)
-        $membershipPaymentsQuery = (clone $paymentsQuery)->where(function ($q) {
-            $q->where('notes', 'not like', '%PT Package%')
-                ->orWhereNull('notes');
-        });
-        $membershipIncome = (float) $membershipPaymentsQuery->sum('amount');
-
-        // 2. Service Bookings Income (Lockers, Spa, Steam, etc.)
-        $serviceIncome = (float) (clone $serviceBookingsQuery)->sum('amount_paid');
-
-        // 3. Personal Training Packages Income
-        $ptPaymentsSum = (float) (clone $paymentsQuery)->where('notes', 'like', '%PT Package%')->sum('amount');
-        $ptPackagesSum = (float) (clone $ptPackagesQuery)->sum('paid_amount');
-        $ptIncome = max($ptPackagesSum, $ptPaymentsSum);
-
-        // 4. POS / Inventory Sales Income (Real sold products)
-        $posSales = (float) ($posSalesQuery->selectRaw('SUM(quantity * unit_price) as total')->value('total') ?? 0.0);
-        $otherIncome = $serviceIncome + $ptIncome;
-        $totalIncome = $membershipIncome + $posSales + $otherIncome;
-
-        // 5. Outstanding Receivables & Dues Breakdown
-        $membershipDuesQuery = Membership::withoutGlobalScope(BranchScope::class)
-            ->where('tenant_id', $tenant->id)
-            ->where('status', 'ACTIVE')
-            ->whereRaw('COALESCE(final_amount, price) > COALESCE(paid_amount, 0)');
-
-        $ptDuesQuery = MemberPtPackage::withoutGlobalScope(BranchScope::class)
-            ->where('tenant_id', $tenant->id)
-            ->where('status', 'ACTIVE')
-            ->whereRaw('COALESCE(final_amount, price) > COALESCE(paid_amount, 0)');
-
-        if ($branchId) {
-            $membershipDuesQuery->where('branch_id', $branchId);
-            $ptDuesQuery->where('branch_id', $branchId);
-        }
-
-        $membershipDues = (float) ($membershipDuesQuery->selectRaw('SUM(COALESCE(final_amount, price) - COALESCE(paid_amount, 0)) as due')->value('due') ?? 0.0);
-        $ptDues = (float) ($ptDuesQuery->selectRaw('SUM(COALESCE(final_amount, price) - COALESCE(paid_amount, 0)) as due')->value('due') ?? 0.0);
-        $totalDues = $membershipDues + $ptDues;
-
-        $totalExpenses = (float) (clone $expensesQuery)->sum('amount');
-        $netProfit = $totalIncome - $totalExpenses;
-        $marginPercent = $totalIncome > 0 ? round(($netProfit / $totalIncome) * 100, 1) : ($totalExpenses > 0 ? 0.0 : 100.0);
-        $expenseRatio = $totalIncome > 0 ? round(($totalExpenses / $totalIncome) * 100, 1) : 0.0;
-
-        $membershipPercent = $totalIncome > 0 ? round(($membershipIncome / $totalIncome) * 100, 1) : 0;
-        $servicePercent = $totalIncome > 0 ? round(($serviceIncome / $totalIncome) * 100, 1) : 0;
-        $ptPercent = $totalIncome > 0 ? round(($ptIncome / $totalIncome) * 100, 1) : 0;
-        $posPercent = $totalIncome > 0 ? round(($posSales / $totalIncome) * 100, 1) : 0;
-        $otherPercent = $totalIncome > 0 ? round(($otherIncome / $totalIncome) * 100, 1) : 0;
-
-        $rawExpenses = (clone $expensesQuery)->with('category')->get();
-        $itemizedExpenses = [];
-        foreach ($rawExpenses as $exp) {
-            $name = $exp->category->name ?? $exp->title ?? 'General Overhead';
-            $itemizedExpenses[$name] = ($itemizedExpenses[$name] ?? 0) + (float) $exp->amount;
-        }
-
-        $categoryCount = count($itemizedExpenses);
-
-        $trendMonths = [];
-        $trendIncome = [];
-        $trendExpenses = [];
-        for ($i = 5; $i >= 0; $i--) {
-            $monthDate = now()->subMonths($i);
-            $mStart = $monthDate->copy()->startOfMonth()->toDateString();
-            $mEnd = $monthDate->copy()->endOfMonth()->toDateString();
-
-            $mIncomeQuery = MemberPayment::withoutGlobalScope(BranchScope::class)
-                ->where('tenant_id', $tenant->id)
-                ->whereBetween('payment_date', [$mStart, $mEnd]);
-            $mServices = GymServiceBooking::where('gym_service_bookings.tenant_id', $tenant->id)
-                ->whereBetween('gym_service_bookings.created_at', [$mStart.' 00:00:00', $mEnd.' 23:59:59']);
-            $mPt = MemberPtPackage::withoutGlobalScope(BranchScope::class)
-                ->where('tenant_id', $tenant->id)
-                ->whereBetween('created_at', [$mStart.' 00:00:00', $mEnd.' 23:59:59']);
-            $mPos = InventoryLog::where('inventory_logs.tenant_id', $tenant->id)
-                ->where('inventory_logs.type', 'OUT')
-                ->whereBetween('inventory_logs.created_at', [$mStart.' 00:00:00', $mEnd.' 23:59:59']);
-            $mExpenseQuery = Expense::withoutGlobalScope(BranchScope::class)
-                ->where('tenant_id', $tenant->id)
-                ->whereBetween('expense_date', [$mStart, $mEnd]);
-
-            if ($branchId) {
-                $mIncomeQuery->where('branch_id', $branchId);
-                $mServices->whereHas('member', fn ($q) => $q->withoutGlobalScope(BranchScope::class)->where('branch_id', $branchId));
-                $mPt->where('branch_id', $branchId);
-                $mPos->whereHas('item', fn ($q) => $q->where('branch_id', $branchId));
-                $mExpenseQuery->where('branch_id', $branchId);
-            }
-
-            $mMemInc = (float) (clone $mIncomeQuery)->where(function ($q) {
-                $q->where('notes', 'not like', '%PT Package%')->orWhereNull('notes');
-            })->sum('amount');
-            $mPtInc = max((float) (clone $mPt)->sum('paid_amount'), (float) (clone $mIncomeQuery)->where('notes', 'like', '%PT Package%')->sum('amount'));
-
-            $mInc = $mMemInc
-                + (float) $mServices->sum('amount_paid')
-                + $mPtInc
-                + (float) ($mPos->selectRaw('SUM(quantity * unit_price) as total')->value('total') ?? 0.0);
-            $mExp = (float) $mExpenseQuery->sum('amount');
-
-            $trendMonths[] = $monthDate->format('M Y');
-            $trendIncome[] = round($mInc, 2);
-            $trendExpenses[] = round($mExp, 2);
-        }
-
-        $topSuppliers = (clone $expensesQuery)
-            ->with('category')
-            ->selectRaw('title, expense_category_id, sum(amount) as total_amount, count(*) as count')
-            ->groupBy('title', 'expense_category_id')
-            ->orderByDesc('total_amount')
-            ->take(5)
-            ->get();
-
-        $allCategories = ExpenseCategory::where('tenant_id', $tenant->id)->get();
-
-        return view('app.finance.balance_sheet', compact(
-            'tenant',
-            'branches',
-            'activeBranch',
-            'branchId',
-            'period',
-            'year',
-            'periodLabel',
-            'startDate',
-            'endDate',
-            'totalIncome',
-            'membershipIncome',
-            'serviceIncome',
-            'ptIncome',
-            'posSales',
-            'otherIncome',
-            'membershipPercent',
-            'servicePercent',
-            'ptPercent',
-            'posPercent',
-            'otherPercent',
-            'membershipDues',
-            'ptDues',
-            'totalDues',
-            'totalExpenses',
-            'netProfit',
-            'marginPercent',
-            'expenseRatio',
-            'categoryCount',
-            'itemizedExpenses',
-            'trendMonths',
-            'trendIncome',
-            'trendExpenses',
-            'topSuppliers',
-            'allCategories'
-        ));
+        return $this->renderBalanceSheet($request, false);
     }
 
     public function balanceSheetPdf(Request $request): View|RedirectResponse
+    {
+        return $this->renderBalanceSheet($request, true);
+    }
+
+    private function renderBalanceSheet(Request $request, bool $pdf): View|RedirectResponse
     {
         $tenant = $this->resolveTenant();
         if (! $tenant) {
             return redirect()->route('app.dashboard')->with('error', 'No active gym tenant found.');
         }
+
+        $filters = $request->validate([
+            'period' => 'nullable|in:month,quarter,year',
+            'year' => 'nullable|integer|min:1900|max:2100',
+            'month' => 'nullable|integer|min:1|max:12',
+            'quarter' => 'nullable|integer|min:1|max:4',
+            'branch_id' => 'nullable',
+        ]);
         $branches = Branch::where('tenant_id', $tenant->id)->get();
-
-        if ($request->has('branch_id')) {
-            $branchId = ($request->branch_id !== 'all' && ! empty($request->branch_id)) ? (int) $request->branch_id : null;
-        } else {
-            $branchId = session('active_branch_id') ?? TenantContext::getBranchId();
+        $selected = $filters['branch_id'] ?? session('active_branch_id') ?? TenantContext::getBranchId();
+        $branchId = null;
+        if ($selected !== null && $selected !== '' && $selected !== 'all') {
+            abort_unless(is_scalar($selected) && ctype_digit((string) $selected) && $branches->contains('id', (int) $selected), 404);
+            $branchId = (int) $selected;
         }
+        $activeBranch = $branches->firstWhere('id', $branchId);
+        $period = $filters['period'] ?? 'month';
+        $year = (int) ($filters['year'] ?? now()->year);
+        $month = (int) ($filters['month'] ?? now()->month);
+        $quarter = (int) ($filters['quarter'] ?? now()->quarter);
+        $service = app(\App\Services\BalanceSheetService::class);
+        $data = $service->report((int) $tenant->id, $branchId, $period, $year, $month, $quarter, ! $pdf);
+        $allCategories = ExpenseCategory::where('tenant_id', $tenant->id)->get();
 
-        $activeBranch = $branchId ? $branches->firstWhere('id', $branchId) : $branches->first();
-
-        $period = $request->get('period', 'month');
-        $year = (int) $request->get('year', now()->year);
-
-        if ($period === 'quarter') {
-            $quarter = ceil(now()->month / 3);
-            $startDate = now()->setYear($year)->firstOfQuarter()->toDateString();
-            $endDate = now()->setYear($year)->lastOfQuarter()->toDateString();
-            $periodLabel = "Q{$quarter}-{$year}";
-        } elseif ($period === 'year') {
-            $startDate = now()->setYear($year)->startOfYear()->toDateString();
-            $endDate = now()->setYear($year)->endOfYear()->toDateString();
-            $periodLabel = "Year-{$year}";
-        } else {
-            $selectedMonth = $request->filled('month') ? (int) $request->month : now()->month;
-            $startDate = now()->setYear($year)->setMonth($selectedMonth)->startOfMonth()->toDateString();
-            $endDate = now()->setYear($year)->setMonth($selectedMonth)->endOfMonth()->toDateString();
-            $periodLabel = now()->setYear($year)->setMonth($selectedMonth)->format('M-Y');
-        }
-
-        $paymentsQuery = MemberPayment::withoutGlobalScope(BranchScope::class)
-            ->where('tenant_id', $tenant->id)
-            ->whereBetween('payment_date', [$startDate, $endDate]);
-
-        $serviceBookingsQuery = GymServiceBooking::where('gym_service_bookings.tenant_id', $tenant->id)
-            ->whereBetween('gym_service_bookings.created_at', [$startDate.' 00:00:00', $endDate.' 23:59:59']);
-
-        $ptPackagesQuery = MemberPtPackage::withoutGlobalScope(BranchScope::class)
-            ->where('tenant_id', $tenant->id)
-            ->whereBetween('created_at', [$startDate.' 00:00:00', $endDate.' 23:59:59']);
-
-        $posSalesQuery = InventoryLog::where('inventory_logs.tenant_id', $tenant->id)
-            ->where('inventory_logs.type', 'OUT')
-            ->whereBetween('inventory_logs.created_at', [$startDate.' 00:00:00', $endDate.' 23:59:59']);
-
-        $expensesQuery = Expense::withoutGlobalScope(BranchScope::class)
-            ->where('tenant_id', $tenant->id)
-            ->whereBetween('expense_date', [$startDate, $endDate]);
-
-        if ($branchId) {
-            $paymentsQuery->where('branch_id', $branchId);
-            $serviceBookingsQuery->whereHas('member', fn ($q) => $q->withoutGlobalScope(BranchScope::class)->where('branch_id', $branchId));
-            $ptPackagesQuery->where('branch_id', $branchId);
-            $posSalesQuery->whereHas('item', fn ($q) => $q->where('branch_id', $branchId));
-            $expensesQuery->where('branch_id', $branchId);
-        }
-
-        $membershipPaymentsQuery = (clone $paymentsQuery)->where(function ($q) {
-            $q->where('notes', 'not like', '%PT Package%')->orWhereNull('notes');
-        });
-        $membershipIncome = (float) $membershipPaymentsQuery->sum('amount');
-        $serviceIncome = (float) (clone $serviceBookingsQuery)->sum('amount_paid');
-        $ptPaymentsSum = (float) (clone $paymentsQuery)->where('notes', 'like', '%PT Package%')->sum('amount');
-        $ptPackagesSum = (float) (clone $ptPackagesQuery)->sum('paid_amount');
-        $ptIncome = max($ptPackagesSum, $ptPaymentsSum);
-        $posSales = (float) ($posSalesQuery->selectRaw('SUM(quantity * unit_price) as total')->value('total') ?? 0.0);
-        $otherIncome = $serviceIncome + $ptIncome;
-        $totalIncome = $membershipIncome + $posSales + $otherIncome;
-
-        $rawExpenses = (clone $expensesQuery)->with('category')->get();
-        $itemizedExpenses = [];
-        foreach ($rawExpenses as $exp) {
-            $name = $exp->category->name ?? $exp->title ?? 'General Overhead';
-            $itemizedExpenses[$name] = ($itemizedExpenses[$name] ?? 0) + (float) $exp->amount;
-        }
-
-        $totalExpenses = (float) $rawExpenses->sum('amount');
-        $netProfit = $totalIncome - $totalExpenses;
-
-        $membershipDuesQuery = Membership::withoutGlobalScope(BranchScope::class)
-            ->where('tenant_id', $tenant->id)
-            ->where('status', 'ACTIVE')
-            ->whereRaw('COALESCE(final_amount, price) > COALESCE(paid_amount, 0)');
-
-        $ptDuesQuery = MemberPtPackage::withoutGlobalScope(BranchScope::class)
-            ->where('tenant_id', $tenant->id)
-            ->where('status', 'ACTIVE')
-            ->whereRaw('COALESCE(final_amount, price) > COALESCE(paid_amount, 0)');
-
-        if ($branchId) {
-            $membershipDuesQuery->where('branch_id', $branchId);
-            $ptDuesQuery->where('branch_id', $branchId);
-        }
-
-        $membershipDues = (float) ($membershipDuesQuery->selectRaw('SUM(COALESCE(final_amount, price) - COALESCE(paid_amount, 0)) as due')->value('due') ?? 0.0);
-        $ptDues = (float) ($ptDuesQuery->selectRaw('SUM(COALESCE(final_amount, price) - COALESCE(paid_amount, 0)) as due')->value('due') ?? 0.0);
-        $totalDues = $membershipDues + $ptDues;
-
-        return view('app.finance.balance_sheet_pdf', compact(
-            'tenant',
-            'activeBranch',
-            'branchId',
-            'periodLabel',
-            'startDate',
-            'endDate',
-            'totalIncome',
-            'membershipIncome',
-            'serviceIncome',
-            'ptIncome',
-            'posSales',
-            'otherIncome',
-            'totalExpenses',
-            'netProfit',
-            'itemizedExpenses',
-            'membershipDues',
-            'ptDues',
-            'totalDues'
-        ));
+        return view($pdf ? 'app.finance.balance_sheet_pdf' : 'app.finance.balance_sheet',
+            $data + compact('tenant', 'branches', 'activeBranch', 'branchId', 'period', 'year', 'month', 'quarter', 'allCategories'));
     }
 
     public function expenseReport(Request $request): View|RedirectResponse
@@ -9225,8 +8908,11 @@ class AppController extends Controller
         $totalSessions = $service->is_session_countable ? max(1, $service->session_count) : 1;
         $amountPaid = isset($validated['amount_paid']) ? (float) $validated['amount_paid'] : (float) $service->amount;
 
+        $bookingMember = Member::where('tenant_id', $tenant->id)->findOrFail($validated['member_id']);
         $booking = GymServiceBooking::create([
             'tenant_id' => $tenant->id,
+            'branch_id' => $bookingMember->branch_id,
+            'paid_at' => $amountPaid > 0 ? now() : null,
             'member_id' => $validated['member_id'],
             'gym_service_id' => $validated['gym_service_id'],
             'booking_date' => $validated['booking_date'] ?? now()->toDateString(),
@@ -9509,10 +9195,14 @@ class AppController extends Controller
         $validated = $request->validate([
             'type' => 'required|in:IN,OUT,ADJUSTMENT',
             'quantity' => 'required|integer|min:1',
-            'unit_price' => 'nullable|numeric|min:0',
+            'unit_price' => 'nullable|numeric|min:0|required_if:is_sale,1',
+            'is_sale' => 'nullable|boolean',
             'reference_number' => 'nullable|string|max:100',
             'notes' => 'nullable|string|max:500',
         ]);
+
+        $isSale = $request->boolean('is_sale');
+        abort_if($isSale && $validated['type'] !== 'OUT', 422, 'Only stock deductions can be recorded as sales.');
 
         $prevStock = $item->stock_quantity;
         $qty = (int) $validated['quantity'];
@@ -9533,6 +9223,8 @@ class AppController extends Controller
         InventoryLog::create([
             'tenant_id' => $tenant->id,
             'inventory_item_id' => $item->id,
+            'branch_id' => $item->branch_id,
+            'is_sale' => $isSale,
             'type' => $validated['type'],
             'quantity' => $qty,
             'unit_price' => $validated['unit_price'] ?? $item->cost_price,

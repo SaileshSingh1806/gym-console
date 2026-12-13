@@ -30,7 +30,7 @@
 
     <!-- Top Action Toolbar -->
     <div class="no-print w-full max-w-4xl flex items-center justify-between mb-6">
-        <a href="{{ route('app.finance.balance-sheet') }}" 
+        <a href="{{ route('app.finance.balance-sheet', ['period' => $period, 'year' => $year, 'month' => $month, 'quarter' => $quarter, 'branch_id' => $branchId ?: 'all']) }}" 
            class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-800 text-xs font-bold transition-all shadow-sm">
             ← Back to Balance Sheet
         </a>
@@ -106,16 +106,19 @@
             }
 
             $incList = [];
-            if ($membershipIncome > 0) {
+            if ($membershipIncome != 0) {
                 $incList[] = ['name' => 'Membership Subscriptions', 'amount' => $membershipIncome];
             }
-            if (($serviceIncome ?? 0) > 0) {
+            if (($serviceIncome ?? 0) != 0) {
                 $incList[] = ['name' => 'Gym Services & Amenities (Lockers, Spa)', 'amount' => $serviceIncome];
             }
-            if (($ptIncome ?? 0) > 0) {
+            if (($ptIncome ?? 0) != 0) {
                 $incList[] = ['name' => 'Personal Training (PT) Packages', 'amount' => $ptIncome];
             }
-            if ($posSales > 0) {
+            if ($fuelIncome != 0) {
+                $incList[] = ['name' => 'Fuel Bar (net of refunds)', 'amount' => $fuelIncome];
+            }
+            if ($posSales != 0) {
                 $incList[] = ['name' => 'Sale of Goods (POS)', 'amount' => $posSales];
             }
             if (empty($incList)) {

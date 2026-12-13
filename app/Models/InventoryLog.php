@@ -13,6 +13,8 @@ class InventoryLog extends Model
 
     protected $fillable = [
         'tenant_id',
+        'branch_id',
+        'is_sale',
         'inventory_item_id',
         'type',
         'quantity',

@@ -137,4 +137,37 @@ class BalanceSheetAccurateTest extends TestCase
         $responseAll->assertViewHas('membershipIncome', 8000.0);
         $responseAll->assertViewHas('totalIncome', 8000.0);
     }
+    public function test_receipts_are_counted_once_and_web_pdf_match_for_historical_month(): void
+    {
+        $member = Member::create([
+            'tenant_id' => $this->tenant->id, 'branch_id' => $this->branch1->id,
+            'first_name' => 'Ledger', 'last_name' => 'Test', 'phone' => '9333333333',
+            'member_code' => 'LEDGER01', 'status' => 'ACTIVE', 'join_date' => '2025-01-01',
+        ]);
+        foreach ([
+            ['2025-02-01', 5000, null],
+            ['2025-02-15', 8000, 'PT Package: Strength'],
+            ['2025-02-28', 2000, 'Personal Training installment'],
+            ['2025-02-20', 3000, '[REVERSED] PT Package: Strength'],
+            ['2025-03-01', 9000, null],
+        ] as $index => [$date, $amount, $notes]) {
+            MemberPayment::create([
+                'tenant_id' => $this->tenant->id, 'branch_id' => $this->branch1->id,
+                'member_id' => $member->id, 'invoice_number' => 'LEDGER-'.$index,
+                'amount' => $amount, 'payment_date' => $date, 'payment_method' => 'cash', 'notes' => $notes,
+            ]);
+        }
+        $filters = ['period' => 'month', 'year' => 2025, 'month' => 2, 'branch_id' => $this->branch1->id];
+        foreach (['app.finance.balance-sheet', 'app.finance.balance-sheet.pdf'] as $route) {
+            $this->actingAs($this->user)->get(route($route, $filters))->assertOk()
+                ->assertViewHas('membershipIncome', 5000.0)->assertViewHas('ptIncome', 10000.0)
+                ->assertViewHas('totalIncome', 15000.0)->assertViewHas('netProfit', 15000.0);
+        }
+        $this->actingAs($this->user)->get(route('app.finance.balance-sheet', $filters))
+            ->assertViewHas('trendMonths', fn ($months) => end($months) === 'Feb 2025');
+        $this->actingAs($this->user)->get(route('app.finance.balance-sheet', [
+            'period' => 'quarter', 'year' => 2025, 'quarter' => 2, 'branch_id' => $this->branch1->id,
+        ]))->assertOk()->assertViewHas('startDate', '2025-04-01')
+            ->assertViewHas('totalIncome', 0.0)->assertViewHas('marginPercent', null);
+    }
 }
