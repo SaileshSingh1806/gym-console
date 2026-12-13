@@ -6,7 +6,7 @@
 <section class="rounded-2xl border border-[#26282D] bg-[#141518] p-4 sm:p-5 space-y-4" aria-label="Today's attendance">
     <div class="flex items-center justify-between gap-2"><h2 class="font-semibold text-white">My attendance</h2><span class="text-xs font-semibold {{ $tone }}">{{ $day['status'] }}</span></div>
     @if($myAttendanceSummary['is_night_shift'])<p class="text-xs text-neutral-400">Night shift · {{ $day['label'] }}</p>@endif
-    <div><p class="text-xs text-neutral-400">Completed working hours</p><p class="mt-1 text-3xl font-semibold tabular-nums text-white">{{ $day['formatted_total'] }} @if($day['required_minutes'])<span class="text-sm font-normal text-neutral-400">/ {{ $day['formatted_required'] }} target</span>@endif</p></div>
+    <div><p class="text-xs text-neutral-400">Completed working hours</p><p class="mt-1 text-3xl font-semibold tabular-nums text-white">{{ $day['formatted_total'] }} @if($day['required_minutes'])<span class="text-sm font-normal text-neutral-400">/ {{ $day['formatted_required'] }} required</span>@endif</p></div>
     @if($day['required_minutes'])
         <div class="h-1.5 rounded-full bg-[#1B1D21] overflow-hidden" role="progressbar" aria-label="Completed working hours" aria-valuenow="{{ $progress }}" aria-valuemin="0" aria-valuemax="100"><div class="h-full rounded-full {{ $day['status']==='Short shift' ? 'bg-rose-500' : 'bg-[#F5A524]' }}" style="width:{{ $progress }}%"></div></div>
     @endif
