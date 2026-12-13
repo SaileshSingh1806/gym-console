@@ -774,4 +774,30 @@ class Phase4AllDashboardsTest extends TestCase
         $this->assertEquals(1000, $metrics['pt_financials']['unallocated_collection']);
         $this->assertEquals(5000, $metrics['pt_financials']['pending_dues']);
     }
+    public function test_financial_receipt_scope_and_pt_balance_reversal(): void
+    {
+        $member = Member::create([
+            'tenant_id' => $this->tenantA->id, 'branch_id' => $this->branchA1->id,
+            'member_code' => 'PHASE2-PT', 'first_name' => 'Ledger', 'last_name' => 'Member',
+            'phone' => '9811111149', 'join_date' => now()->toDateString(), 'status' => 'ACTIVE',
+        ]);
+        $package = \App\Models\MemberPtPackage::create([
+            'tenant_id' => $this->tenantA->id, 'branch_id' => $this->branchA1->id,
+            'member_id' => $member->id, 'package_name' => 'PT Ledger', 'start_date' => now()->toDateString(),
+            'end_date' => now()->addMonth()->toDateString(), 'price' => 10000,
+            'final_amount' => 8000, 'paid_amount' => 4000, 'status' => 'ACTIVE',
+        ]);
+        $receipt = MemberPayment::create([
+            'tenant_id' => $this->tenantA->id, 'branch_id' => $this->branchA1->id,
+            'member_id' => $member->id, 'member_pt_package_id' => $package->id,
+            'invoice_number' => 'PHASE2-001', 'payment_date' => now()->toDateString(),
+            'amount' => 4000, 'payment_method' => 'cash',
+        ]);
+        $service = app(\App\Services\FinancialCalculationService::class);
+        $this->assertEquals(4000, $service->receipts($this->tenantA->id, $this->branchA1->id)->personalTraining()->sum('amount'));
+        $this->assertEquals(0, $service->receipts($this->tenantA->id, $this->branchA2->id)->personalTraining()->sum('amount'));
+        $this->actingAs($this->ownerA)->post(route('app.payments.reverse', $receipt->id))->assertRedirect();
+        $this->assertEquals(0, $package->fresh()->paid_amount);
+        $this->assertEquals(0, $service->receipts($this->tenantA->id, $this->branchA1->id)->personalTraining()->sum('amount'));
+    }
 }

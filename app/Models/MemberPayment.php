@@ -18,6 +18,8 @@ class MemberPayment extends Model
         'branch_id',
         'member_id',
         'membership_id',
+        'member_pt_package_id',
+        'submission_key',
         'invoice_number',
         'amount',
         'payment_method',
@@ -85,6 +87,27 @@ class MemberPayment extends Model
         } while ($seq < $count + 10000);
 
         return $prefix . strtoupper(Str::random(6));
+    }
+
+    public function scopeCollected($query)
+    {
+        return $query->where(fn ($q) => $q->whereNull('notes')->orWhere(fn ($n) => $n
+            ->where('notes', 'not like', '%REVERSED%')
+            ->where('notes', 'not like', '%CANCELLED%')
+            ->where('notes', 'not like', '%TRANSFERRED%')
+            ->where('notes', 'not like', '%[REFUNDED]%')));
+    }
+
+    public function scopePersonalTraining($query)
+    {
+        return $query->where(fn ($q) => $q->whereNotNull('member_pt_package_id')
+            ->orWhere('notes', 'like', '%PT Package%')
+            ->orWhere('notes', 'like', '%Personal Training%'));
+    }
+
+    public function ptPackage(): BelongsTo
+    {
+        return $this->belongsTo(MemberPtPackage::class, 'member_pt_package_id')->withTrashed();
     }
 
     public function member(): BelongsTo

@@ -105,14 +105,7 @@ class ReportService
         }
 
         $membersQuery = Member::query()->where('tenant_id', $tenant->id);
-        $paymentsQuery = MemberPayment::query()->where('tenant_id', $tenant->id)->where(function ($q) {
-            $q->whereNull('notes')->orWhere(function ($nq) {
-                $nq->where('notes', 'not like', '%REVERSED%')
-                   ->where('notes', 'not like', '%CANCELLED%')
-                   ->where('notes', 'not like', '%TRANSFERRED%')
-                    ->where('notes', 'not like', '%[REFUNDED]%');
-            });
-        });
+        $paymentsQuery = app(FinancialCalculationService::class)->receipts((int) $tenant->id, $branchId);
         $expensesQuery = Expense::query()->where('tenant_id', $tenant->id);
         $membershipsQuery = Membership::query()->where('tenant_id', $tenant->id)->whereNotIn('status', ['CANCELLED', 'TRANSFERRED']);
         // Original demo bills remain historical; subtract applied credits from new billed totals only.
@@ -149,7 +142,7 @@ class ReportService
         // Cash collection breakdown: never add stock movements to receipt totals.
         $revenueBreakdown = [];
         $monthReceipts = (clone $paymentsQuery)->whereBetween('payment_date',[now()->startOfMonth()->toDateString(),now()->toDateString()]);
-        $ptReceipts = (clone $monthReceipts)->where(fn($q)=>$q->where('notes','like','%PT Package%')->orWhere('notes','like','%Personal Training%'));
+        $ptReceipts = (clone $monthReceipts)->personalTraining();
         $ptCollectedMtd = (float)$ptReceipts->sum('amount');
         $membershipCollectedMtd = (float)(clone $monthReceipts)->whereNotNull('membership_id')
             ->where(fn($q)=>$q->whereNull('notes')->orWhere(fn($n)=>$n->where('notes','not like','%PT Package%')->where('notes','not like','%Personal Training%')))->sum('amount');
@@ -348,8 +341,8 @@ class ReportService
             ->take(8)
             ->get()
             ->map(function ($m) {
-                $pkgPrice = (float) ($m->final_amount ?: $m->price);
-                $paid = (float) ($m->paid_amount ?: $m->payments->sum('amount'));
+                $pkgPrice = (float) ($m->final_amount ?? $m->price);
+                $paid = (float) ($m->paid_amount ?? 0);
                 $m->due_amount = max(0, $pkgPrice - $paid);
 
                 return $m;
@@ -393,7 +386,7 @@ class ReportService
             })
             ->sum(DB::raw($billedExpression));
 
-        $activeMemberships = (clone $membershipsQuery)->with('payments')->where('status', 'ACTIVE')->get();
+        $activeMemberships = (clone $membershipsQuery)->get();
         $totalActivePackageValue = 0.0;
         $allDuesRemaining = 0.0;
         $dueMembersCount = 0;
@@ -404,46 +397,43 @@ class ReportService
         $defaultersDuesRemaining = 0.0;
         $defaultersCount = 0;
 
+        $dueMemberIds = $monthDueMemberIds = $todayDueMemberIds = $defaulterMemberIds = [];
         foreach ($activeMemberships as $m) {
-            $pkgPrice = (float) ($m->final_amount ?: $m->price);
-            $paid = (float) ($m->paid_amount ?: $m->payments->sum('amount'));
+            $pkgPrice = (float) ($m->final_amount ?? $m->price);
+            $paid = (float) ($m->paid_amount ?? 0);
             $due = max(0, $pkgPrice - $paid);
 
             $totalActivePackageValue += $pkgPrice;
             $allDuesRemaining += $due;
 
             if ($due > 0) {
-                $dueMembersCount++;
+                $dueMemberIds[$m->member_id] = true;
                 $startDateStr = $m->start_date ? $m->start_date->toDateString() : ($m->created_at?->toDateString() ?? $todayStr);
                 $endDateStr = $m->end_date ? $m->end_date->toDateString() : null;
 
-                if ($startDateStr >= $monthStartStr) {
+                if ($startDateStr >= $monthStartStr && $startDateStr <= $todayStr) {
                     $monthDuesRemaining += $due;
-                    $monthDuesCount++;
+                    $monthDueMemberIds[$m->member_id] = true;
                 }
                 if ($startDateStr === $todayStr || $endDateStr === $todayStr) {
                     $todayDuesRemaining += $due;
-                    $todayDuesCount++;
+                    $todayDueMemberIds[$m->member_id] = true;
                 }
-                if (($endDateStr && $endDateStr < $todayStr) || $startDateStr <= $sevenDaysAgoStr) {
+                if ($startDateStr < $sevenDaysAgoStr) {
                     $defaultersDuesRemaining += $due;
-                    $defaultersCount++;
+                    $defaulterMemberIds[$m->member_id] = true;
                 }
             }
         }
 
-        if ($monthBilledTotal <= 0) {
-            $monthBilledTotal = $totalActivePackageValue;
-        }
-        $monthBilledTotal = max($monthBilledTotal, $monthRevenue + $allDuesRemaining);
+        $dueMembersCount = count($dueMemberIds);
+        $monthDuesCount = count($monthDueMemberIds);
+        $todayDuesCount = count($todayDueMemberIds);
+        $defaultersCount = count($defaulterMemberIds);
 
-        // Product / POS Sales (InventoryLog OUT)
-        $posBaseQuery = InventoryLog::where('inventory_logs.tenant_id', $tenant->id)
-            ->where('inventory_logs.type', 'OUT');
-        if ($branchId) {
-            $posBaseQuery->whereHas('item', fn ($q) => $q->where('branch_id', $branchId));
-        }
+        // Billed totals are invoice values, not inferred from cash plus outstanding.
 
+        // Merchandise uses the same confirmed sales and refund rules as Balance Sheet.
         $basePtPackages = MemberPtPackage::where('tenant_id', $tenant->id)
             ->whereNotIn('status', ['CANCELLED']);
         if ($branchId) {
@@ -451,13 +441,11 @@ class ReportService
         }
 
         $ptDueRemaining = (float) (clone $basePtPackages)
-            ->where('status', 'ACTIVE')
             ->whereRaw('COALESCE(final_amount, price) > COALESCE(paid_amount, 0)')
             ->sum(DB::raw('COALESCE(final_amount, price) - COALESCE(paid_amount, 0)'));
         $ptDueCount = (clone $basePtPackages)
-            ->where('status', 'ACTIVE')
             ->whereRaw('COALESCE(final_amount, price) > COALESCE(paid_amount, 0)')
-            ->count();
+            ->distinct('member_id')->count('member_id');
 
         $periodsDef = [
             'today' => ['start' => now()->toDateString(), 'end' => now()->toDateString(), 'label' => 'Today'],
@@ -518,23 +506,15 @@ class ReportService
             $totalCollected = (float) (clone $payQ)->sum('amount');
             $totalCollectedCount = (clone $payQ)->count();
 
-            $ptPayQ = (clone $payQ)->where(function ($q) {
-                $q->where('notes', 'like', '%PT Package%')
-                  ->orWhere('notes', 'like', '%Personal Training%');
-            });
+            $ptPayQ = (clone $payQ)->personalTraining();
             $ptCollected = (float) (clone $ptPayQ)->sum('amount');
             $ptCollectedCount = (clone $ptPayQ)->count();
 
             $gymCollected = max(0, $totalCollected - $ptCollected);
             $gymCollectedCount = max(0, $totalCollectedCount - $ptCollectedCount);
 
-            // POS / Product Sales
-            $posQ = (clone $posBaseQuery);
-            if ($pStart) {
-                $posQ->where('inventory_logs.created_at', '>=', $pStart . ' 00:00:00');
-                if ($pEnd) $posQ->where('inventory_logs.created_at', '<=', $pEnd . ' 23:59:59');
-            }
-            $periodProductSales = (float) ($posQ->selectRaw('SUM(quantity * unit_price) as total')->value('total') ?? 0.0);
+            $merchandise = app(FinancialCalculationService::class)->merchandise((int) $tenant->id, $branchId, $pStart, $pEnd);
+            $periodProductSales = $merchandise['posSales'] + $merchandise['fuelIncome'];
 
             // New Clients
             $newClientsQ = (clone $membersQuery);
@@ -712,8 +692,7 @@ class ReportService
         // Receipt dates, not cumulative package balances, define monthly collections.
         $monthPtReceipts = (clone $paymentsQuery)
             ->whereBetween('payment_date', [$monthStart, $isCurrentMonth ? now()->toDateString() : $monthEnd])
-            ->where(fn ($q) => $q->where('notes', 'like', '%PT Package%')
-                ->orWhere('notes', 'like', '%Personal Training%'))
+            ->personalTraining()
             ->get();
         $monthPtTotalCollected = round((float) $monthPtReceipts->sum('amount'), 2);
 
@@ -739,6 +718,15 @@ class ReportService
         foreach ($monthPtReceipts as $receipt) {
             // Legacy receipts have no package foreign key. Match only an unambiguous
             // member/package name, never silently assign a receipt to the latest package.
+            if ($receipt->member_pt_package_id) {
+                $pkg = $allPackages->firstWhere('id', $receipt->member_pt_package_id);
+                if ($pkg && (int) $pkg->member_id === (int) $receipt->member_id) {
+                    $allocation[$pkg->id] = ($allocation[$pkg->id] ?? 0) + (float) $receipt->amount;
+                } else {
+                    $unallocatedPtCollection += (float) $receipt->amount;
+                }
+                continue;
+            }
             $label = trim(explode('|', $receipt->notes ?? '')[0]);
             $candidates = ($packagesByMember->get($receipt->member_id) ?? collect())
                 ->filter(function ($pkg) use ($receipt, $label) {
