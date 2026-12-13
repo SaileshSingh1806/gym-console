@@ -103,7 +103,7 @@ while (my $cli = $srv->accept()) {
             my ($mi)  = $msg =~ /<Minute>(\d+)<\/Minute>/i;
             my ($sc)  = $msg =~ /<Second>(\d+)<\/Second>/i;
 
-            if (defined $uid && $uid ne "" && defined $yr && defined $mo && defined $dy && defined $hr && defined $mi && defined $sc) {
+            if (defined $evt && $evt =~ /^TimeLog$/i && defined $uid && $uid ne "" && defined $yr && $yr >= 2020 && defined $mo && defined $dy && defined $hr && defined $mi && defined $sc) {
                 $uid =~ s/^\s+|\s+$//g;
                 my $ts = sprintf("%04d-%02d-%02d %02d:%02d:%02d", $yr, $mo, $dy, $hr, $mi, $sc);
                 my $safe_uid = $uid;
