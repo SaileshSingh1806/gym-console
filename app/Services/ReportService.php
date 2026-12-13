@@ -145,6 +145,27 @@ class ReportService
         $monthExpense = (float) (clone $expensesQuery)->whereBetween('expense_date', [now()->startOfMonth()->toDateString(), now()->toDateString()])->sum('amount');
         $netProfit = $monthRevenue - $monthExpense;
 
+        // Cash collection breakdown: never add stock movements to receipt totals.
+        $revenueBreakdown = [];
+        $monthReceipts = (clone $paymentsQuery)->whereBetween('payment_date',[now()->startOfMonth()->toDateString(),now()->toDateString()]);
+        $ptReceipts = (clone $monthReceipts)->where(fn($q)=>$q->where('notes','like','%PT Package%')->orWhere('notes','like','%Personal Training%'));
+        $ptCollectedMtd = (float)$ptReceipts->sum('amount');
+        $membershipCollectedMtd = (float)(clone $monthReceipts)->whereNotNull('membership_id')
+            ->where(fn($q)=>$q->whereNull('notes')->orWhere(fn($n)=>$n->where('notes','not like','%PT Package%')->where('notes','not like','%Personal Training%')))->sum('amount');
+        $otherCollectedMtd = round($monthRevenue - $membershipCollectedMtd - $ptCollectedMtd,2);
+        $targetKey = (string)($branchId ?? 'all');
+        $monthKey = now()->format('Y-m');
+        $target = (float)($tenant->settings['dashboard_revenue_targets'][$targetKey][$monthKey] ?? 0);
+        $revenueBreakdown = [
+            'membership'=>round($membershipCollectedMtd,2),
+            'pt'=>round($ptCollectedMtd,2),
+            'other'=>$otherCollectedMtd,
+            'total'=>round($monthRevenue,2),
+            'target'=>max(0,$target),
+            'month'=>$monthKey,
+        ];
+
+
         // Last 6 months Income vs Expense trend
         $chartLabels = [];
         $chartIncome = [];
@@ -827,6 +848,7 @@ class ReportService
             'upcoming_trials' => $upcomingTrials,
             'today_revenue' => $todayRevenue,
             'month_revenue' => $monthRevenue,
+            'revenue_breakdown' => $revenueBreakdown,
             'month_billed_total' => $monthBilledTotal,
             'total_billed_amount' => $totalActivePackageValue,
             'total_billed_count' => $activeMemberships->count(),
