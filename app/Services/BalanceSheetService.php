@@ -27,8 +27,9 @@ class BalanceSheetService
         $payments = $this->scoped(MemberPayment::class, $tenantId, $branchId)
             ->whereBetween('payment_date', [$start->toDateString(), $end->toDateString()])
             ->where(fn ($q) => $q->whereNull('notes')->orWhere(fn ($q) => $q
-                ->where('notes', 'not like', '%[REVERSED]%')
-                ->where('notes', 'not like', '%[CANCELLED]%')
+                ->where('notes', 'not like', '%REVERSED%')
+                ->where('notes', 'not like', '%CANCELLED%')
+                ->where('notes', 'not like', '%TRANSFERRED%')
                 ->where('notes', 'not like', '%[REFUNDED]%')));
         $pt = (clone $payments)->where(fn ($q) => $q->where('notes', 'like', '%PT Package%')
             ->orWhere('notes', 'like', '%Personal Training%'));
