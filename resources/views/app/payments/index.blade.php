@@ -897,6 +897,7 @@
 
                     <form action="{{ route('app.payments.store') }}" method="POST" class="space-y-6">
                         @csrf
+                        <input type="hidden" name="submission_token" value="{{ old('submission_token', (string) \Illuminate\Support\Str::uuid()) }}">
                         
                         <!-- Header Section: Gym Info & INVOICE -->
                         <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-line dark:border-line pb-5 pr-10">
