@@ -186,4 +186,23 @@ class StaffAttendanceTest extends TestCase
         $pairedDay2 = StaffAttendanceService::pairDailyShifts($d2Logs, $d1Logs, collect());
         $this->assertEquals(0, $pairedDay2['punch_count']);
     }
+    public function test_attendance_overview_uses_configured_target_and_completed_shifts(): void
+    {
+        $this->trainer->update(['shift_hours' => 8]);
+        $day = now()->startOfMonth()->addDay()->subMonthNoOverflow();
+        foreach (['06:00:00', '12:30:00'] as $time) {
+            StaffAttendanceLog::create([
+                'tenant_id' => $this->tenant->id, 'branch_id' => $this->branch->id,
+                'trainer_id' => $this->trainer->id, 'machine_user_id' => '5',
+                'punch_time' => $day->toDateString().' '.$time, 'punch_date' => $day->toDateString(),
+                'source' => 'test',
+            ]);
+        }
+        $overview = app(\App\Services\TrainerAttendanceOverview::class)->build($this->tenant, $this->trainer->fresh(), null, $day->copy()->startOfMonth());
+        $record = $overview['days']->firstWhere('date', $day->toDateString());
+        $this->assertSame('Short shift', $record['status']);
+        $this->assertSame(390, $record['worked_minutes']);
+        $this->assertSame(90, $record['short_minutes']);
+        $this->assertSame('1h 30m', $overview['summary']['short_formatted']);
+    }
 }
