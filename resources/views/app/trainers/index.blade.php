@@ -32,6 +32,8 @@
             first_name: '',
             last_name: '',
             phone: '',
+            biometric_id: '',
+            shift_hours: '',
             email: '',
             specialization: '',
             certification: '',
@@ -151,6 +153,7 @@
                 last_name: trainer.last_name || '',
                 phone: trainer.phone || '',
                 biometric_id: trainer.biometric_id || '',
+                shift_hours: trainer.shift_hours ? parseFloat(trainer.shift_hours) : '',
                 email: trainer.email || '',
                 specialization: trainer.specialization || '',
                 certification: trainer.certification || '',
@@ -429,7 +432,7 @@
                             <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-1">Full Name *</label>
                             <input type="text" name="full_name" required placeholder="e.g. Aditya Sharma" class="w-full px-3.5 py-2.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs placeholder-fg-subtle dark:placeholder-fg-subtle focus:border-accent focus:outline-none">
                         </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                             <div>
                                 <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-1">Phone *</label>
                                 <input type="text" name="phone" required placeholder="e.g. 9876543210" class="w-full px-3.5 py-2.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs placeholder-fg-subtle dark:placeholder-fg-subtle focus:border-accent focus:outline-none">
@@ -437,6 +440,10 @@
                             <div>
                                 <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-1">Biometric / Machine ID</label>
                                 <input type="text" name="biometric_id" placeholder="e.g. 00000193" class="w-full px-3.5 py-2.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs placeholder-fg-subtle dark:placeholder-fg-subtle focus:border-accent focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-1">Daily Shift Hours</label>
+                                <input type="number" step="0.5" min="0.5" max="24" name="shift_hours" placeholder="e.g. 8" class="w-full px-3.5 py-2.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs placeholder-fg-subtle dark:placeholder-fg-subtle focus:border-accent focus:outline-none">
                             </div>
                         </div>
                     </div>
@@ -621,7 +628,7 @@
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                             <div>
                                 <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-1">Specialization</label>
                                 <input type="text" name="specialization" x-model="trainerForm.specialization" placeholder="e.g. Weight Training, Yoga, CrossFit" class="w-full px-3.5 py-2.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs focus:border-accent focus:outline-none">
@@ -629,6 +636,10 @@
                             <div>
                                 <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-1">Certification</label>
                                 <input type="text" name="certification" x-model="trainerForm.certification" placeholder="e.g. ACE, NASM, ISSA" class="w-full px-3.5 py-2.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs focus:border-accent focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-1">Daily Shift Hours</label>
+                                <input type="number" step="0.5" min="0.5" max="24" name="shift_hours" x-model="trainerForm.shift_hours" placeholder="e.g. 8" class="w-full px-3.5 py-2.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs focus:border-accent focus:outline-none">
                             </div>
                         </div>
 

@@ -255,6 +255,8 @@ class TrainerController extends Controller
 
         // Biometric Staff/Trainer Attendance (last 14 days, including overnight night shifts)
         $isNightShift = (bool) ($trainer?->is_night_shift ?? $user->is_night_shift ?? false);
+        $shiftHours = $trainer?->shift_hours ?? $user->shift_hours ?? null;
+        $shiftHours = $shiftHours !== null ? (float) $shiftHours : null;
         $machineVariants = StaffAttendanceService::idVariants($trainer?->attendance_machine_id ?? $user->attendance_machine_id);
         $attWindowStart = now()->subDays(14)->toDateString();
         $attWindowEnd = now()->addDay()->toDateString();
@@ -293,6 +295,12 @@ class TrainerController extends Controller
                 $dateStr
             );
 
+            $hasActiveShift = ($dateStr >= $todayStr)
+                && collect($paired['shifts'])->contains(fn ($s) => empty($s['out']));
+            $targetEval = ($paired['punch_count'] > 0)
+                ? StaffAttendanceService::evaluateShiftTarget($paired['total_minutes'], $shiftHours, $hasActiveShift)
+                : StaffAttendanceService::evaluateShiftTarget(0, null, false);
+
             if ($paired['punch_count'] > 0) {
                 $presentDays14d++;
                 $totalAttMinutes14d += $paired['total_minutes'];
@@ -305,6 +313,8 @@ class TrainerController extends Controller
                     'shifts' => $paired['shifts'],
                     'formatted_total' => $paired['formatted_total'],
                     'punch_count' => $paired['punch_count'],
+                    'has_active_shift' => $hasActiveShift,
+                    'target_eval' => $targetEval,
                 ]);
             }
         }
@@ -319,6 +329,7 @@ class TrainerController extends Controller
             'present_days' => $presentDays14d,
             'total_formatted' => sprintf('%dh %02dm', intdiv($totalAttMinutes14d, 60), $totalAttMinutes14d % 60),
             'is_night_shift' => $isNightShift,
+            'shift_target' => $shiftHours ? rtrim(rtrim(number_format($shiftHours, 2, '.', ''), '0'), '.') . 'h' : null,
             'today_status' => $todayAttStatus,
         ];
 

@@ -60,6 +60,8 @@ class StaffAttendanceController extends Controller
             /** @var StaffAttendanceLog $first */
             $first = $punches->first();
             $isNightShift = (bool) ($first->trainer?->is_night_shift ?? $first->user?->is_night_shift ?? false);
+            $shiftHours = $first->trainer?->shift_hours ?? $first->user?->shift_hours ?? null;
+            $shiftHours = $shiftHours !== null ? (float) $shiftHours : null;
 
             $paired = StaffAttendanceService::pairDailyShifts(
                 $punches,
@@ -72,6 +74,10 @@ class StaffAttendanceController extends Controller
             if ($paired['punch_count'] === 0) {
                 return null;
             }
+
+            $hasActiveShift = $selectedDate >= now()->toDateString()
+                && collect($paired['shifts'])->contains(fn ($s) => empty($s['out']));
+            $targetEval = StaffAttendanceService::evaluateShiftTarget($paired['total_minutes'], $shiftHours, $hasActiveShift);
 
             $name = $first->trainer?->full_name
                 ?? $first->user?->name
@@ -89,6 +95,9 @@ class StaffAttendanceController extends Controller
                 'key' => $key,
                 'target' => $target,
                 'is_night_shift' => $isNightShift,
+                'shift_hours' => $shiftHours,
+                'has_active_shift' => $hasActiveShift,
+                'target_eval' => $targetEval,
                 'name' => $name,
                 'role' => $roleLabel,
                 'machine_user_id' => $first->machine_user_id,
@@ -331,5 +340,42 @@ class StaffAttendanceController extends Controller
         return back()->with('success', $next
             ? "Night Shift enabled for {$name} (overnight 10 PM → 7 AM pairing active)."
             : "Night Shift disabled for {$name} (standard same-day / split-shift pairing active).");
+    }
+
+    public function updateShiftHours(Request $request): RedirectResponse
+    {
+        $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
+
+        $validated = $request->validate([
+            'target' => 'required|string',
+            'shift_hours' => 'nullable|numeric|min:0.5|max:24',
+        ]);
+
+        [$type, $id] = array_pad(explode(':', $validated['target'], 2), 2, null);
+        if (! in_array($type, ['trainer', 'user'], true) || ! is_numeric($id)) {
+            return back()->with('error', 'Select a valid trainer or staff member.');
+        }
+
+        $hours = isset($validated['shift_hours']) && $validated['shift_hours'] !== ''
+            ? round((float) $validated['shift_hours'], 2)
+            : null;
+
+        if ($type === 'trainer') {
+            $trainer = Trainer::where('tenant_id', $tenant->id)->findOrFail((int) $id);
+            $trainer->update(['shift_hours' => $hours]);
+            if ($trainer->user_id) {
+                User::where('tenant_id', $tenant->id)->whereKey($trainer->user_id)->update(['shift_hours' => $hours]);
+            }
+            $name = $trainer->full_name;
+        } else {
+            $user = User::where('tenant_id', $tenant->id)->findOrFail((int) $id);
+            $user->update(['shift_hours' => $hours]);
+            Trainer::where('tenant_id', $tenant->id)->where('user_id', $user->id)->update(['shift_hours' => $hours]);
+            $name = $user->name;
+        }
+
+        return back()->with('success', $hours
+            ? "Daily shift target set to {$hours}h for {$name}."
+            : "Daily shift target cleared for {$name}.");
     }
 }

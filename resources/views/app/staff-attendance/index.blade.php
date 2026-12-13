@@ -152,6 +152,16 @@
                                                     {{ $row['is_night_shift'] ? '🌙 Night Shift: ON' : '🌙 Night Shift' }}
                                                 </button>
                                             </form>
+                                            <form action="{{ route('app.staff-attendance.shift-hours') }}" method="POST" class="inline-flex items-center gap-1">
+                                                @csrf
+                                                <input type="hidden" name="target" value="{{ $row['target'] }}">
+                                                <input type="number" name="shift_hours" step="0.5" min="0.5" max="24"
+                                                       value="{{ $row['shift_hours'] !== null ? rtrim(rtrim(number_format((float) $row['shift_hours'], 2, '.', ''), '0'), '.') : '' }}"
+                                                       placeholder="Shift h"
+                                                       title="Required daily shift hours (e.g. 8)"
+                                                       class="w-16 px-1.5 py-0.5 rounded-md bg-raised border border-line text-[11px] text-fg dark:text-white tabular-nums focus:outline-none focus:border-accent">
+                                                <button type="submit" class="px-1.5 py-0.5 rounded-md bg-raised border border-line text-[10px] font-semibold text-fg-muted hover:text-fg cursor-pointer">Save</button>
+                                            </form>
                                         @endif
                                     </div>
                                 </td>
@@ -197,8 +207,24 @@
                                         @endforeach
                                     </div>
                                 </td>
-                                <td class="px-4 py-3.5 align-top text-right font-semibold text-fg dark:text-white tabular-nums">
-                                    {{ $row['formatted_total'] }}
+                                @php $eval = $row['target_eval'] ?? ['has_target' => false, 'is_short' => false]; @endphp
+                                <td class="px-4 py-3.5 align-top text-right tabular-nums">
+                                    <div class="font-semibold {{ $eval['is_short'] ? 'text-rose-500' : ($eval['has_target'] && empty($row['has_active_shift']) ? 'text-emerald-500' : 'text-fg dark:text-white') }}">
+                                        {{ $row['formatted_total'] }}
+                                    </div>
+                                    @if($eval['is_short'])
+                                        <span class="inline-block mt-1 px-2 py-0.5 rounded-md bg-rose-500/15 text-rose-400 border border-rose-500/30 text-[10px] font-semibold">
+                                            -{{ $eval['formatted_short'] }} short (Target {{ $eval['formatted_target'] }})
+                                        </span>
+                                    @elseif($eval['has_target'] && empty($row['has_active_shift']))
+                                        <span class="inline-block mt-1 text-[10px] font-medium text-emerald-500">
+                                            ✓ Full ({{ $eval['formatted_target'] }})
+                                        </span>
+                                    @elseif($eval['has_target'])
+                                        <span class="inline-block mt-1 text-[10px] font-medium text-fg-muted">
+                                            Target {{ $eval['formatted_target'] }}
+                                        </span>
+                                    @endif
                                 </td>
                             </tr>
                         @empty

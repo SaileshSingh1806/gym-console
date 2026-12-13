@@ -296,4 +296,45 @@ class StaffAttendanceService
             'effective_punches' => $effectivePunches,
         ];
     }
+
+    /**
+     * Evaluate worked minutes against a configured daily shift-hour target.
+     *
+     * @return array{
+     *   has_target: bool,
+     *   target_minutes: int,
+     *   formatted_target: ?string,
+     *   is_short: bool,
+     *   short_minutes: int,
+     *   formatted_short: ?string
+     * }
+     */
+    public static function evaluateShiftTarget(int $workedMinutes, ?float $shiftHours, bool $hasActiveShift = false): array
+    {
+        if (! $shiftHours || $shiftHours <= 0) {
+            return [
+                'has_target' => false,
+                'target_minutes' => 0,
+                'formatted_target' => null,
+                'is_short' => false,
+                'short_minutes' => 0,
+                'formatted_short' => null,
+            ];
+        }
+
+        $targetMinutes = (int) round($shiftHours * 60);
+        $isShort = ! $hasActiveShift && $workedMinutes < $targetMinutes;
+        $shortMinutes = $isShort ? ($targetMinutes - $workedMinutes) : 0;
+
+        return [
+            'has_target' => true,
+            'target_minutes' => $targetMinutes,
+            'formatted_target' => rtrim(rtrim(number_format($shiftHours, 2, '.', ''), '0'), '.') . 'h',
+            'is_short' => $isShort,
+            'short_minutes' => $shortMinutes,
+            'formatted_short' => $isShort
+                ? sprintf('%dh %02dm', intdiv($shortMinutes, 60), $shortMinutes % 60)
+                : null,
+        ];
+    }
 }

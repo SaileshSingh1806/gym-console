@@ -2234,6 +2234,9 @@
                             <h3 class="text-sm font-semibold text-white">My Attendance</h3>
                             <p class="text-[11px] text-neutral-400 mt-0.5">
                                 Last 14 days: {{ $myAttendanceSummary['present_days'] ?? 0 }} days · {{ $myAttendanceSummary['total_formatted'] ?? '0h 00m' }}
+                                @if(!empty($myAttendanceSummary['shift_target']))
+                                    · Target: {{ $myAttendanceSummary['shift_target'] }}/day
+                                @endif
                                 @if(!empty($myAttendanceSummary['is_night_shift']))
                                     · <span class="text-indigo-300">Night Shift</span>
                                 @endif
@@ -2247,7 +2250,8 @@
 
                     <div class="space-y-2 max-h-64 overflow-y-auto pr-1">
                         @forelse(($myAttendanceDays ?? collect()) as $attDay)
-                            <div class="p-2.5 rounded-xl bg-[#0D0E10] border border-[#26282D] flex items-center justify-between gap-3">
+                            @php $dayEval = $attDay['target_eval'] ?? ['has_target' => false, 'is_short' => false]; @endphp
+                            <div class="p-2.5 rounded-xl bg-[#0D0E10] border {{ !empty($dayEval['is_short']) ? 'border-rose-500/40' : 'border-[#26282D]' }} flex items-center justify-between gap-3">
                                 <div class="min-w-0">
                                     <p class="text-xs font-semibold text-white">{{ $attDay['label'] }}</p>
                                     @if(!empty($attDay['shifts']))
@@ -2270,9 +2274,14 @@
                                         <p class="text-[11px] text-neutral-500 mt-0.5">No punch recorded yet</p>
                                     @endif
                                 </div>
-                                <span class="text-xs font-semibold tabular-nums {{ $attDay['punch_count'] > 0 ? 'text-emerald-400' : 'text-neutral-500' }}">
-                                    {{ $attDay['formatted_total'] }}
-                                </span>
+                                <div class="text-right shrink-0">
+                                    <span class="text-xs font-semibold tabular-nums {{ !empty($dayEval['is_short']) ? 'text-rose-400' : ($attDay['punch_count'] > 0 ? 'text-emerald-400' : 'text-neutral-500') }}">
+                                        {{ $attDay['formatted_total'] }}
+                                    </span>
+                                    @if(!empty($dayEval['is_short']))
+                                        <p class="text-[10px] font-semibold text-rose-400">-{{ $dayEval['formatted_short'] }} short</p>
+                                    @endif
+                                </div>
                             </div>
                         @empty
                             <p class="text-xs text-neutral-400">No biometric punches found in the last 14 days.</p>

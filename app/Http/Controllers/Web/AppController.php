@@ -4225,6 +4225,7 @@ class AppController extends Controller
             'last_name' => 'nullable|string|max:100',
             'phone' => 'required|string|max:30',
             'biometric_id' => 'nullable|string|max:64',
+            'shift_hours' => 'nullable|numeric|min:0.5|max:24',
             'email' => 'nullable|email|max:150',
             'specialization' => 'nullable|string|max:150',
             'certification' => 'nullable|string|max:150',
@@ -4280,6 +4281,7 @@ class AppController extends Controller
                 'name' => $name,
                 'role' => 'trainer',
                 'status' => $trainerStatus,
+                'shift_hours' => $trainer->shift_hours,
             ];
             if ($trainerAvatarUrl) {
                 $existingUserUpdate['avatar_url'] = $trainerAvatarUrl;
@@ -4307,6 +4309,7 @@ class AppController extends Controller
                 'avatar_url' => $trainerAvatarUrl,
                 'role' => 'trainer',
                 'status' => $trainerStatus,
+                'shift_hours' => $trainer->shift_hours,
                 'password' => Hash::make(Str::random(16)),
                 'metadata' => $meta,
             ]);
@@ -4341,6 +4344,7 @@ class AppController extends Controller
             'last_name' => 'nullable|string|max:100',
             'phone' => 'required|string|max:30',
             'biometric_id' => 'nullable|string|max:64',
+            'shift_hours' => 'nullable|numeric|min:0.5|max:24',
             'email' => 'nullable|email|max:150',
             'specialization' => 'nullable|string|max:150',
             'certification' => 'nullable|string|max:150',
@@ -4394,6 +4398,7 @@ class AppController extends Controller
                 'name' => trim($trainer->full_name),
                 'phone' => $trainer->phone,
                 'status' => in_array($trainer->status, ['ACTIVE', 'INACTIVE', 'SUSPENDED']) ? $trainer->status : 'ACTIVE',
+                'shift_hours' => $trainer->shift_hours,
                 'metadata' => $userMeta,
             ];
             if ($trainer->email) {

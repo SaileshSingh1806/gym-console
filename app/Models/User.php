@@ -38,6 +38,7 @@ class User extends Authenticatable
         'phone',
         'attendance_machine_id',
         'is_night_shift',
+        'shift_hours',
         'avatar_url',
         'role',
         'status',
@@ -56,6 +57,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_night_shift' => 'boolean',
+            'shift_hours' => 'float',
             'metadata' => 'array',
         ];
     }
