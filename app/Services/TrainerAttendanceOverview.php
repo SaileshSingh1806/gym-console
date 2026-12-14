@@ -24,15 +24,14 @@ class TrainerAttendanceOverview
             $user = null;
         }
         $now = now();
-        $today = $now->toDateString();
         $night = (bool) ($trainer?->is_night_shift ?? $user?->is_night_shift ?? false);
+        $workDate = $night && $now->hour < 12 ? $now->copy()->subDay() : $now->copy();
+        $today = $workDate->toDateString();
         $hours = (float) ($trainer?->shift_hours ?? $user?->shift_hours ?? 0);
         $target = max(0, (int) round($hours * 60));
         $variants = StaffAttendanceService::idVariants((string) ($trainer?->attendance_machine_id ?? $user?->attendance_machine_id ?? ''));
         $start = $month->copy()->startOfMonth();
         $end = $month->copy()->endOfMonth();
-        $queryStart = $start->copy()->min($now->copy()->startOfDay())->subDay();
-        $queryEnd = $end->copy()->max($now->copy()->endOfDay())->addDay();
         $logs = StaffAttendanceLog::where('tenant_id', $tenant->id)
             ->where(fn ($q) => $q->whereBetween('punch_date', [$start->copy()->subDay()->toDateString(), $end->copy()->addDay()->toDateString()])->orWhereBetween('punch_date', [$now->copy()->subDays(2)->toDateString(), $now->copy()->addDay()->toDateString()]))
             ->where('punch_time', '<=', $now)
@@ -78,9 +77,9 @@ class TrainerAttendanceOverview
             $status = match (true) {
                 $future => 'Upcoming',
                 $active => 'In progress',
+                $open => 'Missing check-out',
                 $off => 'Weekly off',
                 (bool) $leave && $leave->leave_kind !== 'HALF_DAY' => 'Approved leave',
-                $open => 'Missing check-out',
                 $paired['punch_count'] === 0 => 'No punch recorded',
                 $required > 0 && $remaining > 0 => 'Short shift',
                 $required > 0 => 'Shift completed',
@@ -93,7 +92,7 @@ class TrainerAttendanceOverview
                 'shifts' => $paired['shifts'], 'punch_count' => $paired['punch_count'],
                 'worked_minutes' => $worked, 'required_minutes' => $future ? 0 : $required,
                 'remaining_minutes' => $remaining, 'short_minutes' => $short,
-                'extra_minutes' => $target > 0 && $required > 0 ? max(0, $worked - $required) : 0,
+                'extra_minutes' => $target > 0 ? max(0, $worked - $required) : 0,
                 'formatted_total' => self::formatMinutes($worked), 'formatted_required' => self::formatMinutes($required),
                 'formatted_remaining' => self::formatMinutes($remaining), 'status' => $status,
                 'has_active_shift' => $active, 'target_eval' => $eval,
@@ -108,7 +107,6 @@ class TrainerAttendanceOverview
             $days->push($buildDay($date->copy(), $schedule));
         }
         // Before noon, an overnight shift belongs to the previous work date.
-        $workDate = $night && $now->hour < 12 ? $now->copy()->subDay() : $now->copy();
         $todayDay = $buildDay($workDate, $workDate->isSameMonth($start) ? $schedule : $scheduleFor($workDate));
         $elapsed = $days->filter(fn ($d) => $d['date'] <= $today);
         return ['days' => $days, 'today' => $todayDay, 'summary' => [
@@ -120,7 +118,7 @@ class TrainerAttendanceOverview
             'short_days' => $elapsed->where('short_minutes', '>', 0)->count(),
             'weekly_offs' => $elapsed->where('weekly_off', true)->count(),
             'leave_days' => $elapsed->where('approved_leave', true)->where('weekly_off', false)->count(),
-            'missing_days' => $elapsed->whereIn('status', ['No punch recorded','Missing check-out'])->count(),
+            'missing_days' => $elapsed->filter(fn ($d) => $d['status'] === 'Missing check-out' || ($d['status'] === 'No punch recorded' && $d['date'] < $today))->count(),
             'is_night_shift' => $night, 'shift_target' => $target ? self::formatMinutes($target) : null,
             'today_status' => $todayDay['status'],
         ]];

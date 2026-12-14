@@ -205,4 +205,40 @@ class StaffAttendanceTest extends TestCase
         $this->assertSame(90, $record['short_minutes']);
         $this->assertSame('1h 30m', $overview['summary']['short_formatted']);
     }
+
+    public function test_current_work_date_is_not_counted_as_missing_before_first_punch(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-01 08:00:00'));
+        try {
+            $this->trainer->update(['shift_hours' => 8, 'is_night_shift' => false]);
+            $overview = app(\App\Services\TrainerAttendanceOverview::class)->build(
+                $this->tenant, $this->trainer->fresh(), null, now()->startOfMonth()
+            );
+            $this->assertSame('No punch recorded', $overview['today']['status']);
+            $this->assertSame(0, $overview['summary']['missing_days']);
+        } finally {
+            $this->travelBack();
+        }
+    }
+
+    public function test_night_shift_next_work_date_is_upcoming_before_noon(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-02 08:00:00'));
+        try {
+            $this->trainer->update(['shift_hours' => 8, 'is_night_shift' => true]);
+            foreach (['2026-12-01 22:00:00', '2026-12-02 07:00:00'] as $time) {
+                app(StaffAttendanceService::class)->ingestPunch($this->tenant->id, '5', Carbon::parse($time));
+            }
+            $overview = app(\App\Services\TrainerAttendanceOverview::class)->build(
+                $this->tenant, $this->trainer->fresh(), null, now()->startOfMonth()
+            );
+            $this->assertSame('2026-12-01', $overview['today']['date']);
+            $this->assertSame(540, $overview['today']['worked_minutes']);
+            $this->assertSame('Upcoming', $overview['days']->firstWhere('date', '2026-12-02')['status']);
+            $this->assertSame('8h 00m', $overview['summary']['required_formatted']);
+            $this->assertSame(0, $overview['summary']['missing_days']);
+        } finally {
+            $this->travelBack();
+        }
+    }
 }
