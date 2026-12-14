@@ -71,103 +71,86 @@ source "$CONFIG_FILE"
 export GDH_API_BASE="${API_BASE%/}"
 export GDH_BRIDGE_SECRET="$BRIDGE_SECRET"
 
-exec /usr/bin/perl -MIO::Socket::INET -e '
+exec /usr/bin/perl -MIO::Socket::INET -MIO::Select -MJSON::PP -MTime::Local -e '
 $|=1;
+$SIG{PIPE}="IGNORE";
 my $api = $ENV{GDH_API_BASE};
 my $sec = $ENV{GDH_BRIDGE_SECRET};
-my $srv = IO::Socket::INET->new(
-    LocalPort => 6016,
-    Proto     => "tcp",
-    Listen    => 16,
-    ReuseAddr => 1
-) or die "Cannot bind port 6016: $!\n";
+my $srv = IO::Socket::INET->new(LocalPort=>6016, Proto=>"tcp", Listen=>16, ReuseAddr=>1)
+    or die "Cannot bind port 6016: $!\n";
+print scalar(localtime()), " [Z305] Listening on TCP port 6016\n";
 
-print scalar(localtime()), " [Z305] Listening on TCP port 6016 -> $api/staff-punches\n";
+sub field {
+    my ($msg,$tag)=@_;
+    my ($v)=$msg =~ m{<$tag>([^<>]*)</$tag>}i;
+    return defined($v) ? $v : "";
+}
 
-my $last_tid = "";
-my $tid_tries = 0;
-my $locked_ack_idx = -1;
-my @ack_builders = (
-    sub { my ($t,$tt,$du,$ti,$sn,$ev) = @_; return "<?xml version=\"1.0\"?><Message><TerminalType>$tt</TerminalType><DeviceUID>$du</DeviceUID><TerminalID>$ti</TerminalID><DeviceSerialNo>$sn</DeviceSerialNo><TransID>$t</TransID><Event>$ev</Event><Response>OK</Response></Message>\0"; },
-    sub { my ($t,$tt,$du,$ti,$sn,$ev) = @_; return "<?xml version=\"1.0\"?><Message><TerminalType>$tt</TerminalType><DeviceUID>$du</DeviceUID><TerminalID>$ti</TerminalID><DeviceSerialNo>$sn</DeviceSerialNo><TransID>$t</TransID><Response>OK</Response></Message>\0"; },
-    sub { my ($t) = @_; return "<?xml version=\"1.0\"?><Message><Status>OK</Status><TransID>$t</TransID></Message>\0"; },
-    sub { my ($t) = @_; return "<?xml version=\"1.0\"?><Message><Status>OK</Status></Message>\0"; },
-    sub { my ($t) = @_; return "<?xml version=\"1.0\"?><Message><Response>SUCCESS</Response><TransID>$t</TransID></Message>\0"; },
-    sub { my ($t) = @_; return "<?xml version=\"1.0\"?><Message><Result>1</Result><TransID>$t</TransID></Message>\0"; },
-    sub { my ($t) = @_; return "<?xml version=\"1.0\"?><Message><Response>OK</Response></Message>"; },
-    sub { my ($t) = @_; return "OK\r\n"; },
-    sub { my ($t) = @_; return "OK"; },
-    sub { my ($t) = @_; return "<?xml version=\"1.0\"?><Message><Act>OK</Act><TransID>$t</TransID></Message>\0"; },
-);
-
-while (my $cli = $srv->accept()) {
-    my $buf = "";
-    my $chunk = "";
-    while (sysread($cli, $chunk, 4096)) {
-        $buf .= $chunk;
-        last if $buf =~ /<\/Message>/i || index($buf, "\0") >= 0 || length($buf) > 32768;
+sub persist {
+    my ($msg)=@_;
+    my $tid=field($msg,"TransID");
+    my $uid=field($msg,"UserID");
+    return 0 unless $tid =~ /^\d{1,20}$/ && $uid =~ /^[A-Za-z0-9_-]{1,64}$/;
+    return 0 unless field($msg,"Event") eq "TimeLog";
+    my @parts=map { field($msg,$_) } qw(Year Month Day Hour Minute Second);
+    return 0 if grep { !/^\d{1,4}$/ } @parts;
+    my ($y,$m,$d,$h,$min,$s)=@parts;
+    return 0 unless $y>=2020 && $y<=2099 && $m>=1 && $m<=12 && $d>=1 && $d<=31 && $h<=23 && $min<=59 && $s<=59;
+    my $valid=eval { Time::Local::timegm($s,$min,$h,$d,$m-1,$y); 1 };
+    return 0 unless $valid;
+    my $ts=sprintf("%04d-%02d-%02d %02d:%02d:%02d",@parts);
+    my $json=encode_json({punches=>[{
+        machine_user_id=>$uid, punch_time=>$ts,
+        transaction_id=>$tid, device_serial=>field($msg,"DeviceSerialNo"),
+        device_uid=>field($msg,"DeviceUID"), attend_stat=>field($msg,"AttendStat"),
+        verification_mode=>field($msg,"VerifMode")
+    }]});
+    my $pid=open(my $fh,"-|","/usr/bin/curl","-fsS","--max-time","5",
+        "-X","POST","$api/staff-punches","-H","X-Bridge-Secret: $sec",
+        "-H","Content-Type: application/json","-d",$json);
+    return 0 unless $pid;
+    my $resp=do { local $/; <$fh> };
+    my $ok=close($fh);
+    my $result=eval { decode_json($resp // "") };
+    unless ($ok && ref($result) eq "HASH" && $result->{success}
+        && (($result->{inserted}//0)+($result->{duplicates}//0)==1)) {
+        print scalar(localtime()), " [Z305] TransID=$tid storage not confirmed; no ACK\n";
+        return 0;
     }
+    print scalar(localtime()), " [Z305] TransID=$tid stored or duplicate\n";
+    return 1;
+}
 
-    while ($buf =~ s/^(.*?<\/Message>)\s*\0?//si) {
-        my $msg = $1;
-        $msg =~ s/\0+//g;
-        my ($tid) = $msg =~ /<TransID>(.*?)<\/TransID>/i;
-        my ($tt)  = $msg =~ /<TerminalType>(.*?)<\/TerminalType>/i;
-        my ($du)  = $msg =~ /<DeviceUID>(.*?)<\/DeviceUID>/i;
-        my ($ti)  = $msg =~ /<TerminalID>(.*?)<\/TerminalID>/i;
-        my ($sn)  = $msg =~ /<DeviceSerialNo>(.*?)<\/DeviceSerialNo>/i;
-        my ($evt) = $msg =~ /<Event>(.*?)<\/Event>/i;
-        my ($uid) = $msg =~ /<UserID>(.*?)<\/UserID>/i;
-        my ($yr)  = $msg =~ /<Year>(\d+)<\/Year>/i;
-        my ($mo)  = $msg =~ /<Month>(\d+)<\/Month>/i;
-        my ($dy)  = $msg =~ /<Day>(\d+)<\/Day>/i;
-        my ($hr)  = $msg =~ /<Hour>(\d+)<\/Hour>/i;
-        my ($mi)  = $msg =~ /<Minute>(\d+)<\/Minute>/i;
-        my ($sc)  = $msg =~ /<Second>(\d+)<\/Second>/i;
-
-        my $ack_tid = defined $tid ? $tid : "0";
-        if ($ack_tid eq $last_tid && $locked_ack_idx < 0) {
-            $tid_tries++;
-        } else {
-            if ($last_tid ne "" && $ack_tid ne $last_tid && $locked_ack_idx < 0) {
-                $locked_ack_idx = $tid_tries % scalar(@ack_builders);
-                print scalar(localtime()), " [Z305] Locked working ACK format #$locked_ack_idx\n";
-            }
-            $last_tid = $ack_tid;
-            $tid_tries = 0 if $locked_ack_idx < 0;
-        }
-
-        my $ack_idx = $locked_ack_idx >= 0 ? $locked_ack_idx : ($tid_tries % scalar(@ack_builders));
-        my $ack = $ack_builders[$ack_idx]->($ack_tid, $tt||"S560", $du||"", $ti||"1", $sn||"", $evt||"TimeLog");
-        eval { syswrite($cli, $ack); };
-        select(undef, undef, undef, 0.3);
-
-        if (defined $evt && $evt =~ /^TimeLog$/i && defined $uid && $uid ne "" && defined $yr && $yr >= 2020 && defined $mo && defined $dy && defined $hr && defined $mi && defined $sc) {
-            if ($tid_tries > 0 && $locked_ack_idx < 0) {
-                print scalar(localtime()), " [Z305] Retry TransID=$ack_tid with ACK#$ack_idx\n";
-            } else {
-                $uid =~ s/^\s+|\s+$//g;
-                my $ts = sprintf("%04d-%02d-%02d %02d:%02d:%02d", $yr, $mo, $dy, $hr, $mi, $sc);
-                my $safe_uid = $uid;
-                $safe_uid =~ s/\\/\\\\/g;
-                $safe_uid =~ s/"/\\"/g;
-                my $json = "{\"punches\":[{\"machine_user_id\":\"$safe_uid\",\"punch_time\":\"$ts\"}]}";
-
-                my $pid = open(my $fh, "-|", "/usr/bin/curl", "-sS", "--max-time", "10",
-                    "-X", "POST", "$api/staff-punches",
-                    "-H", "X-Bridge-Secret: $sec",
-                    "-H", "Content-Type: application/json",
-                    "-d", $json);
-                my $resp = $pid ? do { local $/; <$fh> } : "curl_spawn_failed";
-                close($fh) if $pid;
-                $resp =~ s/\s+/ /g;
-                print scalar(localtime()), " [Z305] Event=" . ($evt || "?") . " TransID=" . ($tid || "?") . " UserID=$uid Time=$ts => $resp\n";
-            }
-        } else {
-            print scalar(localtime()), " [Z305] Packet Event=" . ($evt || "?") . " TransID=" . ($tid || "?") . "\n";
-        }
+sub write_all {
+    my ($socket,$bytes)=@_;
+    while (length($bytes)) {
+        my $n=syswrite($socket,$bytes);
+        return 0 unless defined($n) && $n>0;
+        substr($bytes,0,$n,"");
     }
-    eval { shutdown($cli, 1); };
+    return 1;
+}
+
+while (my $cli=$srv->accept()) {
+    my $select=IO::Select->new($cli);
+    my $buf="";
+    CONNECTION: while ($select->can_read(10)) {
+        my $chunk="";
+        my $n=sysread($cli,$chunk,8192);
+        last unless defined($n) && $n>0;
+        $buf.=$chunk;
+        while ($buf =~ s/^([^\x00]*)\x00//s) {
+            my $msg=$1;
+            next unless length($msg);
+            last CONNECTION if length($msg)>32768;
+            my $tid=field($msg,"TransID");
+            last CONNECTION unless persist($msg);
+            my $ack="<?xml version=\"1.0\"?><Message><TransID>$tid</TransID><Return>1</Return></Message>\x00";
+            last CONNECTION unless write_all($cli,$ack);
+            print scalar(localtime()), " [Z305] ACK TransID=$tid hex=",unpack("H*",$ack),"\n";
+        }
+        last if length($buf)>32768;
+    }
     close($cli);
 }
 '
