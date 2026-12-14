@@ -88,12 +88,16 @@ my $last_tid = "";
 my $tid_tries = 0;
 my $locked_ack_idx = -1;
 my @ack_builders = (
-    sub { my $t = shift; return "<?xml version=\"1.0\"?><Message><Response>OK</Response></Message>\0"; },
-    sub { my $t = shift; return "<?xml version=\"1.0\"?><Message><Result>OK</Result></Message>\0"; },
-    sub { my $t = shift; return "<?xml version=\"1.0\"?><Message><Response>OK</Response><Result>OK</Result></Message>\0"; },
-    sub { my $t = shift; return "OK\0"; },
-    sub { my $t = shift; return "<?xml version=\"1.0\"?><Message><Ack>OK</Ack><TransID>$t</TransID></Message>\0"; },
-    sub { my $t = shift; return "<?xml version=\"1.0\"?><Response><Status>OK</Status><TransID>$t</TransID></Response>\0"; },
+    sub { my ($t,$tt,$du,$ti,$sn,$ev) = @_; return "<?xml version=\"1.0\"?><Message><TerminalType>$tt</TerminalType><DeviceUID>$du</DeviceUID><TerminalID>$ti</TerminalID><DeviceSerialNo>$sn</DeviceSerialNo><TransID>$t</TransID><Event>$ev</Event><Response>OK</Response></Message>\0"; },
+    sub { my ($t,$tt,$du,$ti,$sn,$ev) = @_; return "<?xml version=\"1.0\"?><Message><TerminalType>$tt</TerminalType><DeviceUID>$du</DeviceUID><TerminalID>$ti</TerminalID><DeviceSerialNo>$sn</DeviceSerialNo><TransID>$t</TransID><Response>OK</Response></Message>\0"; },
+    sub { my ($t) = @_; return "<?xml version=\"1.0\"?><Message><Status>OK</Status><TransID>$t</TransID></Message>\0"; },
+    sub { my ($t) = @_; return "<?xml version=\"1.0\"?><Message><Status>OK</Status></Message>\0"; },
+    sub { my ($t) = @_; return "<?xml version=\"1.0\"?><Message><Response>SUCCESS</Response><TransID>$t</TransID></Message>\0"; },
+    sub { my ($t) = @_; return "<?xml version=\"1.0\"?><Message><Result>1</Result><TransID>$t</TransID></Message>\0"; },
+    sub { my ($t) = @_; return "<?xml version=\"1.0\"?><Message><Response>OK</Response></Message>"; },
+    sub { my ($t) = @_; return "OK\r\n"; },
+    sub { my ($t) = @_; return "OK"; },
+    sub { my ($t) = @_; return "<?xml version=\"1.0\"?><Message><Act>OK</Act><TransID>$t</TransID></Message>\0"; },
 );
 
 while (my $cli = $srv->accept()) {
@@ -108,6 +112,10 @@ while (my $cli = $srv->accept()) {
         my $msg = $1;
         $msg =~ s/\0+//g;
         my ($tid) = $msg =~ /<TransID>(.*?)<\/TransID>/i;
+        my ($tt)  = $msg =~ /<TerminalType>(.*?)<\/TerminalType>/i;
+        my ($du)  = $msg =~ /<DeviceUID>(.*?)<\/DeviceUID>/i;
+        my ($ti)  = $msg =~ /<TerminalID>(.*?)<\/TerminalID>/i;
+        my ($sn)  = $msg =~ /<DeviceSerialNo>(.*?)<\/DeviceSerialNo>/i;
         my ($evt) = $msg =~ /<Event>(.*?)<\/Event>/i;
         my ($uid) = $msg =~ /<UserID>(.*?)<\/UserID>/i;
         my ($yr)  = $msg =~ /<Year>(\d+)<\/Year>/i;
@@ -130,8 +138,9 @@ while (my $cli = $srv->accept()) {
         }
 
         my $ack_idx = $locked_ack_idx >= 0 ? $locked_ack_idx : ($tid_tries % scalar(@ack_builders));
-        my $ack = $ack_builders[$ack_idx]->($ack_tid);
+        my $ack = $ack_builders[$ack_idx]->($ack_tid, $tt||"S560", $du||"", $ti||"1", $sn||"", $evt||"TimeLog");
         eval { syswrite($cli, $ack); };
+        select(undef, undef, undef, 0.3);
 
         if (defined $evt && $evt =~ /^TimeLog$/i && defined $uid && $uid ne "" && defined $yr && $yr >= 2020 && defined $mo && defined $dy && defined $hr && defined $mi && defined $sc) {
             if ($tid_tries > 0 && $locked_ack_idx < 0) {
