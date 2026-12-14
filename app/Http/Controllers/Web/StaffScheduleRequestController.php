@@ -62,12 +62,12 @@ class StaffScheduleRequestController extends Controller
             'start_date'=>'required|date_format:Y-m-d|after_or_equal:today',
             'end_date'=>'nullable|required_if:type,LEAVE|date_format:Y-m-d|after_or_equal:start_date',
             'replacement_date'=>'nullable|required_if:type,OFF_CHANGE|date_format:Y-m-d|after_or_equal:today|different:start_date',
-            'leave_kind'=>'nullable|required_if:type,LEAVE|in:PAID,UNPAID,HALF_DAY',
+            'leave_kind'=>'nullable|in:UNPAID',
             'reason'=>'required|string|max:1000',
         ]);
         $start=Carbon::parse($data['start_date']);
         $end=$data['type']==='LEAVE'?Carbon::parse($data['end_date']):$start->copy();
-        if ($start->diffInDays($end)>30 || ($data['type']==='LEAVE' && $data['leave_kind']==='HALF_DAY' && !$start->isSameDay($end))) throw ValidationException::withMessages(['end_date'=>'Select a valid leave period of at most 31 days; half day must be one date.']);
+        if ($start->diffInDays($end)>30) throw ValidationException::withMessages(['end_date'=>'Select a valid leave period of at most 31 days.']);
         $replacement=$data['type']==='OFF_CHANGE'?Carbon::parse($data['replacement_date']):null;
         $item=DB::transaction(function() use($request,$tenant,$data,$start,$end,$replacement) {
             $user=User::where('tenant_id',$tenant->id)->lockForUpdate()->findOrFail($request->user()->id);
@@ -82,7 +82,7 @@ class StaffScheduleRequestController extends Controller
                 $conflict=StaffScheduleRequest::where('tenant_id',$tenant->id)->where('user_id',$user->id)->whereIn('status',['PENDING','APPROVED'])->where(fn($q)=>$q->where(fn($r)=>$r->whereDate('start_date','<=',$to)->whereDate('end_date','>=',$from))->orWhereBetween('replacement_date',[$from,$to]))->exists();
                 if ($conflict) throw ValidationException::withMessages(['start_date'=>'A pending or approved request already overlaps these dates.']);
             }
-            return StaffScheduleRequest::create(['tenant_id'=>$tenant->id,'user_id'=>$user->id,'type'=>$data['type'],'start_date'=>$start->toDateString(),'end_date'=>$end->toDateString(),'replacement_date'=>$replacement?->toDateString(),'leave_kind'=>$replacement?null:$data['leave_kind'],'reason'=>$data['reason'],'status'=>'PENDING']);
+            return StaffScheduleRequest::create(['tenant_id'=>$tenant->id,'user_id'=>$user->id,'type'=>$data['type'],'start_date'=>$start->toDateString(),'end_date'=>$end->toDateString(),'replacement_date'=>$replacement?->toDateString(),'leave_kind'=>$replacement?null:'UNPAID','reason'=>$data['reason'],'status'=>'PENDING']);
         });
         $sent=$this->notifyGym($tenant,$item);
         return back()->with('success','Request submitted.')->with('warning',$sent?null:'Request saved, but email could not be queued. Check gym email settings.');

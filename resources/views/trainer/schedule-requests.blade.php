@@ -15,7 +15,7 @@
 <label class="block text-sm text-fg-muted"><span x-text="type==='LEAVE'?'From date':'Original weekly off date'"></span><input name="start_date" type="date" min="{{ now()->toDateString() }}" value="{{ old('start_date') }}" required class="mt-1 w-full p-3 rounded-lg border border-line bg-raised text-fg"></label>
 <div x-show="type==='LEAVE'" class="space-y-3">
 <label class="block text-sm text-fg-muted">To date<input type="date" name="end_date" value="{{ old('end_date') }}" :disabled="type!=='LEAVE'" :required="type==='LEAVE'" class="mt-1 w-full p-3 rounded-lg border border-line bg-raised text-fg"></label>
-<label class="block text-sm text-fg-muted">Leave type<select name="leave_kind" :disabled="type!=='LEAVE'" class="mt-1 w-full p-3 rounded-lg border border-line bg-raised text-fg"><option value="PAID">Paid leave</option><option value="UNPAID">Unpaid leave</option><option value="HALF_DAY">Half day</option></select></label>
+<div class="text-sm"><span class="text-fg-muted">Leave type</span><p class="mt-1 text-fg font-medium">Unpaid leave</p><p class="mt-1 text-xs text-fg-muted">Leave is subject to approval.</p></div>
 </div>
 <label x-show="type==='OFF_CHANGE'" class="block text-sm text-fg-muted">Replacement off date<input type="date" name="replacement_date" value="{{ old('replacement_date') }}" :disabled="type!=='OFF_CHANGE'" :required="type==='OFF_CHANGE'" class="mt-1 w-full p-3 rounded-lg border border-line bg-raised text-fg"></label>
 <label class="block text-sm text-fg-muted">Reason<textarea name="reason" required maxlength="1000" rows="3" class="mt-1 w-full p-3 rounded-lg border border-line bg-raised text-fg">{{ old('reason') }}</textarea></label>
