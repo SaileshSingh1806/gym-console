@@ -260,4 +260,25 @@ class StaffAttendanceTest extends TestCase
             $this->travelBack();
         }
     }
+
+    public function test_z305_transaction_metadata_is_preserved_and_retries_are_acknowledgeable(): void
+    {
+        $row = [
+            'machine_user_id' => '5',
+            'punch_time' => '2026-12-13 18:58:55',
+            'transaction_id' => '477',
+            'device_serial' => 'T260104467',
+            'device_uid' => '313832e3-538064e4',
+            'attend_stat' => 'Duty Off',
+            'verification_mode' => 'FP',
+        ];
+        $headers = ['X-Bridge-Secret' => 'z305-bridge-secret-1234567890'];
+        $this->withHeaders($headers)->postJson('/api/v1/devices/bridge/staff-punches', ['punches' => [$row]])
+            ->assertOk()->assertJsonPath('inserted', 1);
+        $this->withHeaders($headers)->postJson('/api/v1/devices/bridge/staff-punches', ['punches' => [$row]])
+            ->assertOk()->assertJsonPath('duplicates', 1);
+        $log = StaffAttendanceLog::where('tenant_id', $this->tenant->id)->where('trainer_id', $this->trainer->id)->sole();
+        $this->assertSame('477', $log->raw_payload['transaction_id']);
+        $this->assertSame('Duty Off', $log->raw_payload['attend_stat']);
+    }
 }
