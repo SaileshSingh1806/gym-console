@@ -92,7 +92,7 @@ class TrainerAttendanceOverview
                 'shifts' => $paired['shifts'], 'punch_count' => $paired['punch_count'],
                 'worked_minutes' => $worked, 'required_minutes' => $future ? 0 : $required,
                 'remaining_minutes' => $remaining, 'short_minutes' => $short,
-                'extra_minutes' => $target > 0 ? max(0, $worked - $required) : 0,
+                'extra_minutes' => $required > 0 && ! $open ? max(0, $worked - $required) : 0,
                 'formatted_total' => self::formatMinutes($worked), 'formatted_required' => self::formatMinutes($required),
                 'formatted_remaining' => self::formatMinutes($remaining), 'status' => $status,
                 'has_active_shift' => $active, 'target_eval' => $eval,
@@ -109,12 +109,14 @@ class TrainerAttendanceOverview
         // Before noon, an overnight shift belongs to the previous work date.
         $todayDay = $buildDay($workDate, $workDate->isSameMonth($start) ? $schedule : $scheduleFor($workDate));
         $elapsed = $days->filter(fn ($d) => $d['date'] <= $today);
+        // Net only confirmed completed shift variances; missing punches and open shifts are not confirmed deficits.
+        $netMinutes = (int) $elapsed->sum('extra_minutes') - (int) $elapsed->sum('short_minutes');
         return ['days' => $days, 'today' => $todayDay, 'summary' => [
             'present_days' => $elapsed->where('punch_count', '>', 0)->count(),
             'total_formatted' => self::formatMinutes((int) $elapsed->sum('worked_minutes')),
             'required_formatted' => $target ? self::formatMinutes((int) $elapsed->sum('required_minutes')) : null,
-            'short_formatted' => self::formatMinutes((int) $elapsed->sum('short_minutes')),
-            'extra_formatted' => self::formatMinutes((int) $elapsed->sum('extra_minutes')),
+            'short_formatted' => self::formatMinutes(max(0, -$netMinutes)),
+            'extra_formatted' => self::formatMinutes(max(0, $netMinutes)),
             'short_days' => $elapsed->where('short_minutes', '>', 0)->count(),
             'weekly_offs' => $elapsed->where('weekly_off', true)->count(),
             'leave_days' => $elapsed->where('approved_leave', true)->where('weekly_off', false)->count(),

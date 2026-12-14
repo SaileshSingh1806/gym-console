@@ -241,4 +241,23 @@ class StaffAttendanceTest extends TestCase
             $this->travelBack();
         }
     }
+
+    public function test_monthly_extra_hours_are_offset_by_confirmed_shortfall(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-04 12:00:00'));
+        try {
+            $this->trainer->update(['shift_hours' => 8, 'is_night_shift' => false]);
+            foreach (['2026-12-01 06:00:00', '2026-12-01 16:00:00', '2026-12-02 06:00:00', '2026-12-02 09:00:00'] as $time) {
+                app(StaffAttendanceService::class)->ingestPunch($this->tenant->id, '5', Carbon::parse($time));
+            }
+            $overview = app(\App\Services\TrainerAttendanceOverview::class)->build(
+                $this->tenant, $this->trainer->fresh(), null, now()->startOfMonth()
+            );
+            $this->assertSame('0h 00m', $overview['summary']['extra_formatted']);
+            $this->assertSame('3h 00m', $overview['summary']['short_formatted']);
+            $this->assertSame(1, $overview['summary']['short_days']);
+        } finally {
+            $this->travelBack();
+        }
+    }
 }
