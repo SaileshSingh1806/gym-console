@@ -87,50 +87,50 @@ print scalar(localtime()), " [Z305] Listening on TCP port 6016 -> $api/staff-pun
 while (my $cli = $srv->accept()) {
     my $buf = "";
     my $chunk = "";
-    $cli->timeout(3);
     while (sysread($cli, $chunk, 4096)) {
         $buf .= $chunk;
-        while ($buf =~ s/^(.*?<\/Message>)\s*\0?//si) {
-            my $msg = $1;
-            $msg =~ s/\0+//g;
-            my ($tid) = $msg =~ /<TransID>(.*?)<\/TransID>/i;
-            my ($evt) = $msg =~ /<Event>(.*?)<\/Event>/i;
-            my ($uid) = $msg =~ /<UserID>(.*?)<\/UserID>/i;
-            my ($yr)  = $msg =~ /<Year>(\d+)<\/Year>/i;
-            my ($mo)  = $msg =~ /<Month>(\d+)<\/Month>/i;
-            my ($dy)  = $msg =~ /<Day>(\d+)<\/Day>/i;
-            my ($hr)  = $msg =~ /<Hour>(\d+)<\/Hour>/i;
-            my ($mi)  = $msg =~ /<Minute>(\d+)<\/Minute>/i;
-            my ($sc)  = $msg =~ /<Second>(\d+)<\/Second>/i;
-
-            if (defined $evt && $evt =~ /^TimeLog$/i && defined $uid && $uid ne "" && defined $yr && $yr >= 2020 && defined $mo && defined $dy && defined $hr && defined $mi && defined $sc) {
-                $uid =~ s/^\s+|\s+$//g;
-                my $ts = sprintf("%04d-%02d-%02d %02d:%02d:%02d", $yr, $mo, $dy, $hr, $mi, $sc);
-                my $safe_uid = $uid;
-                $safe_uid =~ s/\\/\\\\/g;
-                $safe_uid =~ s/"/\\"/g;
-                my $json = "{\"punches\":[{\"machine_user_id\":\"$safe_uid\",\"punch_time\":\"$ts\"}]}";
-
-                my $pid = open(my $fh, "-|", "/usr/bin/curl", "-sS", "--max-time", "10",
-                    "-X", "POST", "$api/staff-punches",
-                    "-H", "X-Bridge-Secret: $sec",
-                    "-H", "Content-Type: application/json",
-                    "-d", $json);
-                my $resp = $pid ? do { local $/; <$fh> } : "curl_spawn_failed";
-                close($fh) if $pid;
-                $resp =~ s/\s+/ /g;
-                print scalar(localtime()), " [Z305] Event=" . ($evt || "?") . " TransID=" . ($tid || "?") . " UserID=$uid Time=$ts => $resp\n";
-            } else {
-                print scalar(localtime()), " [Z305] Packet Event=" . ($evt || "?") . " TransID=" . ($tid || "?") . "\n";
-            }
-
-            my $ack_tid = defined $tid ? $tid : "0";
-            eval {
-                print $cli "<?xml version=\"1.0\"?><Message><Response>OK</Response><TransID>$ack_tid</TransID></Message>\0";
-            };
-        }
-        last if length($buf) > 32768;
+        last if $buf =~ /<\/Message>/i || index($buf, "\0") >= 0 || length($buf) > 32768;
     }
+
+    while ($buf =~ s/^(.*?<\/Message>)\s*\0?//si) {
+        my $msg = $1;
+        $msg =~ s/\0+//g;
+        my ($tid) = $msg =~ /<TransID>(.*?)<\/TransID>/i;
+        my ($evt) = $msg =~ /<Event>(.*?)<\/Event>/i;
+        my ($uid) = $msg =~ /<UserID>(.*?)<\/UserID>/i;
+        my ($yr)  = $msg =~ /<Year>(\d+)<\/Year>/i;
+        my ($mo)  = $msg =~ /<Month>(\d+)<\/Month>/i;
+        my ($dy)  = $msg =~ /<Day>(\d+)<\/Day>/i;
+        my ($hr)  = $msg =~ /<Hour>(\d+)<\/Hour>/i;
+        my ($mi)  = $msg =~ /<Minute>(\d+)<\/Minute>/i;
+        my ($sc)  = $msg =~ /<Second>(\d+)<\/Second>/i;
+
+        my $ack_tid = defined $tid ? $tid : "0";
+        my $ack = "<?xml version=\"1.0\"?><Message><Response>OK</Response><TransID>$ack_tid</TransID></Message>\0";
+        eval { syswrite($cli, $ack); };
+
+        if (defined $evt && $evt =~ /^TimeLog$/i && defined $uid && $uid ne "" && defined $yr && $yr >= 2020 && defined $mo && defined $dy && defined $hr && defined $mi && defined $sc) {
+            $uid =~ s/^\s+|\s+$//g;
+            my $ts = sprintf("%04d-%02d-%02d %02d:%02d:%02d", $yr, $mo, $dy, $hr, $mi, $sc);
+            my $safe_uid = $uid;
+            $safe_uid =~ s/\\/\\\\/g;
+            $safe_uid =~ s/"/\\"/g;
+            my $json = "{\"punches\":[{\"machine_user_id\":\"$safe_uid\",\"punch_time\":\"$ts\"}]}";
+
+            my $pid = open(my $fh, "-|", "/usr/bin/curl", "-sS", "--max-time", "10",
+                "-X", "POST", "$api/staff-punches",
+                "-H", "X-Bridge-Secret: $sec",
+                "-H", "Content-Type: application/json",
+                "-d", $json);
+            my $resp = $pid ? do { local $/; <$fh> } : "curl_spawn_failed";
+            close($fh) if $pid;
+            $resp =~ s/\s+/ /g;
+            print scalar(localtime()), " [Z305] Event=" . ($evt || "?") . " TransID=" . ($tid || "?") . " UserID=$uid Time=$ts => $resp\n";
+        } else {
+            print scalar(localtime()), " [Z305] Packet Event=" . ($evt || "?") . " TransID=" . ($tid || "?") . "\n";
+        }
+    }
+    eval { shutdown($cli, 1); };
     close($cli);
 }
 '
