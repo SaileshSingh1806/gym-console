@@ -20,7 +20,7 @@
                 <div class="flex items-center justify-between gap-3 py-3"><span class="text-sm text-neutral-400">{{ $label }}</span><strong class="text-sm font-semibold tabular-nums {{ (in_array($label,['Total shortfall','Short shift days']) && $myAttendanceSummary['short_days']) || ($label==='Missing punches (days)' && $myAttendanceSummary['missing_days']) ? 'text-rose-400' : 'text-white' }}">{{ $value }}</strong></div>
             @endforeach
         </div>
-        <p class="text-xs leading-relaxed text-neutral-400">Summary through today. Shortfall includes completed shifts below required hours only.</p>
+        <p class="text-xs leading-relaxed text-neutral-400">Summary through today. Extra hours and shortfall are net balances across completed scheduled shifts. Missing punches are excluded. Short shift days counts individual short days.</p>
     </section>
     <section class="p-4 rounded-2xl border border-[#26282D] bg-[#141518] space-y-3">
         <div><h2 class="font-semibold text-white">Attendance calendar</h2><p class="mt-1 text-xs text-neutral-400">Select a date to view shift details.</p></div>
