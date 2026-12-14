@@ -125,6 +125,11 @@ class DeviceBridgeController extends Controller
             'punches.*.machine_user_name' => 'nullable|string|max:120',
             'punches.*.punch_time' => 'required|date',
             'punches.*.device_id' => 'nullable|integer',
+            'punches.*.transaction_id' => 'nullable|string|max:20',
+            'punches.*.device_serial' => 'nullable|string|max:120',
+            'punches.*.device_uid' => 'nullable|string|max:120',
+            'punches.*.attend_stat' => 'nullable|string|max:64',
+            'punches.*.verification_mode' => 'nullable|string|max:64',
         ]);
 
         $inserted = 0;
