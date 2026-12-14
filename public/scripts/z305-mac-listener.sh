@@ -84,6 +84,18 @@ my $srv = IO::Socket::INET->new(
 
 print scalar(localtime()), " [Z305] Listening on TCP port 6016 -> $api/staff-punches\n";
 
+my $last_tid = "";
+my $tid_tries = 0;
+my $locked_ack_idx = -1;
+my @ack_builders = (
+    sub { my $t = shift; return "<?xml version=\"1.0\"?><Message><Response>OK</Response></Message>\0"; },
+    sub { my $t = shift; return "<?xml version=\"1.0\"?><Message><Result>OK</Result></Message>\0"; },
+    sub { my $t = shift; return "<?xml version=\"1.0\"?><Message><Response>OK</Response><Result>OK</Result></Message>\0"; },
+    sub { my $t = shift; return "OK\0"; },
+    sub { my $t = shift; return "<?xml version=\"1.0\"?><Message><Ack>OK</Ack><TransID>$t</TransID></Message>\0"; },
+    sub { my $t = shift; return "<?xml version=\"1.0\"?><Response><Status>OK</Status><TransID>$t</TransID></Response>\0"; },
+);
+
 while (my $cli = $srv->accept()) {
     my $buf = "";
     my $chunk = "";
@@ -106,26 +118,42 @@ while (my $cli = $srv->accept()) {
         my ($sc)  = $msg =~ /<Second>(\d+)<\/Second>/i;
 
         my $ack_tid = defined $tid ? $tid : "0";
-        my $ack = "<?xml version=\"1.0\"?><Message><Response>OK</Response><TransID>$ack_tid</TransID></Message>\0";
+        if ($ack_tid eq $last_tid && $locked_ack_idx < 0) {
+            $tid_tries++;
+        } else {
+            if ($last_tid ne "" && $ack_tid ne $last_tid && $locked_ack_idx < 0) {
+                $locked_ack_idx = $tid_tries % scalar(@ack_builders);
+                print scalar(localtime()), " [Z305] Locked working ACK format #$locked_ack_idx\n";
+            }
+            $last_tid = $ack_tid;
+            $tid_tries = 0 if $locked_ack_idx < 0;
+        }
+
+        my $ack_idx = $locked_ack_idx >= 0 ? $locked_ack_idx : ($tid_tries % scalar(@ack_builders));
+        my $ack = $ack_builders[$ack_idx]->($ack_tid);
         eval { syswrite($cli, $ack); };
 
         if (defined $evt && $evt =~ /^TimeLog$/i && defined $uid && $uid ne "" && defined $yr && $yr >= 2020 && defined $mo && defined $dy && defined $hr && defined $mi && defined $sc) {
-            $uid =~ s/^\s+|\s+$//g;
-            my $ts = sprintf("%04d-%02d-%02d %02d:%02d:%02d", $yr, $mo, $dy, $hr, $mi, $sc);
-            my $safe_uid = $uid;
-            $safe_uid =~ s/\\/\\\\/g;
-            $safe_uid =~ s/"/\\"/g;
-            my $json = "{\"punches\":[{\"machine_user_id\":\"$safe_uid\",\"punch_time\":\"$ts\"}]}";
+            if ($tid_tries > 0 && $locked_ack_idx < 0) {
+                print scalar(localtime()), " [Z305] Retry TransID=$ack_tid with ACK#$ack_idx\n";
+            } else {
+                $uid =~ s/^\s+|\s+$//g;
+                my $ts = sprintf("%04d-%02d-%02d %02d:%02d:%02d", $yr, $mo, $dy, $hr, $mi, $sc);
+                my $safe_uid = $uid;
+                $safe_uid =~ s/\\/\\\\/g;
+                $safe_uid =~ s/"/\\"/g;
+                my $json = "{\"punches\":[{\"machine_user_id\":\"$safe_uid\",\"punch_time\":\"$ts\"}]}";
 
-            my $pid = open(my $fh, "-|", "/usr/bin/curl", "-sS", "--max-time", "10",
-                "-X", "POST", "$api/staff-punches",
-                "-H", "X-Bridge-Secret: $sec",
-                "-H", "Content-Type: application/json",
-                "-d", $json);
-            my $resp = $pid ? do { local $/; <$fh> } : "curl_spawn_failed";
-            close($fh) if $pid;
-            $resp =~ s/\s+/ /g;
-            print scalar(localtime()), " [Z305] Event=" . ($evt || "?") . " TransID=" . ($tid || "?") . " UserID=$uid Time=$ts => $resp\n";
+                my $pid = open(my $fh, "-|", "/usr/bin/curl", "-sS", "--max-time", "10",
+                    "-X", "POST", "$api/staff-punches",
+                    "-H", "X-Bridge-Secret: $sec",
+                    "-H", "Content-Type: application/json",
+                    "-d", $json);
+                my $resp = $pid ? do { local $/; <$fh> } : "curl_spawn_failed";
+                close($fh) if $pid;
+                $resp =~ s/\s+/ /g;
+                print scalar(localtime()), " [Z305] Event=" . ($evt || "?") . " TransID=" . ($tid || "?") . " UserID=$uid Time=$ts => $resp\n";
+            }
         } else {
             print scalar(localtime()), " [Z305] Packet Event=" . ($evt || "?") . " TransID=" . ($tid || "?") . "\n";
         }
