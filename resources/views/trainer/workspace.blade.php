@@ -2113,31 +2113,38 @@
             @include('trainer.partials.attendance-screen')
             <div x-show="tab === 'profile'" x-cloak class="trainer-screen trainer-screen-profile space-y-5">
                 <h1 class="text-2xl font-semibold tracking-tight text-white">Profile</h1>
-                <p class="text-sm text-neutral-400">Your coaching performance and account.</p>
-                <!-- Trainer Identity Card -->
-                <div class="p-4 rounded-xl bg-[#141518] border border-[#26282D]  space-y-3">
-                    <div class="flex items-center gap-3">
-                        <div class="w-12 h-12 rounded-xl bg-[#F5A524] text-neutral-950 font-semibold text-base flex items-center justify-center shrink-0  ">
-                            {{ $initialsOf($trainer?->full_name ?? $user->name) }}
-                        </div>
+                <section class="rounded-xl bg-[#141518] border border-[#26282D] p-5 space-y-4">
+                    <div class="flex items-center gap-4">
+                        <div class="w-16 h-16 rounded-full bg-[#F5A524] text-neutral-950 font-semibold text-lg flex items-center justify-center shrink-0">{{ $initialsOf($trainer?->full_name ?? $user->name) }}</div>
                         <div class="min-w-0">
-                            <h2 class="text-sm font-semibold text-white truncate">{{ $trainer?->full_name ?? $user->name }}</h2>
-                            <p class="text-xs text-neutral-400">{{ $trainer?->branch?->name ?? 'Main Branch' }} &bull; {{ $trainer?->specialization ?? 'Personal Trainer' }}</p>
+                            <h2 class="text-lg font-semibold text-white break-words">{{ $trainer?->full_name ?? $user->name }}</h2>
+                            <p class="text-sm text-neutral-400">{{ $trainer?->specialization ?? 'Personal Trainer' }}</p>
+                            <p class="text-xs text-neutral-400 mt-1">{{ $trainer?->branch?->name ?? 'Main Branch' }}</p>
                         </div>
                     </div>
+                    <dl class="border-t border-[#26282D] divide-y divide-[#26282D] text-sm">
+                        <div class="flex justify-between gap-4 py-3"><dt class="text-neutral-400">Trainer ID</dt><dd class="text-white">{{ $trainer?->id ?? '—' }}</dd></div>
+                        <div class="flex justify-between gap-4 py-3"><dt class="text-neutral-400">Mobile number</dt><dd class="text-white text-right break-all">{{ $trainer?->phone ?? $user->phone ?? '—' }}</dd></div>
+                        <div class="flex justify-between gap-4 pt-3"><dt class="text-neutral-400">Shift hours</dt><dd class="text-white">{{ $trainer?->shift_hours ?? $user->shift_hours ?? 'Not set' }}@if($trainer?->shift_hours ?? $user->shift_hours) h @endif</dd></div>
+                    </dl>
+                </section>
+                <h2 class="text-base font-semibold text-white">Staff services</h2>
+                @if($user->role === 'trainer')
+                <a href="{{ route('trainer.payslips.index') }}" class="block p-4 rounded-xl border border-[#26282D] bg-[#141518] text-white text-sm font-semibold">My payslips <span class="float-right text-neutral-400">›</span></a>
+                @endif
+                @if($user->role === 'trainer' && $user->hasFeature('diet_nutrition'))<a href="{{ route('custom-diets.index') }}" class="block p-4 rounded-lg border border-[#26282D] bg-[#141518] text-white text-sm font-semibold">Custom Diet Plans →</a>@endif
+                @if($user->role === 'trainer')
+                    <a href="{{ route('trainer.schedule-requests.index') }}" class="flex items-center justify-between gap-3 p-4 rounded-lg border border-[#26282D] bg-[#141518] text-white">
+                        <div><span class="text-sm font-semibold">Leave &amp; weekly offs</span><p class="text-xs text-neutral-400 mt-1">Submit requests and track approvals</p></div><span class="text-[#F5A524] text-sm">Open →</span>
+                    </a>
+                    @if($user->canReviewStaffScheduleRequests())
+                    <a href="{{ route('app.schedule-requests.index') }}" class="flex items-center justify-between gap-3 p-4 rounded-lg border border-[#26282D] bg-[#141518] text-white"><div><span class="text-sm font-semibold">Manage staff requests</span><p class="text-xs text-neutral-400 mt-1">Approve or reject requests in your assigned branches</p></div><span class="text-[#F5A524] text-sm">Open →</span></a>
+                    @endif
+                @endif
+                
 
-                    <div class="grid grid-cols-2 gap-2 pt-2 border-t border-[#26282D] text-xs">
-                        <div class="p-2.5 rounded-xl bg-[#0D0E10] border border-[#26282D] text-center">
-                            <span class="text-xs text-slate-400 uppercase font-semibold block">Completed</span>
-                            <span class="text-base font-semibold text-white block mt-0.5">{{ $completedTotalCount }}</span>
-                        </div>
-                        <div class="p-2.5 rounded-xl bg-[#0D0E10] border border-[#26282D] text-center">
-                            <span class="text-xs text-slate-400 uppercase font-semibold block">Clients</span>
-                            <span class="text-base font-semibold text-[#F5A524] block mt-0.5">{{ $assignedCount }}</span>
-                        </div>
-                    </div>
-                </div>
-
+                <details class="rounded-xl bg-[#141518] border border-[#26282D] p-4 space-y-3">
+                    <summary class="cursor-pointer text-sm font-semibold text-white">Coaching performance &amp; feedback</summary>
                 <section class="trainer-chart p-4 rounded-2xl bg-[#141518] border border-[#26282D] space-y-4" aria-label="Coaching performance">
                     <div class="flex items-center justify-between gap-2"><h2 class="text-base font-semibold">Coaching performance</h2><div class="flex gap-1" role="group" aria-label="Performance period"><button type="button" @click="profilePeriod = 'month'" :aria-pressed="profilePeriod === 'month'" :class="profilePeriod === 'month' ? 'trainer-bg-brand trainer-text-on-brand' : 'trainer-text-muted'" class="px-3 py-2 rounded-lg text-xs">Month</button><button type="button" @click="profilePeriod = 'lifetime'" :aria-pressed="profilePeriod === 'lifetime'" :class="profilePeriod === 'lifetime' ? 'trainer-bg-brand trainer-text-on-brand' : 'trainer-text-muted'" class="px-3 py-2 rounded-lg text-xs">Lifetime</button></div></div>
                     <div class="grid grid-cols-2 gap-3"><div><p class="text-xs trainer-text-muted">Completed sessions</p><p class="text-3xl font-semibold tabular-nums" x-text="profilePeriod === 'month' ? @js($thisMonthCompletedCount) : @js($completedTotalCount)"></p></div><div><p class="text-xs trainer-text-muted">Coaching hours</p><p class="text-3xl font-semibold tabular-nums" x-text="(profilePeriod === 'month' ? @js($thisMonthHours) : @js($totalCoachingHours)) + 'h'"></p></div></div>
@@ -2148,47 +2155,6 @@
                         @endforeach
                     </div>
                 </section>
-                <!-- Coaching performance Card (#4) -->
-                @php
-                    $monthDelta = $thisMonthCompletedCount - $lastMonthCompletedCount;
-                @endphp
-                <div class="p-4 rounded-xl bg-[#141518] border border-[#26282D]  space-y-3">
-                    <div class="flex items-center justify-between gap-2">
-                        <div>
-                            <h3 class="text-xs font-semibold text-white ">Monthly Coaching Performance</h3>
-                            <p class="text-xs text-neutral-400 mt-0.5">{{ now()->format('F Y') }} summary</p>
-                        </div>
-                        <span class="px-2.5 py-1 rounded-lg bg-[#F5A524]/15 text-[#F5A524] border border-[#F5A524]/30 text-xs font-semibold shrink-0">
-                            {{ $totalRatingsCount ? '★ ' . number_format($averageRating, 1) . ' (' . $totalRatingsCount . ')' : 'Not rated yet' }}
-                        </span>
-                    </div>
-
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                        <div class="p-2.5 rounded-xl bg-[#0D0E10] border border-[#26282D]">
-                            <span class="text-xs text-neutral-400 uppercase font-semibold block">This Month</span>
-                            <span class="text-lg font-semibold text-emerald-400 block mt-0.5">{{ $thisMonthCompletedCount }}</span>
-                            <span class="text-xs font-semibold block mt-0.5 {{ $monthDelta >= 0 ? 'text-emerald-400/90' : 'text-amber-400' }}">
-                                {{ $monthDelta >= 0 ? '+' . $monthDelta : $monthDelta }} vs last mo ({{ $lastMonthCompletedCount }})
-                            </span>
-                        </div>
-                        <div class="p-2.5 rounded-xl bg-[#0D0E10] border border-[#26282D]">
-                            <span class="text-xs text-neutral-400 uppercase font-semibold block">Month Hours</span>
-                            <span class="text-lg font-semibold text-[#F5A524] block mt-0.5">{{ number_format($thisMonthHours, 1) }}h</span>
-                            <span class="text-xs text-neutral-400 block mt-0.5">Logged coaching</span>
-                        </div>
-                        <div class="p-2.5 rounded-xl bg-[#0D0E10] border border-[#26282D]">
-                            <span class="text-xs text-neutral-400 uppercase font-semibold block">All-Time Hours</span>
-                            <span class="text-lg font-semibold text-white block mt-0.5">{{ number_format($totalCoachingHours, 1) }}h</span>
-                            <span class="text-xs text-neutral-400 block mt-0.5">{{ $completedTotalCount }} sessions total</span>
-                        </div>
-                        <div class="p-2.5 rounded-xl bg-[#0D0E10] border border-[#26282D]">
-                            <span class="text-xs text-neutral-400 uppercase font-semibold block">Saved Plans</span>
-                            <span class="text-lg font-semibold text-violet-300 block mt-0.5" x-text="(workoutTemplates.length + dietTemplates.length)"></span>
-                            <span class="text-xs text-neutral-400 block mt-0.5">Reusable templates</span>
-                        </div>
-                    </div>
-                </div>
-
                 <!-- Client feedback & Ratings (#4) -->
                 <div class="p-4 rounded-xl bg-[#141518] border border-[#26282D]  space-y-3">
                     <div class="flex items-center justify-between">
@@ -2230,40 +2196,19 @@
                     @endif
                 </div>
 
-                <h2 class="text-base font-semibold text-white">Staff services</h2>
-                <button type="button" @click="setTab('attendance')" class="w-full text-left p-4 rounded-xl border border-[#26282D] bg-[#141518] text-white text-sm font-semibold">My attendance <span class="float-right text-neutral-400">›</span></button>
-                @if($user->role === 'trainer')
-                <a href="{{ route('trainer.payslips.index') }}" class="block p-4 rounded-xl border border-[#26282D] bg-[#141518] text-white text-sm font-semibold">My payslips <span class="float-right text-neutral-400">›</span></a>
-                @endif
-                @if($user->role === 'trainer' && $user->hasFeature('diet_nutrition'))<a href="{{ route('custom-diets.index') }}" class="block p-4 rounded-lg border border-[#26282D] bg-[#141518] text-white text-sm font-semibold">Custom Diet Plans →</a>@endif
-                @if($user->role === 'trainer')
-                    <a href="{{ route('trainer.schedule-requests.index') }}" class="flex items-center justify-between gap-3 p-4 rounded-lg border border-[#26282D] bg-[#141518] text-white">
-                        <div><span class="text-sm font-semibold">Leave &amp; weekly offs</span><p class="text-xs text-neutral-400 mt-1">Submit requests and track approvals</p></div><span class="text-[#F5A524] text-sm">Open →</span>
-                    </a>
-                    @if($user->canReviewStaffScheduleRequests())
-                    <a href="{{ route('app.schedule-requests.index') }}" class="flex items-center justify-between gap-3 p-4 rounded-lg border border-[#26282D] bg-[#141518] text-white"><div><span class="text-sm font-semibold">Manage staff requests</span><p class="text-xs text-neutral-400 mt-1">Approve or reject requests in your assigned branches</p></div><span class="text-[#F5A524] text-sm">Open →</span></a>
-                    @endif
-                @endif
-                
-
-                <h2 class="text-base font-semibold text-white">Account &amp; preferences</h2>
-                <details class="p-4 rounded-xl bg-[#141518] border border-[#26282D]">
-                    <summary class="cursor-pointer text-sm font-semibold">Personal information</summary>
-                    <div class="mt-3 text-sm space-y-2"><p>{{ $trainer?->full_name ?? $user->name }}</p><p>Trainer ID: {{ $trainer?->id ?? '—' }}</p><p>{{ $trainer?->branch?->name ?? 'Main Branch' }}</p></div>
                 </details>
-                <div class="p-4 rounded-xl bg-[#141518] border border-[#26282D]"><p class="text-sm font-semibold">Appearance</p><p class="text-xs text-neutral-400 mt-1">Follows device settings · Gym brand colour</p></div>
-                <div class="p-4 rounded-xl bg-[#141518] border border-[#26282D]"><p class="text-sm font-semibold">Help &amp; support</p><p class="text-xs text-neutral-400 mt-1">Contact your gym administrator for account and scheduling assistance.</p></div>
+                <h2 class="text-base font-semibold text-white">Account</h2>
                 <!-- Change Password Form -->
-                <div class="p-4 rounded-xl bg-[#141518] border border-[#26282D]  space-y-3">
-                    <h3 class="text-xs font-semibold text-white">Change Password</h3>
+                <details class="p-4 rounded-xl bg-[#141518] border border-[#26282D] space-y-3">
+                    <summary class="cursor-pointer text-sm font-semibold text-white">Change password</summary>
 
-                    <form action="{{ route('trainer.profile.update-password') }}" method="POST" class="space-y-2.5">
+                    <form action="{{ route('trainer.profile.update-password') }}" method="POST" class="mt-4 space-y-3">
                         @csrf
                         <div>
                             <label class="block text-xs font-medium text-neutral-400 mb-1">Current Password</label>
                             <input type="password" name="current_password" required class="w-full px-3 py-2 rounded-xl bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:border-[#F5A524] focus:outline-none">
                         </div>
-                        <div class="grid grid-cols-2 gap-2">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
                                 <label class="block text-xs font-medium text-neutral-400 mb-1">New Password</label>
                                 <input type="password" name="password" required minlength="6" class="w-full px-3 py-2 rounded-xl bg-[#0D0E10] border border-[#26282D] text-xs text-white focus:border-[#F5A524] focus:outline-none">
@@ -2277,7 +2222,7 @@
                             Update password
                         </button>
                     </form>
-                </div>
+                </details>
 
                 <!-- Sign Out -->
                 <div>
