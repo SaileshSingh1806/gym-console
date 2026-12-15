@@ -62,8 +62,11 @@ class StaffScheduleRequestController extends Controller
             ->with(['reviewer'=>fn($q)=>$q->where('tenant_id',$tenant->id)])
             ->when($historyStatus!=='ALL',fn($q)=>$q->where('status',$historyStatus))
             ->orderByDesc('start_date')->orderByDesc('id')->paginate(15)->withQueryString();
+        $historyGroups = $requests->getCollection()->groupBy(function ($item) {
+            return $item->start_date ? $item->start_date->format('F Y') : 'Undated requests';
+        });
         $shiftHours = $this->configuredShiftHours($tenant, $request->user());
-        return response()->view('trainer.schedule-requests',compact('tenant','requests','shiftHours','historyStatus'))->header('Cache-Control','private, no-store');
+        return response()->view('trainer.schedule-requests',compact('tenant','requests','shiftHours','historyStatus','historyGroups'))->header('Cache-Control','private, no-store');
     }
 
     public function store(Request $request)
