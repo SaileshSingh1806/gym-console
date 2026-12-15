@@ -57,9 +57,13 @@ class StaffScheduleRequestController extends Controller
     public function mine(Request $request)
     {
         $tenant=$this->trainer($request);
-        $requests=StaffScheduleRequest::where('tenant_id',$tenant->id)->where('user_id',$request->user()->id)->latest()->paginate(15);
+        $historyStatus = $request->validate(['history_status'=>'nullable|in:ALL,PENDING,APPROVED,REJECTED'])['history_status'] ?? 'ALL';
+        $requests=StaffScheduleRequest::where('tenant_id',$tenant->id)->where('user_id',$request->user()->id)
+            ->with(['reviewer'=>fn($q)=>$q->where('tenant_id',$tenant->id)])
+            ->when($historyStatus!=='ALL',fn($q)=>$q->where('status',$historyStatus))
+            ->orderByDesc('start_date')->orderByDesc('id')->paginate(15)->withQueryString();
         $shiftHours = $this->configuredShiftHours($tenant, $request->user());
-        return response()->view('trainer.schedule-requests',compact('tenant','requests','shiftHours'))->header('Cache-Control','private, no-store');
+        return response()->view('trainer.schedule-requests',compact('tenant','requests','shiftHours','historyStatus'))->header('Cache-Control','private, no-store');
     }
 
     public function store(Request $request)
