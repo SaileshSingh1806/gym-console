@@ -658,4 +658,20 @@ class Phase9TrainerAccessibleSystemsTest extends TestCase
         $this->post(route('trainer.schedule-requests.store'), array_replace($payload, ['start_date' => $next, 'end_date' => $next]))->assertSessionHas('success');
         $this->assertDatabaseHas('staff_schedule_requests', ['tenant_id' => $this->tenantA->id, 'user_id' => $this->trainerUser1->id, 'leave_kind' => 'HALF_DAY', 'status' => 'PENDING']);
     }
+
+    public function test_trainer_leave_history_renders_approval_details_and_filters(): void
+    {
+        $date = now()->addDay()->toDateString();
+        \App\Models\StaffScheduleRequest::create([
+            'tenant_id' => $this->tenantA->id, 'user_id' => $this->trainerUser1->id,
+            'type' => 'LEAVE', 'start_date' => $date, 'end_date' => $date,
+            'leave_kind' => 'UNPAID', 'reason' => 'Personal appointment',
+            'status' => 'APPROVED', 'reviewed_by' => $this->ownerA->id,
+            'reviewed_at' => now(), 'review_comment' => 'Approved for coverage',
+        ]);
+        $this->actingAs($this->trainerUser1)->get(route('trainer.schedule-requests.index'))
+            ->assertOk()->assertSee('Approval details')->assertSee('Personal appointment')->assertSee('Approved for coverage');
+        $this->get(route('trainer.schedule-requests.index', ['history_status' => 'PENDING']))
+            ->assertOk()->assertDontSee('Personal appointment');
+    }
 }
