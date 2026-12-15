@@ -6,7 +6,9 @@
 @if(session('success'))<p class="p-3 border border-line rounded-lg text-fg">{{ session('success') }}</p>@endif
 @if(session('warning'))<p class="text-sm text-amber-500">{{ session('warning') }}</p>@endif
 @if($errors->any())<div class="text-sm text-red-500">@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
-@php($meta = auth()->user()->metadata ?? [])
+@php
+    $meta = auth()->user()->metadata ?? [];
+@endphp
 <div class="border border-line rounded-lg bg-surface p-4 text-sm"><span class="text-fg-muted">Regular weekly off</span><p class="text-fg mt-1">{{ ($meta['weekly_off_mode']??'none')==='fixed' ? collect($meta['weekly_off_days']??[])->map(fn($d)=>['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][$d]??'')->filter()->join(', ') : ucfirst($meta['weekly_off_mode']??'Not configured') }}</p></div>
 <form method="POST" action="{{ route('trainer.schedule-requests.store') }}" x-data="{type:{{ \Illuminate\Support\Js::from(old('type','LEAVE')) }}}" class="border border-line rounded-lg bg-surface p-4 space-y-4">
 @csrf
