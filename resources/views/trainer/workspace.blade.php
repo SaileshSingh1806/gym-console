@@ -2113,19 +2113,23 @@
             @include('trainer.partials.attendance-screen')
             <div x-show="tab === 'profile'" x-cloak class="trainer-screen trainer-screen-profile space-y-5">
                 <h1 class="text-2xl font-semibold tracking-tight text-white">Profile</h1>
-                <section class="rounded-xl bg-[#141518] border border-[#26282D] p-5 space-y-4">
-                    <div class="flex items-center gap-4">
-                        <div class="w-16 h-16 rounded-full bg-[#F5A524] text-neutral-950 font-semibold text-lg flex items-center justify-center shrink-0">{{ $initialsOf($trainer?->full_name ?? $user->name) }}</div>
+                <section class="rounded-2xl bg-[#141518] border border-[#26282D] px-5 py-6 space-y-5">
+                    <div class="flex flex-col items-center text-center gap-3">
+                        <div class="relative w-24 h-24 rounded-full overflow-hidden bg-[#0D0E10] border border-[#26282D] text-white font-semibold text-2xl flex items-center justify-center shrink-0">
+                            {{ $initialsOf($trainer?->full_name ?? $user->name) }}
+                            @if($trainer?->photo_path)
+                                <img src="{{ \Illuminate\Support\Str::startsWith($trainer->photo_path, ['https://', 'http://', '/']) ? $trainer->photo_path : \Illuminate\Support\Facades\Storage::disk('public')->url($trainer->photo_path) }}" alt="{{ $trainer->full_name }}" width="96" height="96" class="absolute inset-0 w-full h-full object-cover object-top" onerror="this.hidden=true;this.style.display='none'">
+                            @endif
+                        </div>
                         <div class="min-w-0">
-                            <h2 class="text-lg font-semibold text-white break-words">{{ $trainer?->full_name ?? $user->name }}</h2>
-                            <p class="text-sm text-neutral-400">{{ $trainer?->specialization ?? 'Personal Trainer' }}</p>
-                            <p class="text-xs text-neutral-400 mt-1">{{ $trainer?->branch?->name ?? 'Main Branch' }}</p>
+                            <h2 class="text-xl font-semibold tracking-tight text-white break-words">{{ $trainer?->full_name ?? $user->name }}</h2>
+                            <p class="text-sm text-neutral-400 mt-1">{{ $trainer?->specialization ?: 'Personal Trainer' }}</p>
+                            <p class="text-xs text-neutral-400 mt-1">{{ $tenant->name }}@if($trainer?->branch?->name) · {{ $trainer->branch->name }}@endif</p>
                         </div>
                     </div>
                     <dl class="border-t border-[#26282D] divide-y divide-[#26282D] text-sm">
-                        <div class="flex justify-between gap-4 py-3"><dt class="text-neutral-400">Trainer ID</dt><dd class="text-white">{{ $trainer?->id ?? '—' }}</dd></div>
                         <div class="flex justify-between gap-4 py-3"><dt class="text-neutral-400">Mobile number</dt><dd class="text-white text-right break-all">{{ $trainer?->phone ?? $user->phone ?? '—' }}</dd></div>
-                        <div class="flex justify-between gap-4 pt-3"><dt class="text-neutral-400">Shift hours</dt><dd class="text-white">{{ $trainer?->shift_hours ?? $user->shift_hours ?? 'Not set' }}@if($trainer?->shift_hours ?? $user->shift_hours) h @endif</dd></div>
+                        <div class="flex justify-between gap-4 pt-3"><dt class="text-neutral-400">Shift hours</dt><dd class="text-white text-right">{{ $trainer?->shift_hours ?? $user->shift_hours ?? 'Not set' }}@if($trainer?->shift_hours ?? $user->shift_hours) h @endif</dd></div>
                     </dl>
                 </section>
                 <h2 class="text-base font-semibold text-white">Staff services</h2>
@@ -2719,6 +2723,26 @@
                             </template>
                         </div>
 
+                        <template x-if="selectedMember?.custom_diets?.length">
+                            <section class="rounded-xl bg-[#0D0E10] border border-[#26282D] p-4 space-y-3">
+                                <div class="flex items-center justify-between gap-2">
+                                    <h4 class="text-sm font-semibold text-white">Custom diet plans</h4>
+                                    <span class="text-xs text-neutral-400" x-text="selectedMember.custom_diets.length + ' assigned'"></span>
+                                </div>
+                                <div class="divide-y divide-[#26282D]">
+                                    <template x-for="plan in selectedMember.custom_diets" :key="plan.id">
+                                        <a :href="plan.url" class="flex items-center gap-3 py-3 min-w-0 text-left">
+                                            <span class="w-9 h-9 rounded-lg bg-[#141518] border border-[#26282D] flex items-center justify-center shrink-0">
+                                                <svg aria-hidden="true" class="w-4 h-4 text-neutral-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h8"/></svg>
+                                            </span>
+                                            <span class="flex-1 min-w-0"><span class="block text-sm font-medium text-white break-words" x-text="plan.title"></span><span class="block text-xs text-neutral-400 mt-1" x-text="[plan.format,plan.date].filter(Boolean).join(' · ')"></span></span>
+                                            <span class="text-xs font-semibold text-[#F5A524] shrink-0">View</span>
+                                        </a>
+                                    </template>
+                                </div>
+                            </section>
+                        </template>
+
                         <!-- Diet Plan -->
                         <div class="p-3.5 rounded-xl bg-[#0D0E10] border border-[#26282D] space-y-2.5">
                             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -2729,7 +2753,7 @@
                                             <span class="px-1.5 py-0.5 rounded text-xs sm:text-xs font-semibold bg-emerald-500/15 text-emerald-400" x-text="selectedMember.active_diet.calories + ' kcal • ' + selectedMember.active_diet.protein + 'g P'"></span>
                                         </template>
                                     </div>
-                                    <h4 class="text-sm sm:text-[15px] font-semibold text-white truncate mt-0.5" x-text="selectedMember?.active_diet?.title || 'None assigned yet'"></h4>
+                                    <h4 class="text-sm sm:text-[15px] font-semibold text-white truncate mt-0.5" x-text="selectedMember?.active_diet?.title || (selectedMember?.custom_diets?.length ? 'Custom diet assigned' : 'None assigned yet')"></h4>
                                 </div>
                                 <div class="flex items-center gap-1.5 shrink-0 flex-wrap">
                                     <template x-if="selectedMember?.active_diet?.meals?.length > 0">
