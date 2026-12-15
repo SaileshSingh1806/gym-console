@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\DietPlan;
+use App\Models\CustomDietPlan;
 use App\Models\Member;
 use App\Models\MemberAgreement;
 use App\Models\MemberPtPackage;
@@ -59,10 +60,28 @@ class TrainerController extends Controller
             ])
             ->get() : collect();
 
+        // Published custom documents are separate from structured meal plans.
+        $customDiets = $user->role === 'trainer' && $user->hasFeature('diet_nutrition') && $assignedMembers->isNotEmpty()
+            ? CustomDietPlan::where('tenant_id', $tenant->id)
+                ->whereIn('member_id', $assignedMembers->modelKeys())
+                ->whereNotNull('published_at')
+                ->orderByDesc('plan_date')->orderByDesc('id')
+                ->get(['id', 'member_id', 'title', 'plan_date', 'pdf_path'])
+                ->groupBy('member_id')
+            : collect();
+
         $defaultHealthQuestions = collect(TenantAgreementTemplate::getDefaultHealthQuestions())->keyBy('id');
         $memberPayloads = $assignedMembers->mapWithKeys(
             fn (Member $member): array => [
-                $member->id => $this->formatAssignedMemberPayload($member, $defaultHealthQuestions),
+                $member->id => $this->formatAssignedMemberPayload($member, $defaultHealthQuestions) + [
+                    'custom_diets' => $customDiets->get($member->id, collect())->map(fn ($plan) => [
+                        'id' => $plan->id,
+                        'title' => $plan->title,
+                        'date' => $plan->plan_date?->format('d M Y'),
+                        'format' => $plan->pdf_path ? 'PDF document' : 'Diet document',
+                        'url' => route('custom-diets.document', $plan->id),
+                    ])->values()->all(),
+                ],
             ]
         )->all();
 
