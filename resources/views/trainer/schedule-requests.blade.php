@@ -21,10 +21,53 @@
 <label class="block text-sm text-fg-muted">Reason<textarea name="reason" required maxlength="1000" rows="3" class="mt-1 w-full p-3 rounded-lg border border-line bg-raised text-fg">{{ old('reason') }}</textarea></label>
 <button type="submit" class="w-full rounded-lg p-3 font-semibold text-sm" style="background:#F5A524;color:#16130B">Submit request</button>
 </form>
-<h2 class="font-semibold text-fg">Request history</h2>
-<div class="space-y-3">
-@forelse($requests as $item)
-<article class="p-4 sm:p-5 space-y-3 border border-line rounded-lg bg-surface"><div class="flex justify-between gap-3"><strong class="text-fg text-sm">{{ $item->type==='LEAVE'?($item->leave_kind==='HALF_DAY'?'Half Day Leave':'Full Day Leave'):'Weekly off change' }}</strong><span class="text-xs font-medium {{ match($item->status) {'APPROVED'=>'text-emerald-600 dark:text-emerald-400','REJECTED'=>'text-red-600 dark:text-red-400',default=>'text-amber-600 dark:text-amber-400'} }}">{{ ucfirst(strtolower($item->status)) }}</span></div><p class="text-sm text-fg">{{ $item->start_date->format('d M Y') }}@if($item->replacement_date || !$item->start_date->isSameDay($item->end_date)) – {{ ($item->replacement_date??$item->end_date)->format('d M Y') }}@endif @if($item->type==='LEAVE') · {{ $item->leave_kind==='HALF_DAY'?'0.5 day':((int)$item->start_date->diffInDays($item->end_date)+1).' '.($item->start_date->isSameDay($item->end_date)?'day':'days') }}@endif</p><div class="border-t border-line pt-3"><p class="text-xs text-fg-muted mb-1">Reason</p><p class="text-sm text-fg-muted leading-relaxed whitespace-pre-wrap break-words">{{ $item->reason }}</p></div>@if($item->review_comment)<p class="text-sm text-fg">Review comment: {{ $item->review_comment }}</p>@endif</article>
-@empty<p class="p-6 text-center text-sm text-fg-muted">No requests yet.</p>@endforelse
-</div>{{ $requests->links() }}
+<section aria-labelledby="request-history-heading" class="min-w-0 space-y-3 pt-2">
+    <div class="flex items-baseline justify-between gap-3">
+        <h2 id="request-history-heading" class="text-base font-semibold tracking-tight text-fg">Request history</h2>
+        <span class="text-xs tabular-nums text-fg-muted">{{ $requests->total() }} {{ $requests->total() === 1 ? 'request' : 'requests' }}</span>
+    </div>
+    <div class="overflow-hidden rounded-xl border border-line bg-surface divide-y divide-line">
+        @forelse($requests as $item)
+            @php
+                $halfDay = $item->leave_kind === 'HALF_DAY';
+                $isLeave = $item->type === 'LEAVE';
+                $end = $item->replacement_date ?? $item->end_date;
+                $singleDay = !$end || $item->start_date->isSameDay($end);
+                $days = $isLeave && $end ? (int) $item->start_date->diffInDays($end) + 1 : 1;
+                $tone = match ($item->status) {
+                    'APPROVED' => 'text-emerald-600 dark:text-emerald-400',
+                    'REJECTED' => 'text-red-600 dark:text-red-400',
+                    default => 'text-amber-600 dark:text-amber-400',
+                };
+                $longReason = mb_strlen($item->reason ?? '') > 120 || substr_count($item->reason ?? '', "\n") > 2;
+            @endphp
+            <article class="min-w-0 px-4 py-4 sm:px-5" x-data="{ expanded: false }">
+                <div class="flex items-start justify-between gap-2">
+                    <h3 class="min-w-0 text-sm font-semibold leading-5 text-fg">{{ $isLeave ? ($halfDay ? 'Half Day Leave' : 'Full Day Leave') : 'Weekly off change' }}</h3>
+                    <span class="shrink-0 inline-flex items-center gap-1.5 pt-0.5 text-xs font-medium {{ $tone }}"><span aria-hidden="true" class="h-1.5 w-1.5 rounded-full bg-current"></span>{{ ucfirst(strtolower($item->status)) }}</span>
+                </div>
+                <div class="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs leading-5 text-fg-muted">
+                    <span>{{ $item->start_date->format('d M Y') }}@if(!$singleDay) – {{ $end->format('d M Y') }}@endif</span>
+                    @if($isLeave)<span aria-hidden="true">·</span><span>{{ $halfDay ? '0.5 day' : $days.' '.($days === 1 ? 'day' : 'days') }}</span>@endif
+                </div>
+                <div class="mt-3 min-w-0">
+                    <p class="mb-1 text-xs font-medium text-fg-muted">Reason</p>
+                    <p id="request-reason-{{ $item->id }}" class="text-sm leading-relaxed text-fg-muted whitespace-pre-wrap break-words" style="overflow-wrap:anywhere" @if($longReason) :class="expanded ? '' : 'line-clamp-2'" @endif>{{ $item->reason }}</p>
+                    @if($longReason)
+                        <button type="button" class="mt-1 min-h-9 text-xs font-semibold text-fg underline underline-offset-4" @click="expanded = !expanded" :aria-expanded="expanded" aria-controls="request-reason-{{ $item->id }}" x-text="expanded ? 'Show less' : 'Read more'">Read more</button>
+                    @endif
+                </div>
+                @if($item->review_comment)
+                    <div class="mt-3 border-t border-line pt-3">
+                        <p class="mb-1 text-xs font-medium text-fg-muted">Review comment</p>
+                        <p class="text-sm leading-relaxed text-fg whitespace-pre-wrap break-words" style="overflow-wrap:anywhere">{{ $item->review_comment }}</p>
+                    </div>
+                @endif
+            </article>
+        @empty
+            <p class="px-4 py-8 text-center text-sm text-fg-muted">No requests yet.</p>
+        @endforelse
+    </div>
+    {{ $requests->links() }}
+</section>
 </div></x-app-layout>
