@@ -21,18 +21,18 @@
 <label class="block text-sm text-fg-muted">Reason<textarea name="reason" required maxlength="1000" rows="3" class="mt-1 w-full p-3 rounded-lg border border-line bg-raised text-fg">{{ old('reason') }}</textarea></label>
 <button type="submit" class="w-full rounded-lg p-3 font-semibold text-sm" style="background:#F5A524;color:#16130B">Submit request</button>
 </form>
-<section aria-labelledby="request-history-heading" class="min-w-0 space-y-4 pt-2" x-data="{ filter: 'ALL', active: null }">
+<section aria-labelledby="request-history-heading" class="min-w-0 space-y-4 pt-2" x-data="{ active: null }">
     <div class="flex items-baseline justify-between gap-3">
         <h2 id="request-history-heading" class="text-lg font-semibold tracking-tight text-fg">Leave history</h2>
         <span class="text-xs text-fg-muted">{{ $requests->total() }} {{ $requests->total() === 1 ? 'request' : 'requests' }}</span>
     </div>
-    <div class="flex flex-wrap gap-2" role="group" aria-label="Filter requests on this page">
+    <div class="flex flex-wrap gap-2" role="group" aria-label="Filter leave history">
         @foreach(['ALL'=>'All requests','PENDING'=>'Pending','APPROVED'=>'Approved','REJECTED'=>'Rejected'] as $key=>$label)
-            <button type="button" @click="filter = @js($key)" :aria-pressed="filter === @js($key)" :class="filter === @js($key) ? 'bg-raised text-fg border-line' : 'text-fg-muted border-transparent'" class="rounded-lg border px-3 py-2 text-xs font-medium">{{ $label }}</button>
+            <a href="{{ route('trainer.schedule-requests.index', ['history_status'=>$key]) }}" @if($historyStatus === $key) aria-current="page" @endif class="rounded-lg border px-3 py-2 text-xs font-medium {{ $historyStatus === $key ? 'bg-raised text-fg border-line' : 'text-fg-muted border-transparent' }}">{{ $label }}</a>
         @endforeach
     </div>
     @forelse($requests->getCollection()->sortByDesc('start_date')->groupBy(fn($item)=>$item->start_date->format('F Y')) as $month=>$items)
-        <div class="space-y-2" x-show="filter === 'ALL' || @js($items->pluck('status')->unique()->values()->all()).includes(filter)">
+        <div class="space-y-2">
             <h3 class="text-xs font-medium uppercase tracking-wider text-fg-muted">{{ $month }}</h3>
             <div class="divide-y divide-line">
                 @foreach($items as $item)
@@ -46,8 +46,8 @@
                         $title = $isLeave ? ($halfDay?'Half Day Leave':'Full Day Leave') : 'Weekly off change';
                         $tone = match($item->status) {'APPROVED'=>'text-emerald-600 dark:text-emerald-400','REJECTED'=>'text-red-600 dark:text-red-400',default=>'text-amber-600 dark:text-amber-400'};
                     @endphp
-                    <div x-show="filter === 'ALL' || filter === @js($item->status)">
-                        <button type="button" @click="active = {{ (int)$item->id }}; $nextTick(() => $refs.sheet{{ (int)$item->id }}.focus())" class="flex w-full items-center gap-4 py-4 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+                    <div>
+                        <button type="button" @click="active = {{ (int)$item->id }}" class="flex w-full items-center gap-4 py-4 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
                             <span class="w-12 shrink-0 text-center"><span class="block text-2xl font-semibold tabular-nums leading-none text-fg">{{ $item->start_date->format('d') }}</span><span class="mt-1 block text-xs uppercase text-fg-muted">{{ $item->start_date->format('D') }}</span></span>
                             <span class="h-10 w-px shrink-0 bg-line" aria-hidden="true"></span>
                             <span class="min-w-0 flex-1"><span class="block text-sm font-semibold text-fg">{{ $title }}</span><span class="mt-1 block text-xs text-fg-muted">{{ $isLeave ? $duration : 'To '.($end?->format('d M') ?? '—') }}</span><span class="mt-1 block text-xs font-medium {{ $tone }}">{{ ucfirst(strtolower($item->status)) }}</span></span>
@@ -79,9 +79,6 @@
     @empty
         <p class="py-8 text-center text-sm text-fg-muted">No requests yet.</p>
     @endforelse
-    @if($requests->count())
-        <p x-show="filter !== 'ALL' && !@js($requests->getCollection()->pluck('status')->unique()->values()->all()).includes(filter)" class="py-5 text-center text-sm text-fg-muted">No matching requests on this page.</p>
-    @endif
     {{ $requests->links() }}
 </section>
 </div></x-app-layout>
