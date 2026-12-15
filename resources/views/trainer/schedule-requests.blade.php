@@ -28,10 +28,10 @@
     </div>
     <div class="flex flex-wrap gap-2" role="group" aria-label="Filter leave history">
         @foreach(['ALL'=>'All requests','PENDING'=>'Pending','APPROVED'=>'Approved','REJECTED'=>'Rejected'] as $key=>$label)
-            <a href="{{ route('trainer.schedule-requests.index', ['history_status'=>$key]) }}" @if($historyStatus === $key) aria-current="page" @endif class="rounded-lg border px-3 py-2 text-xs font-medium {{ $historyStatus === $key ? 'bg-raised text-fg border-line' : 'text-fg-muted border-transparent' }}">{{ $label }}</a>
+            <a href="{{ route('trainer.schedule-requests.index', ['history_status'=>$key]) }}" @if(($historyStatus ?? 'ALL') === $key) aria-current="page" @endif class="rounded-lg border px-3 py-2 text-xs font-medium {{ ($historyStatus ?? 'ALL') === $key ? 'bg-raised text-fg border-line' : 'text-fg-muted border-transparent' }}">{{ $label }}</a>
         @endforeach
     </div>
-    @forelse($requests->getCollection()->sortByDesc('start_date')->groupBy(fn($item)=>$item->start_date->format('F Y')) as $month=>$items)
+    @forelse($historyGroups as $month => $items)
         <div class="space-y-2">
             <h3 class="text-xs font-medium uppercase tracking-wider text-fg-muted">{{ $month }}</h3>
             <div class="divide-y divide-line">
@@ -40,17 +40,17 @@
                         $isLeave = $item->type === 'LEAVE';
                         $halfDay = $item->leave_kind === 'HALF_DAY';
                         $end = $item->replacement_date ?? $item->end_date;
-                        $single = !$end || $item->start_date->isSameDay($end);
-                        $days = $end ? (int)$item->start_date->diffInDays($end)+1 : 1;
+                        $single = !$end || !$item->start_date || $item->start_date->isSameDay($end);
+                        $days = $end && $item->start_date ? (int)$item->start_date->diffInDays($end)+1 : 1;
                         $duration = $isLeave ? ($halfDay ? '0.5 day' : $days.' '.($days===1?'day':'days')) : 'Weekly off change';
-                        $title = $isLeave ? ($halfDay?'Half Day Leave':'Full Day Leave') : 'Weekly off change';
+                        $requestTitle = $isLeave ? ($halfDay?'Half Day Leave':'Full Day Leave') : 'Weekly off change';
                         $tone = match($item->status) {'APPROVED'=>'text-emerald-600 dark:text-emerald-400','REJECTED'=>'text-red-600 dark:text-red-400',default=>'text-amber-600 dark:text-amber-400'};
                     @endphp
                     <div>
                         <button type="button" @click="active = {{ (int)$item->id }}" class="flex w-full items-center gap-4 py-4 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
-                            <span class="w-12 shrink-0 text-center"><span class="block text-2xl font-semibold tabular-nums leading-none text-fg">{{ $item->start_date->format('d') }}</span><span class="mt-1 block text-xs uppercase text-fg-muted">{{ $item->start_date->format('D') }}</span></span>
+                            <span class="w-12 shrink-0 text-center"><span class="block text-2xl font-semibold tabular-nums leading-none text-fg">{{ $item->start_date?->format('d') ?? '—' }}</span><span class="mt-1 block text-xs uppercase text-fg-muted">{{ $item->start_date?->format('D') ?? '—' }}</span></span>
                             <span class="h-10 w-px shrink-0 bg-line" aria-hidden="true"></span>
-                            <span class="min-w-0 flex-1"><span class="block text-sm font-semibold text-fg">{{ $title }}</span><span class="mt-1 block text-xs text-fg-muted">{{ $isLeave ? $duration : 'To '.($end?->format('d M') ?? '—') }}</span><span class="mt-1 block text-xs font-medium {{ $tone }}">{{ ucfirst(strtolower($item->status)) }}</span></span>
+                            <span class="min-w-0 flex-1"><span class="block text-sm font-semibold text-fg">{{ $requestTitle }}</span><span class="mt-1 block text-xs text-fg-muted">{{ $isLeave ? $duration : 'To '.($end?->format('d M') ?? '—') }}</span><span class="mt-1 block text-xs font-medium {{ $tone }}">{{ ucfirst(strtolower($item->status)) }}</span></span>
                             <svg aria-hidden="true" class="h-4 w-4 shrink-0 text-fg-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m9 18 6-6-6-6"/></svg>
                         </button>
                         <template x-teleport="body">
@@ -58,7 +58,7 @@
                                 <section role="dialog" aria-modal="true" aria-labelledby="leave-title-{{ $item->id }}" x-ref="sheet{{ (int)$item->id }}" tabindex="-1" x-trap.noscroll="active === {{ (int)$item->id }}" class="max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-line bg-surface p-5 pb-8 text-fg sm:rounded-2xl">
                                     <div class="mx-auto mb-4 h-1 w-8 rounded-full bg-line sm:hidden"></div>
                                     <div class="flex items-center justify-between gap-3"><h3 id="leave-title-{{ $item->id }}" class="text-base font-semibold">Leave details</h3><button type="button" @click="active = null" aria-label="Close details" class="min-h-10 min-w-10 text-xl text-fg-muted">×</button></div>
-                                    <div class="mt-4 space-y-1"><p class="text-sm font-medium {{ $tone }}">{{ ucfirst(strtolower($item->status)) }}</p><p class="text-2xl font-semibold tracking-tight">{{ $title }}</p><p class="text-sm text-fg-muted">{{ $item->start_date->format('l, d F Y') }}@if(!$single) – {{ $end->format('d M Y') }}@endif</p></div>
+                                    <div class="mt-4 space-y-1"><p class="text-sm font-medium {{ $tone }}">{{ ucfirst(strtolower($item->status)) }}</p><p class="text-2xl font-semibold tracking-tight">{{ $requestTitle }}</p><p class="text-sm text-fg-muted">{{ $item->start_date?->format('l, d F Y') ?? 'Date unavailable' }}@if(!$single) – {{ $end->format('d M Y') }}@endif</p></div>
                                     <dl class="mt-5 space-y-3 border-y border-line py-4 text-sm">
                                         @if($isLeave)<div class="flex justify-between gap-3"><dt class="text-fg-muted">Duration</dt><dd>{{ $duration }}</dd></div>@endif
                                         <div class="flex justify-between gap-3"><dt class="text-fg-muted">Requested on</dt><dd>{{ $item->created_at?->format('d M Y') ?? '—' }}</dd></div>
