@@ -641,4 +641,21 @@ class Phase9TrainerAccessibleSystemsTest extends TestCase
             ->assertSee('Avoid heavy Valsalva maneuver during squats.')
             ->assertDontSee('UNASSIGNED_SECRET_CONDITION');
     }
+
+    public function test_leave_duration_options_and_server_side_shift_eligibility(): void
+    {
+        $this->trainerProfile1->update(['shift_hours' => 5]);
+        $this->actingAs($this->trainerUser1);
+        $this->get(route('trainer.schedule-requests.index'))->assertOk()->assertSee('value="FULL_DAY"', false)->assertDontSee('value="HALF_DAY"', false);
+        $date = now()->addDay()->toDateString();
+        $payload = ['type' => 'LEAVE', 'start_date' => $date, 'end_date' => $date, 'reason' => 'Personal leave', 'leave_kind' => 'HALF_DAY'];
+        $this->post(route('trainer.schedule-requests.store'), $payload)->assertSessionHasErrors('leave_kind');
+        $this->post(route('trainer.schedule-requests.store'), array_replace($payload, ['leave_kind' => 'FULL_DAY']))->assertSessionHas('success');
+        $this->assertDatabaseHas('staff_schedule_requests', ['tenant_id' => $this->tenantA->id, 'user_id' => $this->trainerUser1->id, 'leave_kind' => 'UNPAID', 'status' => 'PENDING']);
+        $this->trainerProfile1->update(['shift_hours' => 8]);
+        $this->get(route('trainer.schedule-requests.index'))->assertOk()->assertSee('value="HALF_DAY"', false);
+        $next = now()->addDays(2)->toDateString();
+        $this->post(route('trainer.schedule-requests.store'), array_replace($payload, ['start_date' => $next, 'end_date' => $next]))->assertSessionHas('success');
+        $this->assertDatabaseHas('staff_schedule_requests', ['tenant_id' => $this->tenantA->id, 'user_id' => $this->trainerUser1->id, 'leave_kind' => 'HALF_DAY', 'status' => 'PENDING']);
+    }
 }
