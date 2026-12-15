@@ -8150,6 +8150,9 @@ class AppController extends Controller
         $branches = $tenant->branches ?? Branch::all();
         $roles = Role::where('tenant_id', $tenant->id)->orderBy('display_name')->get();
         $staffQuota = $this->featureGateService->checkQuota($tenant, 'staff');
+        $hikvisionDevicesCount = Device::where('tenant_id', $tenant->id)
+            ->whereIn('type', ['hikvision_facial', 'hikvision_turnstile'])
+            ->count();
 
         return view('app.staff.index', compact(
             'staffMembers',
@@ -8160,7 +8163,8 @@ class AppController extends Controller
             'managerStaff',
             'trainerStaff',
             'totalMonthlySalary',
-            'staffQuota'
+            'staffQuota',
+            'hikvisionDevicesCount'
         ));
     }
 
@@ -8582,6 +8586,71 @@ class AppController extends Controller
         ActivityLog::log('staff_status_changed', "Changed status of staff '{$user->name}' to {$newStatus}");
 
         return back()->with('success', "Status for '{$user->name}' changed to {$newStatus}.");
+    }
+
+    public function toggleStaffBiometricAccess(Request $request, int $id): RedirectResponse
+    {
+        $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
+        $user = User::where('tenant_id', $tenant->id)
+            ->whereNotIn('role', ['member', 'super_admin', 'gym_owner'])
+            ->whereDoesntHave('memberProfile')
+            ->findOrFail($id);
+
+        $meta = $user->metadata ?? [];
+        $employeeNo = trim((string) ($meta['device_emp_no'] ?? $user->attendance_machine_id ?? ''));
+        if ($employeeNo === '') {
+            return back()->with('error', 'Set the staff member\'s Biometric / Device ID in Edit Staff first.');
+        }
+
+        $branchIds = $user->branches()->pluck('branches.id')->all();
+        $devices = Device::where('tenant_id', $tenant->id)
+            ->whereIn('type', ['hikvision_facial', 'hikvision_turnstile'])
+            ->when(! empty($branchIds), fn ($q) => $q->where(function ($sub) use ($branchIds) {
+                $sub->whereIn('branch_id', $branchIds)->orWhereNull('branch_id');
+            }))
+            ->get();
+
+        if ($devices->isEmpty()) {
+            return back()->with('error', 'No Hikvision access device is registered for this branch.');
+        }
+
+        $currentlyBlocked = (bool) ($meta['biometric_access_blocked'] ?? false);
+        $block = $request->filled('action')
+            ? $request->input('action') === 'block'
+            : ! $currentlyBlocked;
+
+        $action = $block ? 'block' : 'unblock';
+        $meta['biometric_access_blocked'] = $block;
+
+        DB::transaction(function () use ($tenant, $user, $meta, $devices, $employeeNo, $block, $action): void {
+            $user->update(['metadata' => $meta]);
+
+            if ($user->trainerProfile) {
+                $user->trainerProfile->update(['biometric_access_blocked' => $block]);
+            }
+
+            foreach ($devices as $device) {
+                \App\Models\DeviceAccessCommand::create([
+                    'tenant_id' => $tenant->id,
+                    'device_id' => $device->id,
+                    'trainer_id' => $user->trainerProfile?->id,
+                    'employee_no' => $employeeNo,
+                    'action' => $action,
+                    'status' => 'pending',
+                    'requested_by_user_id' => auth()->id(),
+                ]);
+            }
+        });
+
+        ActivityLog::log(
+            $block ? 'staff_biometric_blocked' : 'staff_biometric_unblocked',
+            ($block ? 'Queued machine access block' : 'Queued machine access unblock')." for staff {$user->name} (ID: {$employeeNo}) across {$devices->count()} Hikvision device(s)",
+            $user
+        );
+
+        return back()->with('success', $block
+            ? "Door access block queued for {$user->name}. Mac Mini sync will apply it within 30 seconds."
+            : "Door access unblock queued for {$user->name}. Mac Mini sync will restore access within 30 seconds.");
     }
 
     public function resetStaffPassword(Request $request, int $id): RedirectResponse

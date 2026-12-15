@@ -407,6 +407,18 @@
 
                             <!-- Toggle Status -->
                             @if($u->id !== auth()->id() && $u->role !== 'gym_owner')
+                                @php $staffBioBlocked = (bool) ($u->metadata['biometric_access_blocked'] ?? false); @endphp
+                                @if(($hikvisionDevicesCount ?? 0) > 0 && !empty($u->metadata['device_emp_no']))
+                                    <form action="{{ route('app.staff.biometric-access', $u->id) }}" method="POST" class="inline">
+                                        @csrf
+                                        <input type="hidden" name="action" value="{{ $staffBioBlocked ? 'unblock' : 'block' }}">
+                                        <button type="submit"
+                                                title="{{ $staffBioBlocked ? 'Unblock Hikvision Door Access' : 'Block Hikvision Door Access' }}"
+                                                class="px-2 py-1 rounded-xl text-[11px] font-semibold border transition-colors cursor-pointer {{ $staffBioBlocked ? 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30 hover:bg-emerald-500/25' : 'bg-rose-500/15 text-rose-500 border-rose-500/30 hover:bg-rose-500/25' }}">
+                                            {{ $staffBioBlocked ? 'Unblock Door' : 'Block Door' }}
+                                        </button>
+                                    </form>
+                                @endif
                                 <form action="{{ route('app.staff.toggle-status', $u->id) }}" method="POST" class="inline">
                                     @csrf
                                     <button type="submit" 
@@ -608,6 +620,18 @@
 
                                         <!-- Toggle Status (Activate / Suspend) -->
                                         @if($u->id !== auth()->id() && $u->role !== 'gym_owner')
+                                            @php $staffBioBlocked = (bool) ($u->metadata['biometric_access_blocked'] ?? false); @endphp
+                                            @if(($hikvisionDevicesCount ?? 0) > 0 && !empty($u->metadata['device_emp_no']))
+                                                <form action="{{ route('app.staff.biometric-access', $u->id) }}" method="POST" class="inline">
+                                                    @csrf
+                                                    <input type="hidden" name="action" value="{{ $staffBioBlocked ? 'unblock' : 'block' }}">
+                                                    <button type="submit"
+                                                            title="{{ $staffBioBlocked ? 'Unblock Hikvision Door Access' : 'Block Hikvision Door Access' }}"
+                                                            class="px-2 py-1 rounded-xl text-[11px] font-semibold border transition-colors cursor-pointer {{ $staffBioBlocked ? 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30 hover:bg-emerald-500/25' : 'bg-rose-500/15 text-rose-500 border-rose-500/30 hover:bg-rose-500/25' }}">
+                                                        {{ $staffBioBlocked ? 'Unblock Door' : 'Block Door' }}
+                                                    </button>
+                                                </form>
+                                            @endif
                                             <form action="{{ route('app.staff.toggle-status', $u->id) }}" method="POST" class="inline">
                                                 @csrf
                                                 <button type="submit" 

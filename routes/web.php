@@ -454,6 +454,7 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
         Route::post('/staff/{id}', [AppController::class, 'updateStaff'])->name('app.staff.update')->middleware('permission:staff.edit');
         Route::delete('/staff/{id}', [AppController::class, 'deleteStaff'])->name('app.staff.delete')->middleware('permission:staff.delete');
         Route::post('/staff/{id}/toggle-status', [AppController::class, 'toggleStaffStatus'])->name('app.staff.toggle-status')->middleware('permission:staff.edit');
+        Route::post('/staff/{id}/biometric-access', [AppController::class, 'toggleStaffBiometricAccess'])->name('app.staff.biometric-access')->whereNumber('id')->middleware('permission:staff.edit');
         Route::post('/staff/{id}/reset-password', [AppController::class, 'resetStaffPassword'])->name('app.staff.reset-password')->middleware('permission:staff.edit');
     });
 
