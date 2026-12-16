@@ -256,7 +256,12 @@ class GeneralWorkoutPortalTest extends TestCase
             ->assertSee('Loading video…')
             ->assertSee('Retry Video')
             ->assertSee('loading="lazy" decoding="async" fetchpriority="low"', false)
-            ->assertSee('x-on:error="$el.hidden = true"', false)
+            ->assertSee("x-on:load=\"\$el.classList.remove('opacity-0')", false)
+            ->assertSee('x-on:workout-video-closed.window=', false)
+            ->assertSee('this.activeVideo = { ...ex };', false)
+            ->assertSee('retryPoster(image, source)', false)
+            ->assertDontSee('x-on:error="$el.hidden = true"', false)
+            ->assertDontSee(':poster="activeVideo.thumbnail_url', false)
             ->assertDontSee('previewSource', false);
     }
 }

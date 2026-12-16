@@ -102,7 +102,8 @@
             if (!ex.video_url) return;
             this.videoLoading = true;
             this.videoError = false;
-            this.activeVideo = ex;
+            // Keep playback state separate from the exercise card and its image.
+            this.activeVideo = { ...ex };
         },
         retryVideo() {
             const player = this.$refs.libraryPlayer;
@@ -112,7 +113,23 @@
             player.load();
             player.play().catch(() => {});
         },
+        retryPoster(image, source) {
+            if (!source || !image.isConnected || (image.complete && image.naturalWidth > 0)) return;
+            image.dataset.posterRetried = '1';
+            // Retry only the failed image, never the entire list or the MP4.
+            let retrySource = source;
+            const url = new URL(source, window.location.href);
+            if (url.origin === window.location.origin && /^\/build\/workout-posters\/[a-f0-9]{24}\.webp$/.test(url.pathname)) {
+                url.searchParams.set('retry', String(Date.now()));
+                retrySource = url.href;
+            }
+            image.removeAttribute('src');
+            this.$nextTick(() => {
+                if (image.isConnected) image.src = retrySource;
+            });
+        },
         closeVideo() {
+            const closedId = this.activeVideo?.id;
             const player = this.$refs.libraryPlayer;
             if (player) {
                 player.pause();
@@ -122,6 +139,7 @@
             this.activeVideo = null;
             this.videoLoading = false;
             this.videoError = false;
+            if (closedId != null) this.$dispatch('workout-video-closed', { id: closedId });
         }
     }" x-effect="if (tab !== 'workouts' && activeVideo) closeVideo()" class="space-y-4">
 
@@ -192,7 +210,10 @@
                         <template x-if="tab === 'workouts' && ex.thumbnail_url">
                             <img :src="ex.thumbnail_url" alt="" width="144" height="144"
                                 loading="lazy" decoding="async" fetchpriority="low"
-                                x-on:error="$el.hidden = true" class="absolute inset-0 h-full w-full object-cover">
+                                x-on:load="$el.classList.remove('opacity-0'); delete $el.dataset.posterRetried"
+                                x-on:error="$el.classList.add('opacity-0'); if (!$el.dataset.posterRetried) retryPoster($el, ex.thumbnail_url)"
+                                x-on:workout-video-closed.window="if ($event.detail.id === ex.id && $el.complete && !$el.naturalWidth) retryPoster($el, ex.thumbnail_url)"
+                                class="absolute inset-0 h-full w-full object-cover">
                         </template>
                     </div>
                     <div class="min-w-0 flex-1 space-y-1">
@@ -234,7 +255,7 @@
                             class="min-h-11 min-w-11 rounded-lg member-bg-raised member-text-muted flex items-center justify-center text-sm font-semibold shrink-0">✕</button>
                     </div>
                     <div class="relative bg-black aspect-video w-full flex items-center justify-center">
-                        <video x-ref="libraryPlayer" :src="activeVideo.video_url" :poster="activeVideo.thumbnail_url || null"
+                        <video x-ref="libraryPlayer" :src="activeVideo.video_url"
                             controls autoplay muted playsinline loop preload="auto"
                             x-on:loadstart="videoLoading = true; videoError = false"
                             x-on:waiting="videoLoading = true"
