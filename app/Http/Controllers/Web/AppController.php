@@ -4881,33 +4881,40 @@ class AppController extends Controller
     }
 
     /**
-     * Mark all Steam slots for a given date's weekday as off (maintenance) or re-open them.
+     * Mark all session slots (all classes or a selected class) for a given date's weekday as off (maintenance) or re-open them.
      */
-    public function toggleSteamDayOff(Request $request, int $id): RedirectResponse
+    public function toggleSessionDayOff(Request $request): RedirectResponse
     {
         $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
-        $gymClass = GymClass::where('tenant_id', $tenant->id)->findOrFail($id);
-
-        if (strtolower((string) $gymClass->class_type) !== 'steam') {
-            return back()->with('error', 'Day-off toggle is only available for Steam classes.');
-        }
 
         $validated = $request->validate([
+            'gym_class_id' => 'required|string',
             'date' => 'required|date_format:Y-m-d',
             'action' => 'required|in:off,open',
         ]);
+
+        $gymClass = null;
+        if ($validated['gym_class_id'] !== 'all') {
+            $gymClass = GymClass::where('tenant_id', $tenant->id)->findOrFail((int) $validated['gym_class_id']);
+        }
 
         $targetDate = \Carbon\Carbon::createFromFormat('Y-m-d', $validated['date']);
         $dayOfWeek = strtolower($targetDate->format('l'));
 
         $schedulesQuery = ClassSchedule::where('tenant_id', $tenant->id)
-            ->where('gym_class_id', $gymClass->id)
             ->where('day_of_week', $dayOfWeek)
             ->where('is_active', true);
 
+        if ($gymClass) {
+            $schedulesQuery->where('gym_class_id', $gymClass->id);
+        } else {
+            $schedulesQuery->whereHas('gymClass', fn ($q) => $q->where('tenant_id', $tenant->id)->where('is_active', true));
+        }
+
         $slotCount = (clone $schedulesQuery)->count();
         if ($slotCount === 0) {
-            return back()->with('error', "Steam has no slots scheduled on {$targetDate->format('l')}.");
+            $scope = $gymClass ? " for {$gymClass->name}" : '';
+            return back()->with('error', "No sessions scheduled on {$targetDate->format('l')}{$scope}.");
         }
 
         $isOff = $validated['action'] === 'off';
@@ -4916,17 +4923,18 @@ class AppController extends Controller
         ]);
 
         $formattedDate = $targetDate->format('D, d M Y');
+        $targetLabel = $gymClass ? $gymClass->name : 'All sessions';
         ActivityLog::log(
-            'steam_day_off_updated',
-            ($isOff ? 'Marked Steam OFF for ' : 'Re-opened Steam for ') . $formattedDate,
+            'session_day_off_updated',
+            ($isOff ? "Marked {$targetLabel} OFF for " : "Re-opened {$targetLabel} for ") . $formattedDate,
             $gymClass
         );
 
         return back()->with(
             'success',
             $isOff
-                ? "Steam marked OFF (Maintenance) for {$formattedDate} ({$slotCount} slots)."
-                : "Steam re-opened for {$formattedDate} ({$slotCount} slots)."
+                ? "{$targetLabel} marked OFF (Maintenance) for {$formattedDate} ({$slotCount} slots)."
+                : "{$targetLabel} re-opened for {$formattedDate} ({$slotCount} slots)."
         );
     }
 

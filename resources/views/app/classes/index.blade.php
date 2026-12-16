@@ -270,39 +270,46 @@
             </div>
 
             @php
-                $steamClass = $classes->first(fn ($c) => strtolower((string) $c->class_type) === 'steam');
-                $steamBlockedDates = $steamClass
-                    ? $steamClass->schedules
-                        ->where('is_active', true)
-                        ->pluck('steam_blocked_date')
-                        ->filter()
-                        ->map(fn ($d) => $d->toDateString())
-                        ->filter(fn ($d) => $d >= now()->toDateString())
-                        ->unique()
-                        ->sort()
-                        ->values()
-                    : collect();
+                $activeClasses = $classes->where('is_active', true);
+                $todayStr = now()->toDateString();
+                $blockedEntries = $allSchedules
+                    ->filter(fn ($s) => $s->steam_blocked_date && $s->steam_blocked_date->toDateString() >= $todayStr)
+                    ->map(fn ($s) => [
+                        'date' => $s->steam_blocked_date->toDateString(),
+                        'class_id' => $s->gym_class_id,
+                        'class_name' => $s->gymClass?->name ?? 'Session',
+                    ])
+                    ->unique(fn ($item) => $item['date'].':'.$item['class_id'])
+                    ->sortBy('date')
+                    ->values();
             @endphp
-            @if($steamClass)
+            @if($activeClasses->isNotEmpty())
                 <div class="glass-card rounded-2xl p-3.5 sm:p-4 border border-amber-500/20 bg-amber-500/5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
                     <div class="flex items-start sm:items-center gap-3">
                         <div class="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center shrink-0">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86l-7.5 13A1 1 0 003.65 18h16.7a1 1 0 00.86-1.5l-7.5-13a1 1 0 00-1.72 0z"/></svg>
                         </div>
                         <div>
-                            <div class="text-xs font-bold text-fg-heading dark:text-fg-heading">Steam Day Off / Maintenance</div>
-                            <div class="text-[11px] text-fg-muted dark:text-fg-muted">Close all Steam slots for a specific date or re-open an off day in 1 click.</div>
+                            <div class="text-xs font-bold text-fg-heading dark:text-fg-heading">Session Day Off / Maintenance</div>
+                            <div class="text-[11px] text-fg-muted dark:text-fg-muted">Close all slots for a specific date (all sessions or a selected class) or re-open in 1 click.</div>
                         </div>
                     </div>
 
                     <div class="flex flex-wrap items-center gap-2">
-                        <form method="POST" action="{{ route('app.classes.steam-day-off', $steamClass->id) }}" class="flex flex-wrap items-center gap-2">
+                        <form method="POST" action="{{ route('app.classes.day-off') }}" class="flex flex-wrap items-center gap-2">
                             @csrf
-                            <input type="date" name="date" value="{{ now()->toDateString() }}" min="{{ now()->toDateString() }}" required
+                            <select name="gym_class_id"
+                                class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-surface-card border border-stroke-default text-fg-heading focus:outline-none focus:ring-2 focus:ring-amber-500/40">
+                                <option value="all">All Sessions</option>
+                                @foreach($activeClasses as $cls)
+                                    <option value="{{ $cls->id }}">{{ $cls->name }}</option>
+                                @endforeach
+                            </select>
+                            <input type="date" name="date" value="{{ $todayStr }}" min="{{ $todayStr }}" required
                                 class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-surface-card border border-stroke-default text-fg-heading focus:outline-none focus:ring-2 focus:ring-amber-500/40">
                             <button type="submit" name="action" value="off"
                                 class="px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-500/15 text-rose-500 border border-rose-500/30 hover:bg-rose-500/25 transition-colors cursor-pointer">
-                                Mark Steam Off
+                                Mark Day Off
                             </button>
                             <button type="submit" name="action" value="open"
                                 class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 hover:bg-emerald-500/25 transition-colors cursor-pointer">
@@ -311,17 +318,18 @@
                         </form>
                     </div>
                 </div>
-                @if($steamBlockedDates->isNotEmpty())
+                @if($blockedEntries->isNotEmpty())
                     <div class="flex flex-wrap items-center gap-2 px-1">
-                        <span class="text-[11px] font-semibold text-fg-muted">Steam OFF dates:</span>
-                        @foreach($steamBlockedDates as $blockedDate)
-                            <form method="POST" action="{{ route('app.classes.steam-day-off', $steamClass->id) }}" class="inline">
+                        <span class="text-[11px] font-semibold text-fg-muted">OFF dates:</span>
+                        @foreach($blockedEntries as $entry)
+                            <form method="POST" action="{{ route('app.classes.day-off') }}" class="inline">
                                 @csrf
-                                <input type="hidden" name="date" value="{{ $blockedDate }}">
+                                <input type="hidden" name="gym_class_id" value="{{ $entry['class_id'] }}">
+                                <input type="hidden" name="date" value="{{ $entry['date'] }}">
                                 <input type="hidden" name="action" value="open">
-                                <button type="submit" title="Click to re-open Steam on this date"
+                                <button type="submit" title="Click to re-open on this date"
                                     class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-500/15 text-rose-400 border border-rose-500/30 hover:bg-emerald-500/15 hover:text-emerald-400 hover:border-emerald-500/30 transition-colors cursor-pointer">
-                                    <span>{{ \Carbon\Carbon::parse($blockedDate)->format('D, d M Y') }}</span>
+                                    <span>{{ $entry['class_name'] }} · {{ \Carbon\Carbon::parse($entry['date'])->format('D, d M Y') }}</span>
                                     <span>× Re-open</span>
                                 </button>
                             </form>
@@ -373,9 +381,16 @@
                                             </span>
                                         </div>
                                     </div>
-                                    <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-raised dark:bg-surface text-indigo-700 dark:text-indigo-300 border border-line dark:border-line">
-                                        {{ $sch->bookings_count ?? 0 }} / {{ $c?->capacity ?? 20 }}
-                                    </span>
+                                    <div class="flex items-center gap-1.5">
+                                        @if($sch->steam_blocked_date && $sch->steam_blocked_date->toDateString() === $todayStr)
+                                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-400 border border-rose-500/30">
+                                                OFF
+                                            </span>
+                                        @endif
+                                        <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-raised dark:bg-surface text-indigo-700 dark:text-indigo-300 border border-line dark:border-line">
+                                            {{ $sch->bookings_count ?? 0 }} / {{ $c?->capacity ?? 20 }}
+                                        </span>
+                                    </div>
                                 </div>
 
                                 <!-- Class Details -->

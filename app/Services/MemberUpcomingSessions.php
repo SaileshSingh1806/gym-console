@@ -33,6 +33,9 @@ class MemberUpcomingSessions
                 if (strtolower($day->format('l')) !== $schedule->day_of_week) continue;
                 $start = $day->copy()->setTimeFromTimeString($schedule->start_time);
                 if ($start->lte($now)) continue;
+                if ($schedule->steam_blocked_date?->toDateString() === $day->toDateString()) {
+                    continue;
+                }
                 if (SteamReservationRules::isSteam($schedule->gymClass) && SteamReservationRules::accessMessage($schedule, $member, $day->toDateString())) {
                     continue;
                 }

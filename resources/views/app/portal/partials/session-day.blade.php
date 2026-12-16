@@ -72,6 +72,8 @@
                         $status = ucfirst(strtolower(str_replace('_', ' ', $booking->status)));
                     } elseif (!$booked && $started) {
                         $status = 'Session started';
+                    } elseif (!$booked && $schedule->steam_blocked_date?->toDateString() === $date->toDateString()) {
+                        $status = 'Unavailable · Maintenance';
                     } elseif (!$booked && !$left) {
                         $status = 'Fully booked';
                     } elseif (!$booked && (!$membershipEnd || $date->toDateString() > $membershipEnd)) {

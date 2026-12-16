@@ -253,7 +253,7 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
         Route::post('/classes', [AppController::class, 'storeClass'])->name('app.classes.store')->middleware('permission:classes.create');
         Route::post('/classes/{id}', [AppController::class, 'updateClass'])->name('app.classes.update')->middleware('permission:classes.edit');
         Route::delete('/classes/{id}', [AppController::class, 'deleteClass'])->name('app.classes.delete')->middleware('permission:classes.delete');
-        Route::post('/classes/{id}/steam-day-off', [AppController::class, 'toggleSteamDayOff'])->name('app.classes.steam-day-off')->whereNumber('id')->middleware('permission:classes.edit');
+        Route::post('/classes/day-off', [AppController::class, 'toggleSessionDayOff'])->name('app.classes.day-off')->middleware('permission:classes.edit');
         Route::post('/classes/schedules/{id}/book', [AppController::class, 'bookClassSchedule'])->name('app.classes.book')->middleware('permission:classes.book');
         Route::post('/classes/bookings/{id}/status', [AppController::class, 'updateClassBookingStatus'])->name('app.classes.booking-status')->middleware('permission:classes.book,classes.edit');
         Route::delete('/classes/bookings/{id}', [AppController::class, 'deleteClassBooking'])->name('app.classes.booking.delete')->middleware('permission:classes.book,classes.delete');
