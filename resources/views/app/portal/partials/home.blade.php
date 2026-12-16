@@ -18,6 +18,64 @@
 <a href="{{ route('app.portal.fuel.index') }}" class="block rounded-2xl member-bg-surface border member-border-line p-4 space-y-2"><p class="text-xs font-semibold member-text-accent">FUEL BAR</p><h2 class="text-xl font-semibold member-text-fg">Eat well. Train better.</h2><p class="text-sm member-text-muted">Fresh food, ready for gym pickup.</p><span class="inline-flex min-h-11 items-center member-text-accent font-semibold">Explore menu →</span></a>
 @endif
 <section class="rounded-xl border member-border-line member-bg-surface p-4 space-y-3"><h2 class="text-base font-semibold member-text-fg flex items-center gap-2"><svg aria-hidden="true" class="w-5 h-5 member-text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4m8-4v4M3 10h18m-13 5 2 2 4-4"/></svg>Attendance · This week</h2><div class="grid grid-cols-7 gap-1 text-center">@foreach($currentWeekDays as $day)<div class="space-y-1"><span class="text-xs member-text-muted">{{ $day['day'] }}</span><span class="mx-auto flex items-center justify-center w-8 h-8 rounded-full border {{ $day['attended'] ? 'text-emerald-400 border-emerald-500/30' : 'member-text-muted member-border-line' }}">{{ $day['attended'] ? '✓' : $day['date'] }}</span></div>@endforeach</div><div class="flex justify-between items-center text-sm"><span class="member-text-fg">{{ $thisMonthCheckins }} visits this month</span><button type="button" @click="setPortalTab('attendance'); window.dispatchEvent(new CustomEvent('portal-attendance'))" class="min-h-11 member-text-accent">View attendance →</button></div></section>
+                @if($canBookSessions)
+                    <section class="space-y-2" aria-labelledby="upcoming-sessions-heading">
+                        <div class="flex items-center justify-between gap-2">
+                            <h2 id="upcoming-sessions-heading" class="text-lg font-semibold member-text-fg">Upcoming Sessions</h2>
+                            <a class="min-h-11 flex items-center text-sm font-medium member-text-accent shrink-0" href="{{ route('app.portal.sessions') }}">View all →</a>
+                        </div>
+                        @if($upcomingGroupSessions->isNotEmpty())
+                            @php
+                                $sessionToday = now($upcomingGroupSessions->first()['start']->timezone)->startOfDay();
+                                $sessionTomorrow = $sessionToday->copy()->addDay();
+                                $sessionsByDate = $upcomingGroupSessions->groupBy('date');
+                                $previewDates = collect([$sessionToday->toDateString(), $sessionTomorrow->toDateString()])
+                                    ->merge($sessionsByDate->keys())->unique();
+                            @endphp
+                            <div class="rounded-xl border member-border-line member-bg-surface px-3">
+                                @foreach($previewDates as $previewDate)
+                                    @php
+                                        $daySessions = $sessionsByDate->get($previewDate, collect());
+                                        $headingDate = \Carbon\Carbon::parse($previewDate, $sessionToday->timezone);
+                                        $dayLabel = $headingDate->isSameDay($sessionToday) ? 'Today' : ($headingDate->isSameDay($sessionTomorrow) ? 'Tomorrow' : $headingDate->format('l'));
+                                    @endphp
+                                    <div class="py-3 {{ !$loop->first ? 'border-t member-border-line' : '' }}">
+                                        <h3 class="text-xs font-semibold member-text-fg">{{ $dayLabel }} <span class="font-normal member-text-muted">· {{ $headingDate->format('d M') }}</span></h3>
+                                        @forelse($daySessions as $occurrence)
+                                            @php
+                                                $sessionClass = $occurrence['schedule']->gymClass;
+                                                $sessionDate = $occurrence['start'];
+                                                $sessionEnd = $sessionDate->copy()->setTimeFromTimeString($occurrence['schedule']->end_time);
+                                                $sessionUrl = route('app.portal.sessions', ['date'=>$occurrence['date'],'category'=>$occurrence['category']]);
+                                            @endphp
+                                            <article class="flex flex-wrap items-center gap-2 py-2 {{ !$loop->first ? 'border-t member-border-line' : '' }}">
+                                                <div class="flex flex-1 min-w-0 items-center gap-3">
+                                                    @if($sessionClass->thumbnail_path)
+                                                        <img src="{{ asset('storage/'.$sessionClass->thumbnail_path) }}" alt="" loading="lazy" class="h-12 w-12 shrink-0 rounded-lg object-cover">
+                                                    @else
+                                                        <div class="h-12 w-12 shrink-0 rounded-lg member-bg-raised member-text-accent flex items-center justify-center">
+                                                            <svg aria-hidden="true" class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4m8-4v4M3 10h18m-9 3v4l2 1"/></svg>
+                                                        </div>
+                                                    @endif
+                                                    <div class="min-w-0 space-y-0.5">
+                                                        <h4 class="text-sm font-semibold member-text-fg break-words">{{ $sessionClass->name }}</h4>
+                                                        <p class="text-xs member-text-muted">{{ $sessionDate->format('g:i A') }} – {{ $sessionEnd->format('g:i A') }}</p>
+                                                        <p class="text-xs {{ $occurrence['booked'] || $occurrence['left']>0 ? 'member-text-accent' : 'member-text-muted' }}">{{ $occurrence['booked'] ? 'Booked' : ($occurrence['left'] ? $occurrence['left'].($occurrence['category']==='steam'?' slots available':' seats available') : 'Fully booked') }}</p>
+                                                    </div>
+                                                </div>
+                                                <a href="{{ $occurrence['booked'] ? route('app.portal.sessions',['view'=>'bookings']) : $sessionUrl }}" class="min-h-11 shrink-0 inline-flex items-center justify-center rounded-lg px-2.5 text-xs font-semibold text-center {{ $occurrence['booked'] || !$occurrence['left'] || (float)$sessionClass->fee>0 ? 'border member-border-line member-text-fg' : 'member-bg-brand member-text-on-brand' }}">{{ $occurrence['booked'] ? 'My Booking' : (!$occurrence['left'] || (float)$sessionClass->fee>0 ? 'View Session' : ($occurrence['category']==='steam' ? 'Reserve Slot' : 'View & Enroll')) }}</a>
+                                            </article>
+                                        @empty
+                                            <p class="mt-1 text-xs member-text-muted">No upcoming sessions {{ $dayLabel === 'Today' ? 'today' : 'tomorrow' }}.</p>
+                                        @endforelse
+                                    </div>
+                                @endforeach
+                            </div>
+                        @else
+                            <p class="rounded-xl border member-border-line member-bg-surface p-3 text-sm member-text-muted">No upcoming sessions scheduled.</p>
+                        @endif
+                    </section>
+                @endif
                 @if($activeWorkout || $activeDiet || $publishedDietDocuments->isNotEmpty())
                     <section class="space-y-2">
                         <h2 class="text-lg font-semibold member-text-fg">Today's Plan</h2>
@@ -37,43 +95,6 @@
                         </div>
                     </section>
                 @endif
-            @if($canBookSessions)
-                @if($upcomingGroupSessions->isNotEmpty())
-                    <section class="space-y-2">
-                        <div class="flex items-center justify-between gap-2"><h2 class="text-lg font-semibold member-text-fg">Upcoming Sessions</h2><a class="min-h-10 flex items-center text-sm font-medium member-text-accent" href="{{ route('app.portal.sessions') }}">View all →</a></div>
-                        <div class="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2" aria-label="Upcoming sessions">
-                            @foreach($upcomingGroupSessions as $occurrence)
-                                @php
-                                    $sessionClass = $occurrence['schedule']->gymClass;
-                                    $sessionDate = $occurrence['start'];
-                                    $sessionEnd = $sessionDate->copy()->setTimeFromTimeString($occurrence['schedule']->end_time);
-                                    $sessionUrl = route('app.portal.sessions', ['date'=>$occurrence['date'],'category'=>$occurrence['category']]);
-                                @endphp
-                                <article class="snap-start shrink-0 {{ $upcomingGroupSessions->count() === 1 ? 'w-full' : 'w-[85%] sm:w-[310px]' }} rounded-xl border member-border-line member-bg-surface p-3 space-y-3">
-                                    <div class="flex items-center gap-3">
-                                        @if($sessionClass->thumbnail_path)
-                                            <img src="{{ asset('storage/'.$sessionClass->thumbnail_path) }}" alt="" loading="lazy" class="h-20 w-20 shrink-0 rounded-lg object-cover">
-                                        @else
-                                            <div class="h-20 w-20 shrink-0 flex flex-col items-center justify-center rounded-lg border member-border-brand-20 member-bg-brand-10 member-text-accent">
-                                                <span class="text-xs font-medium ">{{ $sessionDate->format('M') }}</span><span class="text-2xl font-semibold">{{ $sessionDate->format('d') }}</span><span class="text-xs">{{ $sessionDate->format('D') }}</span>
-                                            </div>
-                                        @endif
-                                        <div class="min-w-0 flex-1 space-y-1">
-                                            <p class="text-xs font-medium member-text-accent">{{ $sessionDate->format('D, d M') }}</p>
-                                            <h3 class="text-base font-semibold member-text-fg break-words">{{ $sessionClass->name }}</h3>
-                                            <p class="text-xs member-text-muted">{{ $sessionDate->format('g:i A') }} – {{ $sessionEnd->format('g:i A') }}</p>
-                                            <p class="text-xs {{ $occurrence['booked'] || $occurrence['left']>0 ? 'text-emerald-400' : 'member-text-muted' }}">{{ $occurrence['booked'] ? '✓ Booked' : ($occurrence['left'] ? $occurrence['left'].($occurrence['category']==='steam'?' slots available':' seats available') : 'Fully booked') }}</p>
-                                        </div>
-                                    </div>
-                                    <a href="{{ $occurrence['booked'] ? route('app.portal.sessions',['view'=>'bookings']) : $sessionUrl }}" class="min-h-10 flex items-center justify-center rounded-lg text-sm font-semibold {{ $occurrence['booked'] || !$occurrence['left'] || (float)$sessionClass->fee>0 ? 'border member-border-line member-text-muted' : 'member-bg-brand member-text-on-brand' }}">{{ $occurrence['booked'] ? 'My Booking' : (!$occurrence['left'] || (float)$sessionClass->fee>0 ? 'View Session' : ($occurrence['category']==='steam' ? 'Reserve Slot' : 'View & Enroll')) }}</a>
-                                </article>
-                            @endforeach
-                        </div>
-                    </section>
-                @else
-                    <a href="{{ route('app.portal.sessions') }}" class="flex items-center justify-between rounded-lg border member-border-line member-bg-surface p-3 text-sm font-medium member-text-fg"><span>Book a Session</span><span class="member-text-accent">View schedule →</span></a>
-                @endif
-            @endif
 @if(isset($upcomingPtSessions) && $upcomingPtSessions->isNotEmpty())
 @php $nextPt = $upcomingPtSessions->first(); @endphp
 <button type="button" @click="setPortalTab('pt')" class="w-full text-left rounded-xl border member-border-line member-bg-surface p-3"><span class="block member-text-fg font-semibold">Upcoming personal training</span><span class="block text-sm member-text-muted">{{ $nextPt->session_date?->format('D, d M') }} · {{ \Carbon\Carbon::parse($nextPt->start_time)->format('g:i A') }} · {{ $nextPt->trainer?->full_name ?? 'Coach' }}</span></button>
