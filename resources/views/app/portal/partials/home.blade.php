@@ -17,6 +17,9 @@
 @if(auth()->user()->role === 'member' && (int) $member->user_id === (int) auth()->id() && $member->branch_id)
 <a href="{{ route('app.portal.fuel.index') }}" class="block rounded-2xl member-bg-surface border member-border-line p-4 space-y-2"><p class="text-xs font-semibold member-text-accent">FUEL BAR</p><h2 class="text-xl font-semibold member-text-fg">Eat well. Train better.</h2><p class="text-sm member-text-muted">Fresh food, ready for gym pickup.</p><span class="inline-flex min-h-11 items-center member-text-accent font-semibold">Explore menu →</span></a>
 @endif
+@if(\App\Services\SteamBookingService::isEnabledForTenant($tenant))
+<a href="{{ route('app.portal.steam.index') }}" class="block rounded-2xl member-bg-surface border member-border-line p-4 space-y-2"><p class="text-xs font-semibold member-text-accent">STEAM ROOM</p><h2 class="text-xl font-semibold member-text-fg">Book your 1-hour Steam slot</h2><p class="text-sm member-text-muted">Sun (Female) · Wed &amp; Fri (Male) · 8 AM–12 PM &amp; 5 PM–10 PM.</p><span class="inline-flex min-h-11 items-center member-text-accent font-semibold">Reserve slot →</span></a>
+@endif
                 <section class="rounded-xl border member-border-line member-bg-surface p-3 sm:p-4 space-y-3" aria-labelledby="weekly-attendance-heading">
                     @php
                         $weekEnd = $startOfWeek->copy()->addDays(6);

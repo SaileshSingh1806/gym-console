@@ -118,6 +118,16 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
         Route::post('/{id}/book', [\App\Http\Controllers\Web\MemberSessionController::class, 'store'])->whereNumber('id')->middleware('throttle:20,1')->name('app.portal.sessions.store');
         Route::post('/{id}/cancel', [\App\Http\Controllers\Web\MemberSessionController::class, 'cancel'])->whereNumber('id')->middleware('throttle:20,1')->name('app.portal.sessions.cancel');
     });
+    Route::prefix('portal/steam')->name('app.portal.steam.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Web\SteamBookingController::class, 'portalIndex'])->name('index');
+        Route::post('/book', [\App\Http\Controllers\Web\SteamBookingController::class, 'portalBook'])->middleware('throttle:20,1')->name('book');
+        Route::post('/{id}/cancel', [\App\Http\Controllers\Web\SteamBookingController::class, 'portalCancel'])->whereNumber('id')->middleware('throttle:20,1')->name('cancel');
+    });
+    Route::prefix('steam')->name('app.steam.')->middleware('permission:services.view')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Web\SteamBookingController::class, 'adminIndex'])->name('index');
+        Route::post('/settings', [\App\Http\Controllers\Web\SteamBookingController::class, 'updateSettings'])->middleware('permission:services.edit')->name('settings');
+        Route::post('/{id}/status', [\App\Http\Controllers\Web\SteamBookingController::class, 'updateStatus'])->whereNumber('id')->middleware('permission:services.book')->name('status');
+    });
     Route::post('/portal/scan-checkin', [AppController::class, 'portalScanCheckin'])->name('app.portal.scan-checkin');
     Route::get('/portal/pending-pt-sessions', [AppController::class, 'portalPendingPtSessions'])->name('app.portal.pending-pt-sessions');
     Route::post('/portal/confirm-pt-session', [AppController::class, 'portalConfirmPtSession'])->name('app.portal.confirm-pt-session')->middleware('throttle:5,1');
