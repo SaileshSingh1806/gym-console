@@ -1,12 +1,18 @@
 <x-app-layout header="Steam Room">
-    <div class="member-portal mx-auto max-w-2xl space-y-5 pb-24 member-text-fg">
-        <div class="flex items-center justify-between gap-3">
-            <div>
-                <a href="{{ route('app.portal') }}" class="text-xs font-semibold member-text-accent">← Back to Home</a>
-                <h1 class="text-2xl font-semibold mt-1">Steam Room Slots</h1>
-                <p class="mt-1 text-sm member-text-muted">1-hour slots · Morning 8 AM – 12 PM &amp; Evening 5 PM – 10 PM · Max 1 booking per day.</p>
-            </div>
-        </div>
+    <div class="member-portal mx-auto max-w-2xl space-y-4 pb-24 member-text-fg">
+        <h1 class="text-2xl font-semibold">Train</h1>
+        <nav class="grid grid-cols-3 gap-1 rounded-xl member-bg-surface border member-border-line p-1">
+            <a href="{{ route('app.portal',['tab'=>'workouts']) }}" class="min-h-11 flex items-center justify-center member-text-muted">Workout</a>
+            <a href="{{ route('app.portal',['tab'=>'diets']) }}" class="min-h-11 flex items-center justify-center member-text-muted">Diet</a>
+            <a href="{{ route('app.portal.sessions') }}" aria-current="page" class="min-h-11 flex items-center justify-center rounded-lg member-bg-raised member-text-accent">Classes</a>
+        </nav>
+        <h2 class="text-xl font-semibold">Classes</h2>
+        <nav class="grid grid-cols-3 gap-1 rounded-xl border member-border-line member-bg-surface p-1">
+            <a href="{{ route('app.portal.sessions',['view'=>'discover']) }}" class="rounded-lg p-3 text-center text-sm font-semibold member-text-muted">Schedule</a>
+            <a href="{{ route('app.portal.sessions',['view'=>'bookings']) }}" class="rounded-lg p-3 text-center text-sm font-semibold member-text-muted">My Bookings</a>
+            <a href="{{ route('app.portal.steam.index') }}" aria-current="page" class="rounded-lg p-3 text-center text-sm font-semibold member-bg-brand member-text-on-brand">Steam Room</a>
+        </nav>
+        <p class="text-sm member-text-muted">1-hour slots · Morning 8 AM – 12 PM &amp; Evening 5 PM – 10 PM · Max 1 booking per day.</p>
 
         <div class="rounded-xl border member-border-line member-bg-surface p-3.5 text-xs member-text-muted space-y-1">
             <div><strong class="member-text-fg">Schedule:</strong> Sunday — <span class="text-pink-400 font-semibold">Female Only</span> · Wednesday &amp; Friday — <span class="text-sky-400 font-semibold">Male Only</span></div>
