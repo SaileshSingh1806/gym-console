@@ -219,4 +219,27 @@ class GeneralWorkoutPortalTest extends TestCase
             ->assertSee('Personal Strength Plan')
             ->assertDontSee('Choose your fitness goal');
     }
+
+    public function test_multiple_assigned_workouts_are_selectable_cards(): void
+    {
+        foreach (['Initial Workout', 'Updated Workout'] as $title) {
+            $plan = WorkoutPlan::create([
+                'tenant_id' => $this->tenantA->id,
+                'member_id' => $this->memberA->id,
+                'title' => $title,
+                'goal' => 'muscle_gain',
+                'is_template' => false,
+            ]);
+            $plan->exercises()->create(['day' => 'monday', 'exercise_name' => 'Leg Press', 'sets' => 3, 'reps' => '12']);
+        }
+
+        $this->actingAs($this->memberUserA)
+            ->get(route('app.dashboard', ['tab' => 'workouts']))
+            ->assertOk()
+            ->assertSee('My Workout Plans')
+            ->assertSee('Initial Workout')
+            ->assertSee('Updated Workout')
+            ->assertSee('View Plan')
+            ->assertDontSee('@change="choosePlan($event.target.value)"', false);
+    }
 }
