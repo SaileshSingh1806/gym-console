@@ -33,10 +33,20 @@ class MemberUpcomingSessions
                 if (strtolower($day->format('l')) !== $schedule->day_of_week) continue;
                 $start = $day->copy()->setTimeFromTimeString($schedule->start_time);
                 if ($start->lte($now)) continue;
+                if (SteamReservationRules::isSteam($schedule->gymClass) && SteamReservationRules::accessMessage($schedule, $member, $day->toDateString())) {
+                    continue;
+                }
                 $occurrences->push(['schedule'=>$schedule,'start'=>$start,'date'=>$day->toDateString()]);
             }
         }
-        $next = $occurrences->sortBy(fn ($row) => $row['start']->timestamp)->take(3)->values();
+        $sorted = $occurrences->sortBy(fn ($row) => $row['start']->timestamp)->unique(fn ($row) => SteamReservationRules::isSteam($row['schedule']->gymClass) ? 'steam:'.$row['date'] : $row['schedule']->id.':'.$row['date'])->values();
+        $next = $sorted->take(3);
+        $tomorrow = $today->copy()->addDay()->toDateString();
+        // Keep tomorrow discoverable even when three or more sessions remain today.
+        $firstTomorrow = $sorted->firstWhere('date', $tomorrow);
+        if ($firstTomorrow && ! $next->contains('date', $tomorrow)) {
+            $next = $next->take(2)->push($firstTomorrow);
+        }
         if ($next->isEmpty()) return $next;
         $bookings = ClassBooking::withoutGlobalScope(BranchScope::class)
             ->where('tenant_id', $tenant->id)->where('branch_id', $member->branch_id)

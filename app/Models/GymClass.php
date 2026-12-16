@@ -14,6 +14,7 @@ class GymClass extends Model
     use BelongsToBranch, BelongsToTenant, HasFactory;
 
     protected $fillable = [
+        'steam_advance_hours',
         'tenant_id',
         'branch_id',
         'name',
@@ -37,6 +38,7 @@ class GymClass extends Model
     ];
 
     protected $casts = [
+        'steam_advance_hours' => 'integer',
         'capacity' => 'integer',
         'fee' => 'decimal:2',
         'validity_days' => 'integer',

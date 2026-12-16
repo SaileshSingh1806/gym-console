@@ -14,6 +14,8 @@ class ClassSchedule extends Model
     use BelongsToBranch, BelongsToTenant, HasFactory;
 
     protected $fillable = [
+        'steam_access',
+        'steam_blocked_date',
         'tenant_id',
         'branch_id',
         'gym_class_id',
@@ -26,6 +28,7 @@ class ClassSchedule extends Model
     ];
 
     protected $casts = [
+        'steam_blocked_date' => 'date',
         'is_active' => 'boolean',
     ];
 
