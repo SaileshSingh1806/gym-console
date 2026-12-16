@@ -394,6 +394,27 @@
                             </div>
                         </div>
 
+                        <section x-show="selectedStaff?.attendance" class="border-t border-line pt-4 space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <h4 class="font-semibold text-fg">Attendance review</h4>
+                                <span class="text-xs text-fg-muted">{{ \Carbon\Carbon::createFromDate($selectedYear,$selectedMonth,1)->format('F Y') }}</span>
+                            </div>
+                            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-sm">
+                                <div class="p-3 bg-raised rounded-lg border border-line"><div class="text-xs text-fg-muted">Worked / required</div><strong class="text-fg" x-text="(selectedStaff?.attendance?.worked ?? '—') + ' / ' + (selectedStaff?.attendance?.required ?? '—')"></strong></div>
+                                <div class="p-3 bg-raised rounded-lg border border-line"><div class="text-xs text-fg-muted">Short hours</div><strong class="text-rose-500" x-text="selectedStaff?.attendance?.short ?? '—'"></strong></div>
+                                <div class="p-3 bg-raised rounded-lg border border-line"><div class="text-xs text-fg-muted">Overtime</div><strong class="text-emerald-500" x-text="selectedStaff?.attendance?.overtime ?? '—'"></strong></div>
+                                <div class="p-3 bg-raised rounded-lg border border-line"><div class="text-xs text-fg-muted">Net short / overtime</div><strong class="text-fg" x-text="(selectedStaff?.attendance?.net_short ?? '—') + ' / ' + (selectedStaff?.attendance?.net_overtime ?? '—')"></strong></div>
+                                <div class="p-3 bg-raised rounded-lg border border-line"><div class="text-xs text-fg-muted">Unpaid / half days</div><strong class="text-fg" x-text="(selectedStaff?.attendance?.unpaid_leaves ?? 0) + ' / ' + (selectedStaff?.attendance?.half_days ?? 0)"></strong></div>
+                                <div class="p-3 bg-raised rounded-lg border border-line"><div class="text-xs text-fg-muted">Missing OUT / no punch</div><strong class="text-amber-500" x-text="(selectedStaff?.attendance?.missing_out ?? 0) + ' / ' + (selectedStaff?.attendance?.no_punch ?? 0)"></strong></div>
+                            </div>
+                            <p class="text-xs text-fg-muted">Paid leave: <span x-text="selectedStaff?.attendance?.paid_leaves ?? 0"></span> · Weekly off: <span x-text="selectedStaff?.attendance?.weekly_offs ?? 0"></span> · Off/leave worked: <span x-text="selectedStaff?.attendance?.off_work ?? '—'"></span></p>
+                            <p class="text-xs text-amber-500" x-show="selectedStaff?.attendance && !selectedStaff.attendance.has_target">Daily working hours are not configured; shortfall and overtime cannot be calculated.</p>
+                            <p class="text-xs text-fg-muted">Reference through elapsed work dates only. Review missing punches before settlement; enter approved overtime or short-hour adjustments in allowances/deductions below. No automatic adjustment is made.</p>
+                            @if(auth()->user()->isGymOwner() || auth()->user()->isSuperAdmin())
+                                <a class="text-xs font-semibold text-fg underline" href="{{ route('app.staff-attendance.monthly', ['period'=>sprintf('%04d-%02d',$selectedYear,$selectedMonth)]) }}">Open monthly attendance report</a>
+                            @endif
+                        </section>
+
                         <section x-show="selectedStaff" class="space-y-3 border-t border-line pt-4">
                             <div class="flex justify-between items-center"><h4 class="font-semibold text-fg">Monthly work schedule</h4><span class="text-xs text-fg-muted" x-text="calendarDays + ' calendar days'"></span></div>
                             <input type="hidden" name="schedule_submitted" value="1">

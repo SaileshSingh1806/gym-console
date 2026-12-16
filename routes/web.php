@@ -469,6 +469,9 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
         Route::post('/staff-attendance/shift-hours', [StaffAttendanceController::class, 'updateShiftHours'])->name('app.staff-attendance.shift-hours');
     });
 
+    Route::get('/staff-attendance/monthly', [StaffAttendanceController::class, 'monthly'])
+        ->middleware('role:super_admin,gym_owner')->name('app.staff-attendance.monthly');
+
     // 17. Roles & Permissions Management (Owner Only)
     Route::middleware(['feature:staff_roles', 'role:super_admin,gym_owner'])->group(function () {
         Route::get('/roles', [AppController::class, 'roles'])->name('app.roles.index');

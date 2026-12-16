@@ -349,6 +349,107 @@ class StaffAttendanceTest extends TestCase
         }
     }
 
+    public function test_owner_monthly_report_separates_gross_variances_leave_and_missing_out(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-07 23:50:00'));
+        try {
+            $staff = User::create([
+                'tenant_id' => $this->tenant->id, 'name' => 'Linked Trainer',
+                'email' => 'linked@z305test.com', 'password' => Hash::make('Password@123'),
+                'role' => 'trainer', 'status' => 'ACTIVE',
+                'metadata' => ['weekly_off_mode' => 'fixed', 'weekly_off_days' => [0]],
+            ]);
+            $this->trainer->update(['user_id' => $staff->id, 'shift_hours' => 8, 'is_night_shift' => false]);
+            foreach (['2026-12-04'=>'PAID', '2026-12-05'=>'UNPAID', '2026-12-07'=>'HALF_DAY'] as $date => $kind) {
+                \App\Models\StaffScheduleRequest::create([
+                    'tenant_id' => $this->tenant->id, 'user_id' => $staff->id,
+                    'type' => 'LEAVE', 'status' => 'APPROVED', 'leave_kind' => $kind,
+                    'start_date' => $date, 'end_date' => $date, 'reason' => 'Approved leave',
+                ]);
+            }
+            foreach (['2026-12-01 06:00:00', '2026-12-01 16:00:00', '2026-12-02 06:00:00', '2026-12-02 09:00:00', '2026-12-03 06:00:00', '2026-12-06 06:00:00', '2026-12-06 08:00:00', '2026-12-07 06:00:00', '2026-12-07 10:00:00'] as $time) {
+                app(StaffAttendanceService::class)->ingestPunch($this->tenant->id, '5', Carbon::parse($time));
+            }
+
+            $report = app(\App\Services\StaffAttendanceMonthlyReport::class);
+            $roster = $report->roster($this->tenant, now()->startOfMonth());
+            $person = $report->person($this->tenant, $this->trainer->fresh(), $staff, now()->startOfMonth());
+            $summary = $person['summary'];
+
+            $this->assertCount(1, $roster);
+            $this->assertSame('trainer:'.$this->trainer->id, $roster->first()['key']);
+            $this->assertSame('19h 00m', $summary['worked']);
+            $this->assertSame('28h 00m', $summary['required']);
+            $this->assertSame('5h 00m', $summary['short']);
+            $this->assertSame('2h 00m', $summary['overtime']);
+            $this->assertSame('3h 00m', $summary['net_short']);
+            $this->assertSame(1, $summary['paid_leaves']);
+            $this->assertSame(1, $summary['unpaid_leaves']);
+            $this->assertSame(1, $summary['half_days']);
+            $this->assertSame(1, $summary['weekly_offs']);
+            $this->assertSame(1, $summary['missing_out']);
+            $this->assertSame(0, $summary['no_punch']);
+            $this->assertSame('2h 00m', $summary['off_work']);
+        } finally {
+            $this->travelBack();
+        }
+    }
+
+    public function test_owner_can_view_monthly_report_and_export_tenant_scoped_csv(): void
+    {
+        $this->withoutVite();
+        $foreign = Tenant::create([
+            'name'=>'Other Gym', 'slug'=>'other-gym-report', 'email'=>'report@other.test',
+            'phone'=>'9876543211', 'currency'=>'INR', 'timezone'=>'Asia/Kolkata', 'status'=>'ACTIVE',
+        ]);
+        $foreignUser = User::create([
+            'tenant_id'=>$foreign->id, 'name'=>'Foreign Payroll Employee', 'email'=>'staff@other.test',
+            'password'=>Hash::make('Password@123'), 'role'=>'receptionist', 'status'=>'ACTIVE',
+        ]);
+        User::create([
+            'tenant_id'=>$this->tenant->id, 'name'=>'=A1', 'email'=>'export@z305test.com',
+            'password'=>Hash::make('Password@123'), 'role'=>'receptionist', 'status'=>'ACTIVE',
+        ]);
+
+        $this->actingAs($this->owner)->get(route('app.staff-attendance.monthly', [
+            'period'=>'2026-12', 'person'=>'trainer:'.$this->trainer->id,
+        ]))->assertOk()->assertSee('Monthly Summary')->assertSee($this->trainer->full_name)->assertDontSee($foreignUser->name);
+
+        $csv = $this->get(route('app.staff-attendance.monthly', ['period'=>'2026-12', 'export'=>'csv']));
+        $csv->assertOk();
+        $this->assertStringContainsString("'=A1", $csv->streamedContent());
+        $this->assertStringNotContainsString($foreignUser->name, $csv->streamedContent());
+
+        $this->get(route('app.staff-attendance.monthly', [
+            'period'=>'2026-12', 'person'=>'user:'.$foreignUser->id,
+        ]))->assertNotFound();
+    }
+
+    public function test_receptionist_cannot_open_or_export_owner_monthly_report(): void
+    {
+        $receptionist = User::create([
+            'tenant_id'=>$this->tenant->id, 'name'=>'Receptionist', 'email'=>'reception@z305test.com',
+            'password'=>Hash::make('Password@123'), 'role'=>'receptionist', 'status'=>'ACTIVE',
+        ]);
+
+        $this->actingAs($receptionist)->get(route('app.staff-attendance.monthly'))->assertForbidden();
+        $this->get(route('app.staff-attendance.monthly', ['export'=>'csv']))->assertForbidden();
+    }
+
+    public function test_unconfigured_working_hours_do_not_produce_salary_variances(): void
+    {
+        $this->trainer->update(['shift_hours' => null]);
+        $report = app(\App\Services\StaffAttendanceMonthlyReport::class)->person(
+            $this->tenant, $this->trainer->fresh(), null, now()->startOfMonth()
+        );
+
+        $this->assertFalse($report['summary']['has_target']);
+        $this->assertNull($report['summary']['required']);
+        $this->assertNull($report['summary']['short']);
+        $this->assertNull($report['summary']['overtime']);
+        $this->assertNull($report['summary']['net_minutes']);
+    }
+
     public function test_z305_transaction_metadata_is_preserved_and_retries_are_acknowledgeable(): void
     {
         $row = [
