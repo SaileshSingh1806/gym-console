@@ -4880,6 +4880,56 @@ class AppController extends Controller
         return back()->with('success', "Class '{$name}' deleted successfully.");
     }
 
+    /**
+     * Mark all Steam slots for a given date's weekday as off (maintenance) or re-open them.
+     */
+    public function toggleSteamDayOff(Request $request, int $id): RedirectResponse
+    {
+        $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
+        $gymClass = GymClass::where('tenant_id', $tenant->id)->findOrFail($id);
+
+        if (strtolower((string) $gymClass->class_type) !== 'steam') {
+            return back()->with('error', 'Day-off toggle is only available for Steam classes.');
+        }
+
+        $validated = $request->validate([
+            'date' => 'required|date_format:Y-m-d',
+            'action' => 'required|in:off,open',
+        ]);
+
+        $targetDate = \Carbon\Carbon::createFromFormat('Y-m-d', $validated['date']);
+        $dayOfWeek = strtolower($targetDate->format('l'));
+
+        $schedulesQuery = ClassSchedule::where('tenant_id', $tenant->id)
+            ->where('gym_class_id', $gymClass->id)
+            ->where('day_of_week', $dayOfWeek)
+            ->where('is_active', true);
+
+        $slotCount = (clone $schedulesQuery)->count();
+        if ($slotCount === 0) {
+            return back()->with('error', "Steam has no slots scheduled on {$targetDate->format('l')}.");
+        }
+
+        $isOff = $validated['action'] === 'off';
+        $schedulesQuery->update([
+            'steam_blocked_date' => $isOff ? $validated['date'] : null,
+        ]);
+
+        $formattedDate = $targetDate->format('D, d M Y');
+        ActivityLog::log(
+            'steam_day_off_updated',
+            ($isOff ? 'Marked Steam OFF for ' : 'Re-opened Steam for ') . $formattedDate,
+            $gymClass
+        );
+
+        return back()->with(
+            'success',
+            $isOff
+                ? "Steam marked OFF (Maintenance) for {$formattedDate} ({$slotCount} slots)."
+                : "Steam re-opened for {$formattedDate} ({$slotCount} slots)."
+        );
+    }
+
     public function bookClassSchedule(Request $request, int $id): RedirectResponse
     {
         $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;

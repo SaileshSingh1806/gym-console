@@ -269,6 +269,67 @@
                 </div>
             </div>
 
+            @php
+                $steamClass = $classes->first(fn ($c) => strtolower((string) $c->class_type) === 'steam');
+                $steamBlockedDates = $steamClass
+                    ? $steamClass->schedules
+                        ->where('is_active', true)
+                        ->pluck('steam_blocked_date')
+                        ->filter()
+                        ->map(fn ($d) => $d->toDateString())
+                        ->filter(fn ($d) => $d >= now()->toDateString())
+                        ->unique()
+                        ->sort()
+                        ->values()
+                    : collect();
+            @endphp
+            @if($steamClass)
+                <div class="glass-card rounded-2xl p-3.5 sm:p-4 border border-amber-500/20 bg-amber-500/5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                    <div class="flex items-start sm:items-center gap-3">
+                        <div class="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center shrink-0">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86l-7.5 13A1 1 0 003.65 18h16.7a1 1 0 00.86-1.5l-7.5-13a1 1 0 00-1.72 0z"/></svg>
+                        </div>
+                        <div>
+                            <div class="text-xs font-bold text-fg-heading dark:text-fg-heading">Steam Day Off / Maintenance</div>
+                            <div class="text-[11px] text-fg-muted dark:text-fg-muted">Close all Steam slots for a specific date or re-open an off day in 1 click.</div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <form method="POST" action="{{ route('app.classes.steam-day-off', $steamClass->id) }}" class="flex flex-wrap items-center gap-2">
+                            @csrf
+                            <input type="date" name="date" value="{{ now()->toDateString() }}" min="{{ now()->toDateString() }}" required
+                                class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-surface-card border border-stroke-default text-fg-heading focus:outline-none focus:ring-2 focus:ring-amber-500/40">
+                            <button type="submit" name="action" value="off"
+                                class="px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-500/15 text-rose-500 border border-rose-500/30 hover:bg-rose-500/25 transition-colors cursor-pointer">
+                                Mark Steam Off
+                            </button>
+                            <button type="submit" name="action" value="open"
+                                class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 hover:bg-emerald-500/25 transition-colors cursor-pointer">
+                                Re-open
+                            </button>
+                        </form>
+                    </div>
+                </div>
+                @if($steamBlockedDates->isNotEmpty())
+                    <div class="flex flex-wrap items-center gap-2 px-1">
+                        <span class="text-[11px] font-semibold text-fg-muted">Steam OFF dates:</span>
+                        @foreach($steamBlockedDates as $blockedDate)
+                            <form method="POST" action="{{ route('app.classes.steam-day-off', $steamClass->id) }}" class="inline">
+                                @csrf
+                                <input type="hidden" name="date" value="{{ $blockedDate }}">
+                                <input type="hidden" name="action" value="open">
+                                <button type="submit" title="Click to re-open Steam on this date"
+                                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-500/15 text-rose-400 border border-rose-500/30 hover:bg-emerald-500/15 hover:text-emerald-400 hover:border-emerald-500/30 transition-colors cursor-pointer">
+                                    <span>{{ \Carbon\Carbon::parse($blockedDate)->format('D, d M Y') }}</span>
+                                    <span>× Re-open</span>
+                                </button>
+                            </form>
+                        @endforeach
+                    </div>
+                @endif
+            @endif
+
             @if($todaySchedules->isEmpty())
                 <!-- Empty State -->
                 <div class="p-16 rounded-xl bg-surface dark:bg-slate-900/60 border border-line dark:border-line text-center space-y-3">
