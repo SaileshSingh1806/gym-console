@@ -67,7 +67,9 @@
                     </thead>
                     <tbody class="divide-y divide-line">
                         @forelse($rows as $row)
-                            @php($s = $row['summary'])
+                            @php
+                                $s = $row['summary'];
+                            @endphp
                             <tr class="hover:bg-raised">
                                 <td class="p-3">
                                     <a class="font-semibold text-fg hover:underline" href="{{ route('app.staff-attendance.monthly', ['period'=>$period, 'type'=>$type, 'search'=>$search, 'person'=>$row['key']]) }}#employee-detail">{{ $row['name'] }}</a>
