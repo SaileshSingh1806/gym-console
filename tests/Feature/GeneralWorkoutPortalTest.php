@@ -242,4 +242,18 @@ class GeneralWorkoutPortalTest extends TestCase
             ->assertSee('View Plan')
             ->assertDontSee('@change="choosePlan($event.target.value)"', false);
     }
+
+    public function test_workout_library_uses_batched_results_and_lazy_media(): void
+    {
+        $this->actingAs($this->memberUserA)
+            ->get(route('app.dashboard', ['tab' => 'workouts']))
+            ->assertOk()
+            ->assertSee('Choose a muscle group to explore exercises')
+            ->assertSee('x-for="ex in visibleExercises"', false)
+            ->assertSee('Show more exercises')
+            ->assertSee('Watch Video')
+            ->assertSee('Loading video…')
+            ->assertSee('Retry Video')
+            ->assertSee('x-on:error="previewFailed = true; stopPreview()"', false);
+    }
 }
