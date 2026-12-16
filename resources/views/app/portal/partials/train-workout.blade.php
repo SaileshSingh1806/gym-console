@@ -56,24 +56,37 @@
                     <span><span class="block text-xs member-text-muted">Your goal</span><span class="block font-semibold member-text-fg" x-text="({ 'muscle_gain': 'Weight Gain', 'weight_loss': 'Weight Loss', 'general_fitness': 'Stay Fit' })[selectedGoal] || ''"></span></span>
                     <span class="text-xs font-semibold member-text-accent">Change Goal</span>
                 </button>
-                @foreach($goalLabels as $goalKey => $goalLabel)
-                    @php $matching = $portalWorkouts->where('goal', $goalKey); @endphp
-                    @if($matching->count() > 1)
-                        <label x-show="selectedGoal === '{{ $goalKey }}'" class="block space-y-1"><span class="text-xs member-text-muted">Workout plan</span>
-                            <select :value="selectedWorkoutId" @change="choosePlan($event.target.value)" class="w-full min-h-11 rounded-lg member-bg-surface member-text-fg border member-border-line px-3">
-                                @foreach($matching as $choice)<option value="{{ $choice->id }}">{{ $choice->title }}</option>@endforeach
-                            </select>
-                        </label>
-                    @endif
-                @endforeach
             </div>
-        @elseif($portalWorkouts->count() > 1)
-            <label class="block space-y-1"><span class="text-xs member-text-muted">My workout plan</span>
-                <select :value="selectedWorkoutId" @change="choosePlan($event.target.value)" class="w-full min-h-11 rounded-lg member-bg-surface member-text-fg border member-border-line px-3">
-                    @foreach($portalWorkouts as $choice)<option value="{{ $choice->id }}">{{ $choice->title }}</option>@endforeach
-                </select>
-            </label>
         @endif
+        @php
+            $workoutCardGroups = $isGeneralWorkout
+                ? $portalWorkouts->groupBy('goal')->filter(static fn ($plans) => $plans->count() > 1)
+                : collect(['assigned' => $portalWorkouts])->filter(static fn ($plans) => $plans->count() > 1);
+        @endphp
+        @foreach($workoutCardGroups as $choiceGroup => $choices)
+            <section x-show="!general || (selectedWorkoutId !== null && selectedGoal === {{ Js::from($choiceGroup) }})" x-cloak class="space-y-2" aria-label="{{ $isGeneralWorkout ? 'Workout plans' : 'My workout plans' }}">
+                <h3 class="text-sm font-semibold member-text-fg">{{ $isGeneralWorkout ? 'Workout Plans' : 'My Workout Plans' }}</h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    @foreach($choices as $choice)
+                        <button type="button"
+                                @click="choosePlan({{ (int) $choice->id }})"
+                                :aria-pressed="selectedWorkoutId === {{ (int) $choice->id }}"
+                                :class="selectedWorkoutId === {{ (int) $choice->id }} ? 'member-border-brand member-bg-brand-5' : 'member-border-line member-bg-surface'"
+                                class="w-full min-h-20 rounded-xl border p-3 flex items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2">
+                            <span class="min-w-0 flex-1 space-y-1">
+                                <span class="block text-sm font-semibold member-text-fg break-words">{{ $choice->title }}</span>
+                                <span class="block text-xs member-text-muted">{{ $goalLabels[$choice->goal] ?? ucwords(str_replace('_', ' ', (string) ($choice->goal ?? 'general fitness'))) }} · {{ $choice->exercises->count() }} {{ $choice->exercises->count() === 1 ? 'exercise' : 'exercises' }}</span>
+                                @if(!$isGeneralWorkout && $choice->trainer)
+                                    <span class="block text-xs member-text-muted">Trainer: {{ $choice->trainer->full_name ?? $choice->trainer->name }}</span>
+                                @endif
+                            </span>
+                            <span x-show="selectedWorkoutId === {{ (int) $choice->id }}" class="shrink-0 text-xs font-semibold member-text-accent">Selected</span>
+                            <span x-show="selectedWorkoutId !== {{ (int) $choice->id }}" class="shrink-0 text-xs font-semibold member-text-muted">View Plan</span>
+                        </button>
+                    @endforeach
+                </div>
+            </section>
+        @endforeach
         @foreach($portalWorkouts as $plan)
                         @php
                             $weekdayNames = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
