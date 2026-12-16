@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Payslip;
 use App\Models\User;
 use App\Services\PayrollService;
+use App\Services\StaffAttendanceMonthlyReport;
 use App\Services\TenantContext;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -22,7 +23,7 @@ class PayrollController extends Controller
     /**
      * Display Payroll & Salary overview dashboard.
      */
-    public function index(Request $request): View
+    public function index(Request $request, StaffAttendanceMonthlyReport $attendanceReport): View
     {
         $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
         $this->ensureAuthorized();
@@ -68,7 +69,8 @@ class PayrollController extends Controller
         $eligibleStaff = $this->payrollService->getEligibleStaff($tenant, $branchId);
 
         // Prepare staff payload for client-side modal selector
-        $staffJson = $eligibleStaff->map(function (User $u) use ($selectedMonth, $selectedYear) {
+        $attendanceMonth = Carbon::createFromDate($selectedYear, $selectedMonth, 1)->startOfMonth();
+        $staffJson = $eligibleStaff->map(function (User $u) use ($selectedMonth, $selectedYear, $attendanceReport, $attendanceMonth, $tenant) {
             $cfg = $this->payrollService->getStaffSalaryConfig($u);
             return [
                 'id' => $u->id,
@@ -78,6 +80,7 @@ class PayrollController extends Controller
                 'base_salary' => $cfg['base_salary'],
                 'payout_type' => $cfg['payout_type'],
                 'schedule' => $this->payrollService->monthlySchedule($u, $selectedMonth, $selectedYear),
+                'attendance' => $attendanceReport->person($tenant, null, $u, $attendanceMonth)['summary'],
                 'bank_name' => $cfg['bank_name'] ?? '',
                 'account_number' => $cfg['account_number'] ?? '',
                 'ifsc_code' => $cfg['ifsc_code'] ?? '',

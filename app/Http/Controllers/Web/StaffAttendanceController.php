@@ -7,6 +7,7 @@ use App\Models\ActivityLog;
 use App\Models\StaffAttendanceLog;
 use App\Models\Trainer;
 use App\Models\User;
+use App\Services\StaffAttendanceMonthlyReport;
 use App\Services\StaffAttendanceService;
 use App\Services\TenantContext;
 use Carbon\Carbon;
@@ -14,6 +15,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class StaffAttendanceController extends Controller
 {
@@ -149,6 +151,76 @@ class StaffAttendanceController extends Controller
             'staffUsers',
             'bridgeSecret'
         ));
+    }
+
+    public function monthly(Request $request, StaffAttendanceMonthlyReport $report): View|StreamedResponse
+    {
+        $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
+        $validated = $request->validate([
+            'period' => ['nullable', 'regex:/^20(?:2[0-9]|3[0-5])-(0[1-9]|1[0-2])$/D'],
+            'type' => 'nullable|in:all,trainers,staff',
+            'search' => 'nullable|string|max:100',
+            'person' => ['nullable', 'regex:/^(trainer|user):[0-9]+$/D'],
+            'export' => 'nullable|in:csv',
+        ]);
+
+        $period = $validated['period'] ?? now()->format('Y-m');
+        $month = Carbon::parse($period.'-01')->startOfMonth();
+        $type = $validated['type'] ?? 'all';
+        $search = trim($validated['search'] ?? '');
+        $person = $validated['person'] ?? null;
+
+        $roster = $report->roster($tenant, $month)
+            ->filter(fn ($row) => $type === 'all' || ($type === 'trainers' ? $row['role'] === 'Trainer' : $row['role'] !== 'Trainer'))
+            ->filter(fn ($row) => $search === '' || mb_stripos($row['name'], $search) !== false)
+            ->values();
+
+        if ($person !== null) {
+            abort_unless($roster->contains('key', $person), 404);
+        }
+
+        $selected = null;
+        $rows = $roster->map(function ($row) use ($report, $tenant, $month, $person, &$selected) {
+            $attendance = $report->person($tenant, $row['trainer'], $row['user'], $month);
+            $result = [
+                'key' => $row['key'],
+                'name' => $row['name'],
+                'role' => $row['role'],
+                'summary' => $attendance['summary'],
+            ];
+            if ($row['key'] === $person) {
+                $selected = $result + ['days' => $attendance['days']];
+            }
+
+            return $result;
+        });
+
+        if (($validated['export'] ?? null) === 'csv') {
+            return response()->streamDownload(function () use ($rows) {
+                $stream = fopen('php://output', 'w');
+                fwrite($stream, "\xEF\xBB\xBF");
+                fputcsv($stream, ['Employee', 'Role', 'Present (punch days)', 'Required hours', 'Worked hours', 'Gross short hours', 'Gross overtime', 'Net short hours', 'Net overtime', 'Paid leave days', 'Unpaid leave days', 'Half days', 'Weekly offs', 'Missing OUT days', 'No punch days', 'In progress days', 'Off/leave worked hours', 'Through date'], ',', '"', '');
+                foreach ($rows as $row) {
+                    $s = $row['summary'];
+                    fputcsv($stream, [
+                        self::csvText($row['name']), self::csvText($row['role']), $s['present_days'],
+                        $s['required'] ?? '', $s['worked'], $s['short'] ?? '', $s['overtime'] ?? '',
+                        $s['net_short'] ?? '', $s['net_overtime'] ?? '', $s['paid_leaves'], $s['unpaid_leaves'],
+                        $s['half_days'], $s['weekly_offs'], $s['missing_out'], $s['no_punch'],
+                        $s['in_progress'], $s['off_work'], $s['period_through'] ?? '',
+                    ], ',', '"', '');
+                }
+                fclose($stream);
+            }, "staff-attendance-{$period}.csv", ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }
+
+        return view('app.staff-attendance.monthly', compact('rows', 'selected', 'period', 'month', 'type', 'search'));
+    }
+
+    private static function csvText(string $value): string
+    {
+        // Protect Excel and other spreadsheets from formula injection in employee names.
+        return preg_match('/^[\s]*[=+@-]|^[\t\r\n]/u', $value) ? "'".$value : $value;
     }
 
     public function mapMachineId(Request $request): RedirectResponse

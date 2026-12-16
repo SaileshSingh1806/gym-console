@@ -34,6 +34,13 @@
             </div>
         </div>
 
+        @if(auth()->user()->isGymOwner() || auth()->user()->isSuperAdmin())
+            <nav class="flex flex-wrap items-center gap-2" aria-label="Attendance reports">
+                <a href="{{ route('app.staff-attendance.index') }}" aria-current="page" class="px-4 py-2 rounded-lg bg-accent text-accent-on font-semibold text-sm">Daily Attendance</a>
+                <a href="{{ route('app.staff-attendance.monthly', ['period' => \Carbon\Carbon::parse($selectedDate)->format('Y-m')]) }}" class="px-4 py-2 rounded-lg bg-surface border border-line text-fg font-semibold text-sm">Monthly Summary</a>
+            </nav>
+        @endif
+
         <!-- Summary KPIs -->
         @php
             $doubleShiftCount = $dailyRows->filter(fn($r) => count($r['shifts']) >= 2)->count();
