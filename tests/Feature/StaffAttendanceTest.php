@@ -129,6 +129,94 @@ class StaffAttendanceTest extends TestCase
         $this->assertEquals('9h 00m', $paired['formatted_total']);
     }
 
+    public function test_repeated_morning_checkout_extends_first_shift_and_preserves_five_punches(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-16 23:50:00'));
+        try {
+            $this->trainer->update(['shift_hours' => 8, 'is_night_shift' => false]);
+            foreach (['06:00:00', '10:00:00', '10:30:00', '17:00:00', '21:00:00'] as $time) {
+                app(StaffAttendanceService::class)->ingestPunch($this->tenant->id, '5', Carbon::parse('2026-12-16 '.$time));
+            }
+            $logs = StaffAttendanceLog::where('tenant_id', $this->tenant->id)->where('trainer_id', $this->trainer->id)->get();
+
+            $paired = StaffAttendanceService::pairDailyShifts($logs);
+            $overview = app(\App\Services\TrainerAttendanceOverview::class)->build(
+                $this->tenant, $this->trainer->fresh(), null, now()->startOfMonth()
+            );
+
+            $this->assertCount(5, $logs);
+            $this->assertCount(5, $paired['effective_punches']);
+            $this->assertSame(5, $paired['punch_count']);
+            $this->assertCount(2, $paired['shifts']);
+            $this->assertSame('10:30', $paired['shifts'][0]['out']->format('H:i'));
+            $this->assertSame('17:00', $paired['shifts'][1]['in']->format('H:i'));
+            $this->assertSame(510, $paired['total_minutes']);
+            $this->assertSame('Shift completed', $overview['today']['status']);
+            $this->assertSame(510, $overview['today']['worked_minutes']);
+            $this->assertCount(2, $overview['today']['shifts']);
+            $this->assertSame(5, $overview['today']['punch_count']);
+        } finally {
+            $this->travelBack();
+        }
+    }
+
+    public function test_two_hour_boundary_starts_a_new_shift_and_keeps_missing_checkout(): void
+    {
+        $logs = collect(['06:00:00', '10:00:00', '11:59:59', '13:59:59'])
+            ->map(fn ($time) => new StaffAttendanceLog(['punch_time' => '2026-12-16 '.$time]));
+
+        $paired = StaffAttendanceService::pairDailyShifts($logs->reverse());
+
+        $this->assertCount(2, $paired['shifts']);
+        $this->assertSame('11:59:59', $paired['shifts'][0]['out']->format('H:i:s'));
+        $this->assertSame('13:59:59', $paired['shifts'][1]['in']->format('H:i:s'));
+        $this->assertNull($paired['shifts'][1]['out']);
+        $this->assertSame(359, $paired['total_minutes']);
+    }
+
+    public function test_evening_repeat_checkout_does_not_create_a_false_shift_for_night_trainer(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-16 23:50:00'));
+        try {
+            $this->trainer->update(['shift_hours' => 5, 'is_night_shift' => true]);
+            foreach (['17:25:00', '22:27:00', '22:33:00'] as $time) {
+                app(StaffAttendanceService::class)->ingestPunch($this->tenant->id, '5', Carbon::parse('2026-12-16 '.$time));
+            }
+
+            $overview = app(\App\Services\TrainerAttendanceOverview::class)->build(
+                $this->tenant, $this->trainer->fresh(), null, now()->startOfMonth()
+            );
+
+            $this->assertCount(1, $overview['today']['shifts']);
+            $this->assertSame('22:33', $overview['today']['last_out']->format('H:i'));
+            $this->assertSame(308, $overview['today']['worked_minutes']);
+            $this->assertSame('Shift completed', $overview['today']['status']);
+            $this->assertSame(3, $overview['today']['punch_count']);
+        } finally {
+            $this->travelBack();
+        }
+    }
+
+    public function test_repeated_overnight_out_remains_on_previous_work_date(): void
+    {
+        $dayOne = collect([new StaffAttendanceLog(['punch_time' => '2026-12-16 22:00:00'])]);
+        $dayTwo = collect(['07:00:00', '07:30:00'])
+            ->map(fn ($time) => new StaffAttendanceLog(['punch_time' => '2026-12-17 '.$time]));
+
+        $paired = StaffAttendanceService::pairDailyShifts($dayOne, null, $dayTwo, true, '2026-12-16');
+        $next = StaffAttendanceService::pairDailyShifts($dayTwo, $dayOne, null, true, '2026-12-17');
+        $legacy = StaffAttendanceService::pairDailyShifts($dayOne, null, $dayTwo);
+        $legacyNext = StaffAttendanceService::pairDailyShifts($dayTwo, $dayOne);
+
+        $this->assertCount(1, $paired['shifts']);
+        $this->assertTrue($paired['shifts'][0]['overnight']);
+        $this->assertSame(570, $paired['total_minutes']);
+        $this->assertSame(3, $paired['punch_count']);
+        $this->assertSame(0, $next['punch_count']);
+        $this->assertSame(570, $legacy['total_minutes']);
+        $this->assertSame(0, $legacyNext['punch_count']);
+    }
+
     public function test_unmapped_z305_id_can_be_mapped_without_overwriting_hikvision_id(): void
     {
         $date = now()->toDateString();

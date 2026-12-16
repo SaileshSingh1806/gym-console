@@ -13,6 +13,8 @@ class StaffAttendanceService
 {
     public const DEDUPE_SECONDS = 120;
 
+    public const MINIMUM_SHIFT_BREAK_SECONDS = 2 * 60 * 60;
+
     /**
      * Ingest a single staff/trainer punch with 2-minute duplicate-tap filtering.
      *
@@ -170,8 +172,8 @@ class StaffAttendanceService
     }
 
     /**
-     * Group a single day's chronological punches into Shift 1, Shift 2, ... pairs,
-     * automatically pairing overnight night shifts (e.g. 10 PM -> 7 AM next day).
+     * Derive shifts from chronological punches, extending OUT within a two-hour break.
+     * Night shifts retain the existing noon-to-noon work date.
      *
      * @param  Collection<int, StaffAttendanceLog>  $punches
      * @param  Collection<int, StaffAttendanceLog>|null  $prevDayPunches
@@ -204,97 +206,102 @@ class StaffAttendanceService
                 })
                 ->sortBy('punch_time')
                 ->values();
+        } else {
+            $sorted = $punches->sortBy('punch_time')->values();
 
-            $effectivePunches = $sorted;
-            $shifts = [];
-            $totalMinutes = 0;
-
-            for ($i = 0; $i < $sorted->count(); $i += 2) {
-                $in = Carbon::parse($sorted[$i]->punch_time);
-                $out = isset($sorted[$i + 1]) ? Carbon::parse($sorted[$i + 1]->punch_time) : null;
-                $overnight = $out ? ($out->toDateString() !== $in->toDateString()) : false;
-                $minutes = $out ? max(0, (int) $in->diffInMinutes($out)) : 0;
-                $totalMinutes += $minutes;
-
-                $shifts[] = [
-                    'shift' => (int) ($i / 2) + 1,
-                    'in' => $in,
-                    'out' => $out,
-                    'minutes' => $minutes,
-                    'overnight' => $overnight,
-                ];
+            // Legacy callers may supply adjacent days without a noon-to-noon work date.
+            // Consume the previous evening's overnight OUT punches only once.
+            if ($prevDayPunches && $prevDayPunches->isNotEmpty()) {
+                $previousShifts = self::buildShifts($prevDayPunches->sortBy('punch_time')->values());
+                $overnightPunches = self::overnightCheckoutPunches($previousShifts, $sorted);
+                $sorted = $sorted->slice($overnightPunches->count())->values();
             }
 
-            $hours = intdiv($totalMinutes, 60);
-            $mins = $totalMinutes % 60;
-
-            return [
-                'shifts' => $shifts,
-                'total_minutes' => $totalMinutes,
-                'formatted_total' => sprintf('%dh %02dm', $hours, $mins),
-                'punch_count' => $effectivePunches->count(),
-                'effective_punches' => $effectivePunches,
-            ];
-        }
-
-        $sorted = $punches->sortBy('punch_time')->values();
-
-        // If previous day ended with an unpaired evening/night IN punch (>= 18:00),
-        // the first early-morning punch today (<= 11:00) is its OUT punch, not today's IN.
-        if ($prevDayPunches && $prevDayPunches->isNotEmpty() && $sorted->isNotEmpty()) {
-            $prevSorted = $prevDayPunches->sortBy('punch_time')->values();
-            if ($prevSorted->count() % 2 === 1) {
-                $prevLast = Carbon::parse($prevSorted->last()->punch_time);
-                $todayFirst = Carbon::parse($sorted->first()->punch_time);
-                if ($prevLast->hour >= 18 && $todayFirst->hour <= 11) {
-                    $sorted = $sorted->slice(1)->values();
-                }
+            if ($nextDayPunches && $nextDayPunches->isNotEmpty()) {
+                $overnightPunches = self::overnightCheckoutPunches(
+                    self::buildShifts($sorted),
+                    $nextDayPunches->sortBy('punch_time')->values()
+                );
+                $sorted = $sorted->concat($overnightPunches)->values();
             }
         }
 
-        $effectivePunches = $sorted->values();
-        $shifts = [];
-        $totalMinutes = 0;
-
-        for ($i = 0; $i < $sorted->count(); $i += 2) {
-            $in = Carbon::parse($sorted[$i]->punch_time);
-            $out = isset($sorted[$i + 1]) ? Carbon::parse($sorted[$i + 1]->punch_time) : null;
-            $overnight = false;
-
-            // If this is an unpaired evening/night IN punch (>= 18:00), pair with next morning's first punch (<= 11:00).
-            if (! $out && $in->hour >= 18 && $nextDayPunches && $nextDayPunches->isNotEmpty()) {
-                $nextFirst = $nextDayPunches->sortBy('punch_time')->first();
-                if ($nextFirst) {
-                    $nextOut = Carbon::parse($nextFirst->punch_time);
-                    if ($nextOut->hour <= 11) {
-                        $out = $nextOut;
-                        $overnight = true;
-                    }
-                }
-            }
-
-            $minutes = $out ? max(0, (int) $in->diffInMinutes($out)) : 0;
-            $totalMinutes += $minutes;
-
-            $shifts[] = [
-                'shift' => (int) ($i / 2) + 1,
-                'in' => $in,
-                'out' => $out,
-                'minutes' => $minutes,
-                'overnight' => $overnight,
-            ];
-        }
-
-        $hours = intdiv($totalMinutes, 60);
-        $mins = $totalMinutes % 60;
+        $shifts = self::buildShifts($sorted);
+        $totalMinutes = array_sum(array_column($shifts, 'minutes'));
 
         return [
             'shifts' => $shifts,
             'total_minutes' => $totalMinutes,
-            'formatted_total' => sprintf('%dh %02dm', $hours, $mins),
-            'punch_count' => $effectivePunches->count(),
-            'effective_punches' => $effectivePunches,
+            'formatted_total' => sprintf('%dh %02dm', intdiv($totalMinutes, 60), $totalMinutes % 60),
+            'punch_count' => $sorted->count(),
+            'effective_punches' => $sorted,
         ];
+    }
+
+    /**
+     * A punch less than two hours after a completed shift extends its OUT.
+     * At exactly two hours or later, it starts a new shift. Raw punches
+     * remain untouched; only the derived shift boundaries are updated.
+     *
+     * @param  Collection<int, StaffAttendanceLog>  $sorted
+     * @return array<int, array{shift: int, in: Carbon, out: ?Carbon, minutes: int, overnight: bool}>
+     */
+    private static function buildShifts(Collection $sorted): array
+    {
+        $shifts = [];
+
+        foreach ($sorted as $log) {
+            $punch = Carbon::parse($log->punch_time);
+            $lastIndex = count($shifts) - 1;
+            $last = $shifts[$lastIndex] ?? null;
+
+            if ($last === null || ($last['out'] !== null && $punch->getTimestamp() - $last['out']->getTimestamp() >= self::MINIMUM_SHIFT_BREAK_SECONDS)) {
+                $shifts[] = [
+                    'shift' => count($shifts) + 1,
+                    'in' => $punch,
+                    'out' => null,
+                    'minutes' => 0,
+                    'overnight' => false,
+                ];
+
+                continue;
+            }
+
+            $shifts[$lastIndex]['out'] = $punch;
+            $shifts[$lastIndex]['minutes'] = max(0, (int) $last['in']->diffInMinutes($punch));
+            $shifts[$lastIndex]['overnight'] = $last['in']->toDateString() !== $punch->toDateString();
+        }
+
+        return $shifts;
+    }
+
+    /**
+     * Find early-morning checkout punches for an unclosed evening shift.
+     *
+     * @param  array<int, array{shift: int, in: Carbon, out: ?Carbon, minutes: int, overnight: bool}>  $shifts
+     * @param  Collection<int, StaffAttendanceLog>  $nextPunches
+     * @return Collection<int, StaffAttendanceLog>
+     */
+    private static function overnightCheckoutPunches(array $shifts, Collection $nextPunches): Collection
+    {
+        $last = $shifts[count($shifts) - 1] ?? null;
+        if ($last === null || $last['out'] !== null || $last['in']->hour < 18) {
+            return collect();
+        }
+
+        $checkoutPunches = collect();
+        $previousOut = null;
+        foreach ($nextPunches as $log) {
+            $punch = Carbon::parse($log->punch_time);
+            if ($punch->hour > 11 || ($previousOut !== null && $punch->getTimestamp() - $previousOut->getTimestamp() >= self::MINIMUM_SHIFT_BREAK_SECONDS)) {
+                break;
+            }
+
+            $checkoutPunches->push($log);
+            $previousOut = $punch;
+        }
+
+        return $checkoutPunches;
     }
 
     /**
