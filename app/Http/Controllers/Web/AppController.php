@@ -345,39 +345,6 @@ class AppController extends Controller
             ->orderBy('start_time')
             ->get() : collect();
 
-        $generalWorkoutPlans = collect();
-        if ($member && $member->workoutPlans->isEmpty() && ! $member->activeWorkoutPlan) {
-            $generalWorkoutPlans = \App\Services\GeneralWorkoutLibrary::plans((int) $tenant->id);
-        }
-
-        $exerciseVideoMatches = [];
-        if ($member) {
-            $memberExercises = $member->workoutPlans
-                ->flatMap(static fn ($plan) => $plan->exercises);
-            if ($member->activeWorkoutPlan) {
-                $memberExercises = $memberExercises->merge($member->activeWorkoutPlan->exercises);
-            }
-
-            $memberExercises = $memberExercises->merge($generalWorkoutPlans->flatMap(static fn ($plan) => $plan->exercises));
-
-            foreach ($memberExercises as $exercise) {
-                if (isset($exerciseVideoMatches[$exercise->id])) {
-                    continue;
-                }
-
-                $matched = \App\Services\ExerciseDatabase::matchByName($exercise->exercise_name);
-                if ($matched) {
-                    $exerciseVideoMatches[$exercise->id] = [
-                        'title' => $matched['title'] ?? $exercise->exercise_name,
-                        'category' => $matched['category'] ?? 'Strength',
-                        'equipment' => $matched['equipment'] ?? 'Gym',
-                        'video_url' => $matched['video_url'] ?? null,
-                        'notes' => $matched['notes'] ?? null,
-                    ];
-                }
-            }
-        }
-
         // Match the document controller's ownership rules, never the legacy phone fallback.
         $publishedDietDocuments = collect();
         $generalDietPlans = collect();
@@ -416,9 +383,7 @@ class AppController extends Controller
             'pendingPtSessions',
             'ptSessionsHistory',
             'upcomingPtSessions',
-            'exerciseVideoMatches',
             'exerciseLibrary',
-            'generalWorkoutPlans',
             'attendanceStats',
             'publishedDietDocuments',
             'generalDietPlans',
