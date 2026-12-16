@@ -1,7 +1,80 @@
-            <div x-show="tab === 'workouts'" x-cloak class="space-y-5">
-                <h2 class="text-lg font-semibold member-text-fg tracking-tight">Workout</h2>
-                @if($member->workoutPlans->isNotEmpty())
-                    @foreach($member->workoutPlans as $plan)
+<div x-show="tab === 'workouts'" x-cloak class="space-y-4">
+    @php
+        $assignedWorkouts = $member->workoutPlans;
+        if ($member->activeWorkoutPlan && ! $assignedWorkouts->contains('id', $member->activeWorkoutPlan->id)) {
+            $assignedWorkouts = $assignedWorkouts->prepend($member->activeWorkoutPlan);
+        }
+        $isGeneralWorkout = $assignedWorkouts->isEmpty();
+        $portalWorkouts = $isGeneralWorkout ? ($generalWorkoutPlans ?? collect()) : $assignedWorkouts;
+        $goalLabels = ['muscle_gain' => 'Weight Gain', 'weight_loss' => 'Weight Loss', 'general_fitness' => 'Stay Fit'];
+        $workoutChoices = $portalWorkouts->map(static fn ($plan) => ['id' => (int) $plan->id, 'goal' => $plan->goal])->values();
+        $initialWorkoutId = $isGeneralWorkout ? null : (int) ($member->activeWorkoutPlan?->id ?? $portalWorkouts->first()?->id);
+        $goalStorageKey = 'gym_workout_goal_' . $tenant->id . '_' . $member->id;
+    @endphp
+    <div x-data="{
+        general: {{ Js::from($isGeneralWorkout) }}, choices: {{ Js::from($workoutChoices) }},
+        selectedWorkoutId: {{ Js::from($initialWorkoutId) }}, selectedGoal: null,
+        goalStorageKey: {{ Js::from($goalStorageKey) }},
+        init() {
+            if (!this.general) return;
+            try {
+                const saved = Number(localStorage.getItem(this.goalStorageKey));
+                const plan = this.choices.find(item => item.id === saved);
+                if (plan) { this.selectedGoal = plan.goal; this.selectedWorkoutId = plan.id; }
+            } catch (e) {}
+        },
+        chooseGoal(goal) {
+            const plan = this.choices.find(item => item.goal === goal);
+            if (!plan) return;
+            this.selectedGoal = goal;
+            this.choosePlan(plan.id);
+        },
+        choosePlan(id) {
+            this.selectedWorkoutId = Number(id);
+            if (this.general) { try { localStorage.setItem(this.goalStorageKey, String(id)); } catch (e) {} }
+        },
+        changeGoal() {
+            this.selectedWorkoutId = null; this.selectedGoal = null;
+            try { localStorage.removeItem(this.goalStorageKey); } catch (e) {}
+        }
+    }" class="space-y-3">
+        <h2 class="text-lg font-semibold member-text-fg">Workout Plan</h2>
+        @if($isGeneralWorkout)
+            <div x-show="selectedWorkoutId === null" class="space-y-3">
+                <h3 class="text-base font-semibold member-text-fg">Choose your fitness goal</h3>
+                @foreach(['weight_loss' => ['Weight Loss', 'Strength and fitness'], 'muscle_gain' => ['Weight Gain', 'Build muscle and strength'], 'general_fitness' => ['Stay Fit', 'Stay active and healthy']] as $goalKey => [$goalTitle, $goalDescription])
+                    @if($portalWorkouts->contains('goal', $goalKey))
+                        <button type="button" @click="chooseGoal('{{ $goalKey }}')" class="w-full min-h-16 flex items-center gap-3 text-left rounded-xl border member-border-line member-bg-surface p-4 hover:member-border-brand">
+                            <span class="min-w-0 flex-1"><span class="block font-semibold member-text-fg">{{ $goalTitle }}</span><span class="block text-xs member-text-muted mt-1">{{ $goalDescription }}</span></span>
+                            <svg aria-hidden="true" class="w-5 h-5 member-text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m9 5 7 7-7 7"/></svg>
+                        </button>
+                    @endif
+                @endforeach
+            </div>
+            <div x-show="selectedWorkoutId !== null" class="space-y-2">
+                <button type="button" @click="changeGoal()" class="min-h-11 w-full flex items-center justify-between gap-2 rounded-xl border member-border-line member-bg-surface p-3 text-left">
+                    <span><span class="block text-xs member-text-muted">Your goal</span><span class="block font-semibold member-text-fg" x-text="({ 'muscle_gain': 'Weight Gain', 'weight_loss': 'Weight Loss', 'general_fitness': 'Stay Fit' })[selectedGoal] || ''"></span></span>
+                    <span class="text-xs font-semibold member-text-accent">Change Goal</span>
+                </button>
+                @foreach($goalLabels as $goalKey => $goalLabel)
+                    @php $matching = $portalWorkouts->where('goal', $goalKey); @endphp
+                    @if($matching->count() > 1)
+                        <label x-show="selectedGoal === '{{ $goalKey }}'" class="block space-y-1"><span class="text-xs member-text-muted">Workout plan</span>
+                            <select :value="selectedWorkoutId" @change="choosePlan($event.target.value)" class="w-full min-h-11 rounded-lg member-bg-surface member-text-fg border member-border-line px-3">
+                                @foreach($matching as $choice)<option value="{{ $choice->id }}">{{ $choice->title }}</option>@endforeach
+                            </select>
+                        </label>
+                    @endif
+                @endforeach
+            </div>
+        @elseif($portalWorkouts->count() > 1)
+            <label class="block space-y-1"><span class="text-xs member-text-muted">My workout plan</span>
+                <select :value="selectedWorkoutId" @change="choosePlan($event.target.value)" class="w-full min-h-11 rounded-lg member-bg-surface member-text-fg border member-border-line px-3">
+                    @foreach($portalWorkouts as $choice)<option value="{{ $choice->id }}">{{ $choice->title }}</option>@endforeach
+                </select>
+            </label>
+        @endif
+        @foreach($portalWorkouts as $plan)
                         @php
                             $weekdayNames = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
                             $workoutGroups = $plan->exercises->sortBy('sort_order')->groupBy(function ($exercise) use ($weekdayNames) {
@@ -16,9 +89,9 @@
                             });
                             $orderedWeekdays = array_values(array_filter($weekdayNames, static fn ($day) => $workoutGroups->has($day)));
                             $customDays = array_values(array_diff($workoutGroups->keys()->all(), $orderedWeekdays));
-                            $workoutDays = array_values(array_merge($orderedWeekdays, $customDays));
+                            $workoutDays = array_values(array_merge($weekdayNames, $customDays));
                             $today = strtolower(now()->format('l'));
-                            $firstDay = in_array($today, $workoutDays, true) ? $today : ($workoutDays[0] ?? 'monday');
+                            $firstDay = $today;
 
                             $dayMeta = [];
                             foreach ($workoutDays as $dKey) {
@@ -35,14 +108,25 @@
                                     'label' => ucwords(str_replace('_', ' ', $dKey)),
                                     'count' => $dList->count(),
                                     'sets' => $dSets,
-                                    'estMinutes' => max(5, (int) ceil($dSeconds / 60)),
+                                    'estMinutes' => $dList->isEmpty() ? 0 : max(5, (int) ceil($dSeconds / 60)),
                                     'ids' => $dList->pluck('id')->map(static fn ($id) => (int) $id)->values()->all(),
                                 ];
+                            }
+                            $splitNames = $plan->id < 0
+                                ? ($plan->goal === 'muscle_gain'
+                                    ? ['Chest, Shoulders & Triceps', 'Back & Biceps', 'Legs & Core', 'Chest, Shoulders & Triceps', 'Back & Biceps', 'Legs & Core']
+                                    : ['Upper Body', 'Cardio & Core', 'Lower Body', 'Upper Body', 'Cardio & Core', 'Full Body'])
+                                : [];
+                            foreach ($weekdayNames as $dayIndex => $weekdayName) {
+                                $dayMeta[$weekdayName]['title'] = $dayMeta[$weekdayName]['count'] > 0
+                                    ? ($splitNames[$dayIndex] ?? $dayMeta[$weekdayName]['label'] . ' Workout')
+                                    : 'Rest Day';
                             }
                             $storageKey = 'gym_workout_done_' . ($member->id ?? 0) . '_p' . $plan->id . '_' . now()->format('Y-m-d');
                         @endphp
 
                         <section x-data="{
+                                    showWorkout: false,
                                     workoutDay: {{ Js::from($firstDay) }},
                                     todayKey: {{ Js::from($today) }},
                                     search: '',
@@ -148,120 +232,55 @@
                                     },
                                     destroy() { this.stopRest(); }
                                 }"
-                                 x-effect="if (tab !== 'workouts') stopRest()"
-                                 class="rounded-[10px] member-bg-surface border member-border-line shadow-none overflow-hidden">
+                                 x-show="selectedWorkoutId === {{ (int) $plan->id }}"
+                                 x-cloak
+                                 x-effect="if (tab !== 'workouts' || selectedWorkoutId !== {{ (int) $plan->id }}) stopRest()"
+                                 class="space-y-3 min-w-0">
 
-                            <!-- Luxury Champagne Stealth Hero Header -->
-                            <header class="relative overflow-hidden border-b member-border-line border-t-2 member-border-top-brand member-bg-surface p-5 sm:p-6 space-y-5">
-                                
-
-                                <div class="relative flex flex-wrap items-center justify-between gap-2">
-                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full member-bg-brand-15 member-text-accent border member-border-brand-30 text-xs font-semibold  tracking-wide">
-                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 "></span>
-                                        Active Training Plan
-                                    </span>
-                                    <div class="flex items-center gap-2 flex-wrap">
-                                        @if($plan->trainer)
-                                            <span class="px-2.5 py-1 rounded-[10px] member-bg-canvas-80 border member-border-line text-xs font-semibold member-text-muted">
-                                                Coach: <span class="member-text-fg">{{ $plan->trainer->full_name ?? $plan->trainer->name }}</span>
-                                            </span>
-                                        @endif
-                                        <span class="px-2.5 py-1 rounded-[10px] member-bg-canvas-80 border member-border-line text-xs font-semibold   member-text-accent">
-                                            {{ ucfirst($plan->level ?? 'Custom') }}
-                                        </span>
+                            <header class="rounded-xl border member-border-line member-bg-surface p-3 space-y-3">
+                                @if(!$isGeneralWorkout)
+                                    <div><p class="text-xs member-text-accent font-semibold">My Workout Plan</p><h3 class="text-lg font-semibold member-text-fg break-words">{{ $plan->title }}</h3>
+                                        @if($plan->trainer)<p class="text-xs member-text-muted">Trainer: {{ $plan->trainer->full_name ?? $plan->trainer->name }}</p>@endif
                                     </div>
+                                @endif
+                                <div class="flex items-center justify-between"><h4 class="font-semibold text-sm member-text-fg">Weekly Schedule</h4><span class="text-xs member-text-muted">{{ now()->startOfWeek()->format('d M') }} – {{ now()->endOfWeek()->format('d M') }}</span></div>
+                                <div class="grid grid-cols-7 gap-1" aria-label="Workout days">
+                                    @foreach($weekdayNames as $dayIndex => $day)
+                                        <button type="button" @click="workoutDay = '{{ $day }}'; search = ''; showWorkout = false; stopRest()" :aria-pressed="workoutDay === '{{ $day }}'"
+                                                :class="workoutDay === '{{ $day }}' ? 'member-bg-brand member-text-on-brand' : 'member-bg-raised member-text-muted'"
+                                                class="min-h-12 rounded-lg min-w-0 text-center py-2">
+                                            <span class="block text-[10px] font-medium">{{ ucfirst(substr($day, 0, 3)) }}</span>
+                                            <span class="block text-sm font-semibold">{{ now()->startOfWeek()->addDays($dayIndex)->format('d') }}</span>
+                                        </button>
+                                    @endforeach
                                 </div>
-
-                                <div class="relative space-y-1.5">
-                                    <h3 class="text-xl sm:text-2xl font-semibold tracking-tight member-text-fg leading-tight break-words">{{ $plan->title }}</h3>
-                                    <div class="flex flex-wrap items-center gap-2 text-xs member-text-muted">
-                                        <span class="inline-flex items-center gap-1 member-text-muted font-semibold">
-                                            {{ ucwords(str_replace('_', ' ', $plan->goal ?? 'Strength & Conditioning')) }}
-                                        </span>
-                                        @if($plan->start_date)
-                                            <span class="member-text-muted">&bull;</span>
-                                            <span>Started {{ \Carbon\Carbon::parse($plan->start_date)->format('d M Y') }}</span>
-                                        @endif
-                                    </div>
-                                </div>
-
-                                <!-- 4-Tile Athletic KPI Strip -->
-                                <div class="relative grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                                    <div class="rounded-[10px] member-bg-canvas-85 border member-border-line-90 p-3">
-                                        <div class="text-xs font-semibold   member-text-muted">Days / Wk</div>
-                                        <div class="mt-0.5 text-xl font-semibold member-text-fg tabular-nums">{{ count($workoutDays) }}</div>
-                                    </div>
-                                    <div class="rounded-[10px] member-bg-canvas-85 border member-border-line-90 p-3">
-                                        <div class="text-xs font-semibold   member-text-muted">Split Exercises</div>
-                                        <div class="mt-0.5 text-xl font-semibold member-text-accent tabular-nums" x-text="activeDayMeta.count">0</div>
-                                    </div>
-                                    <div class="rounded-[10px] member-bg-canvas-85 border member-border-line-90 p-3">
-                                        <div class="text-xs font-semibold   member-text-muted">Total Sets</div>
-                                        <div class="mt-0.5 text-xl font-semibold member-text-fg tabular-nums" x-text="activeDayMeta.sets">0</div>
-                                    </div>
-                                    <div class="rounded-[10px] member-bg-canvas-85 border member-border-line-90 p-3">
-                                        <div class="text-xs font-semibold   member-text-muted">Est. Session</div>
-                                        <div class="mt-0.5 text-xl font-semibold member-text-fg tabular-nums" x-text="'~' + activeDayMeta.estMinutes + 'm'">~0m</div>
-                                    </div>
-                                </div>
-
-                                <!-- Live Daily Workout Progress Bar -->
-                                @if(count($workoutDays))
-                                    <div class="relative rounded-[10px] member-bg-canvas-75 border member-border-line p-3.5 sm:p-4 space-y-2.5">
-                                        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-                                            <div class="flex items-center gap-2">
-                                                <span class="font-semibold member-text-muted" x-text="activeDayMeta.label + ' Progress'"></span>
-                                                <span class="font-semibold member-text-accent tabular-nums" x-text="activeDayDoneCount + ' / ' + activeDayMeta.count + ' (' + activeDayProgressPct + '%)'"></span>
-                                                <span x-show="activeDayProgressPct === 100" x-cloak class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-semibold">
-                                                    ✓ All Done!
-                                                </span>
-                                            </div>
-                                            <div class="flex items-center gap-2">
-                                                <button type="button"
-                                                        x-show="activeDayMeta.count > 0 && activeDayDoneCount < activeDayMeta.count"
-                                                        x-cloak
-                                                        @click="completeAllDayDone()"
-                                                        class="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500 text-emerald-300 hover:text-neutral-950 border border-emerald-500/30 text-xs font-semibold transition-colors cursor-pointer">
-                                                    ✓ Complete All
-                                                </button>
-                                                <button type="button"
-                                                        x-show="activeDayDoneCount > 0"
-                                                        x-cloak
-                                                        @click="clearDayDone()"
-                                                        class="px-2 py-1 rounded-lg member-bg-raised-80 hover:member-bg-raised text-xs font-semibold member-text-muted hover:member-text-fg cursor-pointer transition-colors">
-                                                    Reset
-                                                </button>
-                                            </div>
-                                        </div>
-                                        <div class="h-2 w-full rounded-full member-bg-raised overflow-hidden">
-                                            <div class="h-full rounded-full member-bg-brand transition-all duration-300"
-                                                 :style="'width: ' + activeDayProgressPct + '%'"></div>
-                                        </div>
+                                @if(count($customDays))
+                                    <div class="flex flex-wrap gap-2">
+                                        @foreach($customDays as $day)
+                                            <button type="button" @click="workoutDay = {{ Js::from($day) }}; search = ''; showWorkout = false; stopRest()" :aria-pressed="workoutDay === {{ Js::from($day) }}" :class="workoutDay === {{ Js::from($day) }} ? 'member-bg-brand member-text-on-brand' : 'member-bg-raised member-text-muted'" class="min-h-11 rounded-lg px-3 text-xs font-semibold">{{ ucwords(str_replace('_', ' ', $day)) }}</button>
+                                        @endforeach
                                     </div>
                                 @endif
                             </header>
-
-                            <!-- Workout Body -->
-                            <div class="p-4 sm:p-6 space-y-5 member-bg-raised">
-
-                                <!-- Coach's Instructions Callout -->
-                                @if(!empty($plan->notes))
-                                    <div x-data="{ expandedNotes: false }" class="rounded-[10px] member-bg-brand-5 border member-border-brand-20 p-4 space-y-1.5">
-                                        <div class="flex items-center justify-between gap-2">
-                                            <span class="text-xs font-semibold  tracking-wide member-text-accent">Coach's Notes &amp; Focus</span>
-                                            @if(strlen($plan->notes) > 130)
-                                                <button type="button" @click="expandedNotes = !expandedNotes" class="text-xs font-semibold member-text-accent underline cursor-pointer" x-text="expandedNotes ? 'Show less' : 'Read full'"></button>
-                                            @endif
-                                        </div>
-                                        <p class="text-xs member-text-muted leading-relaxed" :class="expandedNotes ? '' : 'line-clamp-3'">{{ $plan->notes }}</p>
-                                    </div>
-                                @endif
-
+                            <div class="rounded-xl border member-border-line member-bg-surface p-4 space-y-3">
+                                <p class="text-xs member-text-muted" x-text="workoutDay === todayKey ? 'Today’s Workout' : activeDayMeta.label + ' Workout'"></p>
+                                <h3 class="text-xl font-semibold member-text-fg" x-text="activeDayMeta.title || activeDayMeta.label + ' Workout'"></h3>
+                                <div x-show="activeDayMeta.count > 0" class="flex items-center justify-between text-xs member-text-muted">
+                                    <span x-text="activeDayMeta.count + ' exercises · ~' + activeDayMeta.estMinutes + ' min'"></span>
+                                    <span class="member-text-accent font-semibold" x-text="activeDayDoneCount + '/' + activeDayMeta.count + ' completed'"></span>
+                                </div>
+                                <div x-show="activeDayMeta.count > 0" class="h-1.5 rounded-full member-bg-raised overflow-hidden"><div class="h-full member-bg-brand" :style="'width: ' + activeDayProgressPct + '%'"></div></div>
+                                <button type="button" x-show="activeDayMeta.count > 0" @click="showWorkout = !showWorkout; if (!showWorkout) stopRest()" :aria-expanded="showWorkout" class="w-full min-h-11 rounded-lg member-bg-brand member-text-on-brand font-semibold text-sm"><span x-text="showWorkout ? 'Hide Workout' : 'View Workout'"></span></button>
+                                <p x-show="activeDayMeta.count === 0" class="text-sm member-text-muted">No exercises scheduled for this day.</p>
+                            </div>
+                            @if($plan->notes)
+                                <details class="rounded-xl border member-border-line member-bg-surface p-3 text-xs member-text-muted"><summary class="font-semibold member-text-fg cursor-pointer">Workout Notes</summary><p class="mt-2 whitespace-pre-line">{{ $plan->notes }}</p></details>
+                            @endif
                                 <!-- Live Rest Timer Countdown Banner -->
                                 <div x-show="restLeft > 0" x-cloak class="rounded-[10px] border member-border-brand-50 member-bg-surface p-4 shadow-none space-y-3">
                                     <div class="flex items-center justify-between gap-3">
                                         <div class="min-w-0">
-                                            <span class="text-xs font-semibold  tracking-wide member-text-accent block">⏱ Rest Timer Active</span>
+                                            <span class="text-xs font-semibold  tracking-wide member-text-accent block">Rest Timer</span>
                                             <p class="text-xs font-semibold member-text-muted truncate mt-0.5" x-text="restExerciseName"></p>
                                         </div>
                                         <div class="text-3xl font-semibold tabular-nums font-mono member-text-fg shrink-0" role="timer"
@@ -278,52 +297,18 @@
                                     </div>
                                 </div>
 
-                                @if(count($workoutDays))
-                                    <!-- Interactive Split Day Selector -->
-                                    <div class="flex gap-2 overflow-x-auto pb-1 no-scrollbar" aria-label="Workout split day">
-                                        @foreach($workoutDays as $day)
-                                            @php $isTodayDay = ($day === $today); @endphp
-                                            <button type="button"
-                                                    @click="workoutDay = '{{ $day }}'; search = ''; stopRest()"
-                                                    :aria-pressed="workoutDay === '{{ $day }}'"
-                                                    :class="workoutDay === '{{ $day }}' ? 'member-bg-brand member-text-on-brand member-border-brand shadow-none ' : 'member-bg-surface member-text-muted member-border-line hover:member-border-line'"
-                                                    class="min-w-[88px] shrink-0 rounded-[10px] border px-3.5 py-2.5 text-center transition-all cursor-pointer relative">
-                                                @if($isTodayDay)
-                                                    <span :class="workoutDay === '{{ $day }}' ? 'member-bg-raised member-text-accent' : 'member-bg-brand-20 member-text-accent'"
-                                                          class="inline-block px-1.5 py-0.5 rounded-md text-xs font-semibold  tracking-wide mb-1">Today</span>
-                                                @endif
-                                                <span class="block text-xs font-semibold  ">{{ strlen($day) <= 9 ? substr(ucfirst(str_replace('_', ' ', $day)), 0, 3) : ucwords(str_replace('_', ' ', $day)) }}</span>
-                                                <span :class="workoutDay === '{{ $day }}' ? 'member-text-on-brand font-semibold' : (dayDoneCount('{{ $day }}') === {{ $workoutGroups[$day]->count() }} && {{ $workoutGroups[$day]->count() }} > 0 ? 'text-emerald-400 font-semibold' : 'member-text-muted')"
-                                                      class="mt-0.5 block text-xs tabular-nums"
-                                                      x-text="(dayDoneCount('{{ $day }}') === {{ $workoutGroups[$day]->count() }} && {{ $workoutGroups[$day]->count() }} > 0 ? '✓ ' : '') + dayDoneCount('{{ $day }}') + '/{{ $workoutGroups[$day]->count() }}'"></span>
-                                            </button>
-                                        @endforeach
-                                    </div>
 
-                                    <!-- Search Inside Selected Split -->
-                                    <div class="flex items-center gap-2.5 rounded-[10px] border member-border-line member-bg-canvas px-3.5 focus-within:member-border-brand-60 transition-colors">
-                                        <svg aria-hidden="true" class="w-4 h-4 shrink-0 member-text-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6" stroke-width="1.8"/><path d="m15 15 5 5" stroke-width="1.8"/></svg>
-                                        <input type="search" aria-label="Search exercises in this split" x-model="search" placeholder="Search exercises in this split..." class="min-w-0 w-full bg-transparent py-2.5 text-xs member-text-fg placeholder:member-text-muted focus:outline-none">
-                                        <button type="button" x-show="search.trim()" x-cloak @click="search = ''" class="text-xs member-text-muted hover:member-text-fg px-1 cursor-pointer">✕</button>
-                                    </div>
-
-                                    <!-- Day Exercise Cards -->
-                                    @foreach($workoutDays as $day)
-                                        <div x-show="workoutDay === '{{ $day }}'" x-cloak class="space-y-3">
-                                            <div class="flex items-center justify-between gap-3">
-                                                <h4 class="text-xs font-semibold  tracking-wide member-text-fg">{{ ucwords(str_replace('_', ' ', $day)) }} Routine</h4>
-                                                <span class="text-xs member-text-muted font-medium">Tap check to track sets</span>
-                                            </div>
-
-                                            <div x-data="{ names: {{ Js::from($workoutGroups[$day]->pluck('exercise_name')->values()) }} }"
-                                                 x-show="search.trim() && !names.some(name => name.toLowerCase().includes(search.trim().toLowerCase()))"
-                                                 x-cloak
-                                                 class="rounded-[10px] border border-dashed member-border-line member-bg-surface-50 p-6 text-center space-y-2">
-                                                <p class="text-xs member-text-muted">No matching exercises found in {{ ucwords(str_replace('_', ' ', $day)) }}.</p>
-                                                <button type="button" @click="search = ''" class="px-3 py-1.5 rounded-[10px] member-bg-brand-15 member-text-accent text-xs font-semibold cursor-pointer">Clear Search</button>
-                                            </div>
-
-                                            @foreach($workoutGroups[$day]->values() as $index => $ex)
+                            <div x-show="showWorkout" x-cloak class="space-y-3">
+                                <h4 class="text-base font-semibold member-text-fg">Exercises</h4>
+                                <div class="flex items-center justify-between gap-2">
+                                    <input type="search" x-model="search" aria-label="Search exercises" placeholder="Search exercises" class="min-w-0 flex-1 min-h-11 rounded-lg border member-border-line member-bg-surface px-3 text-xs member-text-fg">
+                                    <button type="button" x-show="activeDayDoneCount > 0" @click="clearDayDone()" class="min-h-11 px-2 text-xs member-text-muted">Reset</button>
+                                    <button type="button" x-show="activeDayProgressPct < 100 && activeDayMeta.count > 0" @click="completeAllDayDone()" class="min-h-11 px-2 text-xs font-semibold member-text-accent">Complete All</button>
+                                </div>
+                                @foreach($workoutDays as $day)
+                                    <div x-show="workoutDay === {{ Js::from($day) }}" class="space-y-3">
+                                        @php $dayExercises = $workoutGroups->get($day, collect()); @endphp
+                                        @foreach($dayExercises->values() as $index => $ex)
                                                 @php
                                                     $exId = (int) $ex->id;
                                                     $matchedLib = $exerciseVideoMatches[$exId] ?? null;
@@ -349,114 +334,50 @@
                                                     ] : null;
                                                 @endphp
 
-                                                <article x-data="{ exerciseName: {{ Js::from($ex->exercise_name) }} }"
-                                                         x-show="exerciseName.toLowerCase().includes(search.trim().toLowerCase())"
-                                                         :class="isDone({{ $exId }}) ? 'border-emerald-500/40 bg-emerald-950/15' : 'member-border-line member-bg-surface hover:member-border-line'"
-                                                         class="rounded-[10px] border p-4 sm:p-5 space-y-3.5 transition-all ">
 
-                                                    <!-- Top Row: Done Toggle + Number + Title + Badges -->
-                                                    <div class="flex items-start justify-between gap-3">
-                                                        <div class="flex items-start gap-3 min-w-0">
-                                                            <button type="button"
-                                                                    @click="toggleDone({{ $exId }})"
-                                                                    :aria-pressed="isDone({{ $exId }})"
-                                                                    title="Mark exercise complete"
-                                                                    :class="isDone({{ $exId }}) ? 'bg-emerald-500 border-emerald-400 text-neutral-950 shadow-none shadow-emerald-500/20' : 'member-bg-canvas member-border-line member-text-muted hover:member-border-brand'"
-                                                                    class="w-9 h-9 rounded-[10px] border flex items-center justify-center shrink-0 font-semibold text-sm transition-all cursor-pointer mt-0.5">
-                                                                <span x-show="isDone({{ $exId }})" x-cloak>✓</span>
-                                                                <span x-show="!isDone({{ $exId }})" class="font-mono text-xs member-text-accent">{{ str_pad($index + 1, 2, '0', STR_PAD_LEFT) }}</span>
-                                                            </button>
-
-                                                            <div class="min-w-0 space-y-1">
-                                                                <h5 :class="isDone({{ $exId }}) ? 'line-through member-text-muted' : 'member-text-fg'"
-                                                                    class="text-sm sm:text-base font-semibold leading-snug break-words transition-colors">
-                                                                    {{ $ex->exercise_name }}
-                                                                </h5>
-                                                                <div class="flex flex-wrap items-center gap-1.5">
-                                                                    @if($matchedLib)
-                                                                        <span class="px-2 py-0.5 rounded-md member-bg-canvas border member-border-line text-xs font-semibold member-text-muted">
-                                                                            {{ $matchedLib['category'] }} &middot; {{ $matchedLib['equipment'] }}
-                                                                        </span>
-                                                                    @endif
-                                                                    @if($ex->weight)
-                                                                        <span class="px-2 py-0.5 rounded-md member-bg-brand-10 border member-border-brand-25 text-xs font-semibold member-text-accent">
-                                                                            {{ $ex->weight }}
-                                                                        </span>
-                                                                    @endif
-                                                                    @if($resolvedVideo)
-                                                                        <span class="px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/25 text-xs font-semibold text-emerald-300">
-                                                                            Form video
-                                                                        </span>
-                                                                    @endif
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-
-                                                    <!-- 3-Column Athletic Prescription Grid -->
-                                                    <dl class="grid grid-cols-3 gap-2 rounded-[10px] border member-border-line-90 member-bg-canvas p-3">
-                                                        <div class="text-center border-r member-border-line-80 pr-2">
-                                                            <dt class="text-xs font-semibold   member-text-muted">{{ $ex->tracking_type === 'time' ? 'Rounds' : 'Sets' }}</dt>
-                                                            <dd class="mt-0.5 text-base font-semibold tabular-nums font-mono member-text-accent">{{ $ex->sets }}</dd>
-                                                        </div>
-                                                        <div class="text-center border-r member-border-line-80 px-2">
-                                                            <dt class="text-xs font-semibold   member-text-muted">{{ $ex->tracking_type === 'time' ? 'Duration' : 'Reps' }}</dt>
-                                                            <dd class="mt-0.5 text-base font-semibold tabular-nums font-mono member-text-fg">{{ $volumeValue }}</dd>
-                                                        </div>
-                                                        <div class="text-center pl-2">
-                                                            <dt class="text-xs font-semibold   member-text-muted">Rest</dt>
-                                                            <dd class="mt-0.5 text-base font-semibold tabular-nums font-mono member-text-muted">{{ ($ex->rest_seconds ?? 0) > 0 ? $ex->rest_seconds . 's' : '—' }}</dd>
-                                                        </div>
-                                                    </dl>
-
-                                                    <!-- Balanced Action Buttons Row -->
-                                                    <div class="flex flex-wrap items-center gap-2">
-                                                        @if(($ex->rest_seconds ?? 0) > 0)
-                                                            <button type="button"
-                                                                    @click="startRest({{ (int) $ex->rest_seconds }}, {{ Js::from($ex->exercise_name) }})"
-                                                                    class="flex-1 min-w-[120px] py-2.5 px-3 rounded-[10px] member-bg-canvas hover:member-bg-raised border member-border-brand-30 text-xs font-semibold member-text-accent flex items-center justify-center gap-1.5 transition-all cursor-pointer">
-                                                                <span>⏱</span>
-                                                                <span>Start {{ $ex->rest_seconds }}s Rest</span>
-                                                            </button>
+                                            <article x-data="{ exerciseName: {{ Js::from($ex->exercise_name) }}, previewReady: false, guideOpen: false }"
+                                                    x-show="exerciseName.toLowerCase().includes(search.trim().toLowerCase())"
+                                                    class="rounded-xl border member-border-line member-bg-surface p-3 space-y-3">
+                                                <div class="flex items-center gap-3">
+                                                    <div class="relative w-20 h-20 shrink-0 rounded-lg overflow-hidden member-bg-raised flex items-center justify-center">
+                                                        <svg aria-hidden="true" x-show="!previewReady" class="w-7 h-7 member-text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 9v6m3-8v10m12-10v10m3-8v6M6 12h12"/></svg>
+                                                        @if($resolvedVideo)
+                                                            <video aria-hidden="true" x-show="previewReady" :src="tab === 'workouts' && showWorkout && selectedWorkoutId === {{ (int) $plan->id }} && workoutDay === {{ Js::from($day) }} ? {{ Js::from($resolvedVideo) }} : null" x-effect="if (tab !== 'workouts' || !showWorkout || selectedWorkoutId !== {{ (int) $plan->id }} || workoutDay !== {{ Js::from($day) }}) previewReady = false" @loadedmetadata="if ($el.duration > 0.5) $el.currentTime = 0.5" @loadeddata="previewReady = true" @seeked="previewReady = true" @error="previewReady = false" muted playsinline preload="metadata" class="absolute inset-0 w-full h-full object-cover pointer-events-none"></video>
                                                         @endif
-
-                                                        @if($videoPayload)
-                                                            <button type="button"
-                                                                    @click="openExerciseVideo({{ Js::from($videoPayload) }})"
-                                                                    class="min-h-11 flex-1 min-w-[130px] py-2.5 px-3 rounded-[10px] member-bg-brand hover:member-bg-brand-hover member-text-on-brand text-xs font-semibold shadow-none  flex items-center justify-center gap-1.5 transition-all cursor-pointer">
-                                                                <span>▶</span>
-                                                                <span>Watch Form Video</span>
-                                                            </button>
-                                                        @endif
-
-                                                        <button type="button"
-                                                                @click="toggleDone({{ $exId }})"
-                                                                :aria-pressed="isDone({{ $exId }})"
-                                                                :class="isDone({{ $exId }}) ? 'bg-emerald-500 text-neutral-950 border-emerald-400 shadow-none shadow-emerald-500/20' : 'member-bg-canvas hover:bg-emerald-500/10 text-emerald-300 border-emerald-500/35'"
-                                                                class="w-full sm:w-auto sm:min-w-[130px] py-2.5 px-3.5 rounded-[10px] border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer">
-                                                            <span x-text="isDone({{ $exId }}) ? '✓ Completed' : '○ Mark Complete'"></span>
-                                                        </button>
                                                     </div>
-                                                </article>
-                                            @endforeach
-                                        </div>
-                                    @endforeach
-                                @else
-                                    <div class="py-8 text-center text-xs member-text-muted rounded-[10px] border border-dashed member-border-line">
-                                        Your trainer has not added exercises to this plan yet.
+                                                    <div class="min-w-0 flex-1 space-y-1">
+                                                        <h5 class="font-semibold text-sm member-text-fg break-words">{{ $ex->exercise_name }}</h5>
+                                                        @if($matchedLib)<p class="text-xs member-text-muted">{{ $matchedLib['category'] }} · {{ $matchedLib['equipment'] }}</p>@endif
+                                                        @if($ex->weight)<p class="text-xs member-text-accent">Weight: {{ $ex->weight }}</p>@endif
+                                                    </div>
+                                                </div>
+                                                <dl class="grid grid-cols-3 rounded-lg member-bg-canvas border member-border-line py-3 text-center">
+                                                    <div class="border-r member-border-line px-1"><dt class="text-xs member-text-muted">{{ $ex->tracking_type === 'time' ? 'Rounds' : 'Sets' }}</dt><dd class="font-semibold text-base member-text-fg">{{ $ex->sets }}</dd></div>
+                                                    <div class="border-r member-border-line px-1"><dt class="text-xs member-text-muted">{{ $ex->tracking_type === 'time' ? 'Duration' : 'Reps' }}</dt><dd class="font-semibold text-base member-text-fg">{{ $volumeValue ?: '—' }}</dd></div>
+                                                    <div class="px-1"><dt class="text-xs member-text-muted">Rest</dt><dd class="font-semibold text-base member-text-fg">{{ ($ex->rest_seconds ?? 0) > 0 ? $ex->rest_seconds . 's' : '—' }}</dd></div>
+                                                </dl>
+                                                <div class="grid grid-cols-2 gap-2">
+                                                    @if(($ex->rest_seconds ?? 0) > 0)
+                                                        <button type="button" @click="startRest({{ (int) $ex->rest_seconds }}, {{ Js::from($ex->exercise_name) }})" class="min-h-11 border member-border-brand-30 rounded-lg member-bg-canvas member-text-accent text-xs font-semibold px-1">Start {{ $ex->rest_seconds }}s Rest</button>
+                                                    @endif
+                                                    @if($videoPayload)
+                                                        <button type="button" @click="openExerciseVideo({{ Js::from($videoPayload) }})" class="min-h-11 rounded-lg member-bg-brand member-text-on-brand text-xs font-semibold px-1 flex items-center justify-center gap-1 {{ ($ex->rest_seconds ?? 0) > 0 ? '' : 'col-span-2' }}"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Watch Video</button>
+                                                    @else
+                                                        <button type="button" @click="guideOpen = !guideOpen" :aria-expanded="guideOpen" class="min-h-11 rounded-lg member-bg-brand member-text-on-brand text-xs font-semibold px-1 {{ ($ex->rest_seconds ?? 0) > 0 ? '' : 'col-span-2' }}">Exercise Guide</button>
+                                                    @endif
+                                                </div>
+                                                @unless($videoPayload)
+                                                    <p x-show="guideOpen" class="text-xs member-text-muted whitespace-pre-line">{{ $resolvedNotes ?: 'Ask your trainer to demonstrate this exercise and recommend a suitable resistance.' }}</p>
+                                                @endunless
+                                                <button type="button" @click="toggleDone({{ $exId }})" :aria-pressed="isDone({{ $exId }})" :class="isDone({{ $exId }}) ? 'bg-emerald-600 text-white border-emerald-600' : 'member-bg-canvas member-text-accent member-border-brand-30'" class="w-full min-h-11 rounded-lg border text-xs font-semibold px-2">
+                                                    <span x-text="isDone({{ $exId }}) ? 'Completed' : 'Mark as Complete'"></span>
+                                                </button>
+                                            </article>
+                                        @endforeach
                                     </div>
-                                @endif
+                                @endforeach
                             </div>
                         </section>
-                    @endforeach
-                @else
-                    <div class="p-10 rounded-[10px] member-bg-surface border member-border-line text-center space-y-3">
-                        <div class="w-12 h-12 rounded-[10px] member-bg-brand-15 member-text-accent flex items-center justify-center mx-auto text-xl border member-border-brand-30">
-                            <svg aria-hidden="true" class="w-5 h-5 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9v6m3-8v10m12-10v10m3-8v6M6 12h12"/></svg>
-                        </div>
-                        <h4 class="text-base font-semibold member-text-fg">No Workout Routine Assigned</h4>
-                        <p class="text-xs member-text-muted max-w-sm mx-auto leading-relaxed">Ask your gym trainer to prescribe a custom exercise routine suited to your fitness goals.</p>
-                    </div>
-                @endif
-            </div>
-
+        @endforeach
+    </div>
+</div>
