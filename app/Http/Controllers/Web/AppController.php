@@ -345,6 +345,11 @@ class AppController extends Controller
             ->orderBy('start_time')
             ->get() : collect();
 
+        $generalWorkoutPlans = collect();
+        if ($member && $member->workoutPlans->isEmpty() && ! $member->activeWorkoutPlan) {
+            $generalWorkoutPlans = \App\Services\GeneralWorkoutLibrary::plans((int) $tenant->id);
+        }
+
         $exerciseVideoMatches = [];
         if ($member) {
             $memberExercises = $member->workoutPlans
@@ -352,6 +357,8 @@ class AppController extends Controller
             if ($member->activeWorkoutPlan) {
                 $memberExercises = $memberExercises->merge($member->activeWorkoutPlan->exercises);
             }
+
+            $memberExercises = $memberExercises->merge($generalWorkoutPlans->flatMap(static fn ($plan) => $plan->exercises));
 
             foreach ($memberExercises as $exercise) {
                 if (isset($exerciseVideoMatches[$exercise->id])) {
@@ -408,6 +415,7 @@ class AppController extends Controller
             'ptSessionsHistory',
             'upcomingPtSessions',
             'exerciseVideoMatches',
+            'generalWorkoutPlans',
             'attendanceStats',
             'publishedDietDocuments',
             'generalDietPlans',
