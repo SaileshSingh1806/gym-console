@@ -1,9 +1,10 @@
+param([switch]$Resume)
 $ErrorActionPreference = 'Stop'
 $root = Join-Path $env:LOCALAPPDATA 'GymDeskHub-TeamOffice'
 $script = Join-Path $root 'teamoffice-windows-poll.ps1'
 New-Item -ItemType Directory -Force $root | Out-Null
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'teamoffice-windows-poll.ps1') -Destination $script -Force
-& $script -Configure
+if (!$Resume) { & $script -Configure } else { Unblock-File -LiteralPath $script }
 & $script
 $engine = Join-Path $PSHOME 'powershell.exe'
 $action = New-ScheduledTaskAction -Execute $engine -Argument ('-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File "'+$script+'"')
