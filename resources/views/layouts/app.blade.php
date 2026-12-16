@@ -255,9 +255,6 @@
                 @if($user->hasPermission('services.view') && $user->hasFeature('gym_services'))
                     <x-nav-item :href="route('app.services.index')" icon="grid" :active="$is('app.services.*')">Services</x-nav-item>
                 @endif
-                @if(\App\Services\SteamBookingService::isEnabledForTenant($user->tenant) && $user->hasPermission('services.view'))
-                    <x-nav-item :href="route('app.steam.index')" icon="calendar" :active="$is('app.steam.*')">Steam Slots</x-nav-item>
-                @endif
 
                 @if($user->isGymOwner() || $user->hasAnyPermission(['crm.leads.view', 'crm.view', 'members.view']))
                     @php

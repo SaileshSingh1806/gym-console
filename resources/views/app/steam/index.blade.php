@@ -2,7 +2,8 @@
     <div class="space-y-6">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-                <h2 class="text-xl sm:text-2xl font-semibold text-fg dark:text-white tracking-tight">Steam Room Slots (Armour)</h2>
+                <a href="{{ route('app.classes.index') }}" class="text-xs font-semibold text-accent hover:underline">← Back to Classes</a>
+                <h2 class="text-xl sm:text-2xl font-semibold text-fg dark:text-white tracking-tight mt-1">Steam Room Slots (Armour)</h2>
                 <p class="text-xs text-fg-muted mt-0.5">
                     Sunday: <span class="text-pink-400 font-semibold">Female Only</span> ·
                     Wednesday &amp; Friday: <span class="text-sky-400 font-semibold">Male Only</span> ·
