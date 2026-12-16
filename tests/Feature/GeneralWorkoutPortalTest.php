@@ -162,12 +162,13 @@ class GeneralWorkoutPortalTest extends TestCase
             ->assertSee('Mark as Complete');
     }
 
-    public function test_member_home_renders_with_general_workout_video_preview(): void
+    public function test_member_home_renders_with_lazy_workout_posters(): void
     {
         $this->actingAs($this->memberUserA)
             ->get(route('app.dashboard', ['tab' => 'overview']))
             ->assertOk()
-            ->assertSee('x-on:error="previewReady = false"', false);
+            ->assertSee('loading="lazy" decoding="async" fetchpriority="low"', false)
+            ->assertDontSee('previewSource', false);
     }
 
     public function test_only_shared_same_tenant_templates_override_starter_plans(): void
@@ -254,6 +255,8 @@ class GeneralWorkoutPortalTest extends TestCase
             ->assertSee('Watch Video')
             ->assertSee('Loading video…')
             ->assertSee('Retry Video')
-            ->assertSee('x-on:error="previewFailed = true; stopPreview()"', false);
+            ->assertSee('loading="lazy" decoding="async" fetchpriority="low"', false)
+            ->assertSee('x-on:error="$el.hidden = true"', false)
+            ->assertDontSee('previewSource', false);
     }
 }
