@@ -400,6 +400,8 @@ class AppController extends Controller
             }
         }
 
+        $exerciseLibrary = \App\Services\ExerciseDatabase::all();
+
         return response()->view('app.portal.index', compact(
             'tenant',
             'user',
@@ -415,6 +417,7 @@ class AppController extends Controller
             'ptSessionsHistory',
             'upcomingPtSessions',
             'exerciseVideoMatches',
+            'exerciseLibrary',
             'generalWorkoutPlans',
             'attendanceStats',
             'publishedDietDocuments',
