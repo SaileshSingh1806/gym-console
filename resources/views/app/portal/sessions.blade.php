@@ -4,14 +4,10 @@
         <h2 class="text-xl font-semibold">Classes</h2>
         @if(session('success'))<p role="status" class="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-300">{{ session('success') }}</p>@endif
         @if($errors->any())<div role="alert" class="rounded-lg border border-red-500/30 p-3 text-sm text-red-300">@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
-        @php $steamEnabled = \App\Services\SteamBookingService::isEnabledForTenant($tenant ?? auth()->user()?->tenant); @endphp
-        <nav class="grid {{ $steamEnabled ? 'grid-cols-3' : 'grid-cols-2' }} gap-1 rounded-xl border member-border-line member-bg-surface p-1">
+        <nav class="grid grid-cols-2 gap-1 rounded-xl border member-border-line member-bg-surface p-1">
             @foreach(['discover'=>'Schedule','bookings'=>'My Bookings'] as $key=>$label)
                 <a href="{{ route('app.portal.sessions',['view'=>$key]) }}" @if($sessionView===$key) aria-current="page" @endif class="rounded-lg p-3 text-center text-sm font-semibold {{ $sessionView===$key?'member-bg-brand member-text-on-brand':'member-text-muted' }}">{{ $label }}</a>
             @endforeach
-            @if($steamEnabled)
-                <a href="{{ route('app.portal.steam.index') }}" class="rounded-lg p-3 text-center text-sm font-semibold member-text-muted">Steam Room</a>
-            @endif
         </nav>
         @if($sessionView==='discover')
             <nav class="grid grid-cols-3 gap-2" aria-label="Schedule date">
