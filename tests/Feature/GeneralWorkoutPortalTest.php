@@ -162,6 +162,14 @@ class GeneralWorkoutPortalTest extends TestCase
             ->assertSee('Mark as Complete');
     }
 
+    public function test_member_home_renders_with_general_workout_video_preview(): void
+    {
+        $this->actingAs($this->memberUserA)
+            ->get(route('app.dashboard', ['tab' => 'overview']))
+            ->assertOk()
+            ->assertSee('x-on:error="previewReady = false"', false);
+    }
+
     public function test_only_shared_same_tenant_templates_override_starter_plans(): void
     {
         $template = WorkoutPlan::create([
