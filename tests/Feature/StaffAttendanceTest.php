@@ -395,6 +395,16 @@ class StaffAttendanceTest extends TestCase
         }
     }
 
+    public function test_monthly_attendance_blade_compiles_to_valid_php(): void
+    {
+        $source = file_get_contents(resource_path('views/app/staff-attendance/monthly.blade.php'));
+
+        $compiled = app('blade.compiler')->compileString($source);
+
+        // TOKEN_PARSE throws ParseError if a Blade raw PHP block swallows HTML.
+        $this->assertNotEmpty(token_get_all($compiled, TOKEN_PARSE));
+    }
+
     public function test_owner_can_view_monthly_report_and_export_tenant_scoped_csv(): void
     {
         $this->withoutVite();

@@ -220,6 +220,21 @@ jobs:
             $PHP_BIN artisan route:cache
             $PHP_BIN artisan view:cache
 
+            echo "=== Verify compiled attendance and payroll Blade syntax ==="
+            for VIEW in app/staff-attendance/monthly.blade.php app/staff-attendance/index.blade.php app/payroll/index.blade.php; do
+              COMPILED=$($PHP_BIN -r '
+                require "vendor/autoload.php";
+                $app = require "bootstrap/app.php";
+                $app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+                $path = realpath(resource_path("views/".$argv[1]));
+                if ($path === false) exit(1);
+                echo $app["blade.compiler"]->getCompiledPath($path);
+              ' "$VIEW")
+              test -s "$COMPILED"
+              $PHP_BIN -l "$COMPILED"
+              echo "Verified compiled view: $VIEW"
+            done
+
             echo "=== Step 7: Verify Custom index.php Integrity ==="
             if ! grep -q "gym-console/bootstrap/app.php" "$WEB_DIR/index.php"; then
               echo "WARNING: $WEB_DIR/index.php does not reference gym-console. Please check custom index.php!"
