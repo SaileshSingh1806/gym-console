@@ -11,6 +11,7 @@ use App\Models\Membership;
 use App\Models\Scopes\BranchScope;
 use App\Services\TenantContext;
 use App\Services\ClassReservationService;
+use App\Services\SteamReservationRules;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -84,12 +85,18 @@ class MemberSessionController extends Controller
         $history = $this->bookings($member)->where('member_id', $member->id)
             ->with(['schedule.gymClass'])->orderByDesc('booking_date')->orderByDesc('id')->paginate(20)->withQueryString();
         $now = Carbon::now($today->timezone);
+        $steamSlots = $schedules->filter(fn ($schedule) => SteamReservationRules::isSteam($schedule->gymClass));
+        $steamUsedToday = $steamSlots->isNotEmpty() && SteamReservationRules::usedToday($member, $date->toDateString());
+        $steamRestrictions = $steamSlots->mapWithKeys(function ($schedule) use ($member, $date, $now, $steamUsedToday) {
+            $reason = SteamReservationRules::bookingMessage($schedule->gymClass, $schedule, $member, $date, $now);
+            return [$schedule->id => $reason ?? ($steamUsedToday ? 'Daily Steam reservation limit reached.' : null)];
+        });
         $membershipEnd = Membership::withoutGlobalScope(BranchScope::class)
             ->where('tenant_id', $member->tenant_id)->where('branch_id', $member->branch_id)
             ->where('member_id', $member->id)->where('status', 'ACTIVE')
             ->whereDate('start_date', '<=', $today->toDateString())
             ->whereDate('end_date', '>=', $today->toDateString())->max('end_date');
-        return response()->view('app.portal.sessions', compact('member','schedules','mine','history','date','today','now','category','sessionView','membershipEnd'))
+        return response()->view('app.portal.sessions', compact('member','schedules','mine','history','date','today','now','category','sessionView','membershipEnd','steamSlots','steamRestrictions'))
             ->header('Cache-Control', 'private, no-store, max-age=0, must-revalidate');
     }
 
@@ -117,9 +124,9 @@ class MemberSessionController extends Controller
             $existing = (clone $query)->where('member_id', $member->id)->lockForUpdate()->first();
             if ($existing && $existing->status === 'BOOKED') return;
             if ($existing && $existing->status !== 'CANCELLED') $this->fail('This session already has an attendance record.');
-            ClassReservationService::reserve($class,$schedule,$member,$date->toDateString());
+            ClassReservationService::reserve($class,$schedule,$lockedMember,$date->toDateString());
         });
-        return redirect()->route('app.portal.sessions', ['date'=>$date->toDateString()])->with('success', 'Session booked successfully.');
+        return redirect()->route('app.portal.sessions', array_filter(['date'=>$date->toDateString(),'category'=>$request->input('category') === 'steam' ? 'steam' : null]))->with('success', 'Session booked successfully.');
     }
 
     public function cancel(Request $request, int $id)

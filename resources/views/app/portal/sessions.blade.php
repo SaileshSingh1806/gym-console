@@ -55,8 +55,64 @@
                 <h2 class="text-base font-semibold">{{ $date->isSameDay($today) ? 'Today' : ($date->isSameDay($today->copy()->addDay()) ? 'Tomorrow' : $date->format('l')) }} <span class="text-sm font-normal member-text-muted">· {{ $date->format('d M') }}</span></h2>
                 <span class="text-xs member-text-muted">{{ $schedules->count() }} {{ $schedules->count() === 1 ? 'session' : 'sessions' }}</span>
             </div>
+            @if($steamSlots->isNotEmpty())
+                @php $steamClass = $steamSlots->first()->gymClass; @endphp
+                <section class="rounded-xl border member-border-line member-bg-surface p-3 space-y-3">
+                    <div class="flex items-center gap-3">
+                        @if($steamClass->thumbnail_path)
+                            <img src="{{ asset('storage/'.$steamClass->thumbnail_path) }}" alt="" class="h-16 w-16 object-cover rounded-lg shrink-0">
+                        @else
+                            <div class="h-16 w-16 shrink-0 rounded-lg member-bg-raised member-text-accent flex items-center justify-center">
+                                <svg aria-hidden="true" class="h-7 w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6 20h12M7 16c-3-4 3-5 0-9m5 9c-3-4 3-6 0-10m5 10c-3-4 3-5 0-9"/></svg>
+                            </div>
+                        @endif
+                        <div class="min-w-0 flex-1">
+                            <h3 class="text-base font-semibold">{{ $steamClass->name }}</h3>
+                            <p class="text-xs member-text-muted">Hourly slots · One reservation per day</p>
+                        </div>
+                        @if($category !== 'steam')
+                            <a href="{{ route('app.portal.sessions', ['category'=>'steam','date'=>$date->toDateString()]) }}" class="min-h-11 flex items-center text-sm font-semibold member-text-accent">View slots →</a>
+                        @endif
+                    </div>
+                    @if($category === 'steam')
+                        <p class="text-xs member-text-muted">Select an available reservation window. Cancel at least {{ $steamClass->cancellation_hours }} hours before start.</p>
+                        @foreach($steamSlots->groupBy(fn ($slot)=>substr($slot->start_time,0,2)<12?'Morning':'Evening') as $period=>$periodSlots)
+                            <h4 class="text-sm font-semibold">{{ $period }}</h4>
+                            <div class="grid grid-cols-2 gap-2">
+                                @foreach($periodSlots as $slot)
+                                    @php
+                                        $slotClass = $slot->gymClass;
+                                        $slotBooking = $mine->get($slot->id);
+                                        $slotLeft = max(0, $slotClass->capacity - $slot->reserved_count);
+                                        $slotStarted = $date->copy()->setTimeFromTimeString($slot->start_time)->lte($now);
+                                        $slotReason = $steamRestrictions->get($slot->id);
+                                        $slotBooked = $slotBooking && $slotBooking->status === 'BOOKED';
+                                        $slotStatus = $slotBooked ? 'Booked' : ($slotBooking && $slotBooking->status !== 'CANCELLED' ? ucfirst(strtolower(str_replace('_',' ',$slotBooking->status))) : ($slotStarted ? 'Session started' : (!$slotLeft ? 'Fully booked' : ($slotReason ?? (!$membershipEnd || $date->toDateString()>$membershipEnd ? 'Membership not valid' : ((float)$slotClass->fee>0 ? 'Contact front desk' : null))))));
+                                    @endphp
+                                    <article class="rounded-lg border member-border-line member-bg-raised p-2.5 space-y-2">
+                                        <h5 class="text-sm font-semibold">{{ $date->copy()->setTimeFromTimeString($slot->start_time)->format('g:i A') }} – {{ $date->copy()->setTimeFromTimeString($slot->end_time)->format('g:i A') }}</h5>
+                                        <p class="text-xs member-text-muted">{{ ($slot->steam_access && $slot->steam_access !== 'all') ? ucfirst($slot->steam_access).' only' : 'All members' }}</p>
+                                        <p class="text-xs {{ $slotStatus ? 'member-text-muted' : 'member-text-accent' }}">{{ $slotStatus ?? $slotLeft.' spots available' }}</p>
+                                        @if($slotBooked)
+                                            <a href="{{ route('app.portal.sessions',['view'=>'bookings']) }}" class="min-h-11 flex items-center justify-center text-xs font-semibold member-text-accent">My Booking</a>
+                                        @elseif(!$slotStatus)
+                                            <form method="POST" action="{{ route('app.portal.sessions.store',$slot->id) }}" onsubmit="return confirm('Confirm this Steam reservation?')">
+                                                @csrf
+                                                <input type="hidden" name="date" value="{{ $date->toDateString() }}">
+                                                <input type="hidden" name="category" value="steam">
+                                                <button type="submit" class="min-h-11 w-full rounded-lg member-bg-brand member-text-on-brand text-sm font-semibold">Reserve</button>
+                                            </form>
+                                        @endif
+                                    </article>
+                                @endforeach
+                            </div>
+                        @endforeach
+                    @endif
+                </section>
+            @endif
             <div class="space-y-3">
-            @forelse($schedules as $schedule)
+            @php $ordinarySchedules = $schedules->reject(fn ($schedule)=>strtolower($schedule->gymClass->class_type)==='steam'); @endphp
+            @forelse($ordinarySchedules as $schedule)
                 @php
                     $class=$schedule->gymClass;
                     $booking=$mine->get($schedule->id);
@@ -102,6 +158,7 @@
                     @endif
                 </article>
             @empty
+                @if($steamSlots->isEmpty())
                 <div class="rounded-xl border member-border-line member-bg-surface p-5 text-center space-y-2">
                     <p class="text-sm member-text-muted">No sessions scheduled for this selection.</p>
                     @if($category!=='all')
@@ -110,6 +167,7 @@
                         <a href="{{ route('app.portal.sessions',['date'=>$date->copy()->addDay()->toDateString()]) }}" class="min-h-11 inline-flex items-center text-sm font-semibold member-text-accent">Check next day →</a>
                     @endif
                 </div>
+                @endif
             @endforelse
             </div>
         @else

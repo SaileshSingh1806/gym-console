@@ -42,6 +42,7 @@
             validity_days: 30,
             total_sessions: '',
             cancellation_hours: 4,
+            steam_advance_hours: 24,
             sac_code: '',
             gst_rate: '',
             price_includes_gst: false,
@@ -53,15 +54,28 @@
             description: '',
             thumbnail_url: null,
             schedules: [
-                { day_of_week: 'monday', start_time: '07:00', end_time: '08:00' }
+                { day_of_week: 'monday', start_time: '07:00', end_time: '08:00', steam_access: 'all', steam_blocked_date: '' }
             ]
+        },
+
+        applySteamPreset() {
+            this.classForm.duration_minutes = 60;
+            this.classForm.schedules = [];
+            [['wednesday','male'],['friday','male'],['sunday','female']].forEach(([day,access]) => {
+                [8,9,10,11,17,18,19,20,21].forEach(hour => {
+                    const start = String(hour).padStart(2,'0') + ':00';
+                    this.classForm.schedules.push({day_of_week:day,start_time:start,end_time:this.calculateEndTime(start,60),steam_access:access,steam_blocked_date:''});
+                });
+            });
+            this.classForm.capacity = '';
         },
 
         addClassScheduleRow() {
             this.classForm.schedules.push({
                 day_of_week: 'monday',
                 start_time: '07:00',
-                end_time: this.calculateEndTime('07:00', this.classForm.duration_minutes)
+                end_time: this.calculateEndTime('07:00', this.classForm.duration_minutes),
+                steam_access: 'all', steam_blocked_date: ''
             });
         },
 
@@ -69,7 +83,7 @@
             if (this.classForm.schedules.length > 1) {
                 this.classForm.schedules.splice(index, 1);
             } else {
-                this.classForm.schedules = [{ day_of_week: 'monday', start_time: '', end_time: '' }];
+                this.classForm.schedules = [{ day_of_week: 'monday', start_time: '', end_time: '', steam_access: 'all', steam_blocked_date: ''];
             }
         },
 
@@ -121,6 +135,7 @@
                 validity_days: 30,
                 total_sessions: '',
                 cancellation_hours: 4,
+            steam_advance_hours: 24,
                 sac_code: '',
                 gst_rate: '',
                 price_includes_gst: false,
@@ -132,7 +147,7 @@
                 description: '',
                 thumbnail_url: null,
                 schedules: [
-                    { day_of_week: 'monday', start_time: '07:00', end_time: '08:00' }
+                    { day_of_week: 'monday', start_time: '07:00', end_time: '08:00', steam_access: 'all', steam_blocked_date: '' }
                 ]
             };
             this.addThumbnailPreview = null;
@@ -145,10 +160,11 @@
                 scheds = c.schedules.filter(s => s.is_active).map(s => ({
                     day_of_week: s.day_of_week,
                     start_time: s.start_time ? s.start_time.substring(0, 5) : '',
-                    end_time: s.end_time ? s.end_time.substring(0, 5) : ''
+                    end_time: s.end_time ? s.end_time.substring(0, 5) : '',
+                    steam_access: s.steam_access || 'all', steam_blocked_date: s.steam_blocked_date ? s.steam_blocked_date.substring(0, 10) : ''
                 }));
             } else {
-                scheds = [{ day_of_week: 'monday', start_time: '07:00', end_time: '08:00' }];
+                scheds = [{ day_of_week: 'monday', start_time: '07:00', end_time: '08:00', steam_access: 'all', steam_blocked_date: '' }];
             }
 
             this.classForm = {
@@ -160,6 +176,7 @@
                 validity_days: c.validity_days || 30,
                 total_sessions: c.total_sessions || '',
                 cancellation_hours: c.cancellation_hours ?? 4,
+                steam_advance_hours: c.steam_advance_hours ?? 24,
                 sac_code: c.sac_code || '',
                 gst_rate: (c.gst_rate !== null && c.gst_rate !== undefined) ? c.gst_rate : '',
                 price_includes_gst: Boolean(c.price_includes_gst),
@@ -728,7 +745,7 @@
                         <!-- Max Participants -->
                         <div class="lg:col-span-1">
                             <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-1">Capacity</label>
-                            <input type="number" name="capacity" x-model="classForm.capacity" value="20" class="w-full px-3 py-2 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs focus:border-accent focus:outline-none">
+                            <input type="number" name="capacity" x-model="classForm.capacity" min="1" :required="classForm.class_type.toLowerCase() === 'steam'" value="20" class="w-full px-3 py-2 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs focus:border-accent focus:outline-none">
                         </div>
                     </div>
 
@@ -777,6 +794,15 @@
                             </button>
                         </div>
 
+                        <div x-show="classForm.class_type.toLowerCase() === 'steam'" class="rounded-xl border border-line bg-raised p-3 space-y-3">
+                            <p class="text-sm font-semibold text-fg">Steam booking settings</p>
+                            <p class="text-xs text-fg-muted">Set capacity above. Members can reserve once per day. Hourly slots are reservation windows, not steam exposure durations.</p>
+                            <label class="block text-xs font-semibold text-fg-muted">Advance booking (hours)
+                                <input type="number" min="1" max="336" name="steam_advance_hours" x-model="classForm.steam_advance_hours" :disabled="classForm.class_type.toLowerCase() !== 'steam'" class="mt-1 w-full rounded-lg bg-surface border border-line p-2 text-fg">
+                            </label>
+                            <button type="button" @click="applySteamPreset()" class="rounded-lg border border-line bg-surface px-3 py-2 text-xs font-semibold text-fg">Use Wed/Fri male · Sun female schedule</button>
+                            <p class="text-xs text-fg-muted">Creates 27 hourly slots (8 AM–12 PM and 5 PM–10 PM). Review before saving; this replaces the schedule rows in this form.</p>
+                        </div>
                         <!-- Schedule Rows -->
                         <div class="space-y-2">
                             <template x-for="(sch, idx) in classForm.schedules" :key="idx">
@@ -808,6 +834,16 @@
                                     </div>
 
                                     <!-- Delete Row Button -->
+                                    <div x-show="classForm.class_type.toLowerCase() === 'steam'" class="sm:col-span-6">
+                                        <label class="block text-xs font-semibold text-fg-muted mb-1">Member access</label>
+                                        <select :name="'schedules[' + idx + '][steam_access]'" x-model="sch.steam_access" :disabled="classForm.class_type.toLowerCase() !== 'steam'" class="w-full rounded-lg bg-surface border border-line p-2 text-xs text-fg">
+                                            <option value="all">All members</option><option value="male">Male only</option><option value="female">Female only</option>
+                                        </select>
+                                    </div>
+                                    <div x-show="classForm.class_type.toLowerCase() === 'steam'" class="sm:col-span-6">
+                                        <label class="block text-xs font-semibold text-fg-muted mb-1">Block slot on date (maintenance)</label>
+                                        <input type="date" :name="'schedules[' + idx + '][steam_blocked_date]'" x-model="sch.steam_blocked_date" :disabled="classForm.class_type.toLowerCase() !== 'steam'" class="w-full rounded-lg bg-surface border border-line p-2 text-xs text-fg">
+                                    </div>
                                     <div class="sm:col-span-1 flex justify-end pt-5">
                                         <button type="button" @click="removeClassScheduleRow(idx)" class="p-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white transition-colors cursor-pointer" title="Remove schedule">
                                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
@@ -958,7 +994,7 @@
                         </div>
                         <div class="lg:col-span-1">
                             <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-1">Capacity</label>
-                            <input type="number" name="capacity" x-model="classForm.capacity" value="20" class="w-full px-3 py-2 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs focus:border-accent focus:outline-none">
+                            <input type="number" name="capacity" x-model="classForm.capacity" min="1" :required="classForm.class_type.toLowerCase() === 'steam'" value="20" class="w-full px-3 py-2 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs focus:border-accent focus:outline-none">
                         </div>
                     </div>
 
@@ -1004,6 +1040,15 @@
                             </button>
                         </div>
 
+                        <div x-show="classForm.class_type.toLowerCase() === 'steam'" class="rounded-xl border border-line bg-raised p-3 space-y-3">
+                            <p class="text-sm font-semibold text-fg">Steam booking settings</p>
+                            <p class="text-xs text-fg-muted">Set capacity above. Members can reserve once per day. Hourly slots are reservation windows, not steam exposure durations.</p>
+                            <label class="block text-xs font-semibold text-fg-muted">Advance booking (hours)
+                                <input type="number" min="1" max="336" name="steam_advance_hours" x-model="classForm.steam_advance_hours" :disabled="classForm.class_type.toLowerCase() !== 'steam'" class="mt-1 w-full rounded-lg bg-surface border border-line p-2 text-fg">
+                            </label>
+                            <button type="button" @click="applySteamPreset()" class="rounded-lg border border-line bg-surface px-3 py-2 text-xs font-semibold text-fg">Use Wed/Fri male · Sun female schedule</button>
+                            <p class="text-xs text-fg-muted">Creates 27 hourly slots (8 AM–12 PM and 5 PM–10 PM). Review before saving; this replaces the schedule rows in this form.</p>
+                        </div>
                         <div class="space-y-2">
                             <template x-for="(sch, idx) in classForm.schedules" :key="idx">
                                 <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center p-3 rounded-xl bg-raised dark:bg-slate-950/80 border border-line dark:border-line">
@@ -1026,6 +1071,16 @@
                                     <div class="sm:col-span-4">
                                         <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-1">End Time</label>
                                         <input type="time" :name="'schedules[' + idx + '][end_time]'" x-model="sch.end_time" class="w-full px-3 py-2 rounded-xl bg-raised dark:bg-slate-900/60 border border-line dark:border-line text-fg-muted dark:text-fg-muted text-xs focus:border-accent focus:outline-none">
+                                    </div>
+                                    <div x-show="classForm.class_type.toLowerCase() === 'steam'" class="sm:col-span-6">
+                                        <label class="block text-xs font-semibold text-fg-muted mb-1">Member access</label>
+                                        <select :name="'schedules[' + idx + '][steam_access]'" x-model="sch.steam_access" :disabled="classForm.class_type.toLowerCase() !== 'steam'" class="w-full rounded-lg bg-surface border border-line p-2 text-xs text-fg">
+                                            <option value="all">All members</option><option value="male">Male only</option><option value="female">Female only</option>
+                                        </select>
+                                    </div>
+                                    <div x-show="classForm.class_type.toLowerCase() === 'steam'" class="sm:col-span-6">
+                                        <label class="block text-xs font-semibold text-fg-muted mb-1">Block slot on date (maintenance)</label>
+                                        <input type="date" :name="'schedules[' + idx + '][steam_blocked_date]'" x-model="sch.steam_blocked_date" :disabled="classForm.class_type.toLowerCase() !== 'steam'" class="w-full rounded-lg bg-surface border border-line p-2 text-xs text-fg">
                                     </div>
                                     <div class="sm:col-span-1 flex justify-end pt-5">
                                         <button type="button" @click="removeClassScheduleRow(idx)" class="p-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white transition-colors cursor-pointer" title="Remove">
