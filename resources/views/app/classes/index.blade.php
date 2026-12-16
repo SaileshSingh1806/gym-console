@@ -271,7 +271,10 @@
 
             @php
                 $activeClasses = $classes->where('is_active', true);
-                $todayStr = now()->toDateString();
+                $tenantTz = $tenant->timezone ?: config('app.timezone');
+                $todayCarbon = now($tenantTz);
+                $todayStr = $todayCarbon->toDateString();
+                $todayWeekday = strtolower($todayCarbon->format('l'));
                 $blockedEntries = $allSchedules
                     ->filter(fn ($s) => $s->steam_blocked_date && $s->steam_blocked_date->toDateString() >= $todayStr)
                     ->map(fn ($s) => [
@@ -284,43 +287,74 @@
                     ->values();
             @endphp
             @if($activeClasses->isNotEmpty())
-                <div class="glass-card rounded-2xl p-3.5 sm:p-4 border border-amber-500/20 bg-amber-500/5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-                    <div class="flex items-start sm:items-center gap-3">
-                        <div class="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center shrink-0">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86l-7.5 13A1 1 0 003.65 18h16.7a1 1 0 00.86-1.5l-7.5-13a1 1 0 00-1.72 0z"/></svg>
+                <div class="glass-card rounded-2xl p-3.5 sm:p-4 border border-amber-500/20 bg-amber-500/5 space-y-3">
+                    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                        <div class="flex items-start sm:items-center gap-3">
+                            <div class="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center shrink-0">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86l-7.5 13A1 1 0 003.65 18h16.7a1 1 0 00.86-1.5l-7.5-13a1 1 0 00-1.72 0z"/></svg>
+                            </div>
+                            <div>
+                                <div class="text-xs font-bold text-fg-heading dark:text-fg-heading">Session Day Off / Maintenance</div>
+                                <div class="text-[11px] text-fg-muted dark:text-fg-muted">Close all slots for a specific date (hidden from members) or re-open in 1 click.</div>
+                            </div>
                         </div>
-                        <div>
-                            <div class="text-xs font-bold text-fg-heading dark:text-fg-heading">Session Day Off / Maintenance</div>
-                            <div class="text-[11px] text-fg-muted dark:text-fg-muted">Close all slots for a specific date (all sessions or a selected class) or re-open in 1 click.</div>
+
+                        <div class="flex flex-wrap items-center gap-2">
+                            <form method="POST" action="{{ route('app.classes.day-off') }}" class="flex flex-wrap items-center gap-2">
+                                @csrf
+                                <select name="gym_class_id"
+                                    class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-surface-card border border-stroke-default text-fg-heading focus:outline-none focus:ring-2 focus:ring-amber-500/40">
+                                    <option value="all">All Sessions</option>
+                                    @foreach($activeClasses as $cls)
+                                        <option value="{{ $cls->id }}">{{ $cls->name }}</option>
+                                    @endforeach
+                                </select>
+                                <input type="date" name="date" value="{{ $todayStr }}" min="{{ $todayStr }}" required
+                                    class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-surface-card border border-stroke-default text-fg-heading focus:outline-none focus:ring-2 focus:ring-amber-500/40">
+                                <button type="submit" name="action" value="off"
+                                    class="px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-500/15 text-rose-500 border border-rose-500/30 hover:bg-rose-500/25 transition-colors cursor-pointer">
+                                    Mark Day Off
+                                </button>
+                                <button type="submit" name="action" value="open"
+                                    class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 hover:bg-emerald-500/25 transition-colors cursor-pointer">
+                                    Re-open
+                                </button>
+                            </form>
                         </div>
                     </div>
 
-                    <div class="flex flex-wrap items-center gap-2">
-                        <form method="POST" action="{{ route('app.classes.day-off') }}" class="flex flex-wrap items-center gap-2">
-                            @csrf
-                            <select name="gym_class_id"
-                                class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-surface-card border border-stroke-default text-fg-heading focus:outline-none focus:ring-2 focus:ring-amber-500/40">
-                                <option value="all">All Sessions</option>
-                                @foreach($activeClasses as $cls)
-                                    <option value="{{ $cls->id }}">{{ $cls->name }}</option>
-                                @endforeach
-                            </select>
-                            <input type="date" name="date" value="{{ $todayStr }}" min="{{ $todayStr }}" required
-                                class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-surface-card border border-stroke-default text-fg-heading focus:outline-none focus:ring-2 focus:ring-amber-500/40">
-                            <button type="submit" name="action" value="off"
-                                class="px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-500/15 text-rose-500 border border-rose-500/30 hover:bg-rose-500/25 transition-colors cursor-pointer">
-                                Mark Day Off
-                            </button>
-                            <button type="submit" name="action" value="open"
-                                class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 hover:bg-emerald-500/25 transition-colors cursor-pointer">
-                                Re-open
-                            </button>
-                        </form>
+                    <!-- Today's Live Status per Class (1-click toggle) -->
+                    <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-amber-500/15">
+                        <span class="text-[11px] font-semibold text-fg-muted">Today ({{ $todayCarbon->format('D, d M') }}):</span>
+                        @foreach($activeClasses as $cls)
+                            @php
+                                $clsTodaySlots = $cls->schedules->where('is_active', true)->where('day_of_week', $todayWeekday);
+                                $hasTodaySlots = $clsTodaySlots->isNotEmpty();
+                                $isOffToday = $hasTodaySlots && $clsTodaySlots->every(fn ($s) => $s->steam_blocked_date && $s->steam_blocked_date->toDateString() === $todayStr);
+                            @endphp
+                            @if($hasTodaySlots)
+                                <form method="POST" action="{{ route('app.classes.day-off') }}" class="inline">
+                                    @csrf
+                                    <input type="hidden" name="gym_class_id" value="{{ $cls->id }}">
+                                    <input type="hidden" name="date" value="{{ $todayStr }}">
+                                    <input type="hidden" name="action" value="{{ $isOffToday ? 'open' : 'off' }}">
+                                    <button type="submit" title="{{ $isOffToday ? 'Click to turn ON for today' : 'Click to mark OFF for today' }}"
+                                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors cursor-pointer {{ $isOffToday ? 'bg-rose-500/15 text-rose-400 border-rose-500/30 hover:bg-emerald-500/15 hover:text-emerald-400 hover:border-emerald-500/30' : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30 hover:bg-rose-500/15 hover:text-rose-400 hover:border-rose-500/30' }}">
+                                        <span class="w-1.5 h-1.5 rounded-full {{ $isOffToday ? 'bg-rose-400' : 'bg-emerald-400' }}"></span>
+                                        <span>{{ $cls->name }}: {{ $isOffToday ? 'OFF' : 'Running' }}</span>
+                                    </button>
+                                </form>
+                            @else
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-surface-card text-fg-muted border border-line">
+                                    <span>{{ $cls->name }}: No slot today</span>
+                                </span>
+                            @endif
+                        @endforeach
                     </div>
                 </div>
                 @if($blockedEntries->isNotEmpty())
                     <div class="flex flex-wrap items-center gap-2 px-1">
-                        <span class="text-[11px] font-semibold text-fg-muted">OFF dates:</span>
+                        <span class="text-[11px] font-semibold text-fg-muted">Scheduled OFF dates:</span>
                         @foreach($blockedEntries as $entry)
                             <form method="POST" action="{{ route('app.classes.day-off') }}" class="inline">
                                 @csrf
@@ -383,8 +417,14 @@
                                     </div>
                                     <div class="flex items-center gap-1.5">
                                         @if($sch->steam_blocked_date && $sch->steam_blocked_date->toDateString() === $todayStr)
-                                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-400 border border-rose-500/30">
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-400 border border-rose-500/30">
+                                                <span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
                                                 OFF
+                                            </span>
+                                        @else
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                                                Running
                                             </span>
                                         @endif
                                         <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-raised dark:bg-surface text-indigo-700 dark:text-indigo-300 border border-line dark:border-line">

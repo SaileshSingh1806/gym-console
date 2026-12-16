@@ -4895,20 +4895,24 @@ class AppController extends Controller
 
         $gymClass = null;
         if ($validated['gym_class_id'] !== 'all') {
-            $gymClass = GymClass::where('tenant_id', $tenant->id)->findOrFail((int) $validated['gym_class_id']);
+            $gymClass = GymClass::withoutGlobalScope(BranchScope::class)
+                ->where('tenant_id', $tenant->id)
+                ->findOrFail((int) $validated['gym_class_id']);
         }
 
-        $targetDate = \Carbon\Carbon::createFromFormat('Y-m-d', $validated['date']);
+        $timezone = $tenant->timezone ?: config('app.timezone');
+        $targetDate = \Carbon\Carbon::createFromFormat('Y-m-d', $validated['date'], $timezone);
         $dayOfWeek = strtolower($targetDate->format('l'));
 
-        $schedulesQuery = ClassSchedule::where('tenant_id', $tenant->id)
+        $schedulesQuery = ClassSchedule::withoutGlobalScope(BranchScope::class)
+            ->where('tenant_id', $tenant->id)
             ->where('day_of_week', $dayOfWeek)
             ->where('is_active', true);
 
         if ($gymClass) {
             $schedulesQuery->where('gym_class_id', $gymClass->id);
         } else {
-            $schedulesQuery->whereHas('gymClass', fn ($q) => $q->where('tenant_id', $tenant->id)->where('is_active', true));
+            $schedulesQuery->whereHas('gymClass', fn ($q) => $q->withoutGlobalScope(BranchScope::class)->where('tenant_id', $tenant->id)->where('is_active', true));
         }
 
         $slotCount = (clone $schedulesQuery)->count();
