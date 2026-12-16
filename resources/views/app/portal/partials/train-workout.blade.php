@@ -23,15 +23,29 @@
             ];
         })->values();
 
-        $libraryItems = $rawLibrary->map(fn ($ex) => [
-            'id' => $ex['id'] ?? $ex['title'],
-            'title' => $ex['title'] ?? 'Exercise',
-            'category' => $ex['category'] ?? 'Other',
-            'equipment' => $ex['equipment'] ?? 'Gym',
-            'video_url' => $ex['video_url'] ?? null,
-            'thumbnail_url' => $ex['thumbnail_url'] ?? $ex['poster_url'] ?? null,
-            'notes' => $ex['notes'] ?? null,
-        ])->values();
+        // The build manifest lists only actual, small generated WebP images.
+        $posterManifestPath = public_path('build/workout-posters/manifest.json');
+        $posterNames = is_readable($posterManifestPath)
+            ? json_decode(file_get_contents($posterManifestPath) ?: '[]', true)
+            : [];
+        $posterNames = is_array($posterNames) ? array_filter($posterNames, static fn ($name) => is_string($name) && preg_match('/^[a-f0-9]{24}\.webp$/D', $name)) : [];
+        $availablePosters = array_fill_keys($posterNames, true);
+
+        $libraryItems = $rawLibrary->map(function ($ex) use ($availablePosters) {
+            $videoUrl = $ex['video_url'] ?? null;
+            $posterName = $videoUrl ? substr(hash('sha256', "v1\n" . $videoUrl), 0, 24) . '.webp' : null;
+            return [
+                'id' => $ex['id'] ?? $ex['title'],
+                'title' => $ex['title'] ?? 'Exercise',
+                'category' => $ex['category'] ?? 'Other',
+                'equipment' => $ex['equipment'] ?? 'Gym',
+                'video_url' => $videoUrl,
+                'thumbnail_url' => $posterName && isset($availablePosters[$posterName])
+                    ? asset('build/workout-posters/' . $posterName)
+                    : ($ex['thumbnail_url'] ?? $ex['poster_url'] ?? null),
+                'notes' => $ex['notes'] ?? null,
+            ];
+        })->values();
     @endphp
 
     <div x-data="{
@@ -45,30 +59,6 @@
         visibleLimit: 16,
         videoLoading: false,
         videoError: false,
-        previewQueue: [],
-        previewSlots: 0,
-        queuePreview(start) {
-            const job = { start, cancelled: false, release: null };
-            this.previewQueue.push(job);
-            this.pumpPreviews();
-            return () => { job.cancelled = true; if (job.release) job.release(); };
-        },
-        pumpPreviews() {
-            if (this.activeVideo) return;
-            while (this.previewSlots < 2 && this.previewQueue.length) {
-                const job = this.previewQueue.shift();
-                if (job.cancelled) continue;
-                this.previewSlots++;
-                let released = false;
-                job.release = () => {
-                    if (released) return;
-                    released = true;
-                    this.previewSlots--;
-                    this.pumpPreviews();
-                };
-                job.start(job.release);
-            }
-        },
         init() {
             this.$watch('searchQuery', () => { this.visibleLimit = this.pageSize; });
             this.$watch('equipmentFilter', () => { this.visibleLimit = this.pageSize; });
@@ -132,7 +122,6 @@
             this.activeVideo = null;
             this.videoLoading = false;
             this.videoError = false;
-            this.pumpPreviews();
         }
     }" x-effect="if (tab !== 'workouts' && activeVideo) closeVideo()" class="space-y-4">
 
@@ -198,62 +187,12 @@
         <div x-show="selectedCategory !== null || searchQuery.trim().length >= 2" x-cloak class="space-y-2.5">
             <template x-for="ex in visibleExercises" :key="ex.id">
                 <article class="rounded-xl border member-border-line member-bg-surface p-3 flex items-center gap-3">
-                    <div x-data="{
-                        nearViewport: false, previewReady: false, previewFailed: false, previewAllowed: false,
-                        observer: null, cancelQueued: null, releaseSlot: null, previewTimeout: null,
-                        init() {
-                            if (typeof IntersectionObserver === 'undefined' || ex.thumbnail_url || !ex.video_url) return;
-                            this.observer = new IntersectionObserver(entries => {
-                                this.nearViewport = entries.some(entry => entry.isIntersecting);
-                            }, { rootMargin: '0px', threshold: 0.1 });
-                            this.observer.observe(this.$el);
-                        },
-                        destroy() { this.stopPreview(); this.observer?.disconnect(); },
-                        get eligibleForPreview() {
-                            const connection = navigator.connection;
-                            return this.nearViewport && tab === 'workouts' && !activeVideo && !this.previewFailed && !ex.thumbnail_url && !!ex.video_url
-                                && !connection?.saveData && !/(^|-)2g$/.test(connection?.effectiveType || '');
-                        },
-                        get previewSource() {
-                            return this.eligibleForPreview && this.previewAllowed ? ex.video_url : null;
-                        },
-                        syncPreview() {
-                            if (!this.eligibleForPreview) { this.stopPreview(); return; }
-                            if (this.cancelQueued) return;
-                            this.cancelQueued = queuePreview(release => {
-                                this.releaseSlot = release;
-                                this.previewAllowed = true;
-                                this.previewTimeout = setTimeout(() => {
-                                    this.previewFailed = true;
-                                    this.stopPreview();
-                                }, 5000);
-                            });
-                        },
-                        finishPreview() {
-                            clearTimeout(this.previewTimeout);
-                            this.previewTimeout = null;
-                            if (this.releaseSlot) this.releaseSlot();
-                            this.releaseSlot = null;
-                        },
-                        stopPreview() {
-                            this.previewAllowed = false;
-                            this.previewReady = false;
-                            this.finishPreview();
-                            if (this.cancelQueued) this.cancelQueued();
-                            this.cancelQueued = null;
-                        }
-                    }" x-effect="syncPreview()" class="relative shrink-0 w-16 h-16 sm:w-20 sm:h-20 rounded-lg member-bg-raised overflow-hidden flex items-center justify-center">
+                    <div class="relative shrink-0 w-16 h-16 sm:w-20 sm:h-20 rounded-lg member-bg-raised overflow-hidden flex items-center justify-center">
                         <svg aria-hidden="true" class="w-6 h-6 member-text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6.5 6.5h11M6.5 17.5h11M4 9v6M20 9v6M7 4v16M17 4v16"/></svg>
-                        <template x-if="ex.thumbnail_url">
-                            <img :src="ex.thumbnail_url" :alt="ex.title" loading="lazy" decoding="async" x-on:error="$el.hidden = true" class="absolute inset-0 h-full w-full object-cover">
-                        </template>
-                        <template x-if="!ex.thumbnail_url && previewSource">
-                            <video x-data="{ destroy() { this.$el.pause(); this.$el.removeAttribute('src'); this.$el.load(); } }" :src="previewSource" muted playsinline preload="metadata" aria-hidden="true"
-                                x-on:loadeddata="previewReady = true; finishPreview()"
-                                x-on:loadedmetadata="if ($el.readyState < 2 && Number.isFinite($el.duration) && $el.duration > 0) $el.currentTime = Math.min(0.05, $el.duration / 2)"
-                                x-on:error="previewFailed = true; stopPreview()"
-                                :class="previewReady ? 'opacity-100' : 'opacity-0'"
-                                class="absolute inset-0 h-full w-full object-cover pointer-events-none"></video>
+                        <template x-if="tab === 'workouts' && ex.thumbnail_url">
+                            <img :src="ex.thumbnail_url" alt="" width="144" height="144"
+                                loading="lazy" decoding="async" fetchpriority="low"
+                                x-on:error="$el.hidden = true" class="absolute inset-0 h-full w-full object-cover">
                         </template>
                     </div>
                     <div class="min-w-0 flex-1 space-y-1">
