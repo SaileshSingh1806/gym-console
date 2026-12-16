@@ -121,7 +121,7 @@ class MemberSessionController extends Controller
             for ($day = $date->copy(); $day->lte($endDate); $day->addDay()) {
                 $dateKey = $day->toDateString();
                 $daySchedules = $schedulesByWeekday->get(strtolower($day->format('l')), collect())
-                    ->reject(fn ($schedule) => $schedule->steam_blocked_date?->toDateString() === $dateKey)
+                    ->reject(fn ($schedule) => $schedule->gymClass->isOffOn($dateKey) || $schedule->steam_blocked_date?->toDateString() === $dateKey)
                     ->map(function ($schedule) use ($reservedByDate, $dateKey) {
                         $occurrence = clone $schedule;
                         $occurrence->reserved_count = (int) ($reservedByDate->get($dateKey.':'.$schedule->id)?->reserved_count ?? 0);
