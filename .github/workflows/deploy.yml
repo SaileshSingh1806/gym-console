@@ -35,6 +35,34 @@ jobs:
           npm run build
           test -s public/build/pdf-lib-1.17.1.min.js
 
+      - name: Restore cached exercise posters
+        id: workout-poster-cache
+        uses: actions/cache/restore@v4
+        continue-on-error: true
+        with:
+          path: .cache/workout-posters
+          key: workout-posters-v1-${{ hashFiles('database/data/exercise_videos_702.json') }}-complete
+          restore-keys: |
+            workout-posters-v1-${{ hashFiles('database/data/exercise_videos_702.json') }}-
+            workout-posters-v1-
+
+      - name: Build lightweight exercise posters
+        id: workout-posters
+        continue-on-error: true
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            timeout 45s sudo apt-get install -y -qq ffmpeg || true
+          fi
+          python3 scripts/generate-workout-posters.py --seconds 150 --workers 10
+
+      - name: Save generated exercise posters
+        if: steps.workout-posters.outputs.generated != '' && steps.workout-posters.outputs.generated != '0'
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: .cache/workout-posters
+          key: workout-posters-v1-${{ hashFiles('database/data/exercise_videos_702.json') }}-${{ steps.workout-posters.outputs.complete == 'true' && 'complete' || github.run_id }}
+
       - name: 🔑 Configure & Validate SSH Key
         env:
           SSH_KEY: ${{ secrets.HOSTINGER_SSH_KEY }}
