@@ -267,7 +267,7 @@ class AppController extends Controller
         $isMembershipExpired = $member && $user->isMember() && $member->hasExpiredMembership($activeMembership);
 
         // Keep the recent history bounded, but calculate dashboard metrics from the full relationship.
-        $attendanceStats = ['today' => null, 'month' => 0, 'total' => 0, 'week_dates' => [], 'month_dates' => []];
+        $attendanceStats = ['today' => null, 'month' => 0, 'total' => 0, 'week' => 0, 'last_visit' => null, 'week_dates' => [], 'month_dates' => []];
         if ($member) {
             $attendance = $member->attendance();
             $attendanceStats['total'] = (clone $attendance)->count();
@@ -284,8 +284,13 @@ class AppController extends Controller
             $attendanceStats['month_dates'] = $monthVisits
                 ->map(fn ($visit) => ($visit->date ?? $visit->check_in)?->toDateString())
                 ->filter()->unique()->values()->all();
-            $attendanceStats['week_dates'] = $dateRange(clone $attendance, now()->startOfWeek(), now()->endOfWeek())
-                ->get(['date', 'check_in'])
+            $weekVisits = $dateRange(clone $attendance, now()->startOfWeek(), now()->endOfWeek())->get(['date', 'check_in']);
+            $attendanceStats['week'] = $weekVisits->count();
+            $attendanceStats['last_visit'] = (clone $attendance)
+                ->where(fn ($q) => $q->whereDate('date', '<=', now()->toDateString())
+                    ->orWhere(fn ($fallback) => $fallback->whereNull('date')->where('check_in', '<=', now())))
+                ->orderByRaw('COALESCE(date, DATE(check_in)) DESC')->latest('check_in')->first(['date', 'check_in']);
+            $attendanceStats['week_dates'] = $weekVisits
                 ->map(fn ($visit) => ($visit->date ?? $visit->check_in)?->toDateString())
                 ->filter()->unique()->values()->all();
         }

@@ -61,42 +61,105 @@ class MemberSessionController extends Controller
     public function index(Request $request)
     {
         $member = $this->member($request);
-        $data = $request->validate(['date' => 'nullable|date_format:Y-m-d', 'category' => 'nullable|in:all,zumba,yoga,steam,other', 'view' => 'nullable|in:discover,bookings']);
+        $data = $request->validate([
+            'date' => 'nullable|date_format:Y-m-d',
+            'period' => 'nullable|in:today,tomorrow,upcoming',
+            'category' => 'nullable|in:all,zumba,yoga,steam,other',
+            'view' => 'nullable|in:discover,bookings',
+        ]);
         $today = $this->today();
+        $tomorrow = $today->copy()->addDay();
+        $lastDate = $today->copy()->addDays(13);
         $date = $this->date($data['date'] ?? $today->toDateString());
-        if ($date->lt($today) || $date->gt($today->copy()->addDays(13))) $date = $today->copy();
+        if ($date->lt($today) || $date->gt($lastDate)) {
+            $date = $today->copy();
+        }
+        $period = $data['period'] ?? ($date->isSameDay($today) ? 'today' : ($date->isSameDay($tomorrow) ? 'tomorrow' : 'upcoming'));
+        $rangeView = $period === 'upcoming' && isset($data['period']);
+        if (isset($data['period'])) {
+            $date = $today->copy()->addDays(match ($period) {
+                'tomorrow' => 1,
+                'upcoming' => 2,
+                default => 0,
+            });
+        }
+        $endDate = $rangeView ? $lastDate : $date;
         $category = $data['category'] ?? 'all';
         $sessionView = $data['view'] ?? 'discover';
-        $schedules = $this->schedules($member)->where('class_schedules.is_active', true)
-            ->where('day_of_week', strtolower($date->format('l')))
-            ->whereHas('gymClass', fn ($q) => $q->withoutGlobalScope(BranchScope::class)->where('gym_classes.tenant_id', $member->tenant_id)->where('gym_classes.branch_id', $member->branch_id)->where('gym_classes.is_active', true)->where('gym_classes.status', 'ACTIVE'))
-            ->with(['gymClass' => fn ($q) => $q->withoutGlobalScope(BranchScope::class)->where('gym_classes.tenant_id', $member->tenant_id)->where('gym_classes.branch_id', $member->branch_id)->with('instructor'), 'trainer'])
-            ->withCount(['bookings as reserved_count' => fn ($q) => $q->withoutGlobalScope(BranchScope::class)
-                ->where('class_bookings.tenant_id', $member->tenant_id)->where('class_bookings.branch_id', $member->branch_id)
-                ->where('class_bookings.booking_date', $date->toDateString())->whereIn('class_bookings.status', ['BOOKED', 'ATTENDED'])])
-            ->orderBy('start_time')->get()
-            ->filter(function ($schedule) use ($category) {
-                if (! $schedule->gymClass) return false;
-                $type = strtolower((string) $schedule->gymClass->class_type);
-                return $category === 'all' || ($category === 'other' ? ! in_array($type, ['zumba','yoga','steam']) : $type === $category);
-            });
-        $mine = $this->bookings($member)->where('member_id', $member->id)
-            ->where('booking_date', $date->toDateString())->get()->keyBy('class_schedule_id');
-        $history = $this->bookings($member)->where('member_id', $member->id)
-            ->with(['schedule.gymClass'])->orderByDesc('booking_date')->orderByDesc('id')->paginate(20)->withQueryString();
         $now = Carbon::now($today->timezone);
-        $steamSlots = $schedules->filter(fn ($schedule) => SteamReservationRules::isSteam($schedule->gymClass));
-        $steamUsedToday = $steamSlots->isNotEmpty() && SteamReservationRules::usedToday($member, $date->toDateString());
-        $steamRestrictions = $steamSlots->mapWithKeys(function ($schedule) use ($member, $date, $now, $steamUsedToday) {
-            $reason = SteamReservationRules::bookingMessage($schedule->gymClass, $schedule, $member, $date, $now);
-            return [$schedule->id => $reason ?? ($steamUsedToday ? 'Daily Steam reservation limit reached.' : null)];
-        });
+        $dayGroups = collect();
+        $history = null;
+
+        if ($sessionView === 'discover') {
+            $schedules = $this->schedules($member)->where('class_schedules.is_active', true)
+                ->when(! $rangeView, fn ($query) => $query->where('day_of_week', strtolower($date->format('l'))))
+                ->whereHas('gymClass', fn ($q) => $q->withoutGlobalScope(BranchScope::class)->where('gym_classes.tenant_id', $member->tenant_id)->where('gym_classes.branch_id', $member->branch_id)->where('gym_classes.is_active', true)->where('gym_classes.status', 'ACTIVE'))
+                ->with(['gymClass' => fn ($q) => $q->withoutGlobalScope(BranchScope::class)->where('gym_classes.tenant_id', $member->tenant_id)->where('gym_classes.branch_id', $member->branch_id)->with('instructor'), 'trainer'])
+                ->orderBy('start_time')->orderBy('id')->get()
+                ->filter(function ($schedule) use ($category) {
+                    if (! $schedule->gymClass) {
+                        return false;
+                    }
+                    $type = strtolower((string) $schedule->gymClass->class_type);
+
+                    return $category === 'all' || ($category === 'other' ? ! in_array($type, ['zumba', 'yoga', 'steam']) : $type === $category);
+                });
+            $scheduleIds = $schedules->pluck('id');
+            $rangeBookings = $this->bookings($member)
+                ->whereIn('class_schedule_id', $scheduleIds)
+                ->whereBetween('booking_date', [$date->toDateString(), $endDate->toDateString()]);
+            $reservedByDate = (clone $rangeBookings)
+                ->whereIn('status', ['BOOKED', 'ATTENDED'])
+                ->select('class_schedule_id', 'booking_date')
+                ->selectRaw('COUNT(*) AS reserved_count')
+                ->groupBy('class_schedule_id', 'booking_date')->get()
+                ->keyBy(fn ($row) => $row->booking_date->toDateString().':'.$row->class_schedule_id);
+            $mineByDate = (clone $rangeBookings)->where('member_id', $member->id)->get()
+                ->groupBy(fn ($booking) => $booking->booking_date->toDateString());
+            $schedulesByWeekday = $schedules->groupBy('day_of_week');
+
+            for ($day = $date->copy(); $day->lte($endDate); $day->addDay()) {
+                $dateKey = $day->toDateString();
+                $daySchedules = $schedulesByWeekday->get(strtolower($day->format('l')), collect())
+                    ->map(function ($schedule) use ($reservedByDate, $dateKey) {
+                        $occurrence = clone $schedule;
+                        $occurrence->reserved_count = (int) ($reservedByDate->get($dateKey.':'.$schedule->id)?->reserved_count ?? 0);
+
+                        return $occurrence;
+                    });
+                if ($rangeView && $daySchedules->isEmpty()) {
+                    continue;
+                }
+                $steamSlots = $daySchedules->filter(fn ($schedule) => SteamReservationRules::isSteam($schedule->gymClass));
+                $showSteamSlots = $category === 'steam' && ! $rangeView;
+                $steamRestrictions = collect();
+                if ($showSteamSlots && $steamSlots->isNotEmpty()) {
+                    $steamUsedToday = SteamReservationRules::usedToday($member, $dateKey);
+                    $steamRestrictions = $steamSlots->mapWithKeys(function ($schedule) use ($member, $day, $now, $steamUsedToday) {
+                        $reason = SteamReservationRules::bookingMessage($schedule->gymClass, $schedule, $member, $day, $now);
+
+                        return [$schedule->id => $reason ?? ($steamUsedToday ? 'Daily Steam reservation limit reached.' : null)];
+                    });
+                }
+                $dayGroups->push([
+                    'date' => $day->copy(),
+                    'schedules' => $daySchedules,
+                    'mine' => $mineByDate->get($dateKey, collect())->keyBy('class_schedule_id'),
+                    'steamSlots' => $steamSlots,
+                    'steamRestrictions' => $steamRestrictions,
+                    'showSteamSlots' => $showSteamSlots,
+                ]);
+            }
+        } else {
+            $history = $this->bookings($member)->where('member_id', $member->id)
+                ->with(['schedule.gymClass'])->orderByDesc('booking_date')->orderByDesc('id')->paginate(20)->withQueryString();
+        }
         $membershipEnd = Membership::withoutGlobalScope(BranchScope::class)
             ->where('tenant_id', $member->tenant_id)->where('branch_id', $member->branch_id)
             ->where('member_id', $member->id)->where('status', 'ACTIVE')
             ->whereDate('start_date', '<=', $today->toDateString())
             ->whereDate('end_date', '>=', $today->toDateString())->max('end_date');
-        return response()->view('app.portal.sessions', compact('member','schedules','mine','history','date','today','now','category','sessionView','membershipEnd','steamSlots','steamRestrictions'))
+        return response()->view('app.portal.sessions', compact('member','history','date','today','now','category','sessionView','membershipEnd','period','rangeView','dayGroups','lastDate'))
             ->header('Cache-Control', 'private, no-store, max-age=0, must-revalidate');
     }
 
