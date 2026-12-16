@@ -18,7 +18,8 @@ if ($Configure) {
 }
 $c = Import-Clixml -LiteralPath $config
 $mutex = New-Object System.Threading.Mutex($false,'Local\GymDeskHubTeamOfficePolling')
-if (!$mutex.WaitOne(0)) { $mutex.Dispose(); return }
+try { $locked = $mutex.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $locked = $true }
+if (!$locked) { $mutex.Dispose(); return }
 try {
     $ErrorActionPreference = 'Stop'
     Set-Location (Split-Path -Parent $c.Exe)
