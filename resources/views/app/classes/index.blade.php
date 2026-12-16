@@ -83,7 +83,7 @@
             if (this.classForm.schedules.length > 1) {
                 this.classForm.schedules.splice(index, 1);
             } else {
-                this.classForm.schedules = [{ day_of_week: 'monday', start_time: '', end_time: '', steam_access: 'all', steam_blocked_date: ''];
+                this.classForm.schedules = [{ day_of_week: 'monday', start_time: '', end_time: '', steam_access: 'all', steam_blocked_date: '' }];
             }
         },
 
