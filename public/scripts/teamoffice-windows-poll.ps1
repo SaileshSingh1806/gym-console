@@ -31,6 +31,9 @@ try {
     $read = $sdk.GetMethod('ReadAllGLogData',$flags)
     $get = $sdk.GetMethod('GetAllGLogData',$flags)
     $disconnect = $sdk.GetMethod('Disconnect',$flags)
+    $rows = @()
+    $readError = $null
+    try {
     if (!$connect.Invoke($null,[object[]]@(1,[string]$c.IP,5005,0))) { throw 'Device connection failed' }
     try {
         if (!$read.Invoke($null,[object[]]@(1))) { throw 'Device read failed' }
@@ -43,6 +46,7 @@ try {
             }
         )
     } finally { $disconnect.Invoke($null,[object[]]@(1)) }
+    } catch { $readError = $_; $rows = @() }
     # Persist each successful read before upload; pending files survive offline periods.
     if ($rows.Count) {
         $pending = Join-Path $root ("pending-"+[guid]::NewGuid()+".json")
@@ -64,6 +68,7 @@ try {
         }
         Remove-Item -LiteralPath $file.FullName
     }
+    if ($readError) { throw $readError }
     Add-Content (Join-Path $root 'sync.log') "$(Get-Date -Format s) OK read=$($rows.Count) confirmed=$total"
     Write-Host "Read $($rows.Count); confirmed $total"
 } catch {
