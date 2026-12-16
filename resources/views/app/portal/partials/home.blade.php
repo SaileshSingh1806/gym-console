@@ -17,7 +17,40 @@
 @if(auth()->user()->role === 'member' && (int) $member->user_id === (int) auth()->id() && $member->branch_id)
 <a href="{{ route('app.portal.fuel.index') }}" class="block rounded-2xl member-bg-surface border member-border-line p-4 space-y-2"><p class="text-xs font-semibold member-text-accent">FUEL BAR</p><h2 class="text-xl font-semibold member-text-fg">Eat well. Train better.</h2><p class="text-sm member-text-muted">Fresh food, ready for gym pickup.</p><span class="inline-flex min-h-11 items-center member-text-accent font-semibold">Explore menu →</span></a>
 @endif
-<section class="rounded-xl border member-border-line member-bg-surface p-4 space-y-3"><h2 class="text-base font-semibold member-text-fg flex items-center gap-2"><svg aria-hidden="true" class="w-5 h-5 member-text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4m8-4v4M3 10h18m-13 5 2 2 4-4"/></svg>Attendance · This week</h2><div class="grid grid-cols-7 gap-1 text-center">@foreach($currentWeekDays as $day)<div class="space-y-1"><span class="text-xs member-text-muted">{{ $day['day'] }}</span><span class="mx-auto flex items-center justify-center w-8 h-8 rounded-full border {{ $day['attended'] ? 'text-emerald-400 border-emerald-500/30' : 'member-text-muted member-border-line' }}">{{ $day['attended'] ? '✓' : $day['date'] }}</span></div>@endforeach</div><div class="flex justify-between items-center text-sm"><span class="member-text-fg">{{ $thisMonthCheckins }} visits this month</span><button type="button" @click="setPortalTab('attendance'); window.dispatchEvent(new CustomEvent('portal-attendance'))" class="min-h-11 member-text-accent">View attendance →</button></div></section>
+                <section class="rounded-xl border member-border-line member-bg-surface p-3 sm:p-4 space-y-3" aria-labelledby="weekly-attendance-heading">
+                    @php
+                        $weekEnd = $startOfWeek->copy()->addDays(6);
+                        $weeklyVisits = $attendanceStats['week'] ?? 0;
+                        $lastVisitRecord = $attendanceStats['last_visit'] ?? null;
+                        $lastVisitDate = $lastVisitRecord?->date ?? $lastVisitRecord?->check_in;
+                    @endphp
+                    <div class="flex items-center justify-between gap-2">
+                        <h2 id="weekly-attendance-heading" class="text-base font-semibold member-text-fg">Weekly Attendance</h2>
+                        <span class="text-xs member-text-muted shrink-0">{{ $startOfWeek->format('M') === $weekEnd->format('M') ? $startOfWeek->format('j').'–'.$weekEnd->format('j M') : $startOfWeek->format('j M').' – '.$weekEnd->format('j M') }}</span>
+                    </div>
+                    <div class="flex items-baseline gap-2">
+                        <p class="text-2xl font-semibold tabular-nums member-text-fg">{{ $weeklyVisits }}</p>
+                        <p class="text-sm member-text-muted">{{ $weeklyVisits === 1 ? 'visit' : 'visits' }} this week</p>
+                    </div>
+                    <div class="grid grid-cols-7 gap-1 text-center" aria-label="Attendance days">
+                        @foreach($currentWeekDays as $day)
+                            <div class="space-y-1.5" aria-label="{{ $day['day'].' '.$day['date'].($day['isToday'] ? ', today' : '').($day['attended'] ? ', attended' : ($day['isFuture'] ? ', upcoming' : ', no visit')) }}">
+                                <span class="block text-xs {{ $day['isToday'] ? 'font-semibold member-text-accent' : 'member-text-muted' }}">{{ $day['day'] }}</span>
+                                <span class="mx-auto flex items-center justify-center text-xs font-medium w-8 h-8 rounded-full border {{ $day['attended'] ? 'bg-emerald-700 border-emerald-700 text-white' : ($day['isToday'] ? 'member-border-brand-30 member-bg-brand-10 member-text-accent' : 'member-border-line member-bg-raised member-text-muted') }}">
+                                    @if($day['attended'])
+                                        <svg aria-hidden="true" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>
+                                    @else
+                                        {{ $day['date'] }}
+                                    @endif
+                                </span>
+                            </div>
+                        @endforeach
+                    </div>
+                    <div class="flex items-center justify-between gap-2 pt-1 border-t member-border-line">
+                        <p class="text-xs member-text-muted">{{ $lastVisitDate ? 'Last visit: '.($lastVisitDate->isToday() ? 'Today' : ($lastVisitDate->isYesterday() ? 'Yesterday' : $lastVisitDate->format('d M Y'))) : 'No visits yet' }}</p>
+                        <button type="button" @click="setPortalTab('attendance'); window.dispatchEvent(new CustomEvent('portal-attendance'))" class="min-h-11 shrink-0 text-sm font-semibold member-text-accent">View history →</button>
+                    </div>
+                </section>
                 @if($canBookSessions)
                     <section class="space-y-2" aria-labelledby="upcoming-sessions-heading">
                         <div class="flex items-center justify-between gap-2">
