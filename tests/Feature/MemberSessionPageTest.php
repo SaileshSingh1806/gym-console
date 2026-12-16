@@ -80,7 +80,7 @@ class MemberSessionPageTest extends TestCase
         $second = ClassSchedule::create($base + ['start_time'=>'11:00:00','end_time'=>'12:00:00','steam_access'=>'male']);
 
         $this->actingAs($user)->get(route('app.portal.sessions',['date'=>'2026-12-16','category'=>'steam']))
-            ->assertOk()->assertSee('Female only')->assertSee('Maintenance')->assertSee('Hourly slots');
+            ->assertOk()->assertSee('Female only')->assertDontSee('9:00 AM – 10:00 AM')->assertSee('Hourly slots');
         $this->post(route('app.portal.sessions.store',$female->id),['date'=>'2026-12-16','category'=>'steam'])->assertSessionHasErrors('session');
         $this->post(route('app.portal.sessions.store',$blocked->id),['date'=>'2026-12-16','category'=>'steam'])->assertSessionHasErrors('session');
         $this->post(route('app.portal.sessions.store',$first->id),['date'=>'2026-12-16','category'=>'steam'])->assertSessionHas('success');
@@ -111,6 +111,37 @@ class MemberSessionPageTest extends TestCase
         $response->assertOk()->assertSee('Weekly Attendance')->assertSee('Last visit: Today');
         $response->assertViewHas('attendanceStats', fn ($stats) => $stats['week'] === 3
             && count($stats['week_dates']) === 2 && $stats['month'] === 4);
+        $this->travelBack();
+    }
+
+    public function test_day_off_is_date_specific_and_blocks_member_and_desk_reservations(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-16 07:00:00', 'Asia/Kolkata'));
+        $tenant = Tenant::create(['name'=>'Day Off Test Gym','slug'=>'day-off-'.uniqid(),'currency'=>'INR','timezone'=>'Asia/Kolkata','status'=>'ACTIVE']);
+        $this->attachProSubscription($tenant);
+        $branch = Branch::create(['tenant_id'=>$tenant->id,'name'=>'Main','code'=>'MAIN','is_main'=>true]);
+        $owner = User::create(['tenant_id'=>$tenant->id,'branch_id'=>$branch->id,'name'=>'Owner','email'=>uniqid().'@example.test','password'=>bcrypt('test-password'),'role'=>'gym_owner','status'=>'ACTIVE']);
+        $user = User::create(['tenant_id'=>$tenant->id,'name'=>'Member','email'=>uniqid().'@example.test','password'=>bcrypt('test-password'),'role'=>'member','status'=>'ACTIVE']);
+        $member = Member::create(['tenant_id'=>$tenant->id,'branch_id'=>$branch->id,'user_id'=>$user->id,'member_code'=>'TEST-'.uniqid(),'first_name'=>'Test','last_name'=>'Member','phone'=>'9876543210','join_date'=>'2026-12-15','status'=>'ACTIVE']);
+        $plan = MembershipPlan::create(['tenant_id'=>$tenant->id,'branch_id'=>$branch->id,'name'=>'Monthly','price'=>1000,'duration_type'=>'months','duration_value'=>1]);
+        Membership::create(['tenant_id'=>$tenant->id,'branch_id'=>$branch->id,'member_id'=>$member->id,'membership_plan_id'=>$plan->id,'start_date'=>'2026-12-15','end_date'=>'2027-01-15','price'=>1000,'final_amount'=>1000,'paid_amount'=>1000,'status'=>'ACTIVE']);
+        $class = GymClass::create(['tenant_id'=>$tenant->id,'branch_id'=>$branch->id,'name'=>'Day Off Yoga','class_type'=>'Yoga','capacity'=>4,'fee'=>0,'status'=>'ACTIVE','is_active'=>true]);
+        $schedule = ClassSchedule::create(['tenant_id'=>$tenant->id,'branch_id'=>$branch->id,'gym_class_id'=>$class->id,'day_of_week'=>'wednesday','start_time'=>'08:00:00','end_time'=>'09:00:00','is_active'=>true]);
+        $this->actingAs($owner)->post(route('app.classes.day-off',['action'=>'off']), ['gym_class_id'=>'all','date'=>'2026-12-16'])->assertSessionHas('success');
+        $this->post(route('app.classes.day-off'), ['gym_class_id'=>(string)$class->id,'date'=>'2026-12-23','action'=>'off'])->assertSessionHas('success');
+        $this->assertSame(['2026-12-16','2026-12-23'], $class->fresh()->session_off_dates);
+        $this->get(route('app.classes.index'))->assertOk()->assertSee('Closed for today');
+        $this->post(route('app.classes.book',$schedule->id),['member_id'=>$member->id,'booking_date'=>'2026-12-16'])->assertSessionHasErrors('session');
+
+        $this->actingAs($user)->get(route('app.portal.sessions',['date'=>'2026-12-16']))->assertOk()->assertDontSee('Day Off Yoga');
+        $this->post(route('app.portal.sessions.store',$schedule->id),['date'=>'2026-12-16'])->assertSessionHasErrors('session');
+        $this->assertTrue(MemberUpcomingSessions::forMember($member,$tenant)->isEmpty());
+        $this->assertDatabaseMissing('class_bookings',['class_schedule_id'=>$schedule->id,'member_id'=>$member->id,'booking_date'=>'2026-12-16']);
+
+        $this->actingAs($owner)->post(route('app.classes.day-off',['action'=>'open']), ['gym_class_id'=>(string)$class->id,'date'=>'2026-12-16'])->assertSessionHas('success');
+        $this->assertSame(['2026-12-23'], $class->fresh()->session_off_dates);
+        $this->actingAs($user)->get(route('app.portal.sessions',['date'=>'2026-12-16']))->assertOk()->assertSee('Day Off Yoga');
+        $this->get(route('app.portal.sessions',['date'=>'2026-12-23']))->assertOk()->assertDontSee('Day Off Yoga');
         $this->travelBack();
     }
 }

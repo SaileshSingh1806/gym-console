@@ -4588,14 +4588,15 @@ class AppController extends Controller
             ->latest()
             ->get();
 
-        $todayDay = strtolower(now()->format('l'));
+        $today = now($tenant->timezone ?: config('app.timezone'));
+        $todayDay = strtolower($today->format('l'));
 
         $todaySchedules = ClassSchedule::where('tenant_id', $tenant->id)
             ->where('day_of_week', $todayDay)
             ->where('is_active', true)
             ->with(['gymClass.instructor', 'trainer', 'bookings.member'])
-            ->withCount(['bookings' => function ($q) {
-                $q->whereDate('booking_date', now()->toDateString())
+            ->withCount(['bookings' => function ($q) use ($today) {
+                $q->whereDate('booking_date', $today->toDateString())
                     ->whereIn('status', ['BOOKED', 'ATTENDED']);
             }])
             ->orderBy('start_time')
@@ -4886,60 +4887,75 @@ class AppController extends Controller
     public function toggleSessionDayOff(Request $request): RedirectResponse
     {
         $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
-
         $validated = $request->validate([
-            'gym_class_id' => 'required|string',
+            'gym_class_id' => ['required', 'string', 'regex:/^(all|[1-9][0-9]*)$/'],
             'date' => 'required|date_format:Y-m-d',
             'action' => 'required|in:off,open',
         ]);
-
-        $gymClass = null;
-        if ($validated['gym_class_id'] !== 'all') {
-            $gymClass = GymClass::withoutGlobalScope(BranchScope::class)
-                ->where('tenant_id', $tenant->id)
-                ->findOrFail((int) $validated['gym_class_id']);
-        }
-
         $timezone = $tenant->timezone ?: config('app.timezone');
-        $targetDate = \Carbon\Carbon::createFromFormat('Y-m-d', $validated['date'], $timezone);
+        $targetDate = Carbon::createFromFormat('!Y-m-d', $validated['date'], $timezone);
+        $dateKey = $targetDate->toDateString();
         $dayOfWeek = strtolower($targetDate->format('l'));
-
-        $schedulesQuery = ClassSchedule::withoutGlobalScope(BranchScope::class)
-            ->where('tenant_id', $tenant->id)
-            ->where('day_of_week', $dayOfWeek)
-            ->where('is_active', true);
-
-        if ($gymClass) {
-            $schedulesQuery->where('gym_class_id', $gymClass->id);
-        } else {
-            $schedulesQuery->whereHas('gymClass', fn ($q) => $q->withoutGlobalScope(BranchScope::class)->where('tenant_id', $tenant->id)->where('is_active', true));
-        }
-
-        $slotCount = (clone $schedulesQuery)->count();
-        if ($slotCount === 0) {
-            $scope = $gymClass ? " for {$gymClass->name}" : '';
-            return back()->with('error', "No sessions scheduled on {$targetDate->format('l')}{$scope}.");
-        }
-
         $isOff = $validated['action'] === 'off';
-        $schedulesQuery->update([
-            'steam_blocked_date' => $isOff ? $validated['date'] : null,
-        ]);
+
+        $result = DB::transaction(function () use ($tenant, $validated, $dateKey, $dayOfWeek, $isOff) {
+            // Use the same branch scope as the admin classes page and lock classes first, as reservation writes do.
+            $query = GymClass::where('tenant_id', $tenant->id);
+            if ($validated['gym_class_id'] !== 'all') {
+                $query->whereKey((int) $validated['gym_class_id']);
+            } else {
+                $query->where('is_active', true)->where('status', 'ACTIVE');
+            }
+            $classes = $query->orderBy('id')->lockForUpdate()->get();
+            if ($validated['gym_class_id'] !== 'all' && $classes->isEmpty()) {
+                abort(404);
+            }
+            $slotCount = 0;
+            $processed = 0;
+            $existingBookings = 0;
+            foreach ($classes as $class) {
+                $slots = ClassSchedule::withoutGlobalScope(BranchScope::class)
+                    ->where('tenant_id', $tenant->id)->where('branch_id', $class->branch_id)
+                    ->where('gym_class_id', $class->id)->where('day_of_week', $dayOfWeek);
+                $activeSlots = (clone $slots)->where('is_active', true)->orderBy('id')->lockForUpdate()->get();
+                if ($activeSlots->isEmpty() && ($isOff || !$class->isOffOn($dateKey))) {
+                    continue;
+                }
+                $dates = $class->session_off_dates ?? [];
+                if ($isOff) {
+                    $dates[] = $dateKey;
+                    $existingBookings += ClassBooking::withoutGlobalScope(BranchScope::class)
+                        ->where('tenant_id', $tenant->id)->where('branch_id', $class->branch_id)
+                        ->whereIn('class_schedule_id', $activeSlots->pluck('id'))
+                        ->whereDate('booking_date', $dateKey)->where('status', 'BOOKED')->count();
+                } else {
+                    $dates = array_filter($dates, fn ($date) => $date !== $dateKey);
+                    // Re-open only the requested date, including any closures created by the previous feature.
+                    (clone $slots)->whereDate('steam_blocked_date', $dateKey)->update(['steam_blocked_date' => null]);
+                }
+                $dates = array_values(array_unique($dates));
+                sort($dates);
+                $class->session_off_dates = $dates;
+                $class->save();
+                $slotCount += $activeSlots->count();
+                $processed++;
+            }
+
+            return ['slots' => $slotCount, 'bookings' => $existingBookings, 'processed' => $processed];
+        });
 
         $formattedDate = $targetDate->format('D, d M Y');
-        $targetLabel = $gymClass ? $gymClass->name : 'All sessions';
-        ActivityLog::log(
-            'session_day_off_updated',
-            ($isOff ? "Marked {$targetLabel} OFF for " : "Re-opened {$targetLabel} for ") . $formattedDate,
-            $gymClass
-        );
+        if ($result['processed'] === 0) {
+            return redirect()->route('app.classes.index')->with('error', "No active sessions scheduled on {$formattedDate}.");
+        }
+        $targetLabel = $validated['gym_class_id'] === 'all' ? 'All sessions' : 'Selected session';
+        ActivityLog::log('session_day_off_updated', ($isOff ? 'Marked OFF: ' : 'Re-opened: ').$targetLabel.' · '.$formattedDate);
+        $message = $targetLabel.($isOff ? ' marked OFF' : ' re-opened').' for '.$formattedDate.' ('.$result['slots'].' slots).';
+        if ($result['bookings'] > 0) {
+            $message .= ' '.$result['bookings'].' existing bookings remain; contact the members before cancelling.';
+        }
 
-        return back()->with(
-            'success',
-            $isOff
-                ? "{$targetLabel} marked OFF (Maintenance) for {$formattedDate} ({$slotCount} slots)."
-                : "{$targetLabel} re-opened for {$formattedDate} ({$slotCount} slots)."
-        );
+        return redirect()->route('app.classes.index')->with('success', $message);
     }
 
     public function bookClassSchedule(Request $request, int $id): RedirectResponse

@@ -38,6 +38,7 @@ class GymClass extends Model
     ];
 
     protected $casts = [
+        'session_off_dates' => 'array',
         'steam_advance_hours' => 'integer',
         'capacity' => 'integer',
         'fee' => 'decimal:2',
@@ -50,6 +51,11 @@ class GymClass extends Model
         'is_active' => 'boolean',
         'is_featured' => 'boolean',
     ];
+
+    public function isOffOn(string $date): bool
+    {
+        return in_array($date, $this->session_off_dates ?? [], true);
+    }
 
     public function instructor(): BelongsTo
     {

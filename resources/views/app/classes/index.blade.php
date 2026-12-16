@@ -1,7 +1,7 @@
 <x-app-layout header="Group Classes & Timetables">
     @php
         $currency = $tenant->currency_symbol ?? '₹';
-        $todayDateFormatted = now()->format('l, d M Y');
+        $todayDateFormatted = now($tenant->timezone ?: config('app.timezone'))->format('l, d M Y');
         $daysList = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
         $timeSlots = [
             '07:00' => '7 AM',
@@ -275,6 +275,9 @@
                 $todayCarbon = now($tenantTz);
                 $todayStr = $todayCarbon->toDateString();
                 $todayWeekday = strtolower($todayCarbon->format('l'));
+                $classOffEntries = $activeClasses->flatMap(fn ($cls) => collect($cls->session_off_dates ?? [])
+                    ->filter(fn ($date) => $date >= $todayStr)
+                    ->map(fn ($date) => ['date' => $date, 'class_id' => $cls->id, 'class_name' => $cls->name]));
                 $blockedEntries = $allSchedules
                     ->filter(fn ($s) => $s->steam_blocked_date && $s->steam_blocked_date->toDateString() >= $todayStr)
                     ->map(fn ($s) => [
@@ -282,11 +285,17 @@
                         'class_id' => $s->gym_class_id,
                         'class_name' => $s->gymClass?->name ?? 'Session',
                     ])
+                    ->concat($classOffEntries)
                     ->unique(fn ($item) => $item['date'].':'.$item['class_id'])
                     ->sortBy('date')
                     ->values();
             @endphp
             @if($activeClasses->isNotEmpty())
+                @if($errors->has('gym_class_id') || $errors->has('date') || $errors->has('action'))
+                    <div role="alert" class="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-500">
+                        {{ $errors->first('gym_class_id') ?: ($errors->first('date') ?: $errors->first('action')) }}
+                    </div>
+                @endif
                 <div class="glass-card rounded-2xl p-3.5 sm:p-4 border border-amber-500/20 bg-amber-500/5 space-y-3">
                     <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
                         <div class="flex items-start sm:items-center gap-3">
@@ -300,7 +309,7 @@
                         </div>
 
                         <div class="flex flex-wrap items-center gap-2">
-                            <form method="POST" action="{{ route('app.classes.day-off') }}" class="flex flex-wrap items-center gap-2">
+                            <form method="POST" action="{{ route('app.classes.day-off', ['action'=>'off']) }}" class="flex flex-wrap items-center gap-2">
                                 @csrf
                                 <select name="gym_class_id"
                                     class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-surface-card border border-stroke-default text-fg-heading focus:outline-none focus:ring-2 focus:ring-amber-500/40">
@@ -311,11 +320,11 @@
                                 </select>
                                 <input type="date" name="date" value="{{ $todayStr }}" min="{{ $todayStr }}" required
                                     class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-surface-card border border-stroke-default text-fg-heading focus:outline-none focus:ring-2 focus:ring-amber-500/40">
-                                <button type="submit" name="action" value="off"
+                                <button type="submit" formaction="{{ route('app.classes.day-off', ['action'=>'off']) }}"
                                     class="px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-500/15 text-rose-500 border border-rose-500/30 hover:bg-rose-500/25 transition-colors cursor-pointer">
                                     Mark Day Off
                                 </button>
-                                <button type="submit" name="action" value="open"
+                                <button type="submit" formaction="{{ route('app.classes.day-off', ['action'=>'open']) }}"
                                     class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 hover:bg-emerald-500/25 transition-colors cursor-pointer">
                                     Re-open
                                 </button>
@@ -330,7 +339,7 @@
                             @php
                                 $clsTodaySlots = $cls->schedules->where('is_active', true)->where('day_of_week', $todayWeekday);
                                 $hasTodaySlots = $clsTodaySlots->isNotEmpty();
-                                $isOffToday = $hasTodaySlots && $clsTodaySlots->every(fn ($s) => $s->steam_blocked_date && $s->steam_blocked_date->toDateString() === $todayStr);
+                                $isOffToday = $hasTodaySlots && ($cls->isOffOn($todayStr) || $clsTodaySlots->every(fn ($s) => $s->steam_blocked_date?->toDateString() === $todayStr));
                             @endphp
                             @if($hasTodaySlots)
                                 <form method="POST" action="{{ route('app.classes.day-off') }}" class="inline">
@@ -396,6 +405,7 @@
                         @php
                             $c = $sch->gymClass;
                             $instructor = $sch->trainer ?? $c?->instructor;
+                            $slotOff = $c?->isOffOn($todayStr) || $sch->steam_blocked_date?->toDateString() === $todayStr;
                         @endphp
                         <div class="p-5 rounded-xl bg-surface dark:bg-slate-900/80 border border-line dark:border-line hover:border-line dark:hover:border-line transition-all flex flex-col justify-between space-y-4">
                             <div>
@@ -416,7 +426,7 @@
                                         </div>
                                     </div>
                                     <div class="flex items-center gap-1.5">
-                                        @if($sch->steam_blocked_date && $sch->steam_blocked_date->toDateString() === $todayStr)
+                                        @if($slotOff)
                                             <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-400 border border-rose-500/30">
                                                 <span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
                                                 OFF
@@ -455,10 +465,14 @@
 
                             <!-- Actions -->
                             <div class="flex items-center gap-2 pt-3 border-t border-line dark:border-line">
+                                @if($slotOff)
+                                    <span class="flex-1 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-center text-xs font-semibold text-rose-400">Closed for today</span>
+                                @else
                                 <button type="button" @click="openBookModal({{ Js::from($sch) }})" class="flex-1 py-1.5 px-3 rounded-xl bg-accent hover:bg-accent text-accent-on font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer ops-primary">
                                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/></svg>
                                     <span>Book Member</span>
                                 </button>
+                                @endif
                                 @if($c)
                                     <button type="button" @click="openEditClass({{ Js::from($c) }})" class="p-1.5 rounded-xl bg-raised dark:bg-surface hover:bg-slate-200 dark:hover:bg-raised text-fg-muted dark:text-fg-muted hover:text-fg dark:hover:text-white border border-line dark:border-line transition-colors cursor-pointer" title="Edit Class">
                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>

@@ -30,7 +30,7 @@ class ClassReservationService
         if (!in_array($status, ['BOOKED','ATTENDED'], true) || ($existing && in_array($existing->status, ['BOOKED','ATTENDED'], true))) return;
         if (!$class->is_active || $class->status !== 'ACTIVE' || !$schedule->is_active)
             throw ValidationException::withMessages(['session'=>'This session is inactive.']);
-        if ($schedule->steam_blocked_date?->toDateString() === $date) {
+        if ($class->isOffOn($date) || $schedule->steam_blocked_date?->toDateString() === $date) {
             throw ValidationException::withMessages(['session' => 'This session is marked OFF (Maintenance) on this date.']);
         }
         if (SteamReservationRules::isSteam($class)) {
