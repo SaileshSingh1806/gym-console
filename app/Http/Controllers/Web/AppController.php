@@ -367,6 +367,40 @@ class AppController extends Controller
             }
         }
 
+        $generalWorkoutPlans = collect();
+        if ($member && $member->workoutPlans->isEmpty() && ! $member->activeWorkoutPlan) {
+            $generalWorkoutPlans = \App\Services\GeneralWorkoutLibrary::plans((int) $tenant->id);
+        }
+
+        $exerciseVideoMatches = [];
+        if ($member) {
+            $memberExercises = $member->workoutPlans
+                ->flatMap(static fn ($plan) => $plan->exercises);
+            if ($member->activeWorkoutPlan) {
+                $memberExercises = $memberExercises->merge($member->activeWorkoutPlan->exercises);
+            }
+
+            $memberExercises = $memberExercises->merge($generalWorkoutPlans->flatMap(static fn ($plan) => $plan->exercises));
+
+            foreach ($memberExercises as $exercise) {
+                if (isset($exerciseVideoMatches[$exercise->id])) {
+                    continue;
+                }
+
+                $matched = \App\Services\ExerciseDatabase::matchByName($exercise->exercise_name);
+                if ($matched) {
+                    $exerciseVideoMatches[$exercise->id] = [
+                        'title' => $matched['title'] ?? $exercise->exercise_name,
+                        'category' => $matched['category'] ?? 'Strength',
+                        'equipment' => $matched['equipment'] ?? 'Gym',
+                        'video_url' => $matched['video_url'] ?? null,
+                        'notes' => $matched['notes'] ?? null,
+                        'thumbnail_url' => $matched['thumbnail_url'] ?? $matched['poster_url'] ?? null,
+                    ];
+                }
+            }
+        }
+
         $exerciseLibrary = \App\Services\ExerciseDatabase::all();
 
         return response()->view('app.portal.index', compact(
@@ -384,6 +418,8 @@ class AppController extends Controller
             'ptSessionsHistory',
             'upcomingPtSessions',
             'exerciseLibrary',
+            'exerciseVideoMatches',
+            'generalWorkoutPlans',
             'attendanceStats',
             'publishedDietDocuments',
             'generalDietPlans',
