@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Attendance;
 use App\Models\Branch;
+use App\Models\ClassBooking;
 use App\Models\ClassSchedule;
 use App\Models\GymClass;
 use App\Models\Member;
@@ -18,6 +19,32 @@ use Tests\TestCase;
 class MemberSessionPageTest extends TestCase
 {
     use DatabaseTransactions;
+
+    public function test_class_status_changes_at_end_time_without_marking_attendance(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-16 07:30:00', 'Asia/Kolkata'));
+        $tenant = Tenant::create(['name'=>'Session Test Gym','slug'=>'session-test-'.uniqid(),'currency'=>'INR','timezone'=>'Asia/Kolkata','status'=>'ACTIVE']);
+        $this->attachProSubscription($tenant);
+        $branch = Branch::create(['tenant_id'=>$tenant->id,'name'=>'Main','code'=>'MAIN','is_main'=>true]);
+        $user = User::create(['tenant_id'=>$tenant->id,'name'=>'Member','email'=>uniqid().'@example.test','password'=>bcrypt('test-password'),'role'=>'member','status'=>'ACTIVE']);
+        $member = Member::create(['tenant_id'=>$tenant->id,'branch_id'=>$branch->id,'user_id'=>$user->id,'member_code'=>'TEST-'.uniqid(),'first_name'=>'Test','last_name'=>'Member','phone'=>'9876543210','join_date'=>today()->toDateString(),'status'=>'ACTIVE']);
+        $plan = MembershipPlan::create(['tenant_id'=>$tenant->id,'branch_id'=>$branch->id,'name'=>'Monthly','price'=>1000,'duration_type'=>'months','duration_value'=>1]);
+        Membership::create(['tenant_id'=>$tenant->id,'branch_id'=>$branch->id,'member_id'=>$member->id,'membership_plan_id'=>$plan->id,'start_date'=>today()->subDay(),'end_date'=>today()->addMonth(),'price'=>1000,'final_amount'=>1000,'paid_amount'=>1000,'status'=>'ACTIVE']);
+        $class = GymClass::create(['tenant_id'=>$tenant->id,'branch_id'=>$branch->id,'name'=>'Morning Yoga','class_type'=>'Yoga','capacity'=>10,'fee'=>0,'status'=>'ACTIVE','is_active'=>true]);
+        $schedule = ClassSchedule::create(['tenant_id'=>$tenant->id,'branch_id'=>$branch->id,'gym_class_id'=>$class->id,'day_of_week'=>'wednesday','start_time'=>'07:00:00','end_time'=>'08:00:00','is_active'=>true]);
+
+        $this->actingAs($user)->get(route('app.portal.sessions',['date'=>'2026-12-16','category'=>'yoga']))
+            ->assertOk()->assertSee('Session started')->assertDontSee('Session completed');
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-16 08:00:00', 'Asia/Kolkata'));
+        $this->get(route('app.portal.sessions',['date'=>'2026-12-16','category'=>'yoga']))
+            ->assertOk()->assertSee('Session completed')->assertDontSee('Session started')->assertDontSee('Enroll');
+
+        $booking = ClassBooking::create(['tenant_id'=>$tenant->id,'branch_id'=>$branch->id,'class_schedule_id'=>$schedule->id,'member_id'=>$member->id,'booking_date'=>'2026-12-16','status'=>'BOOKED']);
+        $this->get(route('app.portal.sessions',['view'=>'bookings']))
+            ->assertOk()->assertSee('Session completed')->assertDontSee('Cancel Booking');
+        $this->assertSame('BOOKED', $booking->fresh()->status);
+        $this->travelBack();
+    }
 
     public function test_linked_member_can_open_empty_and_populated_session_pages(): void
     {
@@ -87,6 +114,10 @@ class MemberSessionPageTest extends TestCase
         $this->post(route('app.portal.sessions.store',$second->id),['date'=>'2026-12-16','category'=>'steam'])->assertSessionHasErrors('session');
         $this->assertDatabaseHas('class_bookings',['class_schedule_id'=>$first->id,'member_id'=>$member->id,'status'=>'BOOKED']);
         $this->assertDatabaseMissing('class_bookings',['class_schedule_id'=>$second->id,'member_id'=>$member->id]);
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-16 11:00:00', 'Asia/Kolkata'));
+        $this->get(route('app.portal.sessions',['date'=>'2026-12-16','category'=>'steam']))
+            ->assertOk()->assertSee('Session completed')->assertSee('Session started');
+        $this->assertDatabaseHas('class_bookings',['class_schedule_id'=>$first->id,'member_id'=>$member->id,'status'=>'BOOKED']);
         $this->travelBack();
     }
 
