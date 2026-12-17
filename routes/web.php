@@ -110,12 +110,22 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
         Route::post('/{reference}/reconcile', [\App\Http\Controllers\Web\FuelBarController::class, 'reconcile'])->middleware('throttle:6,1')->name('reconcile');
         Route::post('/{reference}/verify', [\App\Http\Controllers\Web\FuelBarController::class, 'verify'])->middleware('throttle:10,1')->name('verify');
     });
+    Route::prefix('portal/supplements')->name('app.portal.supplements.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Web\SupplementController::class, 'portal'])->name('index');
+        Route::post('/order', [\App\Http\Controllers\Web\SupplementController::class, 'portalOrder'])->middleware('throttle:10,1')->name('order');
+    });
     Route::prefix('fuel-bar')->name('app.fuel.')->group(function () {
         Route::get('/', [\App\Http\Controllers\Web\FuelBarController::class, 'admin'])->name('index');
         Route::post('/items/{id?}', [\App\Http\Controllers\Web\FuelBarController::class, 'saveItem'])->whereNumber('id')->middleware('throttle:20,1')->name('items.save');
         Route::post('/collection-hours', [\App\Http\Controllers\Web\FuelBarController::class, 'saveSchedule'])->middleware('throttle:10,1')->name('schedule.save');
         Route::post('/payment-account', [\App\Http\Controllers\Web\FuelBarController::class, 'configure'])->middleware('throttle:5,1')->name('configure');
         Route::post('/orders/{id}/status', [\App\Http\Controllers\Web\FuelBarController::class, 'status'])->whereNumber('id')->middleware('throttle:10,1')->name('status');
+    });
+    Route::prefix('supplements')->name('app.supplements.')->middleware('permission:inventory.view,inventory.edit,inventory.create')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Web\SupplementController::class, 'index'])->name('index');
+        Route::post('/items/{id?}', [\App\Http\Controllers\Web\SupplementController::class, 'saveItem'])->whereNumber('id')->middleware('throttle:20,1')->name('items.save');
+        Route::post('/sale', [\App\Http\Controllers\Web\SupplementController::class, 'counterSale'])->middleware('throttle:20,1')->name('sale');
+        Route::post('/orders/{id}/status', [\App\Http\Controllers\Web\SupplementController::class, 'updateOrderStatus'])->whereNumber('id')->middleware('throttle:20,1')->name('orders.status');
     });
 
     Route::middleware('feature:group_classes')->prefix('portal/sessions')->group(function () {

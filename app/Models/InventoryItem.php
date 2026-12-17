@@ -18,6 +18,11 @@ class InventoryItem extends Model
         'sku',
         'name',
         'category',
+        'brand',
+        'size_label',
+        'description',
+        'image_path',
+        'show_in_portal',
         'cost_price',
         'selling_price',
         'stock_quantity',
@@ -29,10 +34,16 @@ class InventoryItem extends Model
         'selling_price' => 'decimal:2',
         'stock_quantity' => 'integer',
         'reorder_threshold' => 'integer',
+        'show_in_portal' => 'boolean',
     ];
 
     public function logs(): HasMany
     {
         return $this->hasMany(InventoryLog::class);
+    }
+
+    public function supplementOrders(): HasMany
+    {
+        return $this->hasMany(SupplementOrder::class);
     }
 }

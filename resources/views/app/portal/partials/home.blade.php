@@ -161,5 +161,15 @@
                         </span>
                         <span class="shrink-0 text-sm font-semibold member-text-accent">Menu <span aria-hidden="true">→</span></span>
                     </a>
+                    <a href="{{ route('app.portal.supplements.index') }}" class="flex items-center gap-3 rounded-xl member-bg-surface border member-border-line p-4 min-h-20">
+                        <span class="w-11 h-11 shrink-0 flex items-center justify-center rounded-lg member-bg-raised member-text-accent">
+                            <svg aria-hidden="true" class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v3l2 2v11a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V8l2-2V3z"/><path d="M9 12h6"/></svg>
+                        </span>
+                        <span class="flex-1 min-w-0">
+                            <span class="block text-base font-semibold member-text-fg">Supplements Store</span>
+                            <span class="block text-xs member-text-muted">Whey, creatine &amp; gym supplements</span>
+                        </span>
+                        <span class="shrink-0 text-sm font-semibold member-text-accent">Browse <span aria-hidden="true">→</span></span>
+                    </a>
                 @endif
 </div>
