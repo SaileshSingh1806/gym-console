@@ -13,6 +13,7 @@ use App\Models\MembershipPlan;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\MemberUpcomingSessions;
+use App\Services\TenantContext;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
 
@@ -82,7 +83,10 @@ class MemberSessionPageTest extends TestCase
         }
         ClassSchedule::create(['tenant_id'=>$tenant->id,'branch_id'=>$branch->id,'gym_class_id'=>$class->id,'day_of_week'=>'thursday','start_time'=>'07:00:00','end_time'=>'08:00:00','is_active'=>true]);
 
+        TenantContext::reset();
+        TenantContext::setTenant($tenant);
         $preview = MemberUpcomingSessions::forMember($member, $tenant);
+        TenantContext::reset();
 
         $this->assertCount(3, $preview);
         $this->assertSame(['2026-12-16', '2026-12-16', '2026-12-17'], $preview->pluck('date')->all());

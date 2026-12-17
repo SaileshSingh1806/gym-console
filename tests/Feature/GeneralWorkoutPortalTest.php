@@ -151,7 +151,7 @@ class GeneralWorkoutPortalTest extends TestCase
         }
 
         $this->actingAs($this->memberUserA)
-            ->get(route('app.dashboard', ['tab' => 'workouts']))
+            ->get(route('app.portal', ['tab' => 'workouts']))
             ->assertOk()
             ->assertSee('Choose your fitness goal')
             ->assertSee('Exercise Library')
@@ -166,7 +166,7 @@ class GeneralWorkoutPortalTest extends TestCase
     public function test_member_home_renders_with_lazy_workout_posters(): void
     {
         $this->actingAs($this->memberUserA)
-            ->get(route('app.dashboard', ['tab' => 'overview']))
+            ->get(route('app.portal', ['tab' => 'overview']))
             ->assertOk()
             ->assertSee('loading="lazy" decoding="async" fetchpriority="low"', false)
             ->assertDontSee('previewSource', false)
@@ -218,7 +218,7 @@ class GeneralWorkoutPortalTest extends TestCase
         $assigned->exercises()->create(['day' => 'monday', 'exercise_name' => 'Leg Press', 'sets' => 3, 'reps' => '12']);
 
         $this->actingAs($this->memberUserA)
-            ->get(route('app.dashboard', ['tab' => 'workouts']))
+            ->get(route('app.portal', ['tab' => 'workouts']))
             ->assertOk()
             ->assertSee('Personal Strength Plan')
             ->assertDontSee('Choose your fitness goal')
@@ -239,7 +239,7 @@ class GeneralWorkoutPortalTest extends TestCase
         }
 
         $this->actingAs($this->memberUserA)
-            ->get(route('app.dashboard', ['tab' => 'workouts']))
+            ->get(route('app.portal', ['tab' => 'workouts']))
             ->assertOk()
             ->assertSee('My Workout Plans')
             ->assertSee('Exercise Library')
@@ -252,7 +252,7 @@ class GeneralWorkoutPortalTest extends TestCase
     public function test_workout_library_uses_batched_results_and_lazy_media(): void
     {
         $this->actingAs($this->memberUserA)
-            ->get(route('app.dashboard', ['tab' => 'workouts']))
+            ->get(route('app.portal', ['tab' => 'workouts']))
             ->assertOk()
             ->assertSee('Choose a muscle group to explore exercises')
             ->assertSee('x-for="ex in visibleExercises"', false)
