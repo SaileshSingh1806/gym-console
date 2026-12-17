@@ -10,6 +10,10 @@
             @endforeach
         </nav>
         <p id="session-live-message" role="status" aria-live="polite" class="text-sm member-text-muted" hidden></p>
+        <div id="session-sync-warning" role="status" class="rounded-lg border member-border-line member-bg-surface p-3 text-sm member-text-muted" hidden>
+            <p id="session-sync-text">Live availability could be out of date.</p>
+            <button type="button" id="session-sync-retry" class="min-h-11 font-semibold member-text-accent">Refresh classes</button>
+        </div>
         <div id="session-live-content" class="space-y-4">
             @include('app.portal.partials.session-content')
         </div>
@@ -18,6 +22,12 @@
         (() => {
             const content = document.getElementById('session-live-content');
             const message = document.getElementById('session-live-message');
+            const warning = document.getElementById('session-sync-warning');
+            const warningText = document.getElementById('session-sync-text');
+            function setWarning(text = '') {
+                warningText.textContent = text;
+                warning.hidden = !text;
+            }
             let refreshing = false;
             let submitting = false;
             let lastHtml = null;
@@ -57,8 +67,10 @@
                         }
                         lastHtml = html;
                     }
+                    setWarning();
                     return true;
                 } catch (_) {
+                    setWarning('Live availability may be out of date. Refresh classes to try again.');
                     return false;
                 } finally {
                     clearTimeout(timer);
@@ -106,7 +118,10 @@
             });
             setInterval(() => refresh(), 30000);
             document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+            document.getElementById('session-sync-retry').addEventListener('click', () => refresh());
+            window.addEventListener('offline', () => setWarning('You are offline. Availability may be out of date.'));
             window.addEventListener('online', () => refresh());
+            if (!navigator.onLine) setWarning('You are offline. Availability may be out of date.');
             window.addEventListener('pageshow', (event) => { if (event.persisted) refresh(true); });
         })();
     </script>
