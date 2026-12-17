@@ -3,7 +3,7 @@
     <div class="member-portal-theme min-h-screen">
         <main class="max-w-3xl mx-auto px-4 py-5 pb-24 space-y-5">
             <div class="flex items-center justify-between gap-3">
-                <a href="{{ route('app.portal.index') }}" class="inline-flex min-h-11 items-center text-sm font-medium member-text-accent">← Back to Home</a>
+                <a href="{{ route('app.portal') }}" class="inline-flex min-h-11 items-center text-sm font-medium member-text-accent">← Back to Home</a>
                 <span class="text-xs member-text-muted">{{ $items->count() }} {{ Str::plural('product', $items->count()) }}</span>
             </div>
 
