@@ -1,4 +1,87 @@
-<div x-show="tab === 'workouts'" x-cloak x-data="{ workoutView: 'plans' }" class="space-y-4">
+<div x-show="tab === 'workouts'" x-cloak x-data="{
+        workoutView: 'plans',
+        canTrack: @js($canTrackWorkouts ?? false),
+        trackerUrl: @js(route('app.portal.workout-logs.index')),
+        trackerDate: '', trackerLogs: [], trackerReady: false, trackerLoading: false, trackerError: '',
+        trackerBusy: false, historyRows: [], historyPage: 0, historyMore: false, historyLoading: false, historyError: '',
+        init() { if (this.canTrack) this.loadWorkoutLogs(); },
+        async trackerRequest(params = {}, method = 'GET', body = null, id = null) {
+            if (!navigator.onLine) throw new Error('You are offline. Reconnect to continue.');
+            const url = new URL(this.trackerUrl, window.location.origin);
+            if (id !== null) url.pathname += '/' + id;
+            Object.entries(params).forEach(([key,value]) => url.searchParams.set(key, value));
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 15000);
+            try {
+                const response = await fetch(url, {
+                    method, credentials: 'same-origin', cache: 'no-store', signal: controller.signal,
+                    headers: {'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]')?.content || ''},
+                    body: body === null ? null : JSON.stringify(body)
+                });
+                if (response.redirected || [401,403,419].includes(response.status)) throw new Error('Your session has changed. Reload the app to continue.');
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(Object.values(data.errors || {}).flat()[0] || 'Unable to update workout. Please try again.');
+                return data;
+            } catch (error) {
+                if (error.name === 'AbortError') throw new Error('Connection timed out. Refresh your workout before retrying.');
+                throw error;
+            } finally { clearTimeout(timer); }
+        },
+        async loadWorkoutLogs() {
+            if (!this.canTrack || this.trackerLoading || this.trackerBusy) return;
+            this.trackerLoading = true; this.trackerError = '';
+            try {
+                const data = await this.trackerRequest();
+                if (!Array.isArray(data.logs) || !data.date) throw new Error('Unexpected workout response.');
+                this.trackerDate = data.date; this.trackerLogs = data.logs; this.trackerReady = true;
+            } catch (error) { this.trackerError = error.message || 'Could not load workout logs.'; }
+            finally { this.trackerLoading = false; }
+        },
+        workoutSet(plan, exercise, set) {
+            return this.trackerLogs.find(log => Number(log.plan_id) === plan && Number(log.exercise_id) === exercise && Number(log.set_number) === set);
+        },
+        workoutSetCount(plan, exercise, target) {
+            return this.trackerLogs.filter(log => Number(log.plan_id) === plan && Number(log.exercise_id) === exercise && Number(log.set_number) <= target).length;
+        },
+        async writeWorkoutSet(plan, exercise, set, draft) {
+            if (this.trackerBusy || this.trackerLoading || !this.trackerReady) return false;
+            this.trackerBusy = true; this.trackerError = '';
+            try {
+                const payload = {plan_id: plan, exercise_id: exercise, set_number: set, logged_on: this.trackerDate,
+                    reps: draft.reps === '' ? null : draft.reps,
+                    duration_seconds: draft.duration_seconds === '' ? null : draft.duration_seconds,
+                    weight_kg: draft.weight_kg === '' ? null : draft.weight_kg};
+                const data = await this.trackerRequest({}, 'POST', payload);
+                if (!data.log) throw new Error('Could not confirm the saved set.');
+                this.trackerLogs = this.trackerLogs.filter(log => Number(log.id) !== Number(data.log.id));
+                this.trackerLogs.push(data.log);
+                return true;
+            } catch (error) { this.trackerError = error.message || 'Could not save this set.'; return false; }
+            finally { this.trackerBusy = false; }
+        },
+        async removeWorkoutSet(log) {
+            if (!log || this.trackerBusy || this.trackerLoading) return false;
+            this.trackerBusy = true; this.trackerError = '';
+            try {
+                await this.trackerRequest({}, 'DELETE', null, log.id);
+                this.trackerLogs = this.trackerLogs.filter(item => Number(item.id) !== Number(log.id));
+                return true;
+            } catch (error) { this.trackerError = error.message || 'Could not remove this set.'; return false; }
+            finally { this.trackerBusy = false; }
+        },
+        async loadWorkoutHistory(reset = false) {
+            if (this.historyLoading) return;
+            this.historyLoading = true; this.historyError = '';
+            const page = reset ? 1 : this.historyPage + 1;
+            try {
+                const data = await this.trackerRequest({mode: 'history', page});
+                if (!Array.isArray(data.logs)) throw new Error('Unexpected history response.');
+                this.historyRows = reset ? data.logs : this.historyRows.concat(data.logs);
+                this.historyPage = page; this.historyMore = !!data.has_more;
+            } catch (error) { this.historyError = error.message || 'Could not load workout history.'; }
+            finally { this.historyLoading = false; }
+        }
+    }" class="space-y-4">
     @php
         $rawLibrary = collect($exerciseLibrary ?? \App\Services\ExerciseDatabase::all());
         $preferredOrder = [
@@ -48,10 +131,34 @@
         })->values();
     @endphp
 
-    <nav class="grid grid-cols-2 gap-2" aria-label="Workout sections">
+    <nav class="grid {{ ($canTrackWorkouts ?? false) ? 'grid-cols-3' : 'grid-cols-2' }} gap-2" aria-label="Workout sections">
         <button type="button" @click="workoutView = 'plans'" :aria-pressed="workoutView === 'plans'" :class="workoutView === 'plans' ? 'member-border-brand-30 member-bg-brand-10 member-text-accent' : 'member-border-line member-bg-surface member-text-muted'" class="min-h-11 rounded-lg border text-sm font-semibold">Workout Plans</button>
         <button type="button" @click="workoutView = 'library'" :aria-pressed="workoutView === 'library'" :class="workoutView === 'library' ? 'member-border-brand-30 member-bg-brand-10 member-text-accent' : 'member-border-line member-bg-surface member-text-muted'" class="min-h-11 rounded-lg border text-sm font-semibold">Exercise Library</button>
+        @if($canTrackWorkouts ?? false)
+            <button type="button" @click="workoutView = 'history'; loadWorkoutHistory(true)" :aria-pressed="workoutView === 'history'" :class="workoutView === 'history' ? 'member-border-brand-30 member-bg-brand-10 member-text-accent' : 'member-border-line member-bg-surface member-text-muted'" class="min-h-11 rounded-lg border text-sm font-semibold">History</button>
+        @endif
     </nav>
+    @if($canTrackWorkouts ?? false)
+        <div x-show="workoutView === 'plans' && (trackerLoading || trackerError)" x-cloak class="rounded-lg border member-border-line member-bg-surface p-3 text-sm member-text-muted space-y-2">
+            <p x-show="trackerLoading" role="status">Loading workout records…</p>
+            <p x-show="trackerError" role="alert" x-text="trackerError"></p>
+            <button type="button" x-show="trackerError && !trackerLoading" @click="loadWorkoutLogs()" class="min-h-11 font-semibold member-text-accent">Refresh records</button>
+        </div>
+        <section x-show="workoutView === 'history'" x-cloak class="space-y-3">
+            <div><h2 class="text-lg font-semibold member-text-fg">Workout History</h2><p class="text-sm member-text-muted">Your saved sets, repetitions, duration and load.</p></div>
+            <p x-show="historyLoading" role="status" class="text-sm member-text-muted">Loading history…</p>
+            <div x-show="historyError" role="alert" class="rounded-lg member-bg-surface border member-border-line p-3 text-sm member-text-muted"><p x-text="historyError"></p><button type="button" @click="loadWorkoutHistory(true)" class="min-h-11 member-text-accent font-semibold">Try again</button></div>
+            <p x-show="!historyLoading && !historyError && !historyRows.length" class="rounded-xl border member-border-line member-bg-surface p-4 text-sm member-text-muted">No sets logged yet. Save your first workout set to see it here.</p>
+            <template x-for="row in historyRows" :key="row.id">
+                <article class="rounded-xl border member-border-line member-bg-surface p-3 space-y-1">
+                    <div class="flex items-start justify-between gap-3"><h3 class="text-sm font-semibold member-text-fg" x-text="row.exercise_name"></h3><span class="text-xs member-text-muted shrink-0" x-text="row.logged_on"></span></div>
+                    <p class="text-xs member-text-muted" x-text="row.plan_title"></p>
+                    <p class="text-sm member-text-fg" x-text="'Set ' + row.set_number + ' · ' + (row.tracking_type === 'time' ? row.duration_seconds + ' sec' : row.reps + ' reps') + (row.weight_kg === null ? '' : ' · ' + Number(row.weight_kg) + ' kg')"></p>
+                </article>
+            </template>
+            <button type="button" x-show="historyMore" :disabled="historyLoading" @click="loadWorkoutHistory()" class="w-full min-h-11 rounded-lg border member-border-line member-text-accent font-semibold text-sm">Load more</button>
+        </section>
+    @endif
     <template x-if="tab === 'workouts' && workoutView === 'plans'">
         @include('app.portal.partials.workout-plans')
     </template>

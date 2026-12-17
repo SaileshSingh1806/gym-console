@@ -111,3 +111,55 @@ test('PT polling skips hidden and offline screens', async () => {
     assert.equal(hidden.ptPollInFlight, false);
     assert.equal(offline.ptPollInFlight, false);
 });
+
+function workoutTracker(fetchImpl, online = true) {
+    const template = fs.readFileSync('resources/views/app/portal/partials/train-workout.blade.php', 'utf8');
+    const source = template.match(/x-data="(\{[\s\S]*?\})" class="space-y-4"/)[1]
+        .replace('@js($canTrackWorkouts ?? false)', 'true')
+        .replace("@js(route('app.portal.workout-logs.index'))", "'/app/portal/workout-logs'");
+    return vm.runInNewContext('(' + source + ')', {
+        navigator: {onLine: online}, window: {location: {origin: 'https://gym.example'}},
+        document: {querySelector: () => ({content: 'csrf-test'})},
+        fetch: fetchImpl, URL, AbortController, setTimeout, clearTimeout,
+    });
+}
+
+test('workout tracker loads persisted sets and sends only actual set data', async () => {
+    const log = {id: 9, plan_id: -103, exercise_id: -103000, set_number: 1, reps: 10, weight_kg: '12.50'};
+    const tracker = workoutTracker(async (url, options) => {
+        assert.equal(options.cache, 'no-store');
+        if (options.method === 'GET') return Response.json({date: '2026-12-17', logs: []});
+        if (options.method === 'POST') {
+            assert.equal(options.headers['X-CSRF-TOKEN'], 'csrf-test');
+            assert.deepEqual(JSON.parse(options.body), {plan_id: -103, exercise_id: -103000,
+                set_number: 1, logged_on: '2026-12-17', reps: '10', duration_seconds: null, weight_kg: '12.5'});
+            return Response.json({log});
+        }
+        assert.equal(url.pathname, '/app/portal/workout-logs/9');
+        return Response.json({deleted: true});
+    });
+    await tracker.loadWorkoutLogs();
+    const draft = {reps: '10', duration_seconds: '', weight_kg: '12.5'};
+    assert.equal(await tracker.writeWorkoutSet(-103, -103000, 1, draft), true);
+    assert.equal(tracker.workoutSetCount(-103, -103000, 2), 1);
+    assert.equal(await tracker.writeWorkoutSet(-103, -103000, 1, draft), true);
+    assert.equal(tracker.trackerLogs.length, 1);
+    assert.equal(await tracker.removeWorkoutSet(tracker.trackerLogs[0]), true);
+    assert.equal(tracker.trackerLogs.length, 0);
+});
+
+test('failed or offline workout requests never create fake completed sets', async () => {
+    const tracker = workoutTracker(async (_url, options) => options.method === 'GET'
+        ? Response.json({date: '2026-12-17', logs: []})
+        : Response.json({errors: {reps: ['Enter your actual repetitions.']}}, {status: 422}));
+    await tracker.loadWorkoutLogs();
+    assert.equal(await tracker.writeWorkoutSet(1, 2, 1, {reps: '', duration_seconds: '', weight_kg: ''}), false);
+    assert.equal(tracker.trackerLogs.length, 0);
+    assert.match(tracker.trackerError, /actual repetitions/);
+    let calls = 0;
+    const offline = workoutTracker(async () => { calls++; }, false);
+    await offline.loadWorkoutLogs();
+    assert.equal(calls, 0);
+    assert.equal(offline.trackerReady, false);
+    assert.match(offline.trackerError, /offline/);
+});

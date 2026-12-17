@@ -5,6 +5,9 @@ on:
     paths:
       - 'app/Http/Controllers/Web/AppController.php'
       - 'app/Http/Controllers/Web/MemberSessionController.php'
+      - 'app/Http/Controllers/Web/MemberWorkoutLogController.php'
+      - 'database/migrations/*member_workout_logs*'
+      - 'routes/web.php'
       - 'app/Services/*Workout*'
       - 'public/pwa-worker.js'
       - 'public/pwa/**'
@@ -79,6 +82,8 @@ jobs:
             }
           '
           php -l app/Http/Controllers/Web/AppController.php
+          php -l app/Http/Controllers/Web/MemberWorkoutLogController.php
+          php -l database/migrations/2026_12_17_160000_create_member_workout_logs_table.php
       - name: Check PWA network and offline behavior
         run: node --test tests/pwa-worker.test.cjs
       - name: Run member portal regression tests against isolated MySQL

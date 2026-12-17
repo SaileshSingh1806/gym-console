@@ -375,6 +375,9 @@ class AppController extends Controller
         }
 
         $exerciseLibrary = $showScreen && $tab === 'workouts' ? \App\Services\ExerciseDatabase::all() : [];
+        $canTrackWorkouts = $showScreen && $tab === 'workouts' && $user->isMember()
+            && $user->status === 'ACTIVE' && (int) $member->user_id === (int) $user->id
+            && (int) $user->tenant_id === (int) $tenant->id && $member->isMembershipActive();
 
         $view = $fragment ? 'app.portal.partials.screen' : 'app.portal.index';
         $response = response()->view($view, compact(
@@ -392,6 +395,7 @@ class AppController extends Controller
             'upcomingPtSessions',
             'exerciseLibrary',
             'exerciseVideoMatches',
+            'canTrackWorkouts',
             'generalWorkoutPlans',
             'attendanceStats',
             'publishedDietDocuments',
