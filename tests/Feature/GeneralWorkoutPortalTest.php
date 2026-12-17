@@ -160,7 +160,8 @@ class GeneralWorkoutPortalTest extends TestCase
             ->assertSee('Stay Fit')
             ->assertSee('View Workout')
             ->assertSee('Watch Video')
-            ->assertSee('Mark as Complete');
+            ->assertSee('Log Sets')
+            ->assertSee('Workout History');
     }
 
     public function test_home_excludes_heavy_tab_payload_and_preserves_lazy_workout_media(): void
@@ -315,5 +316,113 @@ class GeneralWorkoutPortalTest extends TestCase
             ->assertDontSee('x-on:error="$el.hidden = true"', false)
             ->assertDontSee(':poster="activeVideo.thumbnail_url', false)
             ->assertDontSee('previewSource', false);
+    }
+
+    public function test_workout_sets_are_persisted_updated_and_visible_in_history(): void
+    {
+        $this->actingAs($this->memberUserA);
+        $plan = GeneralWorkoutLibrary::plans($this->tenantA->id)->firstWhere('goal', 'muscle_gain');
+        $exercise = $plan->exercises->first();
+        $date = now('Asia/Kolkata')->toDateString();
+        $payload = ['plan_id' => $plan->id, 'exercise_id' => $exercise->id, 'set_number' => 1,
+            'logged_on' => $date, 'reps' => 10, 'weight_kg' => 12.5];
+
+        $response = $this->postJson(route('app.portal.workout-logs.store'), $payload)
+            ->assertOk()->assertJsonPath('log.reps', 10)->assertJsonPath('log.exercise_name', $exercise->exercise_name);
+        $id = $response->json('log.id');
+        $this->postJson(route('app.portal.workout-logs.store'), array_replace($payload, ['reps' => 12]))
+            ->assertOk()->assertJsonPath('log.id', $id)->assertJsonPath('log.reps', 12);
+        $this->assertDatabaseCount('member_workout_logs', 1);
+        $this->assertDatabaseHas('member_workout_logs', ['tenant_id' => $this->tenantA->id,
+            'member_id' => $this->memberA->id, 'logged_on' => $date, 'weight_kg' => 12.5, 'reps' => 12]);
+        $today = $this->getJson(route('app.portal.workout-logs.index'))->assertOk()
+            ->assertJsonPath('date', $date)->assertJsonPath('logs.0.id', $id);
+        $this->assertStringContainsString('no-store', $today->headers->get('Cache-Control'));
+        $this->getJson(route('app.portal.workout-logs.index', ['mode' => 'history']))
+            ->assertOk()->assertJsonPath('logs.0.id', $id)->assertJsonPath('has_more', false);
+
+        $this->travel(1)->days();
+        $this->getJson(route('app.portal.workout-logs.index'))
+            ->assertOk()->assertJsonCount(0, 'logs');
+        $this->getJson(route('app.portal.workout-logs.index', ['mode' => 'previous', 'plan_id' => $plan->id, 'exercise_id' => $exercise->id]))
+            ->assertOk()->assertJsonPath('date', $date)->assertJsonPath('logs.0.reps', 12);
+        $this->postJson(route('app.portal.workout-logs.store'), $payload)
+            ->assertUnprocessable()->assertJsonValidationErrors('logged_on');
+        $this->deleteJson(route('app.portal.workout-logs.destroy', $id))->assertNotFound();
+        $this->travelBack();
+        $this->assertDatabaseCount('member_workout_logs', 1);
+    }
+
+    public function test_timed_sets_require_duration_and_can_be_removed_today(): void
+    {
+        $this->actingAs($this->memberUserA);
+        $plan = GeneralWorkoutLibrary::plans($this->tenantA->id)->firstWhere('goal', 'general_fitness');
+        $exercise = $plan->exercises->firstWhere('tracking_type', 'time');
+        $payload = ['plan_id' => $plan->id, 'exercise_id' => $exercise->id, 'set_number' => 1,
+            'logged_on' => now('Asia/Kolkata')->toDateString(), 'reps' => 10];
+
+        $this->postJson(route('app.portal.workout-logs.store'), $payload)
+            ->assertUnprocessable()->assertJsonValidationErrors('duration_seconds');
+        $this->postJson(route('app.portal.workout-logs.store'), array_replace($payload, ['duration_seconds' => 30, 'set_number' => 30]))
+            ->assertUnprocessable()->assertJsonValidationErrors('set_number');
+        $this->postJson(route('app.portal.workout-logs.store'), array_replace($payload, ['duration_seconds' => 30, 'weight_kg' => -1]))
+            ->assertUnprocessable()->assertJsonValidationErrors('weight_kg');
+        $this->assertDatabaseCount('member_workout_logs', 0);
+        $id = $this->postJson(route('app.portal.workout-logs.store'), array_replace($payload, ['duration_seconds' => 30]))
+            ->assertOk()->assertJsonPath('log.duration_seconds', 30)->assertJsonPath('log.reps', null)->json('log.id');
+        $this->deleteJson(route('app.portal.workout-logs.destroy', $id))
+            ->assertOk()->assertJsonPath('deleted', true);
+        $this->assertDatabaseCount('member_workout_logs', 0);
+    }
+
+    public function test_workout_logging_rejects_private_other_member_and_tenant_plans(): void
+    {
+        $this->actingAs($this->memberUserA);
+        $plan = WorkoutPlan::create(['tenant_id' => $this->tenantA->id, 'member_id' => $this->memberA->id,
+            'title' => 'My plan', 'goal' => 'muscle_gain', 'is_template' => false]);
+        $exercise = $plan->exercises()->create(['day' => 'monday', 'exercise_name' => 'Leg Press', 'sets' => 3, 'reps' => '12']);
+        $other = WorkoutPlan::create(['tenant_id' => $this->tenantA->id, 'title' => 'Private plan', 'goal' => 'muscle_gain', 'is_template' => false]);
+        $otherExercise = $other->exercises()->create(['day' => 'monday', 'exercise_name' => 'Leg Press', 'sets' => 3, 'reps' => '12']);
+        $otherTenant = Tenant::create(['name' => 'Another gym', 'slug' => 'another-gym', 'status' => 'ACTIVE']);
+        $foreign = WorkoutPlan::withoutGlobalScopes()->create(['tenant_id' => $otherTenant->id, 'title' => 'Foreign plan', 'goal' => 'muscle_gain', 'is_template' => true]);
+        $foreignExercise = $foreign->exercises()->create(['day' => 'monday', 'exercise_name' => 'Leg Press', 'sets' => 3, 'reps' => '12']);
+        $payload = ['plan_id' => $plan->id, 'exercise_id' => $exercise->id, 'set_number' => 1,
+            'logged_on' => now('Asia/Kolkata')->toDateString(), 'reps' => 10];
+
+        $this->postJson(route('app.portal.workout-logs.store'), array_replace($payload, ['exercise_id' => $otherExercise->id]))->assertNotFound();
+        $this->postJson(route('app.portal.workout-logs.store'), array_replace($payload, ['plan_id' => $other->id, 'exercise_id' => $otherExercise->id]))->assertNotFound();
+        $this->postJson(route('app.portal.workout-logs.store'), array_replace($payload, ['plan_id' => $foreign->id, 'exercise_id' => $foreignExercise->id]))->assertNotFound();
+        $this->assertDatabaseCount('member_workout_logs', 0);
+        $this->postJson(route('app.portal.workout-logs.store'), $payload)->assertOk();
+        $this->assertDatabaseCount('member_workout_logs', 1);
+    }
+
+    public function test_only_active_linked_members_can_access_workout_logs(): void
+    {
+        $this->getJson(route('app.portal.workout-logs.index'))->assertUnauthorized();
+        $this->actingAs($this->ownerA)->getJson(route('app.portal.workout-logs.index'))->assertForbidden();
+        $this->actingAs($this->memberUserA);
+        $this->memberA->update(['status' => 'EXPIRED']);
+        $this->getJson(route('app.portal.workout-logs.index'))->assertForbidden();
+        $this->assertDatabaseCount('member_workout_logs', 0);
+    }
+
+    public function test_workout_history_and_removal_are_scoped_to_the_authenticated_member(): void
+    {
+        $other = Member::create(['tenant_id' => $this->tenantA->id, 'branch_id' => $this->branchA->id,
+            'member_code' => 'OTHER', 'first_name' => 'Other', 'last_name' => 'Member',
+            'phone' => '9876500002', 'join_date' => today(), 'status' => 'ACTIVE']);
+        $date = now('Asia/Kolkata')->toDateString();
+        $row = ['tenant_id' => $this->tenantA->id, 'member_id' => $other->id,
+            'plan_id' => -103, 'exercise_id' => -103000, 'plan_title' => 'Private history',
+            'exercise_name' => 'Bench Press', 'training_day' => 'monday', 'logged_on' => $date,
+            'set_number' => 1, 'tracking_type' => 'reps', 'reps' => 10, 'created_at' => now(), 'updated_at' => now()];
+        $id = \Illuminate\Support\Facades\DB::table('member_workout_logs')->insertGetId($row);
+
+        $this->actingAs($this->memberUserA);
+        $this->getJson(route('app.portal.workout-logs.index'))->assertOk()->assertJsonCount(0, 'logs');
+        $this->getJson(route('app.portal.workout-logs.index', ['mode' => 'history']))->assertOk()->assertJsonCount(0, 'logs');
+        $this->deleteJson(route('app.portal.workout-logs.destroy', $id))->assertNotFound();
+        $this->assertDatabaseHas('member_workout_logs', ['id' => $id, 'member_id' => $other->id]);
     }
 }

@@ -95,6 +95,11 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
     Route::get('/dashboard', [AppController::class, 'dashboard'])->name('app.dashboard');
     Route::post('/dashboard/revenue-target', [AppController::class, 'saveDashboardRevenueTarget'])->middleware('throttle:10,1')->name('app.dashboard.revenue-target');
     Route::get('/portal', [AppController::class, 'memberPortal'])->name('app.portal');
+    Route::prefix('portal/workout-logs')->name('app.portal.workout-logs.')->middleware('throttle:90,1')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Web\MemberWorkoutLogController::class, 'index'])->name('index');
+        Route::post('/', [\App\Http\Controllers\Web\MemberWorkoutLogController::class, 'store'])->name('store');
+        Route::delete('/{id}', [\App\Http\Controllers\Web\MemberWorkoutLogController::class, 'destroy'])->whereNumber('id')->name('destroy');
+    });
 
     Route::prefix('portal/fuel')->name('app.portal.fuel.')->group(function () {
         Route::get('/', [\App\Http\Controllers\Web\FuelBarController::class, 'index'])->name('index');

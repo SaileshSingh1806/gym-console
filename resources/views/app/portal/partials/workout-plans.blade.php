@@ -146,12 +146,14 @@
                                     storageKey: {{ Js::from($storageKey) }},
                                     dayMeta: {{ Js::from($dayMeta) }},
                                     doneMap: {},
+                                    setTargets: {{ Js::from($plan->exercises->mapWithKeys(fn ($exercise) => [(int) $exercise->id => max(1, min(30, (int) $exercise->sets))])->all()) }},
                                     restLeft: 0,
                                     restTotal: 0,
                                     restEnd: 0,
                                     restExerciseName: '',
                                     restInterval: null,
                                     init() {
+                                        if (this.canTrack) return;
                                         try {
                                             const saved = localStorage.getItem(this.storageKey);
                                             if (saved) {
@@ -178,6 +180,7 @@
                                         this.saveDone();
                                     },
                                     isDone(id) {
+                                        if (this.canTrack) return this.workoutSetCount({{ (int) $plan->id }}, id, this.setTargets[id]) >= this.setTargets[id];
                                         return !!this.doneMap[id];
                                     },
                                     completeAllDayDone() {
@@ -199,7 +202,7 @@
                                     dayDoneCount(dayKey) {
                                         const meta = this.dayMeta[dayKey];
                                         if (!meta || !meta.ids) return 0;
-                                        return meta.ids.filter((id) => !!this.doneMap[id]).length;
+                                        return meta.ids.filter((id) => this.isDone(id)).length;
                                     },
                                     get activeDayMeta() {
                                         return this.dayMeta[this.workoutDay] || { label: 'Workout', count: 0, sets: 0, estMinutes: 0, ids: [] };
@@ -285,6 +288,9 @@
                                 <div x-show="activeDayMeta.count > 0" class="h-1.5 rounded-full member-bg-raised overflow-hidden"><div class="h-full member-bg-brand" :style="'width: ' + activeDayProgressPct + '%'"></div></div>
                                 <button type="button" x-show="activeDayMeta.count > 0" @click="showWorkout = !showWorkout; if (!showWorkout) stopRest()" :aria-expanded="showWorkout" class="w-full min-h-11 rounded-lg member-bg-brand member-text-on-brand font-semibold text-sm"><span x-text="showWorkout ? 'Hide Workout' : 'View Workout'"></span></button>
                                 <p x-show="activeDayMeta.count === 0" class="text-sm member-text-muted">No exercises scheduled for this day.</p>
+                                @if($canTrackWorkouts ?? false)
+                                    <p class="text-xs member-text-muted" x-show="trackerReady" x-text="'Logs are saved for ' + trackerDate + ' · select any training day to log today.'"></p>
+                                @endif
                             </div>
                             @if($plan->notes)
                                 <details class="rounded-xl border member-border-line member-bg-surface p-3 text-xs member-text-muted"><summary class="font-semibold member-text-fg cursor-pointer">Workout Notes</summary><p class="mt-2 whitespace-pre-line">{{ $plan->notes }}</p></details>
@@ -315,8 +321,10 @@
                                 <h4 class="text-base font-semibold member-text-fg">Exercises</h4>
                                 <div class="flex items-center justify-between gap-2">
                                     <input type="search" x-model="search" aria-label="Search exercises" placeholder="Search exercises" class="min-w-0 flex-1 min-h-11 rounded-lg border member-border-line member-bg-surface px-3 text-xs member-text-fg">
+                                    @if(!($canTrackWorkouts ?? false))
                                     <button type="button" x-show="activeDayDoneCount > 0" @click="clearDayDone()" class="min-h-11 px-2 text-xs member-text-muted">Reset</button>
                                     <button type="button" x-show="activeDayProgressPct < 100 && activeDayMeta.count > 0" @click="completeAllDayDone()" class="min-h-11 px-2 text-xs font-semibold member-text-accent">Complete All</button>
+                                    @endif
                                 </div>
                                 @foreach($workoutDays as $day)
                                     <div x-show="workoutDay === {{ Js::from($day) }}" class="space-y-3">
@@ -353,7 +361,39 @@
                                                 @endphp
 
 
-                                            <article x-data="{ exerciseName: {{ Js::from($ex->exercise_name) }}, guideOpen: false }"
+                                            <article x-data="{
+                                                    exerciseName: {{ Js::from($ex->exercise_name) }}, guideOpen: false,
+                                                    logOpen: false, drafts: Object.fromEntries(Array.from({length: {{ max(1, min(30, (int) $ex->sets)) }}}, (_, index) => [index + 1, {reps: '', duration_seconds: '', weight_kg: ''}])), previous: [], previousDate: null, previousLoading: false, previousError: '',
+                                                    setLimit: {{ max(1, min(30, (int) $ex->sets)) }},
+                                                    async openSetLog() {
+                                                        this.logOpen = !this.logOpen;
+                                                        if (!this.logOpen) return;
+                                                        for (let set = 1; set <= this.setLimit; set++) {
+                                                            const row = this.workoutSet({{ (int) $plan->id }}, {{ $exId }}, set);
+                                                            this.drafts[set] = {reps: row?.reps ?? '', duration_seconds: row?.duration_seconds ?? '', weight_kg: row?.weight_kg ?? ''};
+                                                        }
+                                                        if (this.previousLoading) return;
+                                                        this.previousLoading = true; this.previousError = '';
+                                                        try {
+                                                            const data = await this.trackerRequest({mode: 'previous', plan_id: {{ (int) $plan->id }}, exercise_id: {{ $exId }}});
+                                                            this.previous = data.logs || []; this.previousDate = data.date;
+                                                        } catch (error) { this.previousError = 'Previous workout could not load.'; }
+                                                        finally { this.previousLoading = false; }
+                                                    },
+                                                    async saveSet(set) {
+                                                        const alreadySaved = !!this.workoutSet({{ (int) $plan->id }}, {{ $exId }}, set);
+                                                        const saved = await this.writeWorkoutSet({{ (int) $plan->id }}, {{ $exId }}, set, this.drafts[set]);
+                                                        if (saved && !alreadySaved && set < this.setLimit && this.tab === 'workouts' && this.workoutView === 'plans' && this.selectedWorkoutId === {{ (int) $plan->id }}) {
+                                                            this.startRest({{ max(0, (int) $ex->rest_seconds) }}, this.exerciseName);
+                                                        }
+                                                    },
+                                                    async deleteSet(set) {
+                                                        const row = this.workoutSet({{ (int) $plan->id }}, {{ $exId }}, set);
+                                                        if (row && confirm('Remove this saved set?') && await this.removeWorkoutSet(row)) {
+                                                            this.drafts[set] = {reps: '', duration_seconds: '', weight_kg: ''};
+                                                        }
+                                                    }
+                                                }"
                                                     x-show="exerciseName.toLowerCase().includes(search.trim().toLowerCase())"
                                                     class="rounded-xl border member-border-line member-bg-surface p-3 space-y-3">
                                                 <div class="flex items-center gap-3">
@@ -389,9 +429,48 @@
                                                 @unless($videoPayload)
                                                     <p x-show="guideOpen" class="text-xs member-text-muted whitespace-pre-line">{{ $resolvedNotes ?: 'Ask your trainer to demonstrate this exercise and recommend a suitable resistance.' }}</p>
                                                 @endunless
+                                                @if($canTrackWorkouts ?? false)
+                                                    <button type="button" @click="openSetLog()" :aria-expanded="logOpen" :disabled="!trackerReady || trackerLoading" class="w-full min-h-11 rounded-lg border member-border-brand-30 member-bg-canvas member-text-accent text-sm font-semibold disabled:opacity-50">
+                                                        <span x-text="isDone({{ $exId }}) ? 'Completed · Edit Sets' : 'Log Sets · ' + workoutSetCount({{ (int) $plan->id }}, {{ $exId }}, setLimit) + '/' + setLimit"></span>
+                                                    </button>
+                                                    <div x-show="logOpen" x-cloak class="space-y-2 border-t member-border-line pt-3">
+                                                        <p class="text-xs member-text-muted" x-show="previousLoading">Loading previous workout…</p>
+                                                        <p class="text-xs member-text-muted" x-show="previousError" x-text="previousError"></p>
+                                                        <div x-show="previous.length" class="rounded-lg member-bg-raised p-2 text-xs member-text-muted">
+                                                            <p class="font-semibold member-text-fg" x-text="'Previous workout · ' + previousDate"></p>
+                                                            <template x-for="row in previous" :key="row.id">
+                                                                <p x-text="'Set ' + row.set_number + ': ' + (row.tracking_type === 'time' ? row.duration_seconds + ' sec' : row.reps + ' reps') + (row.weight_kg === null ? '' : ' · ' + Number(row.weight_kg) + ' kg')"></p>
+                                                            </template>
+                                                        </div>
+                                                        <template x-if="logOpen">
+                                                        <div class="space-y-2">
+                                                        <template x-for="set in setLimit" :key="set">
+                                                            <form x-show="drafts[set]" @submit.prevent="saveSet(set)" class="rounded-lg border member-border-line member-bg-raised p-3 space-y-2">
+                                                                <div class="flex justify-between items-center gap-2"><span class="text-xs font-semibold member-text-fg" x-text="'Set ' + set"></span><span class="text-xs member-text-accent" x-show="workoutSet({{ (int) $plan->id }}, {{ $exId }}, set)">Saved</span></div>
+                                                                <div class="grid grid-cols-2 gap-2">
+                                                                    @if($ex->tracking_type === 'time')
+                                                                        <label class="text-xs member-text-muted">Duration (sec)<input aria-label="Actual duration in seconds" required type="number" min="1" max="86400" step="1" inputmode="numeric" x-model="drafts[set].duration_seconds" class="mt-1 w-full min-h-11 rounded-lg member-bg-canvas border member-border-line px-2 member-text-fg"></label>
+                                                                    @else
+                                                                        <label class="text-xs member-text-muted">Actual reps<input aria-label="Actual repetitions" required type="number" min="1" max="1000" step="1" inputmode="numeric" x-model="drafts[set].reps" class="mt-1 w-full min-h-11 rounded-lg member-bg-canvas border member-border-line px-2 member-text-fg"></label>
+                                                                    @endif
+                                                                    <label class="text-xs member-text-muted">Weight (kg)<input aria-label="Actual weight in kilograms, optional" type="number" min="0" max="1000" step="0.01" inputmode="decimal" placeholder="Optional" x-model="drafts[set].weight_kg" class="mt-1 w-full min-h-11 rounded-lg member-bg-canvas border member-border-line px-2 member-text-fg"></label>
+                                                                </div>
+                                                                <div class="flex gap-2">
+                                                                    <button type="submit" :disabled="trackerBusy || trackerLoading" class="flex-1 min-h-11 rounded-lg member-bg-brand member-text-on-brand text-xs font-semibold disabled:opacity-50" x-text="trackerBusy ? 'Saving…' : (workoutSet({{ (int) $plan->id }}, {{ $exId }}, set) ? 'Update Set' : 'Save Set')"></button>
+                                                                    <button type="button" x-show="workoutSet({{ (int) $plan->id }}, {{ $exId }}, set)" :disabled="trackerBusy || trackerLoading" @click="deleteSet(set)" class="min-h-11 px-2 text-xs member-text-muted">Remove</button>
+                                                                </div>
+                                                            </form>
+                                                        </template>
+                                                        </div>
+                                                        </template>
+                                                        <p x-show="restLeft > 0 && restExerciseName === exerciseName" class="text-sm font-semibold member-text-accent" x-text="'Rest: ' + Math.floor(restLeft / 60) + ':' + String(restLeft % 60).padStart(2, '0')"></p>
+                                                        <p x-show="trackerError" role="alert" class="text-xs member-text-muted" x-text="trackerError"></p>
+                                                    </div>
+                                                @else
                                                 <button type="button" @click="toggleDone({{ $exId }})" :aria-pressed="isDone({{ $exId }})" :class="isDone({{ $exId }}) ? 'bg-emerald-600 text-white border-emerald-600' : 'member-bg-canvas member-text-accent member-border-brand-30'" class="w-full min-h-11 rounded-lg border text-xs font-semibold px-2">
                                                     <span x-text="isDone({{ $exId }}) ? 'Completed' : 'Mark as Complete'"></span>
                                                 </button>
+                                                @endif
                                             </article>
                                         @endforeach
                                     </div>
