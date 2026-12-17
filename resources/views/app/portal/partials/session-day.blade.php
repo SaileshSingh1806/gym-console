@@ -101,7 +101,7 @@
                         $status = 'Contact front desk to book';
                     }
                 @endphp
-                <article class="rounded-xl border member-border-line member-bg-surface p-3 space-y-2">
+                <article data-session-key="{{ $date->toDateString() }}:{{ $schedule->id }}" class="rounded-xl border member-border-line member-bg-surface p-3 space-y-2">
                     <div class="flex items-center gap-2 sm:gap-3">
                         @if($class->thumbnail_path)
                             <img src="{{ asset('storage/'.$class->thumbnail_path) }}" alt="" loading="lazy" class="h-14 w-14 shrink-0 rounded-lg object-cover">

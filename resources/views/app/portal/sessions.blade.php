@@ -9,61 +9,105 @@
                 <a href="{{ route('app.portal.sessions',['view'=>$key]) }}" @if($sessionView===$key) aria-current="page" @endif class="rounded-lg p-3 text-center text-sm font-semibold {{ $sessionView===$key?'member-bg-brand member-text-on-brand':'member-text-muted' }}">{{ $label }}</a>
             @endforeach
         </nav>
-        @if($sessionView==='discover')
-            <nav class="grid grid-cols-3 gap-2" aria-label="Schedule date">
-                @foreach(['today'=>'Today','tomorrow'=>'Tomorrow','upcoming'=>'Upcoming'] as $key=>$label)
-                    <a href="{{ route('app.portal.sessions',['period'=>$key]) }}" @if($period===$key) aria-current="page" @endif class="min-h-11 flex items-center justify-center rounded-lg text-sm font-semibold {{ $period===$key?'member-bg-brand member-text-on-brand':'member-bg-surface border member-border-line member-text-muted' }}">{{ $label }}</a>
-                @endforeach
-            </nav>
-            @if($category !== 'all' || ($period === 'upcoming' && !$rangeView))
-                <a href="{{ route('app.portal.sessions',['period'=>$period]) }}" class="inline-flex min-h-11 items-center text-sm font-medium member-text-accent">← {{ $period === 'upcoming' ? 'All upcoming classes' : 'All classes' }}</a>
-            @endif
-            @forelse($dayGroups as $group)
-                <section class="space-y-2" id="sessions-{{ $group['date']->toDateString() }}">
-                    <h2 class="text-sm font-semibold member-text-muted">{{ $group['date']->format('l, d F') }}</h2>
-                    @include('app.portal.partials.session-day', [
-                        'date'=>$group['date'],
-                        'schedules'=>$group['schedules'],
-                        'mine'=>$group['mine'],
-                        'steamSlots'=>$group['steamSlots'],
-                        'steamRestrictions'=>$group['steamRestrictions'],
-                        'showSteamSlots'=>$group['showSteamSlots'],
-                    ])
-                </section>
-            @empty
-                <div class="rounded-xl border member-border-line member-bg-surface p-5 text-center space-y-1">
-                    <p class="text-sm member-text-muted">No sessions scheduled in this period.</p>
-                    <p class="text-xs member-text-muted">Schedule available through {{ $lastDate->format('d M') }}.</p>
-                </div>
-            @endforelse
-        @else
-            <h2 class="text-base font-semibold">Your reservations</h2>
-            @forelse($history as $booking)
-                @php
-                    $schedule=$booking->schedule;
-                    $class=$schedule?->gymClass;
-                    $starts=$schedule ? \Carbon\Carbon::parse($booking->booking_date->toDateString().' '.$schedule->start_time,$today->timezone) : null;
-                    $ends = $schedule ? \Carbon\Carbon::parse($booking->booking_date->toDateString().' '.$schedule->end_time, $today->timezone) : null;
-                    $bookingLabel = $booking->status === 'BOOKED'
-                        ? ($ends?->lte($now) ? 'Session completed' : ($starts?->lte($now) ? 'Session started' : 'Confirmed'))
-                        : ucfirst(strtolower(str_replace('_', ' ', $booking->status)));
-                    $canCancel=$booking->status==='BOOKED' && $starts && $class && $starts->gt($now) && $now->lte($starts->copy()->subHours(max(0,$class->cancellation_hours)));
-                @endphp
-                <article class="rounded-xl border member-border-line member-bg-surface p-3 space-y-2">
-                    <div class="flex justify-between gap-2"><h3 class="font-semibold">{{ $class?->name ?? 'Session' }}</h3><span class="text-xs {{ $bookingLabel === 'Confirmed' ? 'member-text-accent' : 'member-text-muted' }}">{{ $bookingLabel }}</span></div>
-                    <p class="text-sm member-text-muted">{{ $booking->booking_date->format('D, d M Y') }} @if($starts) · {{ $starts->format('g:i A') }} @endif</p>
-                    @if($canCancel)<form method="POST" action="{{ route('app.portal.sessions.cancel',$booking->id) }}">@csrf<button class="min-h-11 w-full rounded-lg border member-border-line text-sm member-text-muted">Cancel Booking</button></form>@elseif($booking->status==='BOOKED' && $starts?->gt($now))<p class="text-xs member-text-muted">Cancellation window closed. Contact your gym.</p>@endif
-                </article>
-            @empty
-                <p class="rounded-xl border member-border-line member-bg-surface p-6 text-center text-sm member-text-muted">No bookings yet.</p>
-            @endforelse
-            {{ $history->links() }}
-        @endif
+        <p id="session-live-message" role="status" aria-live="polite" class="text-sm member-text-muted" hidden></p>
+        <div id="session-live-content" class="space-y-4">
+            @include('app.portal.partials.session-content')
+        </div>
     </div>
     <script>
-        // A browser back/forward snapshot can restore pre-cancellation HTML.
-        window.addEventListener('pageshow', function (event) {
-            if (event.persisted) window.location.reload();
-        });
+        (() => {
+            const content = document.getElementById('session-live-content');
+            const message = document.getElementById('session-live-message');
+            let refreshing = false;
+            let submitting = false;
+            let lastHtml = null;
+            const announce = (text) => {
+                message.textContent = text;
+                message.hidden = !text;
+            };
+            async function refresh(force = false) {
+                if (refreshing || (submitting && !force) || document.hidden || !navigator.onLine) return false;
+                refreshing = true;
+                const controller = new AbortController();
+                const timer = setTimeout(() => controller.abort(), 15000);
+                try {
+                    const response = await fetch(window.location.href, {
+                        cache: 'no-store', credentials: 'same-origin',
+                        headers: {'X-Session-Content': '1'}, signal: controller.signal
+                    });
+                    if (response.redirected || [401, 403, 419].includes(response.status)) {
+                        window.location.reload();
+                        return false;
+                    }
+                    if (!response.ok || response.headers.get('X-Session-Content') !== '1') throw new Error();
+                    const html = await response.text();
+                    if (submitting && !force) return false;
+                    if (html !== lastHtml) {
+                        const focused = content.contains(document.activeElement) ? document.activeElement : null;
+                        const focusKey = focused?.closest('[data-session-key]')?.dataset.sessionKey;
+                        const focusTag = focused?.tagName;
+                        const openDetails = new Set(Array.from(content.querySelectorAll('details[open]')).map(el => el.closest('[data-session-key]')?.dataset.sessionKey));
+                        content.innerHTML = html;
+                        content.querySelectorAll('details').forEach(el => {
+                            if (openDetails.has(el.closest('[data-session-key]')?.dataset.sessionKey)) el.open = true;
+                        });
+                        if (focusKey && ['SUMMARY', 'BUTTON', 'A'].includes(focusTag)) {
+                            const card = Array.from(content.querySelectorAll('[data-session-key]')).find(el => el.dataset.sessionKey === focusKey);
+                            card?.querySelector(focusTag.toLowerCase())?.focus({preventScroll: true});
+                        }
+                        lastHtml = html;
+                    }
+                    return true;
+                } catch (_) {
+                    return false;
+                } finally {
+                    clearTimeout(timer);
+                    refreshing = false;
+                }
+            }
+            content.addEventListener('submit', async (event) => {
+                const form = event.target;
+                if (event.defaultPrevented || !(form instanceof HTMLFormElement) || form.method.toLowerCase() !== 'post') return;
+                event.preventDefault();
+                if (submitting) return;
+                if (!navigator.onLine) { announce('You are offline. Reconnect before making a reservation.'); return; }
+                submitting = true;
+                const button = event.submitter || form.querySelector('button[type="submit"], button');
+                const label = button?.textContent;
+                if (button) { button.disabled = true; button.textContent = 'Please wait…'; }
+                const controller = new AbortController();
+                const timer = setTimeout(() => controller.abort(), 20000);
+                try {
+                    const response = await fetch(form.action, {
+                        method: 'POST', credentials: 'same-origin', cache: 'no-store',
+                        headers: {'Accept': 'application/json'}, body: new FormData(form), signal: controller.signal
+                    });
+                    if (response.redirected || [401, 403, 419].includes(response.status)) {
+                        window.location.reload(); return;
+                    }
+                    const data = await response.json();
+                    if (!response.ok) {
+                        announce(Object.values(data.errors || {}).flat()[0] || data.message || 'Unable to update this reservation.');
+                    } else {
+                        announce(data.message || 'Reservation updated.');
+                    }
+                } catch (_) {
+                    announce('Could not confirm the request. Check your current booking before trying again.');
+                } finally {
+                    clearTimeout(timer);
+                    // An earlier poll can never overwrite the final server-authoritative state.
+                    while (refreshing) await new Promise(resolve => setTimeout(resolve, 50));
+                    lastHtml = null;
+                    const synced = await refresh(true);
+                    if (!synced) announce('Could not refresh bookings. Reconnect or reload before trying again.');
+                    if (button) { button.disabled = !synced; button.textContent = label; }
+                    submitting = false;
+                }
+            });
+            setInterval(() => refresh(), 30000);
+            document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+            window.addEventListener('online', () => refresh());
+            window.addEventListener('pageshow', (event) => { if (event.persisted) refresh(true); });
+        })();
     </script>
 </x-app-layout>

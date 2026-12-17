@@ -160,8 +160,12 @@ class MemberSessionController extends Controller
             ->where('member_id', $member->id)->where('status', 'ACTIVE')
             ->whereDate('start_date', '<=', $today->toDateString())
             ->whereDate('end_date', '>=', $today->toDateString())->max('end_date');
-        return response()->view('app.portal.sessions', compact('member','history','date','today','now','category','sessionView','membershipEnd','period','rangeView','dayGroups','lastDate'))
-            ->header('Cache-Control', 'private, no-store, max-age=0, must-revalidate');
+        $fragment = $request->header('X-Session-Content') === '1';
+        $response = response()->view($fragment ? 'app.portal.partials.session-content' : 'app.portal.sessions', compact('member','history','date','today','now','category','sessionView','membershipEnd','period','rangeView','dayGroups','lastDate'))
+            ->header('Cache-Control', 'private, no-store, max-age=0, must-revalidate')
+            ->header('Vary', 'X-Session-Content');
+
+        return $fragment ? $response->header('X-Session-Content', '1') : $response;
     }
 
     public function store(Request $request, int $id)
@@ -190,6 +194,9 @@ class MemberSessionController extends Controller
             if ($existing && $existing->status !== 'CANCELLED') $this->fail('This session already has an attendance record.');
             ClassReservationService::reserve($class,$schedule,$lockedMember,$date->toDateString());
         });
+        if ($request->expectsJson()) {
+            return response()->json(['message' => 'Session booked successfully.']);
+        }
         return redirect()->route('app.portal.sessions', array_filter(['date'=>$date->toDateString(),'category'=>$request->input('category') === 'steam' ? 'steam' : null]))->with('success', 'Session booked successfully.');
     }
 
@@ -206,6 +213,9 @@ class MemberSessionController extends Controller
             if ($starts->lte($now) || $now->gt($starts->copy()->subHours(max(0, $class->cancellation_hours)))) $this->fail('The cancellation window has closed. Contact your gym.');
             $booking->update(['status'=>'CANCELLED']);
         });
+        if ($request->expectsJson()) {
+            return response()->json(['message' => 'Booking cancelled.']);
+        }
         return redirect()->route('app.portal.sessions', ['view'=>'bookings'])->with('success', 'Booking cancelled.');
     }
 }
