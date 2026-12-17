@@ -13,7 +13,7 @@
                     </div>
 <span class="text-xs member-text-muted">{{ ucfirst(strtolower($member->status)) }}</span></div>
 <section class="rounded-xl border member-border-line member-bg-surface p-4 space-y-3"><h2 class="text-base font-semibold member-text-fg">{{ $activeMembership?->plan?->name ?? 'No active plan' }}</h2><div class="grid grid-cols-2 gap-3"><div><p class="text-xs member-text-muted">Days left</p><p class="text-2xl member-text-fg font-semibold">{{ $daysLeft ?? '—' }}</p></div><div class="text-right"><p class="text-xs member-text-muted">Amount due</p><p class="text-xl font-semibold {{ $remainingAmt > 0 ? 'text-amber-300' : 'text-emerald-400' }}">{{ $currency }}{{ number_format($remainingAmt,2) }}</p></div></div>
-@if($remainingAmt > 0 || ($daysLeft !== null && $daysLeft <= 7))<button type="button" @click="setPortalTab('memberships'); $nextTick(() => document.getElementById('member-contact')?.scrollIntoView({block:'start'}))" class="min-h-11 w-full rounded-[10px] member-bg-brand member-text-on-brand font-semibold">{{ $remainingAmt > 0 ? 'Pay at desk' : 'Renew membership' }}</button>@endif</section>
+@if($remainingAmt > 0 || ($daysLeft !== null && $daysLeft <= 7))<button type="button" @click="setPortalTab('memberships', 'member-contact')" class="min-h-11 w-full rounded-[10px] member-bg-brand member-text-on-brand font-semibold">{{ $remainingAmt > 0 ? 'Pay at desk' : 'Renew membership' }}</button>@endif</section>
 @if(auth()->user()->role === 'member' && (int) $member->user_id === (int) auth()->id() && $member->branch_id)
 <a href="{{ route('app.portal.fuel.index') }}" class="block rounded-2xl member-bg-surface border member-border-line p-4 space-y-2"><p class="text-xs font-semibold member-text-accent">FUEL BAR</p><h2 class="text-xl font-semibold member-text-fg">Eat well. Train better.</h2><p class="text-sm member-text-muted">Fresh food, ready for gym pickup.</p><span class="inline-flex min-h-11 items-center member-text-accent font-semibold">Explore menu →</span></a>
 @endif
@@ -48,7 +48,7 @@
                     </div>
                     <div class="flex items-center justify-between gap-2 pt-1 border-t member-border-line">
                         <p class="text-xs member-text-muted">{{ $lastVisitDate ? 'Last visit: '.($lastVisitDate->isToday() ? 'Today' : ($lastVisitDate->isYesterday() ? 'Yesterday' : $lastVisitDate->format('d M Y'))) : 'No visits yet' }}</p>
-                        <button type="button" @click="setPortalTab('attendance'); window.dispatchEvent(new CustomEvent('portal-attendance'))" class="min-h-11 shrink-0 text-sm font-semibold member-text-accent">View history →</button>
+                        <button type="button" @click="setPortalTab('attendance', 'attendance-history')" class="min-h-11 shrink-0 text-sm font-semibold member-text-accent">View history →</button>
                     </div>
                 </section>
                 @if($canBookSessions)
