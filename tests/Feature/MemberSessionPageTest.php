@@ -37,6 +37,9 @@ class MemberSessionPageTest extends TestCase
         $this->actingAs($user)->get(route('app.portal.sessions',['date'=>'2026-12-16','category'=>'yoga']))
             ->assertOk()->assertSee('Session started')->assertDontSee('Session completed');
         $this->travelTo(\Carbon\Carbon::parse('2026-12-16 08:00:00', 'Asia/Kolkata'));
+        $this->get(route('app.portal.sessions',['date'=>'2026-12-16','category'=>'yoga']), ['X-Session-Content' => '1'])
+            ->assertOk()->assertHeader('X-Session-Content', '1')->assertViewIs('app.portal.partials.session-content')
+            ->assertSee('Session completed')->assertDontSee('Session started')->assertDontSee('Enroll');
         $this->get(route('app.portal.sessions',['date'=>'2026-12-16','category'=>'yoga']))
             ->assertOk()->assertSee('Session completed')->assertDontSee('Session started')->assertDontSee('Enroll');
 
@@ -58,9 +61,9 @@ class MemberSessionPageTest extends TestCase
         $plan = MembershipPlan::create(['tenant_id'=>$tenant->id,'branch_id'=>$branch->id,'name'=>'Monthly','price'=>1000,'duration_type'=>'months','duration_value'=>1]);
         Membership::create(['tenant_id'=>$tenant->id,'branch_id'=>$branch->id,'member_id'=>$member->id,'membership_plan_id'=>$plan->id,'start_date'=>today()->subDay(),'end_date'=>today()->addMonth(),'price'=>1000,'final_amount'=>1000,'paid_amount'=>1000,'status'=>'ACTIVE']);
         $this->actingAs($user)->get(route('app.portal.sessions'))->assertOk()->assertSee('No sessions scheduled');
-        $class = GymClass::create(['tenant_id'=>$tenant->id,'branch_id'=>$branch->id,'name'=>'Test Yoga','class_type'=>'Yoga','capacity'=>10,'fee'=>0,'status'=>'ACTIVE','is_active'=>true]);
+        $class = GymClass::create(['tenant_id'=>$tenant->id,'branch_id'=>$branch->id,'name'=>'Test Yoga','class_type'=>'Yoga','capacity'=>10,'fee'=>0,'cancellation_hours'=>0,'status'=>'ACTIVE','is_active'=>true]);
         $date = now('Asia/Kolkata')->addDay();
-        ClassSchedule::create(['tenant_id'=>$tenant->id,'branch_id'=>$branch->id,'gym_class_id'=>$class->id,'day_of_week'=>strtolower($date->format('l')),'start_time'=>'07:00:00','end_time'=>'08:00:00','is_active'=>true]);
+        $schedule = ClassSchedule::create(['tenant_id'=>$tenant->id,'branch_id'=>$branch->id,'gym_class_id'=>$class->id,'day_of_week'=>strtolower($date->format('l')),'start_time'=>'07:00:00','end_time'=>'08:00:00','is_active'=>true]);
         $this->get(route('app.portal.sessions',['date'=>$date->toDateString(),'category'=>'yoga']))->assertOk()->assertSee('Test Yoga')->assertSee('Tomorrow')->assertSee('Enroll');
         $this->get(route('app.portal.sessions',['date'=>$date->copy()->addWeek()->toDateString(),'category'=>'yoga']))
             ->assertOk()->assertSee('Test Yoga')->assertSee('All upcoming classes');
@@ -68,6 +71,21 @@ class MemberSessionPageTest extends TestCase
             ->assertOk()->assertSee('Test Yoga')->assertSee($date->copy()->addWeek()->format('l, d F'))->assertDontSee('Tomorrow\'s sessions');
         $this->get(route('app.portal.sessions',['period'=>'tomorrow']))->assertOk()->assertSee('Test Yoga');
         $this->get(route('app.portal.sessions',['view'=>'bookings']))->assertOk()->assertSee('No bookings yet');
+
+        $this->postJson(route('app.portal.sessions.store', $schedule->id), ['date' => $date->toDateString()])
+            ->assertOk()->assertJsonPath('message', 'Session booked successfully.');
+        $booking = ClassBooking::where('member_id', $member->id)->where('class_schedule_id', $schedule->id)->firstOrFail();
+        $this->get(route('app.portal.sessions', ['date' => $date->toDateString()]), ['X-Session-Content' => '1'])
+            ->assertOk()->assertSee('Booked')->assertDontSee('Enroll');
+        $this->get(route('app.portal.sessions', ['view' => 'bookings']), ['X-Session-Content' => '1'])
+            ->assertOk()->assertSee('Confirmed');
+        $this->postJson(route('app.portal.sessions.cancel', $booking->id))
+            ->assertOk()->assertJsonPath('message', 'Booking cancelled.');
+        $this->get(route('app.portal.sessions', ['date' => $date->toDateString()]), ['X-Session-Content' => '1'])
+            ->assertOk()->assertSee('Enroll')->assertDontSee('My Booking');
+        $this->get(route('app.portal.sessions', ['view' => 'bookings']), ['X-Session-Content' => '1'])
+            ->assertOk()->assertSee('Cancelled')->assertDontSee('Cancel Booking');
+        $this->assertSame('CANCELLED', $booking->fresh()->status);
         $this->travelBack();
     }
 
