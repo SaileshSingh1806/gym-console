@@ -34,9 +34,25 @@
                                         $slotBooking = $mine->get($slot->id);
                                         $slotLeft = max(0, $slotClass->capacity - $slot->reserved_count);
                                         $slotStarted = $date->copy()->setTimeFromTimeString($slot->start_time)->lte($now);
+                                        $slotCompleted = $date->copy()->setTimeFromTimeString($slot->end_time)->lte($now);
                                         $slotReason = $steamRestrictions->get($slot->id);
                                         $slotBooked = $slotBooking && $slotBooking->status === 'BOOKED';
-                                        $slotStatus = $slotBooked ? 'Booked' : ($slotBooking && $slotBooking->status !== 'CANCELLED' ? ucfirst(strtolower(str_replace('_',' ',$slotBooking->status))) : ($slotStarted ? 'Session started' : (!$slotLeft ? 'Fully booked' : ($slotReason ?? (!$membershipEnd || $date->toDateString()>$membershipEnd ? 'Membership not valid' : ((float)$slotClass->fee>0 ? 'Contact front desk' : null))))));
+                                        $slotStatus = $slotBooked ? 'Booked' : null;
+                                        if (!$slotBooked && $slotBooking && $slotBooking->status !== 'CANCELLED') {
+                                            $slotStatus = ucfirst(strtolower(str_replace('_', ' ', $slotBooking->status)));
+                                        } elseif ($slotCompleted) {
+                                            $slotStatus = 'Session completed';
+                                        } elseif ($slotStarted) {
+                                            $slotStatus = 'Session started';
+                                        } elseif (!$slotBooked && !$slotLeft) {
+                                            $slotStatus = 'Fully booked';
+                                        } elseif (!$slotBooked && $slotReason) {
+                                            $slotStatus = $slotReason;
+                                        } elseif (!$slotBooked && (!$membershipEnd || $date->toDateString()>$membershipEnd)) {
+                                            $slotStatus = 'Membership not valid';
+                                        } elseif (!$slotBooked && (float) $slotClass->fee > 0) {
+                                            $slotStatus = 'Contact front desk';
+                                        }
                                     @endphp
                                     <article class="rounded-lg border member-border-line member-bg-raised p-2.5 space-y-2">
                                         <h5 class="text-sm font-semibold">{{ $date->copy()->setTimeFromTimeString($slot->start_time)->format('g:i A') }} – {{ $date->copy()->setTimeFromTimeString($slot->end_time)->format('g:i A') }}</h5>
@@ -66,11 +82,14 @@
                     $booking = $mine->get($schedule->id);
                     $left = max(0, $class->capacity - $schedule->reserved_count);
                     $started = $date->copy()->setTimeFromTimeString($schedule->start_time)->lte($now);
+                    $completed = $date->copy()->setTimeFromTimeString($schedule->end_time)->lte($now);
                     $booked = $booking && $booking->status === 'BOOKED';
                     $status = $booked ? 'Booked' : null;
                     if (!$booked && $booking && $booking->status !== 'CANCELLED') {
                         $status = ucfirst(strtolower(str_replace('_', ' ', $booking->status)));
-                    } elseif (!$booked && $started) {
+                    } elseif ($completed) {
+                        $status = 'Session completed';
+                    } elseif ($started) {
                         $status = 'Session started';
                     } elseif (!$booked && $schedule->steam_blocked_date?->toDateString() === $date->toDateString()) {
                         $status = 'Unavailable · Maintenance';
@@ -94,7 +113,7 @@
                         <div class="min-w-0 flex-1 space-y-1">
                             <h3 class="text-sm font-semibold break-words">{{ $class->name }}</h3>
                             <p class="text-xs member-text-muted">{{ $date->copy()->setTimeFromTimeString($schedule->start_time)->format('g:i A') }} – {{ $date->copy()->setTimeFromTimeString($schedule->end_time)->format('g:i A') }}</p>
-                            <p class="text-xs {{ !$status || $booked ? 'member-text-accent' : 'member-text-muted' }}">{{ $status ?? $left.' seats available' }}</p>
+                            <p class="text-xs {{ !$status || ($booked && !$started) ? 'member-text-accent' : 'member-text-muted' }}">{{ $status ?? $left.' seats available' }}</p>
                         </div>
                         @if($booked)
                             <a href="{{ route('app.portal.sessions',['view'=>'bookings']) }}" class="min-h-11 shrink-0 flex items-center justify-center rounded-lg border member-border-line px-2.5 text-xs font-semibold member-text-accent">My Booking</a>

@@ -168,7 +168,8 @@ class GeneralWorkoutPortalTest extends TestCase
             ->get(route('app.dashboard', ['tab' => 'overview']))
             ->assertOk()
             ->assertSee('loading="lazy" decoding="async" fetchpriority="low"', false)
-            ->assertDontSee('previewSource', false);
+            ->assertDontSee('previewSource', false)
+            ->assertSee('href="tel:9876543210"', false);
     }
 
     public function test_only_shared_same_tenant_templates_override_starter_plans(): void
@@ -218,7 +219,8 @@ class GeneralWorkoutPortalTest extends TestCase
             ->get(route('app.dashboard', ['tab' => 'workouts']))
             ->assertOk()
             ->assertSee('Personal Strength Plan')
-            ->assertDontSee('Choose your fitness goal');
+            ->assertDontSee('Choose your fitness goal')
+            ->assertDontSee('<span class="block text-sm font-semibold member-text-fg">Workout</span>', false);
     }
 
     public function test_multiple_assigned_workouts_are_selectable_cards(): void

@@ -109,23 +109,14 @@
                         @endif
                     </section>
                 @endif
-                @if($activeWorkout || $activeDiet || $publishedDietDocuments->isNotEmpty())
+                @if($activeDiet || $publishedDietDocuments->isNotEmpty())
                     <section class="space-y-2">
                         <h2 class="text-lg font-semibold member-text-fg">Today's Plan</h2>
-                        <div class="grid {{ $activeWorkout && ($activeDiet || $publishedDietDocuments->isNotEmpty()) ? 'grid-cols-2' : 'grid-cols-1' }} gap-3">
-                            @if($activeWorkout)
-                                <button type="button" @click="setPortalTab('workouts')" class="rounded-xl border member-border-line member-bg-surface p-3 text-left space-y-2">
-                                    <svg aria-hidden="true" class="w-6 h-6 member-text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 9v6m3-8v10m12-10v10m3-8v6M6 12h12"/></svg>
-                                    <span class="block text-sm font-semibold member-text-fg">Workout</span><span class="block text-xs member-text-muted break-words">{{ $activeWorkout->title }}</span>
-                                </button>
-                            @endif
-                            @if($activeDiet || $publishedDietDocuments->isNotEmpty())
-                                <button type="button" @click="setPortalTab('diets')" class="rounded-xl border member-border-line member-bg-surface p-3 text-left space-y-2">
-                                    <svg aria-hidden="true" class="w-6 h-6 member-text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 12h18a9 9 0 0 1-18 0zm9-2V3m0 6 5-5M12 9 7 4"/></svg>
-                                    <span class="block text-sm font-semibold member-text-fg">Nutrition</span><span class="block text-xs member-text-muted">View diet plan</span>
-                                </button>
-                            @endif
-                        </div>
+                        <button type="button" @click="setPortalTab('diets')" class="w-full rounded-xl border member-border-line member-bg-surface p-3 text-left flex items-center gap-3">
+                            <svg aria-hidden="true" class="w-6 h-6 shrink-0 member-text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 12h18a9 9 0 0 1-18 0zm9-2V3m0 6 5-5M12 9 7 4"/></svg>
+                            <span class="flex-1 min-w-0"><span class="block text-sm font-semibold member-text-fg">Nutrition</span><span class="block text-xs member-text-muted">View diet plan</span></span>
+                            <svg aria-hidden="true" class="w-4 h-4 shrink-0 member-text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                        </button>
                     </section>
                 @endif
 @if(isset($upcomingPtSessions) && $upcomingPtSessions->isNotEmpty())
