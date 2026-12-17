@@ -1,4 +1,4 @@
-<div x-show="tab === 'workouts'" x-cloak class="space-y-4">
+<div x-show="tab === 'workouts'" x-cloak x-data="{ workoutView: 'plans' }" class="space-y-4">
     @php
         $rawLibrary = collect($exerciseLibrary ?? \App\Services\ExerciseDatabase::all());
         $preferredOrder = [
@@ -48,6 +48,14 @@
         })->values();
     @endphp
 
+    <nav class="grid grid-cols-2 gap-2" aria-label="Workout sections">
+        <button type="button" @click="workoutView = 'plans'" :aria-pressed="workoutView === 'plans'" :class="workoutView === 'plans' ? 'member-border-brand-30 member-bg-brand-10 member-text-accent' : 'member-border-line member-bg-surface member-text-muted'" class="min-h-11 rounded-lg border text-sm font-semibold">Workout Plans</button>
+        <button type="button" @click="workoutView = 'library'" :aria-pressed="workoutView === 'library'" :class="workoutView === 'library' ? 'member-border-brand-30 member-bg-brand-10 member-text-accent' : 'member-border-line member-bg-surface member-text-muted'" class="min-h-11 rounded-lg border text-sm font-semibold">Exercise Library</button>
+    </nav>
+    <template x-if="tab === 'workouts' && workoutView === 'plans'">
+        @include('app.portal.partials.workout-plans')
+    </template>
+    <template x-if="tab === 'workouts' && workoutView === 'library'">
     <div x-data="{
         categories: {{ Js::from($muscleCards) }},
         exercises: {{ Js::from($libraryItems) }},
@@ -280,4 +288,5 @@
         </template>
 
     </div>
+    </template>
 </div>

@@ -1,0 +1,81 @@
+name: Member Portal Checks
+
+on:
+  pull_request:
+    paths:
+      - 'app/Http/Controllers/Web/AppController.php'
+      - 'app/Http/Controllers/Web/MemberSessionController.php'
+      - 'app/Services/*Workout*'
+      - 'resources/views/app/portal/**'
+      - 'resources/views/layouts/app.blade.php'
+      - 'tests/Feature/GeneralWorkoutPortalTest.php'
+      - 'tests/Feature/MemberSessionPageTest.php'
+      - '.github/workflows/member-portal-checks.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  member-portal-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      APP_ENV: testing
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: gym_console
+      DB_USERNAME: root
+      DB_PASSWORD: ''
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_DATABASE: gym_console
+        ports:
+          - 3306:3306
+        options: --health-cmd="mysqladmin ping -h localhost" --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo_mysql, dom, curl, gd, zip
+          coverage: none
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install application dependencies
+        run: |
+          cp .env.example .env
+          composer install --no-interaction --prefer-dist
+          php artisan key:generate --force
+          npm ci
+          npm run build
+      - name: Compile and check member portal Blade templates
+        run: |
+          php artisan view:cache
+          php -r '
+            require "vendor/autoload.php";
+            $app = require "bootstrap/app.php";
+            $app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+            $views = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(resource_path("views/app/portal")));
+            foreach ($views as $view) {
+              if (!$view->isFile() || !str_ends_with($view->getFilename(), ".blade.php")) continue;
+              $compiled = $app["blade.compiler"]->getCompiledPath($view->getRealPath());
+              if (!is_file($compiled)) exit(1);
+              passthru(escapeshellarg(PHP_BINARY)." -l ".escapeshellarg($compiled), $status);
+              if ($status !== 0) exit($status);
+            }
+          '
+          php -l app/Http/Controllers/Web/AppController.php
+      - name: Run member portal regression tests against isolated MySQL
+        run: |
+          php artisan migrate --force
+          php artisan test tests/Feature/GeneralWorkoutPortalTest.php tests/Feature/MemberSessionPageTest.php
