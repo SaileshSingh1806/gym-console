@@ -13,7 +13,7 @@
     @endphp
     <div x-data="{
         general: {{ Js::from($isGeneralWorkout) }}, choices: {{ Js::from($workoutChoices) }},
-        selectedWorkoutId: {{ Js::from($initialWorkoutId) }}, selectedGoal: null,
+        selectedWorkoutId: {{ Js::from($initialWorkoutId) }}, selectedGoal: null, planPickerOpen: false,
         goalStorageKey: {{ Js::from($goalStorageKey) }},
         init() {
             if (!this.general) return;
@@ -28,17 +28,18 @@
             if (!plan) return;
             this.selectedGoal = goal;
             this.choosePlan(plan.id);
+            this.planPickerOpen = this.choices.filter(item => item.goal === goal).length > 1;
         },
         choosePlan(id) {
             this.selectedWorkoutId = Number(id);
+            this.planPickerOpen = false;
             if (this.general) { try { localStorage.setItem(this.goalStorageKey, String(id)); } catch (e) {} }
         },
         changeGoal() {
-            this.selectedWorkoutId = null; this.selectedGoal = null;
+            this.selectedWorkoutId = null; this.selectedGoal = null; this.planPickerOpen = false;
             try { localStorage.removeItem(this.goalStorageKey); } catch (e) {}
         }
     }" class="space-y-3">
-        <h2 class="text-lg font-semibold member-text-fg">Workout Plan</h2>
         @if($isGeneralWorkout)
             <div x-show="selectedWorkoutId === null" class="space-y-3">
                 <h3 class="text-base font-semibold member-text-fg">Choose your fitness goal</h3>
@@ -51,9 +52,9 @@
                     @endif
                 @endforeach
             </div>
-            <div x-show="selectedWorkoutId !== null" class="space-y-2">
-                <button type="button" @click="changeGoal()" class="min-h-11 w-full flex items-center justify-between gap-2 rounded-xl border member-border-line member-bg-surface p-3 text-left">
-                    <span><span class="block text-xs member-text-muted">Your goal</span><span class="block font-semibold member-text-fg" x-text="({ 'muscle_gain': 'Weight Gain', 'weight_loss': 'Weight Loss', 'general_fitness': 'Stay Fit' })[selectedGoal] || ''"></span></span>
+            <div x-show="selectedWorkoutId !== null" class="flex items-center justify-between gap-3 px-1">
+                <button type="button" @click="changeGoal()" class="min-h-11 w-full flex items-center justify-between gap-2 text-left">
+                    <span class="text-sm font-semibold member-text-fg"><span class="sr-only">Your goal: </span><span x-text="({ 'muscle_gain': 'Weight Gain', 'weight_loss': 'Weight Loss', 'general_fitness': 'Stay Fit' })[selectedGoal] || ''"></span></span>
                     <span class="text-xs font-semibold member-text-accent">Change Goal</span>
                 </button>
             </div>
@@ -65,8 +66,11 @@
         @endphp
         @foreach($workoutCardGroups as $choiceGroup => $choices)
             <section x-show="!general || (selectedWorkoutId !== null && selectedGoal === {{ Js::from($choiceGroup) }})" x-cloak class="space-y-2" aria-label="{{ $isGeneralWorkout ? 'Workout plans' : 'My workout plans' }}">
-                <h3 class="text-sm font-semibold member-text-fg">{{ $isGeneralWorkout ? 'Workout Plans' : 'My Workout Plans' }}</h3>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button type="button" @click="planPickerOpen = !planPickerOpen" :aria-expanded="planPickerOpen" class="w-full min-h-11 flex items-center justify-between gap-3 px-1 text-sm member-text-fg font-semibold">
+                    <span>{{ $isGeneralWorkout ? 'Workout Plans' : 'My Workout Plans' }}</span>
+                    <span class="text-xs member-text-accent" x-text="planPickerOpen ? 'Close' : 'Change plan'"></span>
+                </button>
+                <div x-show="planPickerOpen" x-cloak class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     @foreach($choices as $choice)
                         <button type="button"
                                 @click="choosePlan({{ (int) $choice->id }})"
@@ -139,10 +143,10 @@
                         @endphp
 
                         <section x-data="{
-                                    showWorkout: false,
+                                    activeLogExerciseId: null,
                                     workoutDay: {{ Js::from($firstDay) }},
                                     todayKey: {{ Js::from($today) }},
-                                    search: '',
+                                    search: '', searchOpen: false,
                                     storageKey: {{ Js::from($storageKey) }},
                                     dayMeta: {{ Js::from($dayMeta) }},
                                     doneMap: {},
@@ -253,18 +257,18 @@
                                  x-effect="if (tab !== 'workouts' || selectedWorkoutId !== {{ (int) $plan->id }}) stopRest()"
                                  class="space-y-3 min-w-0">
 
-                            <header class="rounded-xl border member-border-line member-bg-surface p-3 space-y-3">
-                                @if(!$isGeneralWorkout)
-                                    <div><p class="text-xs member-text-accent font-semibold">My Workout Plan</p><h3 class="text-lg font-semibold member-text-fg break-words">{{ $plan->title }}</h3>
-                                        @if($plan->trainer)<p class="text-xs member-text-muted">Trainer: {{ $plan->trainer->full_name ?? $plan->trainer->name }}</p>@endif
+                            <header class="space-y-3">
+                                @if(!$isGeneralWorkout || $portalWorkouts->where('goal', $plan->goal)->count() > 1)
+                                    <div><h2 class="text-xl font-semibold member-text-fg break-words">{{ $plan->title }}</h2>
+                                        @if(!$isGeneralWorkout && $plan->trainer)<p class="text-xs member-text-muted">Trainer: {{ $plan->trainer->full_name ?? $plan->trainer->name }}</p>@endif
                                     </div>
                                 @endif
-                                <div class="flex items-center justify-between"><h4 class="font-semibold text-sm member-text-fg">Weekly Schedule</h4><span class="text-xs member-text-muted">{{ now()->startOfWeek()->format('d M') }} – {{ now()->endOfWeek()->format('d M') }}</span></div>
-                                <div class="grid grid-cols-7 gap-1" aria-label="Workout days">
+                                <div class="flex items-center justify-between"><h3 class="font-semibold text-sm member-text-fg">This week</h3><span class="text-xs member-text-muted">{{ now()->startOfWeek()->format('d M') }} – {{ now()->endOfWeek()->format('d M') }}</span></div>
+                                <div class="grid grid-cols-7 gap-1.5" aria-label="Workout days">
                                     @foreach($weekdayNames as $dayIndex => $day)
-                                        <button type="button" @click="workoutDay = '{{ $day }}'; search = ''; showWorkout = false; stopRest()" :aria-pressed="workoutDay === '{{ $day }}'"
+                                        <button type="button" @click="workoutDay = '{{ $day }}'; search = ''; searchOpen = false; activeLogExerciseId = null; stopRest()" :aria-pressed="workoutDay === '{{ $day }}'"
                                                 :class="workoutDay === '{{ $day }}' ? 'member-bg-brand member-text-on-brand' : 'member-bg-raised member-text-muted'"
-                                                class="min-h-12 rounded-lg min-w-0 text-center py-2 border border-transparent">
+                                                class="min-h-14 rounded-lg min-w-0 text-center py-2 border border-transparent">
                                             <span class="block text-xs font-medium">{{ ucfirst(substr($day, 0, 3)) }}</span>
                                             <span class="block text-sm font-semibold">{{ now()->startOfWeek()->addDays($dayIndex)->format('d') }}</span>
                                         </button>
@@ -273,12 +277,12 @@
                                 @if(count($customDays))
                                     <div class="flex flex-wrap gap-2">
                                         @foreach($customDays as $day)
-                                            <button type="button" @click="workoutDay = {{ Js::from($day) }}; search = ''; showWorkout = false; stopRest()" :aria-pressed="workoutDay === {{ Js::from($day) }}" :class="workoutDay === {{ Js::from($day) }} ? 'member-bg-brand member-text-on-brand' : 'member-bg-raised member-text-muted'" class="min-h-11 rounded-lg px-3 text-xs font-semibold">{{ ucwords(str_replace('_', ' ', $day)) }}</button>
+                                            <button type="button" @click="workoutDay = {{ Js::from($day) }}; search = ''; searchOpen = false; activeLogExerciseId = null; stopRest()" :aria-pressed="workoutDay === {{ Js::from($day) }}" :class="workoutDay === {{ Js::from($day) }} ? 'member-bg-brand member-text-on-brand' : 'member-bg-raised member-text-muted'" class="min-h-11 rounded-lg px-3 text-xs font-semibold">{{ ucwords(str_replace('_', ' ', $day)) }}</button>
                                         @endforeach
                                     </div>
                                 @endif
                             </header>
-                            <div class="rounded-xl border member-border-line member-bg-surface p-4 space-y-3">
+                            <div class="rounded-xl member-bg-surface border member-border-line px-4 py-3 space-y-2">
                                 <p class="text-xs member-text-muted" x-text="workoutDay === todayKey ? 'Today’s Workout' : activeDayMeta.label + ' Workout'"></p>
                                 <h3 class="text-xl font-semibold member-text-fg" x-text="activeDayMeta.title || activeDayMeta.label + ' Workout'"></h3>
                                 <div x-show="activeDayMeta.count > 0" class="flex items-center justify-between text-xs member-text-muted">
@@ -286,11 +290,7 @@
                                     <span class="member-text-accent font-semibold" x-text="activeDayDoneCount + '/' + activeDayMeta.count + ' completed'"></span>
                                 </div>
                                 <div x-show="activeDayMeta.count > 0" class="h-1.5 rounded-full member-bg-raised overflow-hidden"><div class="h-full member-bg-brand" :style="'width: ' + activeDayProgressPct + '%'"></div></div>
-                                <button type="button" x-show="activeDayMeta.count > 0" @click="showWorkout = !showWorkout; if (!showWorkout) stopRest()" :aria-expanded="showWorkout" class="w-full min-h-11 rounded-lg member-bg-brand member-text-on-brand font-semibold text-sm"><span x-text="showWorkout ? 'Hide Workout' : 'View Workout'"></span></button>
                                 <p x-show="activeDayMeta.count === 0" class="text-sm member-text-muted">No exercises scheduled for this day.</p>
-                                @if($canTrackWorkouts ?? false)
-                                    <p class="text-xs member-text-muted" x-show="trackerReady" x-text="'Logs are saved for ' + trackerDate + ' · select any training day to log today.'"></p>
-                                @endif
                             </div>
                             @if($plan->notes)
                                 <details class="rounded-xl border member-border-line member-bg-surface p-3 text-xs member-text-muted"><summary class="font-semibold member-text-fg cursor-pointer">Workout Notes</summary><p class="mt-2 whitespace-pre-line">{{ $plan->notes }}</p></details>
@@ -317,15 +317,18 @@
                                 </div>
 
 
-                            <div x-show="showWorkout" x-cloak class="space-y-3">
-                                <h4 class="text-base font-semibold member-text-fg">Exercises</h4>
-                                <div class="flex items-center justify-between gap-2">
-                                    <input type="search" x-model="search" aria-label="Search exercises" placeholder="Search exercises" class="min-w-0 flex-1 min-h-11 rounded-lg border member-border-line member-bg-surface px-3 text-xs member-text-fg">
-                                    @if(!($canTrackWorkouts ?? false))
+                            <div x-show="activeDayMeta.count > 0" x-cloak class="space-y-4" aria-label="Daily exercises">
+                                <div class="flex items-center justify-between gap-3">
+                                    <h4 class="text-base font-semibold member-text-fg">Exercises</h4>
+                                    <button type="button" @click="searchOpen = !searchOpen; if (!searchOpen) search = ''" :aria-expanded="searchOpen" class="min-h-11 px-2 text-sm member-text-accent font-semibold">Search</button>
+                                </div>
+                                <input x-show="searchOpen" x-cloak type="search" x-model="search" aria-label="Search exercises" placeholder="Search exercises" class="w-full min-h-11 rounded-lg border member-border-line member-bg-surface px-3 text-sm member-text-fg">
+                                @if(!($canTrackWorkouts ?? false))
+                                <div class="flex items-center justify-end gap-3">
                                     <button type="button" x-show="activeDayDoneCount > 0" @click="clearDayDone()" class="min-h-11 px-2 text-xs member-text-muted">Reset</button>
                                     <button type="button" x-show="activeDayProgressPct < 100 && activeDayMeta.count > 0" @click="completeAllDayDone()" class="min-h-11 px-2 text-xs font-semibold member-text-accent">Complete All</button>
-                                    @endif
                                 </div>
+                                @endif
                                 @foreach($workoutDays as $day)
                                     <div x-show="workoutDay === {{ Js::from($day) }}" class="space-y-3">
                                         @php $dayExercises = $workoutGroups->get($day, collect()); @endphp
@@ -363,15 +366,17 @@
 
                                             <article x-data="{
                                                     exerciseName: {{ Js::from($ex->exercise_name) }}, guideOpen: false,
-                                                    logOpen: false, drafts: Object.fromEntries(Array.from({length: {{ max(1, min(30, (int) $ex->sets)) }}}, (_, index) => [index + 1, {reps: '', duration_seconds: '', weight_kg: ''}])), previous: [], previousDate: null, previousLoading: false, previousError: '',
+                                                    selectedSet: 1, drafts: Object.fromEntries(Array.from({length: {{ max(1, min(30, (int) $ex->sets)) }}}, (_, index) => [index + 1, {reps: '', duration_seconds: '', weight_kg: ''}])), previous: [], previousDate: null, previousLoading: false, previousError: '',
                                                     setLimit: {{ max(1, min(30, (int) $ex->sets)) }},
+                                                    get logOpen() { return this.activeLogExerciseId === {{ $exId }}; },
                                                     async openSetLog() {
-                                                        this.logOpen = !this.logOpen;
+                                                        this.activeLogExerciseId = this.logOpen ? null : {{ $exId }};
                                                         if (!this.logOpen) return;
                                                         for (let set = 1; set <= this.setLimit; set++) {
                                                             const row = this.workoutSet({{ (int) $plan->id }}, {{ $exId }}, set);
                                                             this.drafts[set] = {reps: row?.reps ?? '', duration_seconds: row?.duration_seconds ?? '', weight_kg: row?.weight_kg ?? ''};
                                                         }
+                                                        this.selectedSet = Array.from({length: this.setLimit}, (_, i) => i + 1).find(set => !this.workoutSet({{ (int) $plan->id }}, {{ $exId }}, set)) || 1;
                                                         if (this.previousLoading) return;
                                                         this.previousLoading = true; this.previousError = '';
                                                         try {
@@ -383,9 +388,12 @@
                                                     async saveSet(set) {
                                                         const alreadySaved = !!this.workoutSet({{ (int) $plan->id }}, {{ $exId }}, set);
                                                         const saved = await this.writeWorkoutSet({{ (int) $plan->id }}, {{ $exId }}, set, this.drafts[set]);
-                                                        if (saved && !alreadySaved && set < this.setLimit && this.tab === 'workouts' && this.workoutView === 'plans' && this.selectedWorkoutId === {{ (int) $plan->id }}) {
+                                                        if (!saved || alreadySaved) return;
+                                                        const nextSet = Array.from({length: this.setLimit}, (_, i) => i + 1).find(number => !this.workoutSet({{ (int) $plan->id }}, {{ $exId }}, number));
+                                                        if (nextSet && this.tab === 'workouts' && this.workoutView === 'plans' && this.selectedWorkoutId === {{ (int) $plan->id }} && this.workoutDay === {{ Js::from($day) }}) {
                                                             this.startRest({{ max(0, (int) $ex->rest_seconds) }}, this.exerciseName);
                                                         }
+                                                        if (nextSet && this.logOpen && this.selectedSet === set) this.selectedSet = nextSet;
                                                     },
                                                     async deleteSet(set) {
                                                         const row = this.workoutSet({{ (int) $plan->id }}, {{ $exId }}, set);
@@ -395,45 +403,70 @@
                                                     }
                                                 }"
                                                     x-show="exerciseName.toLowerCase().includes(search.trim().toLowerCase())"
-                                                    class="rounded-xl border member-border-line member-bg-surface p-3 space-y-3">
+                                                    class="rounded-xl border member-border-line member-bg-surface p-4 space-y-3">
                                                 <div class="flex items-center gap-3">
-                                                    <div class="relative w-20 h-20 shrink-0 rounded-lg overflow-hidden member-bg-raised flex items-center justify-center">
+                                                    <div class="relative w-16 h-16 sm:w-20 sm:h-20 shrink-0 rounded-lg overflow-hidden member-bg-raised flex items-center justify-center">
                                                         <svg aria-hidden="true" class="w-7 h-7 member-text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 9v6m3-8v10m12-10v10m3-8v6M6 12h12"/></svg>
                                                         @if($posterUrl)
-                                                            <template x-if="tab === 'workouts' && showWorkout && selectedWorkoutId === {{ (int) $plan->id }} && workoutDay === {{ Js::from($day) }}">
+                                                            <template x-if="tab === 'workouts' && selectedWorkoutId === {{ (int) $plan->id }} && workoutDay === {{ Js::from($day) }}">
                                                                 <img src="{{ $posterUrl }}" alt="" loading="lazy" decoding="async" fetchpriority="low" class="absolute inset-0 w-full h-full object-cover opacity-0" x-on:load="$el.classList.remove('opacity-0')" x-on:error="$el.classList.add('opacity-0')">
                                                             </template>
                                                         @endif
                                                     </div>
                                                     <div class="min-w-0 flex-1 space-y-1">
-                                                        <h5 class="font-semibold text-sm member-text-fg break-words">{{ $ex->exercise_name }}</h5>
-                                                        @if($matchedLib)<p class="text-xs member-text-muted">{{ $matchedLib['category'] }} · {{ $matchedLib['equipment'] }}</p>@endif
-                                                        @if($ex->weight)<p class="text-xs member-text-accent">Weight: {{ $ex->weight }}</p>@endif
+                                                        <h5 class="font-semibold text-base member-text-fg break-words">{{ $ex->exercise_name }}</h5>
+                                                        <p class="text-sm member-text-muted">
+                                                            {{ $ex->sets }} {{ $ex->tracking_type === 'time' ? 'rounds' : 'sets' }} × {{ $volumeValue ?: '—' }}{{ $ex->tracking_type === 'time' ? '' : ' reps' }}
+                                                            @if(($ex->rest_seconds ?? 0) > 0) · {{ $ex->rest_seconds }}s rest @endif
+                                                        </p>
+                                                        @if($ex->weight)<p class="text-xs member-text-muted">Prescribed weight: {{ $ex->weight }}</p>@endif
                                                     </div>
                                                 </div>
-                                                <dl class="grid grid-cols-3 rounded-lg member-bg-canvas border member-border-line py-3 text-center">
-                                                    <div class="border-r member-border-line px-1"><dt class="text-xs member-text-muted">{{ $ex->tracking_type === 'time' ? 'Rounds' : 'Sets' }}</dt><dd class="font-semibold text-base member-text-fg">{{ $ex->sets }}</dd></div>
-                                                    <div class="border-r member-border-line px-1"><dt class="text-xs member-text-muted">{{ $ex->tracking_type === 'time' ? 'Duration' : 'Reps' }}</dt><dd class="font-semibold text-base member-text-fg">{{ $volumeValue ?: '—' }}</dd></div>
-                                                    <div class="px-1"><dt class="text-xs member-text-muted">Rest</dt><dd class="font-semibold text-base member-text-fg">{{ ($ex->rest_seconds ?? 0) > 0 ? $ex->rest_seconds . 's' : '—' }}</dd></div>
-                                                </dl>
-                                                <div class="grid grid-cols-2 gap-2">
-                                                    @if(($ex->rest_seconds ?? 0) > 0)
-                                                        <button type="button" @click="startRest({{ (int) $ex->rest_seconds }}, {{ Js::from($ex->exercise_name) }})" class="min-h-11 border member-border-brand-30 rounded-lg member-bg-canvas member-text-accent text-xs font-semibold px-1">Start {{ $ex->rest_seconds }}s Rest</button>
-                                                    @endif
+                                                <div class="flex items-center gap-3 border-t member-border-line pt-1">
                                                     @if($videoPayload)
-                                                        <button type="button" @click="openExerciseVideo({{ Js::from($videoPayload) }})" class="min-h-11 rounded-lg member-bg-brand member-text-on-brand text-xs font-semibold px-1 flex items-center justify-center gap-1 {{ ($ex->rest_seconds ?? 0) > 0 ? '' : 'col-span-2' }}"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Watch Video</button>
+                                                        <button type="button" @click="openExerciseVideo({{ Js::from($videoPayload) }})" class="min-h-11 inline-flex items-center gap-2 text-sm font-semibold member-text-accent"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Watch Video</button>
                                                     @else
-                                                        <button type="button" @click="guideOpen = !guideOpen" :aria-expanded="guideOpen" class="min-h-11 rounded-lg member-bg-brand member-text-on-brand text-xs font-semibold px-1 {{ ($ex->rest_seconds ?? 0) > 0 ? '' : 'col-span-2' }}">Exercise Guide</button>
+                                                        <button type="button" @click="guideOpen = !guideOpen" :aria-expanded="guideOpen" class="min-h-11 text-sm member-text-accent font-semibold">Exercise Guide</button>
+                                                    @endif
+                                                    @if(($ex->rest_seconds ?? 0) > 0)
+                                                        <button type="button" @click="restLeft > 0 && restExerciseName === exerciseName ? stopRest() : startRest({{ (int) $ex->rest_seconds }}, {{ Js::from($ex->exercise_name) }})" class="ml-auto min-h-11 text-sm member-text-muted font-medium" x-text="restLeft > 0 && restExerciseName === exerciseName ? 'Stop ' + Math.floor(restLeft / 60) + ':' + String(restLeft % 60).padStart(2, '0') : 'Start Rest'"></button>
                                                     @endif
                                                 </div>
                                                 @unless($videoPayload)
                                                     <p x-show="guideOpen" class="text-xs member-text-muted whitespace-pre-line">{{ $resolvedNotes ?: 'Ask your trainer to demonstrate this exercise and recommend a suitable resistance.' }}</p>
                                                 @endunless
                                                 @if($canTrackWorkouts ?? false)
-                                                    <button type="button" @click="openSetLog()" :aria-expanded="logOpen" :disabled="!trackerReady || trackerLoading" class="w-full min-h-11 rounded-lg border member-border-brand-30 member-bg-canvas member-text-accent text-sm font-semibold disabled:opacity-50">
-                                                        <span x-text="isDone({{ $exId }}) ? 'Completed · Edit Sets' : 'Log Sets · ' + workoutSetCount({{ (int) $plan->id }}, {{ $exId }}, setLimit) + '/' + setLimit"></span>
+                                                    <button type="button" @click="openSetLog()" :aria-expanded="logOpen" :disabled="!trackerReady || trackerLoading" :class="logOpen || isDone({{ $exId }}) ? 'member-bg-canvas border member-border-line member-text-fg' : 'member-bg-brand member-text-on-brand'" class="w-full min-h-11 rounded-lg text-sm font-semibold disabled:opacity-50">
+                                                        <span x-text="logOpen ? 'Close log' : (isDone({{ $exId }}) ? 'Completed · Edit Sets' : 'Log Sets · ' + workoutSetCount({{ (int) $plan->id }}, {{ $exId }}, setLimit) + '/' + setLimit)"></span>
                                                     </button>
                                                     <div x-show="logOpen" x-cloak class="space-y-2 border-t member-border-line pt-3">
+                                                        <p class="text-xs member-text-muted" x-show="trackerReady" x-text="'Logging for today · ' + trackerDate"></p>
+                                                        <template x-if="logOpen">
+                                                        <div class="space-y-3">
+                                                            <div class="flex flex-wrap gap-2" aria-label="Choose set">
+                                                                <template x-for="set in setLimit" :key="set">
+                                                                    <button type="button" @click="selectedSet = set" :aria-pressed="selectedSet === set" :class="selectedSet === set ? 'member-bg-brand member-text-on-brand' : 'member-bg-canvas member-text-fg border member-border-line'" class="min-h-11 min-w-11 px-3 rounded-lg text-xs font-semibold" x-text="'Set ' + set + (workoutSet({{ (int) $plan->id }}, {{ $exId }}, set) ? ' ✓' : '')"></button>
+                                                                </template>
+                                                            </div>
+                                                            <form @submit.prevent="saveSet(selectedSet)" class="rounded-lg border member-border-line member-bg-raised p-3 space-y-2">
+                                                                <div class="flex justify-between items-center gap-2"><span class="text-xs font-semibold member-text-fg" x-text="'Set ' + selectedSet"></span><span class="text-xs member-text-accent" x-show="workoutSet({{ (int) $plan->id }}, {{ $exId }}, selectedSet)">Saved</span></div>
+                                                                <div class="grid grid-cols-2 gap-2">
+                                                                    @if($ex->tracking_type === 'time')
+                                                                        <label class="text-xs member-text-muted">Duration (sec)<input aria-label="Actual duration in seconds" required type="number" min="1" max="86400" step="1" inputmode="numeric" x-model="drafts[selectedSet].duration_seconds" class="mt-1 w-full min-h-11 rounded-lg member-bg-canvas border member-border-line px-2 member-text-fg"></label>
+                                                                    @else
+                                                                        <label class="text-xs member-text-muted">Actual reps<input aria-label="Actual repetitions" required type="number" min="1" max="1000" step="1" inputmode="numeric" x-model="drafts[selectedSet].reps" class="mt-1 w-full min-h-11 rounded-lg member-bg-canvas border member-border-line px-2 member-text-fg"></label>
+                                                                    @endif
+                                                                    <label class="text-xs member-text-muted">Weight (kg)<input aria-label="Actual weight in kilograms, optional" type="number" min="0" max="1000" step="0.01" inputmode="decimal" placeholder="Optional" x-model="drafts[selectedSet].weight_kg" class="mt-1 w-full min-h-11 rounded-lg member-bg-canvas border member-border-line px-2 member-text-fg"></label>
+                                                                </div>
+                                                                <div class="flex gap-2">
+                                                                    <button type="submit" :disabled="trackerBusy || trackerLoading" class="flex-1 min-h-11 rounded-lg member-bg-brand member-text-on-brand text-xs font-semibold disabled:opacity-50" x-text="trackerBusy ? 'Saving…' : (workoutSet({{ (int) $plan->id }}, {{ $exId }}, selectedSet) ? 'Update Set' : 'Save Set')"></button>
+                                                                    <button type="button" x-show="workoutSet({{ (int) $plan->id }}, {{ $exId }}, selectedSet)" :disabled="trackerBusy || trackerLoading" @click="deleteSet(selectedSet)" class="min-h-11 px-2 text-xs member-text-muted">Remove</button>
+                                                                </div>
+                                                            </form>
+                                                        </div>
+                                                        </template>
+                                                        <details class="text-sm member-text-muted">
+                                                            <summary class="min-h-11 cursor-pointer leading-[44px] font-medium">Previous workout</summary>
                                                         <p class="text-xs member-text-muted" x-show="previousLoading">Loading previous workout…</p>
                                                         <p class="text-xs member-text-muted" x-show="previousError" x-text="previousError"></p>
                                                         <div x-show="previous.length" class="rounded-lg member-bg-raised p-2 text-xs member-text-muted">
@@ -442,28 +475,8 @@
                                                                 <p x-text="'Set ' + row.set_number + ': ' + (row.tracking_type === 'time' ? row.duration_seconds + ' sec' : row.reps + ' reps') + (row.weight_kg === null ? '' : ' · ' + Number(row.weight_kg) + ' kg')"></p>
                                                             </template>
                                                         </div>
-                                                        <template x-if="logOpen">
-                                                        <div class="space-y-2">
-                                                        <template x-for="set in setLimit" :key="set">
-                                                            <form x-show="drafts[set]" @submit.prevent="saveSet(set)" class="rounded-lg border member-border-line member-bg-raised p-3 space-y-2">
-                                                                <div class="flex justify-between items-center gap-2"><span class="text-xs font-semibold member-text-fg" x-text="'Set ' + set"></span><span class="text-xs member-text-accent" x-show="workoutSet({{ (int) $plan->id }}, {{ $exId }}, set)">Saved</span></div>
-                                                                <div class="grid grid-cols-2 gap-2">
-                                                                    @if($ex->tracking_type === 'time')
-                                                                        <label class="text-xs member-text-muted">Duration (sec)<input aria-label="Actual duration in seconds" required type="number" min="1" max="86400" step="1" inputmode="numeric" x-model="drafts[set].duration_seconds" class="mt-1 w-full min-h-11 rounded-lg member-bg-canvas border member-border-line px-2 member-text-fg"></label>
-                                                                    @else
-                                                                        <label class="text-xs member-text-muted">Actual reps<input aria-label="Actual repetitions" required type="number" min="1" max="1000" step="1" inputmode="numeric" x-model="drafts[set].reps" class="mt-1 w-full min-h-11 rounded-lg member-bg-canvas border member-border-line px-2 member-text-fg"></label>
-                                                                    @endif
-                                                                    <label class="text-xs member-text-muted">Weight (kg)<input aria-label="Actual weight in kilograms, optional" type="number" min="0" max="1000" step="0.01" inputmode="decimal" placeholder="Optional" x-model="drafts[set].weight_kg" class="mt-1 w-full min-h-11 rounded-lg member-bg-canvas border member-border-line px-2 member-text-fg"></label>
-                                                                </div>
-                                                                <div class="flex gap-2">
-                                                                    <button type="submit" :disabled="trackerBusy || trackerLoading" class="flex-1 min-h-11 rounded-lg member-bg-brand member-text-on-brand text-xs font-semibold disabled:opacity-50" x-text="trackerBusy ? 'Saving…' : (workoutSet({{ (int) $plan->id }}, {{ $exId }}, set) ? 'Update Set' : 'Save Set')"></button>
-                                                                    <button type="button" x-show="workoutSet({{ (int) $plan->id }}, {{ $exId }}, set)" :disabled="trackerBusy || trackerLoading" @click="deleteSet(set)" class="min-h-11 px-2 text-xs member-text-muted">Remove</button>
-                                                                </div>
-                                                            </form>
-                                                        </template>
-                                                        </div>
-                                                        </template>
-                                                        <p x-show="restLeft > 0 && restExerciseName === exerciseName" class="text-sm font-semibold member-text-accent" x-text="'Rest: ' + Math.floor(restLeft / 60) + ':' + String(restLeft % 60).padStart(2, '0')"></p>
+                                                        <p x-show="!previousLoading && !previousError && !previous.length" class="text-xs member-text-muted">No previous workout recorded.</p>
+                                                        </details>
                                                         <p x-show="trackerError" role="alert" class="text-xs member-text-muted" x-text="trackerError"></p>
                                                     </div>
                                                 @else
