@@ -140,11 +140,11 @@
         })->values();
     @endphp
 
-    <nav class="grid {{ ($canTrackWorkouts ?? false) ? 'grid-cols-3' : 'grid-cols-2' }} gap-2" aria-label="Workout sections">
-        <button type="button" @click="workoutView = 'plans'" :aria-pressed="workoutView === 'plans'" :class="workoutView === 'plans' ? 'member-border-brand-30 member-bg-brand-10 member-text-accent' : 'member-border-line member-bg-surface member-text-muted'" class="min-h-11 rounded-lg border text-sm font-semibold">Workout Plans</button>
-        <button type="button" @click="workoutView = 'library'" :aria-pressed="workoutView === 'library'" :class="workoutView === 'library' ? 'member-border-brand-30 member-bg-brand-10 member-text-accent' : 'member-border-line member-bg-surface member-text-muted'" class="min-h-11 rounded-lg border text-sm font-semibold">Exercise Library</button>
+    <nav class="grid {{ ($canTrackWorkouts ?? false) ? 'grid-cols-3' : 'grid-cols-2' }} border-b member-border-line" aria-label="Workout sections">
+        <button type="button" @click="workoutView = 'plans'" :aria-pressed="workoutView === 'plans'" :class="workoutView === 'plans' ? 'member-border-brand member-text-accent' : 'border-transparent member-text-muted'" class="min-h-12 border-b-2 px-1 text-sm font-semibold">My Plan</button>
+        <button type="button" @click="workoutView = 'library'" :aria-pressed="workoutView === 'library'" :class="workoutView === 'library' ? 'member-border-brand member-text-accent' : 'border-transparent member-text-muted'" class="min-h-12 border-b-2 px-1 text-sm font-semibold">Exercise Library</button>
         @if($canTrackWorkouts ?? false)
-            <button type="button" @click="workoutView = 'history'; loadWorkoutHistory(true)" :aria-pressed="workoutView === 'history'" :class="workoutView === 'history' ? 'member-border-brand-30 member-bg-brand-10 member-text-accent' : 'member-border-line member-bg-surface member-text-muted'" class="min-h-11 rounded-lg border text-sm font-semibold">History</button>
+            <button type="button" @click="workoutView = 'history'; loadWorkoutHistory(true)" :aria-pressed="workoutView === 'history'" :class="workoutView === 'history' ? 'member-border-brand member-text-accent' : 'border-transparent member-text-muted'" class="min-h-12 border-b-2 px-1 text-sm font-semibold">History</button>
         @endif
     </nav>
     @if($canTrackWorkouts ?? false)
@@ -284,8 +284,8 @@
         <div class="flex flex-col gap-3">
             <div class="flex items-center justify-between gap-2">
                 <div>
-                    <h2 class="text-lg font-semibold member-text-fg" x-text="selectedCategory ? selectedCategory + ' Workouts' : 'Workouts'"></h2>
-                    <p class="text-xs member-text-muted" x-text="selectedCategory ? filteredExercises.length + ' exercises with video demos' : 'Choose a muscle group to explore exercises'"></p>
+                    <h2 class="text-lg font-semibold member-text-fg" x-text="selectedCategory ? selectedCategory : 'Exercise Library'"></h2>
+                    <p class="text-xs member-text-muted" x-text="selectedCategory ? filteredExercises.length + ' exercises' : 'Choose a muscle group to explore exercises'"></p>
                 </div>
                 <button type="button" x-show="selectedCategory !== null" x-cloak @click="backToGrid()"
                     class="min-h-10 px-3 rounded-lg border member-border-line member-bg-surface text-xs font-semibold member-text-accent inline-flex items-center gap-1.5 shrink-0">
@@ -303,22 +303,15 @@
         </div>
 
         <!-- Muscle Group Grid (shown when no category is selected and search is empty) -->
-        <div x-show="selectedCategory === null && searchQuery.trim().length < 2" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+        <div x-show="selectedCategory === null && searchQuery.trim().length < 2" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <template x-for="cat in categories" :key="cat.name">
                 <button type="button" @click="openCategory(cat.name)"
-                    class="group rounded-xl border member-border-line member-bg-surface p-3.5 text-left hover:member-border-brand transition-colors flex flex-col justify-between gap-3 min-h-28">
-                    <div class="flex items-center justify-between gap-2">
-                        <div class="w-10 h-10 rounded-xl member-bg-raised member-text-accent flex items-center justify-center shrink-0">
-                            <svg aria-hidden="true" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M6.5 6.5h11M6.5 17.5h11M4 9v6M20 9v6M7 4v16M17 4v16"/>
-                            </svg>
-                        </div>
-                        <svg aria-hidden="true" class="w-4 h-4 member-text-muted group-hover:member-text-accent transition-colors" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+                    class="rounded-xl border member-border-line member-bg-surface p-4 min-h-16 text-left flex items-center justify-between gap-3 hover:member-border-brand">
+                    <div class="min-w-0">
+                        <h3 class="text-base font-semibold member-text-fg" x-text="cat.name"></h3>
+                        <p class="text-xs member-text-muted mt-1" x-text="cat.count + ' exercises'"></p>
                     </div>
-                    <div>
-                        <h3 class="text-sm font-semibold member-text-fg" x-text="cat.name"></h3>
-                        <p class="text-xs member-text-muted mt-0.5" x-text="cat.count + ' exercises'"></p>
-                    </div>
+                    <svg aria-hidden="true" class="w-5 h-5 shrink-0 member-text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
                 </button>
             </template>
         </div>
@@ -327,13 +320,13 @@
         <div x-show="selectedCategory !== null && availableEquipments.length > 1" x-cloak class="flex items-center gap-2 overflow-x-auto pb-1">
             <button type="button" @click="equipmentFilter = 'all'"
                 :class="equipmentFilter === 'all' ? 'member-bg-brand member-text-on-brand' : 'member-bg-surface border member-border-line member-text-muted'"
-                class="min-h-9 px-3 rounded-full text-xs font-semibold shrink-0">
+                class="min-h-11 px-3 rounded-lg text-xs font-semibold shrink-0">
                 All
             </button>
             <template x-for="eq in availableEquipments" :key="eq">
                 <button type="button" @click="equipmentFilter = eq"
                     :class="equipmentFilter === eq ? 'member-bg-brand member-text-on-brand' : 'member-bg-surface border member-border-line member-text-muted'"
-                    class="min-h-9 px-3 rounded-full text-xs font-semibold shrink-0" x-text="eq">
+                    class="min-h-11 px-3 rounded-lg text-xs font-semibold shrink-0" x-text="eq">
                 </button>
             </template>
         </div>

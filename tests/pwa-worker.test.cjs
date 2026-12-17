@@ -196,3 +196,68 @@ test('workout history groups sets by date, plan and exercise', () => {
     assert.equal(tracker.historyGroups[0].sets[0].set_number, 1);
     assert.equal(tracker.historyGroups[0].title, 'Squat');
 });
+
+function planExerciseState(exerciseId, shared, logs, { canSave = true } = {}) {
+    const template = fs.readFileSync('resources/views/app/portal/partials/workout-plans.blade.php', 'utf8');
+    const source = template.match(/<article x-data="(\{[\s\S]*?\})"/)[1]
+        .replaceAll('{{ Js::from($ex->exercise_name) }}', "'Squat'")
+        .replaceAll('{{ max(1, min(30, (int) $ex->sets)) }}', '3')
+        .replaceAll('{{ (int) $plan->id }}', '1')
+        .replaceAll('{{ $exId }}', String(exerciseId))
+        .replaceAll('{{ max(0, (int) $ex->rest_seconds) }}', '45')
+        .replaceAll('{{ Js::from($day) }}', "'monday'");
+    const state = vm.runInNewContext('(' + source + ')');
+    Object.defineProperty(state, 'activeLogExerciseId', {
+        get: () => shared.active, set: value => { shared.active = value; },
+    });
+    return Object.assign(state, {
+        tab: 'workouts', workoutView: 'plans', selectedWorkoutId: 1, workoutDay: 'monday',
+        workoutSet: (_plan, exercise, set) => logs.find(row => row.exercise === exercise && row.set === set),
+        trackerRequest: async () => ({logs: [], date: null}),
+        writeWorkoutSet: async (_plan, exercise, set, draft) => {
+            if (!canSave) return false;
+            logs.push({exercise, set, reps: draft.reps});
+            return true;
+        },
+        startRest: () => { shared.rests++; },
+    });
+}
+
+test('only one exercise log opens and it defaults to the first unsaved set', async () => {
+    const shared = {active: null, rests: 0};
+    const logs = [{exercise: 10, set: 1, reps: 12}];
+    const first = planExerciseState(10, shared, logs);
+    const second = planExerciseState(20, shared, logs);
+    await first.openSetLog();
+    assert.equal(first.logOpen, true);
+    assert.equal(first.selectedSet, 2);
+    assert.equal(first.drafts[1].reps, 12);
+    first.drafts[2].reps = 10;
+    await first.saveSet(2);
+    assert.equal(first.selectedSet, 3);
+    assert.equal(shared.rests, 1);
+    await second.openSetLog();
+    assert.equal(first.logOpen, false);
+    assert.equal(second.logOpen, true);
+    assert.equal(second.selectedSet, 1);
+    await second.openSetLog();
+    assert.equal(second.logOpen, false);
+});
+
+test('failed set saves retain the selected set without starting rest', async () => {
+    const shared = {active: null, rests: 0};
+    const state = planExerciseState(10, shared, [], {canSave: false});
+    await state.openSetLog();
+    await state.saveSet(1);
+    assert.equal(state.selectedSet, 1);
+    assert.equal(shared.rests, 0);
+    assert.equal(state.logOpen, true);
+});
+
+test('daily exercise list is visible without a View Workout toggle and uses a single set form', () => {
+    const template = fs.readFileSync('resources/views/app/portal/partials/workout-plans.blade.php', 'utf8');
+    assert.doesNotMatch(template, /showWorkout|Hide Workout|View Workout/);
+    assert.match(template, /x-show="activeDayMeta.count > 0"[^>]*aria-label="Daily exercises"/);
+    assert.equal((template.match(/@submit.prevent="saveSet\(selectedSet\)"/g) || []).length, 1);
+    assert.match(template, /loading="lazy" decoding="async" fetchpriority="low"/);
+});
