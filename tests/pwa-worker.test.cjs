@@ -65,18 +65,18 @@ test('class live-refresh script parses as JavaScript', () => {
     assert.doesNotThrow(() => new vm.Script(script));
 });
 
-function portalMethods({ online = true, hidden = false, fetchImpl }) {
+function portalMethods({ online = true, hidden = false, fetchImpl, fragments = {} }) {
     const template = fs.readFileSync('resources/views/app/portal/index.blade.php', 'utf8');
     const start = template.indexOf('async checkPendingPtSessions()');
     const end = template.indexOf('finishPortalNavigation(name) {', start);
     const code = template.slice(start, end)
         .replace("{{ route('app.portal.pending-pt-sessions') }}", '/pending')
         .replace("@js(route('app.portal'))", "'/app/portal'");
-    const context = {navigator: {onLine: online}, document: {hidden}, fetch: fetchImpl,
+    const context = {navigator: {onLine: online}, document: {hidden, getElementById: id => fragments[id]}, fetch: fetchImpl,
         window: {location: {origin: 'https://gym.example'}}, URL, AbortController, setTimeout, clearTimeout};
     const methods = vm.runInNewContext('({' + code + '})', context);
     return Object.assign(methods, {portalUnavailable: false, portalOffline: !online,
-        portalLoaded: {}, portalLoading: {}, portalErrors: {}, portalSlow: {}, portalHtml: {},
+        portalLoaded: {}, portalLoading: {}, portalErrors: {}, portalSlow: {},
         finishPortalNavigation: () => {}, canConfirmPt: true, ptPollInFlight: false});
 }
 
@@ -90,7 +90,11 @@ test('offline tabs show an error without sending a request', async () => {
 test('tab load deduplicates concurrent fetches and retains loaded content', async () => {
     let calls = 0;
     let resolveFetch;
-    const portal = portalMethods({fetchImpl: () => { calls++; return new Promise(resolve => { resolveFetch = resolve; }); }});
+    let mounts = 0;
+    let html;
+    const fragment = { set innerHTML(value) { mounts++; html = value; } };
+    const portal = portalMethods({fragments: {'portal-fragment-workouts': fragment},
+        fetchImpl: () => { calls++; return new Promise(resolve => { resolveFetch = resolve; }); }});
     const first = portal.loadPortalScreen('workouts');
     await portal.loadPortalScreen('workouts');
     resolveFetch(new Response('<div>Workout</div>', {headers: {'X-Portal-Screen': 'workouts'}}));
@@ -99,7 +103,22 @@ test('tab load deduplicates concurrent fetches and retains loaded content', asyn
     assert.equal(calls, 1);
     assert.equal(portal.portalLoaded.workouts, true);
     assert.equal(portal.portalLoading.workouts, false);
-    assert.equal(portal.portalHtml.workouts, '<div>Workout</div>');
+    assert.equal(html, '<div>Workout</div>');
+    assert.equal(mounts, 1);
+    // A second screen request must not remount the already interactive DOM.
+    fragment.expandedWorkout = true;
+    fragment.selectedExercise = 'Squat';
+    await portal.loadPortalScreen('workouts');
+    assert.equal(mounts, 1);
+    assert.equal(fragment.expandedWorkout, true);
+    assert.equal(fragment.selectedExercise, 'Squat');
+});
+
+test('lazy portal fragments are not bound to a reactive HTML renderer', () => {
+    const template = fs.readFileSync('resources/views/app/portal/index.blade.php', 'utf8');
+    assert.ok(template.includes('id="portal-fragment-{{ $screenTab }}"'));
+    assert.doesNotMatch(template, /x-html="portalHtml/);
+    assert.doesNotMatch(template, /portalHtml\[/);
 });
 
 test('PT polling skips hidden and offline screens', async () => {
