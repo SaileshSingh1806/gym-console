@@ -220,11 +220,18 @@ class SupplementController extends Controller
 
             $item->decrement('stock_quantity', $qty);
 
+            $reference = 'SUP-'.strtoupper(Str::random(8));
+
             InventoryLog::create([
+                'tenant_id' => $tenant->id,
+                'branch_id' => $item->branch_id ?? $branch->id,
+                'is_sale' => true,
                 'inventory_item_id' => $item->id,
-                'user_id' => $user->id,
-                'change_amount' => -$qty,
-                'reason' => 'Supplement counter sale',
+                'type' => 'OUT',
+                'quantity' => $qty,
+                'unit_price' => $item->selling_price,
+                'reference_number' => $reference,
+                'notes' => 'Supplement counter sale',
             ]);
 
             $unitCost = (float) $item->cost_price;
@@ -255,7 +262,7 @@ class SupplementController extends Controller
                 'member_id' => $member?->id,
                 'sold_by_user_id' => $user->id,
                 'member_payment_id' => $paymentId,
-                'reference' => 'SUP-'.strtoupper(Str::random(8)),
+                'reference' => $reference,
                 'quantity' => $qty,
                 'unit_cost_price' => $unitCost,
                 'unit_selling_price' => $unitSelling,
@@ -310,10 +317,15 @@ class SupplementController extends Controller
                 if ($item) {
                     $item->increment('stock_quantity', $order->quantity);
                     InventoryLog::create([
+                        'tenant_id' => $tenant->id,
+                        'branch_id' => $order->branch_id,
+                        'is_sale' => false,
                         'inventory_item_id' => $item->id,
-                        'user_id' => $user->id,
-                        'change_amount' => $order->quantity,
-                        'reason' => "Supplement order {$order->reference} cancelled",
+                        'type' => 'IN',
+                        'quantity' => $order->quantity,
+                        'unit_price' => $order->unit_selling_price,
+                        'reference_number' => $order->reference,
+                        'notes' => "Supplement order {$order->reference} cancelled",
                     ]);
                 }
                 $order->update([
@@ -442,11 +454,18 @@ class SupplementController extends Controller
 
             $item->decrement('stock_quantity', $qty);
 
+            $reference = 'SUP-'.strtoupper(Str::random(8));
+
             InventoryLog::create([
+                'tenant_id' => $tenant->id,
+                'branch_id' => $member->branch_id,
+                'is_sale' => true,
                 'inventory_item_id' => $item->id,
-                'user_id' => $user->id,
-                'change_amount' => -$qty,
-                'reason' => "Member portal booking ({$member->full_name})",
+                'type' => 'OUT',
+                'quantity' => $qty,
+                'unit_price' => $item->selling_price,
+                'reference_number' => $reference,
+                'notes' => "Member portal order ({$member->full_name})",
             ]);
 
             $unitCost = (float) $item->cost_price;
@@ -461,7 +480,7 @@ class SupplementController extends Controller
                 'member_id' => $member->id,
                 'sold_by_user_id' => null,
                 'member_payment_id' => null,
-                'reference' => 'SUP-'.strtoupper(Str::random(8)),
+                'reference' => $reference,
                 'quantity' => $qty,
                 'unit_cost_price' => $unitCost,
                 'unit_selling_price' => $unitSelling,

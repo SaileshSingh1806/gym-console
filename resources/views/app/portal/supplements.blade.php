@@ -19,6 +19,7 @@
             search: '',
             selectedBrand: 'all',
             detailItem: null,
+            confirmOrder: null,
             qtyById: {},
             getQty(id) {
                 return this.qtyById[id] || 1;
@@ -30,6 +31,15 @@
             decQty(id) {
                 const cur = this.getQty(id);
                 if (cur > 1) this.qtyById[id] = cur - 1;
+            },
+            openConfirm(item) {
+                const qty = this.getQty(item.id);
+                this.detailItem = null;
+                this.confirmOrder = {
+                    item,
+                    qty,
+                    total: Number(item.selling_price || 0) * qty
+                };
             },
             get filtered() {
                 const q = this.search.trim().toLowerCase();
@@ -97,7 +107,16 @@
             </div>
 
             @if(session('success'))
-                <div role="status" class="rounded-xl border member-border-brand member-bg-brand-5 p-3.5 text-sm font-medium member-text-fg">{{ session('success') }}</div>
+                <div role="status" class="rounded-2xl border border-emerald-500/35 bg-emerald-500/10 p-4 flex items-start gap-3 shadow-sm">
+                    <div class="w-9 h-9 rounded-full bg-emerald-500/20 text-emerald-500 flex items-center justify-center shrink-0">
+                        <svg aria-hidden="true" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <p class="text-sm font-bold member-text-fg">Order Confirmed!</p>
+                        <p class="text-xs member-text-muted mt-0.5">{{ session('success') }}</p>
+                    </div>
+                    <a href="#my-supplement-orders" class="text-xs font-bold member-text-accent shrink-0 self-center">View Order →</a>
+                </div>
             @endif
             @if($errors->any())
                 <div role="alert" class="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3.5 text-sm text-rose-400">{{ $errors->first() }}</div>
@@ -161,21 +180,16 @@
                             <!-- Action Bar: Stepper + Reserve Button -->
                             <div class="px-3 sm:px-3.5 pb-3.5 pt-1">
                                 <template x-if="item.stock_quantity > 0">
-                                    <form method="POST" action="{{ route('app.portal.supplements.order') }}" class="space-y-2" onsubmit="return confirm('Place order for pickup &amp; pay at gym reception?')">
-                                        @csrf
-                                        <input type="hidden" name="inventory_item_id" :value="item.id">
-                                        <input type="hidden" name="quantity" :value="getQty(item.id)">
-                                        <div class="flex items-center gap-1.5">
-                                            <div class="inline-flex items-center rounded-lg border member-border-line member-bg-raised h-9 shrink-0">
-                                                <button type="button" @click="decQty(item.id)" class="w-7 h-full text-sm font-bold member-text-muted hover:member-text-fg">−</button>
-                                                <span class="w-6 text-center text-xs font-bold member-text-fg tabular-nums" x-text="getQty(item.id)"></span>
-                                                <button type="button" @click="incQty(item.id, item.stock_quantity)" class="w-7 h-full text-sm font-bold member-text-muted hover:member-text-fg">+</button>
-                                            </div>
-                                            <button type="submit" class="h-9 flex-1 rounded-lg member-bg-brand member-text-on-brand text-xs font-bold px-2.5 truncate">
-                                                Buy Now
-                                            </button>
+                                    <div class="flex items-center gap-1.5">
+                                        <div class="inline-flex items-center rounded-lg border member-border-line member-bg-raised h-9 shrink-0">
+                                            <button type="button" @click="decQty(item.id)" class="w-7 h-full text-sm font-bold member-text-muted hover:member-text-fg">−</button>
+                                            <span class="w-6 text-center text-xs font-bold member-text-fg tabular-nums" x-text="getQty(item.id)"></span>
+                                            <button type="button" @click="incQty(item.id, item.stock_quantity)" class="w-7 h-full text-sm font-bold member-text-muted hover:member-text-fg">+</button>
                                         </div>
-                                    </form>
+                                        <button type="button" @click="openConfirm(item)" class="h-9 flex-1 rounded-lg member-bg-brand member-text-on-brand text-xs font-bold px-2.5 truncate">
+                                            Buy Now
+                                        </button>
+                                    </div>
                                 </template>
                                 <template x-if="item.stock_quantity <= 0">
                                     <div class="h-9 rounded-lg border member-border-line member-bg-raised flex items-center justify-center text-xs font-semibold member-text-muted">
@@ -248,21 +262,50 @@
                     </div>
                     <p x-show="detailItem?.description" class="text-xs member-text-muted leading-relaxed" x-text="detailItem?.description"></p>
                     <template x-if="detailItem && detailItem.stock_quantity > 0">
-                        <form method="POST" action="{{ route('app.portal.supplements.order') }}" class="pt-2 flex items-center gap-2" onsubmit="return confirm('Place order for pickup &amp; pay at gym reception?')">
-                            @csrf
-                            <input type="hidden" name="inventory_item_id" :value="detailItem.id">
-                            <input type="hidden" name="quantity" :value="getQty(detailItem.id)">
+                        <div class="pt-2 flex items-center gap-2">
                             <div class="inline-flex items-center rounded-xl border member-border-line member-bg-raised h-11 shrink-0">
                                 <button type="button" @click="decQty(detailItem.id)" class="w-9 h-full text-base font-bold member-text-muted">−</button>
                                 <span class="w-7 text-center text-sm font-bold member-text-fg tabular-nums" x-text="getQty(detailItem.id)"></span>
                                 <button type="button" @click="incQty(detailItem.id, detailItem.stock_quantity)" class="w-9 h-full text-base font-bold member-text-muted">+</button>
                             </div>
-                            <button type="submit" class="h-11 flex-1 rounded-xl member-bg-brand member-text-on-brand text-sm font-bold">
+                            <button type="button" @click="openConfirm(detailItem)" class="h-11 flex-1 rounded-xl member-bg-brand member-text-on-brand text-sm font-bold">
                                 Buy Now · Pay at Gym
                             </button>
-                        </form>
+                        </div>
                     </template>
                 </div>
+            </div>
+        </div>
+
+        <!-- Order Confirmation Modal -->
+        <div x-show="confirmOrder !== null" x-cloak class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4" @click.self="confirmOrder = null">
+            <div class="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl border member-border-line member-bg-surface p-5 space-y-4 shadow-2xl" x-show="confirmOrder">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-base font-bold member-text-fg">Confirm Your Order</h3>
+                    <button type="button" @click="confirmOrder = null" class="w-8 h-8 rounded-full member-bg-raised member-text-muted flex items-center justify-center text-sm font-bold">✕</button>
+                </div>
+                <div class="rounded-xl border member-border-line member-bg-raised p-3 flex items-center gap-3">
+                    <template x-if="confirmOrder?.item?.image_url">
+                        <img :src="confirmOrder.item.image_url" alt="" class="w-14 h-14 rounded-lg object-contain bg-white p-1 shrink-0">
+                    </template>
+                    <div class="min-w-0 flex-1">
+                        <p class="text-sm font-semibold member-text-fg truncate" x-text="confirmOrder?.item?.name"></p>
+                        <p class="text-xs member-text-muted" x-text="(confirmOrder?.item?.size_label ? confirmOrder.item.size_label + ' · ' : '') + 'Qty: ' + (confirmOrder?.qty || 1)"></p>
+                    </div>
+                    <span class="text-base font-bold member-text-fg tabular-nums shrink-0" x-text="formatPrice(confirmOrder?.total)"></span>
+                </div>
+                <div class="rounded-xl member-bg-brand-5 border member-border-brand p-3 text-xs member-text-fg">
+                    Pay <strong x-text="formatPrice(confirmOrder?.total)"></strong> at <strong>Gym Reception</strong> when you pick up your supplement.
+                </div>
+                <form method="POST" action="{{ route('app.portal.supplements.order') }}" class="flex items-center gap-2">
+                    @csrf
+                    <input type="hidden" name="inventory_item_id" :value="confirmOrder?.item?.id">
+                    <input type="hidden" name="quantity" :value="confirmOrder?.qty || 1">
+                    <button type="button" @click="confirmOrder = null" class="h-11 px-4 rounded-xl border member-border-line text-sm font-semibold member-text-muted">Cancel</button>
+                    <button type="submit" class="h-11 flex-1 rounded-xl member-bg-brand member-text-on-brand text-sm font-bold">
+                        Confirm Order
+                    </button>
+                </form>
             </div>
         </div>
     </div>
