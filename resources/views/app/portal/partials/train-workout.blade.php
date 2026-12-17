@@ -69,6 +69,15 @@
             } catch (error) { this.trackerError = error.message || 'Could not remove this set.'; return false; }
             finally { this.trackerBusy = false; }
         },
+        get historyGroups() {
+            const groups = new Map();
+            for (const row of this.historyRows) {
+                const key = [row.logged_on, row.plan_id, row.exercise_id].join(':');
+                if (!groups.has(key)) groups.set(key, {key, date: row.logged_on, title: row.exercise_name, plan: row.plan_title, sets: []});
+                groups.get(key).sets.push(row);
+            }
+            return Array.from(groups.values()).map(group => ({...group, sets: group.sets.slice().sort((a,b) => Number(a.set_number) - Number(b.set_number))}));
+        },
         async loadWorkoutHistory(reset = false) {
             if (this.historyLoading) return;
             this.historyLoading = true; this.historyError = '';
@@ -149,11 +158,24 @@
             <p x-show="historyLoading" role="status" class="text-sm member-text-muted">Loading history…</p>
             <div x-show="historyError" role="alert" class="rounded-lg member-bg-surface border member-border-line p-3 text-sm member-text-muted"><p x-text="historyError"></p><button type="button" @click="loadWorkoutHistory(true)" class="min-h-11 member-text-accent font-semibold">Try again</button></div>
             <p x-show="!historyLoading && !historyError && !historyRows.length" class="rounded-xl border member-border-line member-bg-surface p-4 text-sm member-text-muted">No sets logged yet. Save your first workout set to see it here.</p>
-            <template x-for="row in historyRows" :key="row.id">
-                <article class="rounded-xl border member-border-line member-bg-surface p-3 space-y-1">
-                    <div class="flex items-start justify-between gap-3"><h3 class="text-sm font-semibold member-text-fg" x-text="row.exercise_name"></h3><span class="text-xs member-text-muted shrink-0" x-text="row.logged_on"></span></div>
-                    <p class="text-xs member-text-muted" x-text="row.plan_title"></p>
-                    <p class="text-sm member-text-fg" x-text="'Set ' + row.set_number + ' · ' + (row.tracking_type === 'time' ? row.duration_seconds + ' sec' : row.reps + ' reps') + (row.weight_kg === null ? '' : ' · ' + Number(row.weight_kg) + ' kg')"></p>
+            <template x-for="group in historyGroups" :key="group.key">
+                <article class="rounded-xl border member-border-line member-bg-surface p-4 space-y-3">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <h3 class="text-base font-semibold member-text-fg" x-text="group.title"></h3>
+                            <p class="text-xs member-text-muted" x-text="group.plan"></p>
+                        </div>
+                        <span class="text-xs member-text-muted shrink-0 tabular-nums" x-text="group.date"></span>
+                    </div>
+                    <div class="rounded-lg border member-border-line member-bg-canvas divide-y member-divide-line">
+                        <template x-for="row in group.sets" :key="row.id">
+                            <div class="grid grid-cols-[1fr_1fr_1fr] gap-2 items-center px-3 py-2.5 text-sm">
+                                <span class="member-text-muted text-xs" x-text="'Set ' + row.set_number"></span>
+                                <span class="member-text-fg font-semibold tabular-nums" x-text="row.tracking_type === 'time' ? row.duration_seconds + ' sec' : row.reps + ' reps'"></span>
+                                <span class="member-text-fg text-right tabular-nums" x-text="row.weight_kg === null ? '—' : Number(row.weight_kg) + ' kg'"></span>
+                            </div>
+                        </template>
+                    </div>
                 </article>
             </template>
             <button type="button" x-show="historyMore" :disabled="historyLoading" @click="loadWorkoutHistory()" class="w-full min-h-11 rounded-lg border member-border-line member-text-accent font-semibold text-sm">Load more</button>

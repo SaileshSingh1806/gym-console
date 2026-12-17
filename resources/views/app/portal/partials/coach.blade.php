@@ -5,23 +5,8 @@
                         $ptUsed = (int) ($activePt->used_sessions ?? 0);
                         $ptTotal = (int) ($activePt->total_sessions ?? 1);
                         $ptRemaining = max(0, (int) ($activePt->remaining_sessions ?? ($ptTotal - $ptUsed)));
-                        $ptPct = min(100, round(($ptUsed / max(1, $ptTotal)) * 100));
+                        $ptPct = max(0, min(100, round(($ptUsed / max(1, $ptTotal)) * 100)));
                         $coachName = $activePt->trainer?->full_name ?? ($member->assignedTrainer?->full_name ?? 'Personal Fitness Coach');
-
-                        // Dynamic 100% Ratio Color System for PT Sessions (Green >= 75%, Yellow 40-74%, Red < 40%)
-                        if ($ptPct >= 75) {
-                            $ptBarGrad = 'from-emerald-500 via-green-400 to-teal-400';
-                            $ptBarShadow = 'shadow-emerald-500/25 shadow-none';
-                            $ptTextColor = 'text-emerald-400';
-                        } elseif ($ptPct >= 40) {
-                            $ptBarGrad = 'from-amber-500 via-yellow-400 to-amber-300';
-                            $ptBarShadow = 'shadow-amber-500/25 shadow-none';
-                            $ptTextColor = 'text-yellow-400';
-                        } else {
-                            $ptBarGrad = 'from-rose-600 via-rose-500 to-red-400';
-                            $ptBarShadow = 'shadow-rose-500/25 shadow-none';
-                            $ptTextColor = 'text-rose-400';
-                        }
                     @endphp
 
                     <!-- Coach Spotlight Card -->
@@ -69,20 +54,14 @@
                             </div>
                         </div>
 
-                        <!-- Progress Bar & Breakdown with 100% Ratio Zones -->
-                        <div class="relative z-10 space-y-2 pt-2 border-t member-border-line">
-                            <div class="relative w-full member-bg-raised rounded-full h-3.5 p-0.5 overflow-hidden border member-border-line ">
-                                <!-- 100% Ratio Track Zone Marks (0-40% Red, 40-75% Yellow, 75-100% Green) -->
-                                <div class="absolute inset-0 flex pointer-events-none opacity-30">
-                                    <div class="w-[40%] h-full border-r border-rose-500/30 bg-rose-500/5"></div>
-                                    <div class="w-[35%] h-full border-r border-amber-500/30 bg-amber-500/5"></div>
-                                    <div class="w-[25%] h-full bg-emerald-500/5"></div>
-                                </div>
-                                <div class="relative z-10 h-full rounded-full member-bg-brand transition-all duration-500" style="width: {{ $ptPct }}%"></div>
+                        <!-- Session usage -->
+                        <div class="space-y-2 pt-3 border-t member-border-line">
+                            <div class="flex flex-wrap items-center justify-between gap-2 text-xs member-text-muted">
+                                <span>Sessions used: <strong class="member-text-fg">{{ $ptUsed }} of {{ $ptTotal }}</strong></span>
+                                <span>{{ $ptPct }}%</span>
                             </div>
-                            <div class="flex items-center justify-between text-xs member-text-muted">
-                                <span>Used: <strong class="member-text-fg font-mono">{{ $ptUsed }}</strong> of {{ $ptTotal }} Sessions (<span class="{{ $ptTextColor }} font-semibold font-mono">{{ $ptPct }}%</span>)</span>
-                                <span class="{{ $ptTextColor }} font-semibold">{{ $ptRemaining }} Sessions Available</span>
+                            <div class="w-full member-bg-raised rounded-full h-2 overflow-hidden border member-border-line" role="progressbar" aria-label="PT sessions used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $ptPct }}">
+                                <div class="h-full rounded-full member-bg-brand" style="width: {{ $ptPct }}%"></div>
                             </div>
                         </div>
 
@@ -146,6 +125,11 @@
                                 @endforeach
                             </div>
                         </div>
+                    @else
+                        <section class="rounded-xl member-bg-surface border member-border-line p-4 space-y-1">
+                            <h4 class="text-base font-semibold member-text-fg">Upcoming Scheduled Sessions</h4>
+                            <p class="text-sm member-text-muted">No upcoming sessions scheduled.</p>
+                        </section>
                     @endif
 
                     <!-- Verified PT Sessions Timeline -->
@@ -271,19 +255,17 @@
                             <div class="p-3.5 rounded-[10px] member-bg-canvas-80 border member-border-line space-y-1">
                                 <div class="text-lg"><svg aria-hidden="true" class="w-5 h-5 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/></svg></div>
                                 <div class="text-xs font-semibold member-text-fg">Form Correction</div>
-                                <p class="text-xs member-text-muted leading-snug">100% injury prevention with dedicated rep supervision.</p>
+                                <p class="text-xs member-text-muted leading-snug">Technique feedback during supervised training.</p>
                             </div>
                             <div class="p-3.5 rounded-[10px] member-bg-canvas-80 border member-border-line space-y-1">
                                 <div class="text-lg"><svg aria-hidden="true" class="w-5 h-5 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18M6 15l5-5 4 3 6-7"/></svg></div>
-                                <div class="text-xs font-semibold member-text-fg">3x Faster Results</div>
-                                <p class="text-xs member-text-muted leading-snug">Strict accountability with date-wise measurement tracking.</p>
+                                <div class="text-xs font-semibold member-text-fg">Progress Tracking</div>
+                                <p class="text-xs member-text-muted leading-snug">Review your recorded measurements over time.</p>
                             </div>
                         </div>
 
                         <div class="pt-3">
-                            <div class="inline-block px-5 py-2.5 rounded-[10px] member-bg-brand-15 member-text-accent border member-border-brand-30 font-semibold text-xs">
-                                Contact the front desk to get started
-                            </div>
+                            <button type="button" @click="setPortalTab('memberships', 'member-contact')" class="min-h-11 px-5 rounded-lg member-bg-brand member-text-on-brand font-semibold text-sm">Contact gym</button>
                         </div>
                     </div>
                 @endif

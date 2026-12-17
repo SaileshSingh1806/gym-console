@@ -3,7 +3,7 @@
                     <summary class="flex items-center justify-between gap-3 cursor-pointer list-none">
                         <div class="flex items-center gap-3 min-w-0">
                             <div class="w-10 h-10 rounded-[10px] member-bg-brand-15 member-text-accent flex items-center justify-center font-semibold text-lg shrink-0 border member-border-brand-30">
-                                ⚖️
+                                <svg aria-hidden="true" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20V4m0 16h16M7 15l4-5 4 3 5-7"/></svg>
                             </div>
                             <div class="min-w-0">
                                 <h3 class="text-sm sm:text-base font-semibold member-text-fg tracking-tight truncate">Body measurements</h3>
@@ -64,7 +64,7 @@
                                             <span class="text-xs  font-semibold member-text-accent  block">Weight</span>
                                             <div class="text-lg sm:text-xl font-semibold member-text-fg mt-0.5 font-mono">{{ $latestMeasurement['weight'] }} <span class="text-xs member-text-muted">kg</span></div>
                                             @if($weightDiff !== null)
-                                                <span class="inline-block px-1.5 py-0.2 rounded text-xs font-semibold mt-1 {{ $weightDiff <= 0 ? 'bg-emerald-500/20 text-emerald-300' : 'member-bg-brand-20 member-text-accent' }}">
+                                                <span class="inline-block px-1.5 py-0.2 rounded text-xs font-semibold mt-1 member-bg-raised member-text-fg">
                                                     {{ $weightDiff <= 0 ? ($weightDiff . ' kg') : ('+' . $weightDiff . ' kg') }}
                                                 </span>
                                             @else
@@ -88,7 +88,7 @@
                                             <span class="text-xs  font-semibold text-emerald-400  block">Waist</span>
                                             <div class="text-lg sm:text-xl font-semibold member-text-fg mt-0.5 font-mono">{{ $latestMeasurement['waist'] }} <span class="text-xs member-text-muted">in</span></div>
                                             @if($waistDiff !== null)
-                                                <span class="inline-block px-1.5 py-0.2 rounded text-xs font-semibold mt-1 {{ $waistDiff <= 0 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300' }}">
+                                                <span class="inline-block px-1.5 py-0.2 rounded text-xs font-semibold mt-1 member-bg-raised member-text-fg">
                                                     {{ $waistDiff <= 0 ? ($waistDiff . ' in') : ('+' . $waistDiff . ' in') }}
                                                 </span>
                                             @else
@@ -162,7 +162,7 @@
                                                 <span class="text-xs  font-semibold member-text-accent block">Body Fat</span>
                                                 <div class="text-base font-semibold member-text-fg mt-0.5 font-mono">{{ $latestMeasurement['body_fat'] }}%</div>
                                                 @if($fatDiff !== null)
-                                                    <span class="inline-block px-1.5 py-0.2 rounded text-xs font-semibold mt-0.5 {{ $fatDiff <= 0 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300' }}">
+                                                    <span class="inline-block px-1.5 py-0.2 rounded text-xs font-semibold mt-0.5 member-bg-raised member-text-fg">
                                                         {{ $fatDiff <= 0 ? ($fatDiff . '%') : ('+' . $fatDiff . '%') }}
                                                     </span>
                                                 @endif
@@ -218,6 +218,7 @@
                             @endif
                         </div>
 
+                        @include('app.portal.partials.measurement-trends')
                         <!-- Date-Wise Historical Logs Section -->
                         <div class="pt-1 space-y-2.5">
                             <div class="flex items-center justify-between">

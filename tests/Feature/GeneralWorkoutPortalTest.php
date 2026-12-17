@@ -214,6 +214,26 @@ class GeneralWorkoutPortalTest extends TestCase
             ->assertUnprocessable();
     }
 
+    public function test_measurement_trends_use_recorded_values_and_preserve_history(): void
+    {
+        $this->memberA->update(['metadata' => ['measurements' => [
+            ['date' => '2026-12-01', 'weight' => 72, 'waist' => 32],
+        ]]]);
+        $url = route('app.portal', ['tab' => 'attendance']);
+        $this->actingAs($this->memberUserA)->get($url)
+            ->assertOk()->assertSee('Measurement trends')->assertSee('Download measurement CSV')
+            ->assertDontSee('Weight trend');
+
+        $this->memberA->update(['metadata' => ['measurements' => [
+            ['date' => '2026-12-08', 'weight' => 73, 'waist' => 31],
+            ['date' => '2026-12-01', 'weight' => 72, 'waist' => 32],
+        ]]]);
+        $this->get($url, ['X-Portal-Screen' => '1'])
+            ->assertOk()->assertSee('Weight trend')->assertSee('Waist trend')
+            ->assertDontSee('Body fat trend')->assertSee('Assessment History')
+            ->assertSee('Download measurement CSV');
+    }
+
     public function test_expired_member_cannot_request_portal_fragments(): void
     {
         $this->memberA->update(['status' => 'EXPIRED']);

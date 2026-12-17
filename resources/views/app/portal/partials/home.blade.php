@@ -11,12 +11,32 @@
                             <h1 class="text-xl sm:text-2xl font-semibold tracking-tight member-text-fg break-words">{{ $member->full_name }}</h1>
                         </div>
                     </div>
-<span class="text-xs member-text-muted">{{ ucfirst(strtolower($member->status)) }}</span></div>
-<section class="rounded-xl border member-border-line member-bg-surface p-4 space-y-3"><h2 class="text-base font-semibold member-text-fg">{{ $activeMembership?->plan?->name ?? 'No active plan' }}</h2><div class="grid grid-cols-2 gap-3"><div><p class="text-xs member-text-muted">Days left</p><p class="text-2xl member-text-fg font-semibold">{{ $daysLeft ?? '—' }}</p></div><div class="text-right"><p class="text-xs member-text-muted">Amount due</p><p class="text-xl font-semibold {{ $remainingAmt > 0 ? 'text-amber-300' : 'text-emerald-400' }}">{{ $currency }}{{ number_format($remainingAmt,2) }}</p></div></div>
-@if($remainingAmt > 0 || ($daysLeft !== null && $daysLeft <= 7))<button type="button" @click="setPortalTab('memberships', 'member-contact')" class="min-h-11 w-full rounded-[10px] member-bg-brand member-text-on-brand font-semibold">{{ $remainingAmt > 0 ? 'Pay at desk' : 'Renew membership' }}</button>@endif</section>
-@if(auth()->user()->role === 'member' && (int) $member->user_id === (int) auth()->id() && $member->branch_id)
-<a href="{{ route('app.portal.fuel.index') }}" class="block rounded-2xl member-bg-surface border member-border-line p-4 space-y-2"><p class="text-xs font-semibold member-text-accent">FUEL BAR</p><h2 class="text-xl font-semibold member-text-fg">Eat well. Train better.</h2><p class="text-sm member-text-muted">Fresh food, ready for gym pickup.</p><span class="inline-flex min-h-11 items-center member-text-accent font-semibold">Explore menu →</span></a>
-@endif
+                    <span class="px-2.5 py-1 rounded-full border member-border-line member-bg-surface text-xs font-medium member-text-muted shrink-0">{{ ucfirst(strtolower($member->status)) }}</span>
+                </div>
+                <section class="rounded-xl border member-border-line member-bg-surface p-4 space-y-3" aria-label="Membership overview">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <p class="text-xs member-text-muted">Membership</p>
+                            <h2 class="text-lg font-semibold member-text-fg break-words">{{ $activeMembership?->plan?->name ?? 'No active plan' }}</h2>
+                        </div>
+                        <button type="button" @click="setPortalTab('memberships')" class="min-h-11 shrink-0 text-sm font-semibold member-text-accent">Details <span aria-hidden="true">→</span></button>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div class="rounded-lg border member-border-line member-bg-canvas p-3">
+                            <p class="text-xs member-text-muted">Days left</p>
+                            <p class="text-2xl tabular-nums member-text-fg font-semibold">{{ $daysLeft ?? '—' }}</p>
+                            @if($activeMembership?->end_date)<p class="text-xs member-text-muted">Until {{ $activeMembership->end_date->format('d M Y') }}</p>@endif
+                        </div>
+                        <div class="rounded-lg border member-border-line member-bg-canvas p-3">
+                            <p class="text-xs member-text-muted">Amount due</p>
+                            <p class="text-xl tabular-nums font-semibold break-words {{ $remainingAmt > 0 ? 'text-amber-300' : 'member-text-fg' }}">{{ $currency }}{{ number_format($remainingAmt,2) }}</p>
+                            @if($activeMembership && $remainingAmt <= 0)<p class="text-xs text-emerald-400">Paid</p>@endif
+                        </div>
+                    </div>
+                    @if($remainingAmt > 0 || ($daysLeft !== null && $daysLeft <= 7))
+                        <button type="button" @click="setPortalTab('memberships', 'member-contact')" class="min-h-11 w-full rounded-lg member-bg-brand member-text-on-brand font-semibold">{{ $remainingAmt > 0 ? 'Pay at desk' : 'Renew membership' }}</button>
+                    @endif
+                </section>
                 <section class="rounded-xl border member-border-line member-bg-surface p-3 sm:p-4 space-y-3" aria-labelledby="weekly-attendance-heading">
                     @php
                         $weekEnd = $startOfWeek->copy()->addDays(6);
@@ -96,7 +116,7 @@
                                                         <p class="text-xs {{ $occurrence['booked'] || $occurrence['left']>0 ? 'member-text-accent' : 'member-text-muted' }}">{{ $occurrence['category']==='steam' ? 'Check available slots' : ($occurrence['booked'] ? 'Booked' : ($occurrence['left'] ? $occurrence['left'].' seats available' : 'Fully booked')) }}</p>
                                                     </div>
                                                 </div>
-                                                <a href="{{ $occurrence['booked'] && $occurrence['category']!=='steam' ? route('app.portal.sessions',['view'=>'bookings']) : $sessionUrl }}" class="h-11 w-[104px] shrink-0 inline-flex items-center justify-center rounded-lg px-2 text-xs font-semibold leading-tight text-center {{ $occurrence['booked'] || !$occurrence['left'] || (float)$sessionClass->fee>0 ? 'border member-border-line member-text-fg' : 'member-bg-brand member-text-on-brand' }}">{{ $occurrence['category']==='steam' ? 'View Slots' : ($occurrence['booked'] ? 'My Booking' : (!$occurrence['left'] || (float)$sessionClass->fee>0 ? 'View Session' : 'View & Enroll')) }}</a>
+                                                <a href="{{ $occurrence['booked'] && $occurrence['category']!=='steam' ? route('app.portal.sessions',['view'=>'bookings']) : $sessionUrl }}" class="min-h-11 w-[104px] shrink-0 inline-flex items-center justify-center rounded-lg px-2 text-xs font-semibold leading-tight text-center {{ $occurrence['booked'] || !$occurrence['left'] || (float)$sessionClass->fee>0 ? 'border member-border-line member-text-fg' : 'member-bg-brand member-text-on-brand' }}">{{ $occurrence['category']==='steam' ? 'View Slots' : ($occurrence['booked'] ? 'My Booking' : (!$occurrence['left'] || (float)$sessionClass->fee>0 ? 'View Session' : 'View & Enroll')) }}</a>
                                             </article>
                                         @empty
                                             <p class="mt-1 text-xs member-text-muted">No upcoming sessions {{ $dayLabel === 'Today' ? 'today' : 'tomorrow' }}.</p>
@@ -119,8 +139,27 @@
                         </button>
                     </section>
                 @endif
-@if(isset($upcomingPtSessions) && $upcomingPtSessions->isNotEmpty())
-@php $nextPt = $upcomingPtSessions->first(); @endphp
-<button type="button" @click="setPortalTab('pt')" class="w-full text-left rounded-xl border member-border-line member-bg-surface p-3"><span class="block member-text-fg font-semibold">Upcoming personal training</span><span class="block text-sm member-text-muted">{{ $nextPt->session_date?->format('D, d M') }} · {{ \Carbon\Carbon::parse($nextPt->start_time)->format('g:i A') }} · {{ $nextPt->trainer?->full_name ?? 'Coach' }}</span></button>
-@endif
+                @if(isset($upcomingPtSessions) && $upcomingPtSessions->isNotEmpty())
+                    @php $nextPt = $upcomingPtSessions->first(); @endphp
+                    <button type="button" @click="setPortalTab('pt')" class="w-full text-left rounded-xl border member-border-line member-bg-surface p-4 flex items-center justify-between gap-3">
+                        <span class="min-w-0">
+                            <span class="block text-xs member-text-muted">Next PT session</span>
+                            <span class="block member-text-fg font-semibold">{{ $nextPt->session_date?->format('D, d M') }} · {{ \Carbon\Carbon::parse($nextPt->start_time)->format('g:i A') }}</span>
+                            <span class="block text-xs member-text-muted">{{ $nextPt->trainer?->full_name ?? 'Coach' }}</span>
+                        </span>
+                        <span class="text-xs member-text-accent font-semibold shrink-0">View <span aria-hidden="true">→</span></span>
+                    </button>
+                @endif
+                @if(auth()->user()->role === 'member' && (int) $member->user_id === (int) auth()->id() && $member->branch_id)
+                    <a href="{{ route('app.portal.fuel.index') }}" class="flex items-center gap-3 rounded-xl member-bg-surface border member-border-line p-4 min-h-20">
+                        <span class="w-11 h-11 shrink-0 flex items-center justify-center rounded-lg member-bg-raised member-text-accent">
+                            <svg aria-hidden="true" class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v18M17 3c-2 3-3 5-3 8h5V3m0 8v10"/></svg>
+                        </span>
+                        <span class="flex-1 min-w-0">
+                            <span class="block text-base font-semibold member-text-fg">Fuel Bar</span>
+                            <span class="block text-xs member-text-muted">Order food for gym pickup</span>
+                        </span>
+                        <span class="shrink-0 text-sm font-semibold member-text-accent">Menu <span aria-hidden="true">→</span></span>
+                    </a>
+                @endif
 </div>

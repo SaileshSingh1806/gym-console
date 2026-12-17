@@ -264,8 +264,8 @@
                                     @foreach($weekdayNames as $dayIndex => $day)
                                         <button type="button" @click="workoutDay = '{{ $day }}'; search = ''; showWorkout = false; stopRest()" :aria-pressed="workoutDay === '{{ $day }}'"
                                                 :class="workoutDay === '{{ $day }}' ? 'member-bg-brand member-text-on-brand' : 'member-bg-raised member-text-muted'"
-                                                class="min-h-12 rounded-lg min-w-0 text-center py-2">
-                                            <span class="block text-[10px] font-medium">{{ ucfirst(substr($day, 0, 3)) }}</span>
+                                                class="min-h-12 rounded-lg min-w-0 text-center py-2 border border-transparent">
+                                            <span class="block text-xs font-medium">{{ ucfirst(substr($day, 0, 3)) }}</span>
                                             <span class="block text-sm font-semibold">{{ now()->startOfWeek()->addDays($dayIndex)->format('d') }}</span>
                                         </button>
                                     @endforeach
@@ -296,7 +296,7 @@
                                 <details class="rounded-xl border member-border-line member-bg-surface p-3 text-xs member-text-muted"><summary class="font-semibold member-text-fg cursor-pointer">Workout Notes</summary><p class="mt-2 whitespace-pre-line">{{ $plan->notes }}</p></details>
                             @endif
                                 <!-- Live Rest Timer Countdown Banner -->
-                                <div x-show="restLeft > 0" x-cloak class="rounded-[10px] border member-border-brand-50 member-bg-surface p-4 shadow-none space-y-3">
+                                <div x-show="restLeft > 0" x-cloak role="timer" aria-label="Rest timer" class="rounded-xl border member-border-brand-50 member-bg-surface p-4 space-y-3">
                                     <div class="flex items-center justify-between gap-3">
                                         <div class="min-w-0">
                                             <span class="text-xs font-semibold  tracking-wide member-text-accent block">Rest Timer</span>
@@ -310,9 +310,9 @@
                                              :style="'width: ' + (restTotal > 0 ? Math.min(100, Math.round((restLeft / restTotal) * 100)) : 0) + '%'"></div>
                                     </div>
                                     <div class="flex items-center justify-end gap-2">
-                                        <button type="button" @click="adjustRest(-15)" class="px-3 py-1.5 rounded-[10px] member-bg-canvas border member-border-line text-xs font-semibold member-text-muted hover:member-border-brand-50 cursor-pointer">-15s</button>
+                                        <button type="button" @click="adjustRest(-15)" class="min-h-11 px-3 rounded-lg member-bg-canvas border member-border-line text-xs font-semibold member-text-muted hover:member-border-brand-50 cursor-pointer">-15s</button>
                                         <button type="button" @click="adjustRest(15)" class="px-3 py-1.5 rounded-[10px] member-bg-canvas border member-border-line text-xs font-semibold member-text-muted hover:member-border-brand-50 cursor-pointer">+15s</button>
-                                        <button type="button" @click="stopRest()" class="px-4 py-1.5 rounded-[10px] member-bg-brand member-text-on-brand text-xs font-semibold hover:member-bg-brand-hover cursor-pointer">Skip Rest</button>
+                                        <button type="button" @click="stopRest()" class="min-h-11 px-4 rounded-lg member-bg-brand member-text-on-brand text-xs font-semibold hover:member-bg-brand-hover cursor-pointer">Skip Rest</button>
                                     </div>
                                 </div>
 
