@@ -1,0 +1,113 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+
+const source = fs.readFileSync('public/pwa-worker.js', 'utf8');
+function worker(fetchImpl, cachedShell = null) {
+    const handlers = new Map();
+    const cacheReads = [];
+    const context = {
+        self: { location: { origin: 'https://gym.example' }, addEventListener: (name, fn) => handlers.set(name, fn) },
+        caches: { match: async path => { cacheReads.push(path); return cachedShell; } },
+        fetch: fetchImpl, URL, Response, Request, AbortController, setTimeout, clearTimeout, console,
+    };
+    vm.runInNewContext(source, context);
+    function dispatch(path, { method = 'GET', mode = 'navigate', destination = 'document' } = {}) {
+        let response;
+        handlers.get('fetch')({
+            request: { url: 'https://gym.example' + path, method, mode, destination },
+            respondWith: value => { response = value; },
+            waitUntil: () => {},
+        });
+        return response;
+    }
+    return { dispatch, cacheReads };
+}
+
+test('authenticated navigation stays network-only with no-store', async () => {
+    const network = new Response('private page');
+    const app = worker(async (_request, options) => {
+        assert.equal(options.cache, 'no-store');
+        assert.ok(options.signal instanceof AbortSignal);
+        return network;
+    });
+    assert.equal(await app.dispatch('/app/portal'), network);
+    assert.deepEqual(app.cacheReads, []);
+});
+
+test('offline navigation serves only the public shell with 503 and no-store', async () => {
+    const app = worker(async () => { throw new Error('offline'); }, new Response('offline shell'));
+    const result = await app.dispatch('/app/portal');
+    assert.equal(result.status, 503);
+    assert.equal(result.headers.get('Cache-Control'), 'no-store');
+    assert.equal(await result.text(), 'offline shell');
+    assert.deepEqual(app.cacheReads, ['/pwa/offline.html']);
+});
+
+test('an online server error is not disguised as the offline shell', async () => {
+    const network = new Response('server error', {status: 500});
+    const app = worker(async () => network);
+    assert.equal(await app.dispatch('/app/portal'), network);
+    assert.deepEqual(app.cacheReads, []);
+});
+
+test('private fragments and mutation requests bypass service-worker caching', () => {
+    const app = worker(async () => { throw new Error('unexpected fetch'); });
+    assert.equal(app.dispatch('/app/portal?tab=diets', {mode: 'cors', destination: ''}), undefined);
+    assert.equal(app.dispatch('/app/portal/sessions/1/book', {method: 'POST'}), undefined);
+    assert.deepEqual(app.cacheReads, []);
+});
+
+test('class live-refresh script parses as JavaScript', () => {
+    const template = fs.readFileSync('resources/views/app/portal/sessions.blade.php', 'utf8');
+    const script = template.match(/<script>([\s\S]*?)<\/script>/)[1];
+    assert.doesNotThrow(() => new vm.Script(script));
+});
+
+function portalMethods({ online = true, hidden = false, fetchImpl }) {
+    const template = fs.readFileSync('resources/views/app/portal/index.blade.php', 'utf8');
+    const start = template.indexOf('async checkPendingPtSessions()');
+    const end = template.indexOf('finishPortalNavigation(name) {', start);
+    const code = template.slice(start, end)
+        .replace("{{ route('app.portal.pending-pt-sessions') }}", '/pending')
+        .replace("@js(route('app.portal'))", "'/app/portal'");
+    const context = {navigator: {onLine: online}, document: {hidden}, fetch: fetchImpl,
+        window: {location: {origin: 'https://gym.example'}}, URL, AbortController, setTimeout, clearTimeout};
+    const methods = vm.runInNewContext('({' + code + '})', context);
+    return Object.assign(methods, {portalUnavailable: false, portalOffline: !online,
+        portalLoaded: {}, portalLoading: {}, portalErrors: {}, portalSlow: {}, portalHtml: {},
+        finishPortalNavigation: () => {}, canConfirmPt: true, ptPollInFlight: false});
+}
+
+test('offline tabs show an error without sending a request', async () => {
+    const portal = portalMethods({online: false, fetchImpl: () => { throw new Error('unexpected fetch'); }});
+    await portal.loadPortalScreen('workouts');
+    assert.match(portal.portalErrors.workouts, /offline/);
+    assert.equal(portal.portalLoading.workouts, undefined);
+});
+
+test('tab load deduplicates concurrent fetches and retains loaded content', async () => {
+    let calls = 0;
+    let resolveFetch;
+    const portal = portalMethods({fetchImpl: () => { calls++; return new Promise(resolve => { resolveFetch = resolve; }); }});
+    const first = portal.loadPortalScreen('workouts');
+    await portal.loadPortalScreen('workouts');
+    resolveFetch(new Response('<div>Workout</div>', {headers: {'X-Portal-Screen': 'workouts'}}));
+    await first;
+    await portal.loadPortalScreen('workouts');
+    assert.equal(calls, 1);
+    assert.equal(portal.portalLoaded.workouts, true);
+    assert.equal(portal.portalLoading.workouts, false);
+    assert.equal(portal.portalHtml.workouts, '<div>Workout</div>');
+});
+
+test('PT polling skips hidden and offline screens', async () => {
+    const fetchImpl = () => { throw new Error('unexpected fetch'); };
+    const hidden = portalMethods({hidden: true, fetchImpl});
+    const offline = portalMethods({online: false, fetchImpl});
+    await hidden.checkPendingPtSessions();
+    await offline.checkPendingPtSessions();
+    assert.equal(hidden.ptPollInFlight, false);
+    assert.equal(offline.ptPollInFlight, false);
+});

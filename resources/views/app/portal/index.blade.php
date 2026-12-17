@@ -11,6 +11,9 @@
         portalLoaded: { [@js($activeTab)]: true },
         portalLoading: {},
         portalErrors: {},
+        portalSlow: {},
+        portalOffline: !navigator.onLine,
+        ptPollInFlight: false,
         portalIntent: null,
         portalUnavailable: @js(! $member || ($isMembershipExpired ?? false)),
         membershipSection: @js($activeTab === 'attendance' ? 'visits' : 'plan'),
@@ -105,10 +108,16 @@
         },
 
         async checkPendingPtSessions() {
+            if (!this.canConfirmPt || this.ptPollInFlight || document.hidden || this.portalOffline) return;
+            this.ptPollInFlight = true;
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 10000);
             try {
-                const res = await fetch('{{ route('app.portal.pending-pt-sessions') }}');
+                const res = await fetch('{{ route('app.portal.pending-pt-sessions') }}', {cache: 'no-store', credentials: 'same-origin', signal: controller.signal});
+                if (!res.ok || res.redirected) return;
                 const data = await res.json();
-                if (data && data.pending && data.pending.length > 0) {
+                if (!Array.isArray(data?.pending)) return;
+                if (data.pending.length > 0) {
                     if (!this.activePendingPt) {
                         this.activePendingPt = (({token, otp_code, confirmation_token, ...safe}) => safe)(data.pending[0]);
                     } else if (!this.showPtConfirmModal && this.activePendingPt.id !== data.pending[0].id) {
@@ -117,13 +126,28 @@
                 } else if (!this.showPtConfirmModal) {
                     this.activePendingPt = null;
                 }
-            } catch (e) {}
+            } catch (e) {} finally {
+                clearTimeout(timer);
+                this.ptPollInFlight = false;
+            }
+        },
+
+        portalReconnected() {
+            this.portalOffline = false;
+            if (!this.portalLoaded[this.tab]) this.loadPortalScreen(this.tab);
+            this.checkPendingPtSessions();
         },
 
         async loadPortalScreen(name) {
             if (this.portalUnavailable || this.portalLoaded[name] || this.portalLoading[name]) return;
+            if (this.portalOffline || !navigator.onLine) {
+                this.portalErrors[name] = 'You are offline. Reconnect to load this section.';
+                return;
+            }
             this.portalLoading[name] = true;
-            this.portalErrors[name] = false;
+            this.portalErrors[name] = '';
+            this.portalSlow[name] = false;
+            const slowTimer = setTimeout(() => { this.portalSlow[name] = true; }, 3500);
             const controller = new AbortController();
             const timeout = setTimeout(() => controller.abort(), 20000);
             try {
@@ -137,7 +161,7 @@
                     signal: controller.signal
                 });
                 if (response.redirected || [401, 403, 419].includes(response.status)) {
-                    this.portalErrors[name] = true;
+                    this.portalErrors[name] = 'Your session has changed. Reload the page to continue.';
                     if (this.tab === name) window.location.reload();
                     return;
                 }
@@ -148,9 +172,11 @@
                 this.portalLoaded[name] = true;
                 this.finishPortalNavigation(name);
             } catch (error) {
-                this.portalErrors[name] = true;
+                this.portalErrors[name] = !navigator.onLine ? 'You are offline. Reconnect to load this section.' : (error.name === 'AbortError' ? 'This section is taking too long. Please try again.' : 'Could not load this section. Please try again.');
             } finally {
                 clearTimeout(timeout);
+                clearTimeout(slowTimer);
+                this.portalSlow[name] = false;
                 this.portalLoading[name] = false;
             }
         },
@@ -510,7 +536,12 @@
 
     }" 
     x-on:switch-portal-tab.window="setPortalTab($event.detail)"
+    x-on:online.window="portalReconnected()"
+    x-on:offline.window="portalOffline = true"
+    x-on:visibilitychange.document="if (!document.hidden) checkPendingPtSessions()"
     class="member-portal max-w-xl md:max-w-3xl mx-auto space-y-4 pb-24 sm:pb-16 pt-1 min-w-0">
+
+        <p x-show="portalOffline" x-cloak role="status" class="rounded-lg border member-border-line member-bg-surface p-3 text-sm member-text-muted">You are offline. Previously loaded information may be out of date.</p>
 
         @if(! $member)
             <!-- Unlinked Account Notice -->
@@ -582,13 +613,13 @@
 
 <template x-if="activePendingPt"><section class="rounded-xl member-bg-surface border member-border-line p-4 space-y-3"><p class="text-xs member-text-accent font-semibold">PT session verification</p><h2 class="text-base font-semibold member-text-fg">Your coach is ready</h2><p class="text-sm member-text-muted">Scan the coach's QR code or enter the PIN to confirm your session.</p><div class="grid grid-cols-2 gap-2"><button type="button" @click="startPortalScanner('camera')" class="min-h-11 rounded-[10px] member-bg-brand member-text-on-brand font-semibold">Scan QR</button><button type="button" @click="startPortalScanner('code')" class="min-h-11 rounded-[10px] member-bg-raised border member-border-line member-text-fg font-semibold">Enter PIN</button></div></section></template>
             @foreach(['overview', 'workouts', 'diets', 'attendance', 'pt', 'memberships'] as $screenTab)
-                <div x-show="tab === @js($screenTab)" x-cloak data-portal-tab="{{ $screenTab }}">
+                <div x-show="tab === @js($screenTab)" x-cloak data-portal-tab="{{ $screenTab }}" :aria-busy="!!portalLoading[@js($screenTab)]">
                     @if($screenTab === $activeTab)
                         @include('app.portal.partials.screen')
                     @else
                         <div x-html="portalHtml[@js($screenTab)] || ''"></div>
                         <div x-show="portalLoading[@js($screenTab)]" role="status" aria-live="polite" class="space-y-3">
-                            <p class="text-sm member-text-muted">Loading…</p>
+                            <p class="text-sm member-text-muted" x-text="portalSlow[@js($screenTab)] ? 'Still loading… Your connection may be slow.' : 'Loading…'">Loading…</p>
                             @for($i = 0; $i < 3; $i++)
                                 <div class="rounded-xl border member-border-line member-bg-surface p-4 space-y-3" aria-hidden="true">
                                     <div class="h-4 w-1/3 rounded member-bg-raised"></div>
@@ -597,8 +628,8 @@
                             @endfor
                         </div>
                         <div x-show="portalErrors[@js($screenTab)] && !portalLoading[@js($screenTab)]" role="alert" class="rounded-xl border member-border-line member-bg-surface p-4 space-y-3">
-                            <p class="text-sm font-semibold member-text-fg">Couldn't load this section.</p>
-                            <button type="button" @click="loadPortalScreen(@js($screenTab))" class="min-h-11 w-full rounded-lg member-bg-brand member-text-on-brand text-sm font-semibold">Try again</button>
+                            <p class="text-sm font-semibold member-text-fg" x-text="portalErrors[@js($screenTab)]">Could not load this section.</p>
+                            <button type="button" :disabled="portalOffline" @click="loadPortalScreen(@js($screenTab))" class="min-h-11 w-full rounded-lg member-bg-brand member-text-on-brand text-sm font-semibold">Try again</button>
                             <a href="{{ route('app.portal', ['tab' => $screenTab]) }}" class="block text-center text-sm font-medium member-text-accent">Reload page</a>
                         </div>
                     @endif

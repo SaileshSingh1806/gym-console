@@ -1,8 +1,9 @@
 /* No authenticated responses or mutation requests are stored. */
-const CACHE = 'gdh-pwa-offline-v4';
+const CACHE = 'gdh-pwa-offline-v5';
 const OFFLINE = '/pwa/offline.html';
 const POSTER_CACHE = 'gdh-workout-posters-v1';
 const MAX_POSTERS = 96;
+const NAVIGATION_TIMEOUT = 20000;
 const POSTER_PATH = /^\/build\/workout-posters\/[a-f0-9]{24}\.webp$/;
 self.addEventListener('install', event => {
     event.waitUntil(caches.open(CACHE).then(cache => cache.add(new Request(OFFLINE, {cache: 'reload'}))).catch(error => { console.warn('Offline page unavailable', error); }));
@@ -48,6 +49,29 @@ async function workoutPoster(request) {
     return { response, write };
 }
 
+// Authenticated navigation is always network-first; only the public offline shell is stored.
+async function navigate(request) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), NAVIGATION_TIMEOUT);
+    try {
+        return await fetch(request, {cache: 'no-store', signal: controller.signal});
+    } catch (_) {
+        let offline;
+        try { offline = await caches.match(OFFLINE); } catch (_) {}
+        if (offline) {
+            return new Response(offline.body, {
+                status: 503,
+                headers: {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'}
+            });
+        }
+        return new Response('Connection unavailable. Reconnect and try again.', {
+            status: 503, headers: {'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store'}
+        });
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
 self.addEventListener('fetch', event => {
     const request = event.request;
     if (request.method !== 'GET') return;
@@ -63,7 +87,5 @@ self.addEventListener('fetch', event => {
     const legacy = /^\/app\/(portal|trainer|pwa)(\/|$)/.test(url.pathname);
     const branded = /^\/app\/[^/]+\/(member|trainer)(\/login)?\/?$/.test(url.pathname);
     if (!legacy && !branded) return;
-    event.respondWith(fetch(request, {cache: 'no-store'}).catch(async () =>
-        (await caches.match(OFFLINE)) || new Response('Connection unavailable. Reconnect and try again.', {status: 503, headers: {'Content-Type': 'text/plain'}})
-    ));
+    event.respondWith(navigate(request));
 });
