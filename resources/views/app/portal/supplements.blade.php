@@ -1,95 +1,224 @@
 <x-app-layout header="Supplements Store">
     @include('app.portal.partials.member-theme')
-    <div class="member-portal-theme min-h-screen">
-        <main class="max-w-3xl mx-auto px-4 py-5 pb-24 space-y-5">
+    @php
+        $brands = $items->pluck('brand')->filter()->unique()->sort()->values();
+        $storeItems = $items->map(fn ($item) => [
+            'id' => $item->id,
+            'name' => $item->name,
+            'brand' => $item->brand,
+            'size_label' => $item->size_label,
+            'description' => $item->description,
+            'image_url' => $item->image_path ? Storage::url($item->image_path) : null,
+            'selling_price' => (float) $item->selling_price,
+            'stock_quantity' => (int) $item->stock_quantity,
+        ])->values();
+    @endphp
+    <div class="member-portal-theme min-h-screen"
+        x-data="{
+            items: {{ Js::from($storeItems) }},
+            search: '',
+            selectedBrand: 'all',
+            detailItem: null,
+            qtyById: {},
+            getQty(id) {
+                return this.qtyById[id] || 1;
+            },
+            incQty(id, max) {
+                const cur = this.getQty(id);
+                if (cur < Math.min(5, max)) this.qtyById[id] = cur + 1;
+            },
+            decQty(id) {
+                const cur = this.getQty(id);
+                if (cur > 1) this.qtyById[id] = cur - 1;
+            },
+            get filtered() {
+                const q = this.search.trim().toLowerCase();
+                return this.items.filter(item => {
+                    if (this.selectedBrand !== 'all' && item.brand !== this.selectedBrand) return false;
+                    if (q && !(item.name || '').toLowerCase().includes(q) && !(item.brand || '').toLowerCase().includes(q) && !(item.size_label || '').toLowerCase().includes(q)) return false;
+                    return true;
+                });
+            },
+            formatPrice(val) {
+                return '₹' + Number(val || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
+            }
+        }">
+        <main class="max-w-5xl mx-auto px-4 py-5 pb-24 space-y-5">
+            <!-- Top Store Bar -->
             <div class="flex items-center justify-between gap-3">
-                <a href="{{ route('app.portal') }}" class="inline-flex min-h-11 items-center text-sm font-medium member-text-accent">← Back to Home</a>
-                <span class="text-xs member-text-muted">{{ $items->count() }} {{ Str::plural('product', $items->count()) }}</span>
+                <a href="{{ route('app.portal') }}" class="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold member-text-accent">
+                    <svg aria-hidden="true" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+                    <span>Home</span>
+                </a>
+                @if($orders->isNotEmpty())
+                    <a href="#my-supplement-orders" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border member-border-line member-bg-surface text-xs font-semibold member-text-fg">
+                        <span>My Orders</span>
+                        <span class="px-1.5 py-0.5 rounded-full text-[10px] member-bg-brand member-text-on-brand">{{ $orders->count() }}</span>
+                    </a>
+                @endif
+            </div>
+
+            <!-- Store Hero / Search -->
+            <div class="rounded-2xl border member-border-line member-bg-surface p-4 sm:p-5 space-y-3.5">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider member-bg-brand-5 member-text-accent">
+                            100% Authentic · Gym Pickup
+                        </span>
+                        <h1 class="text-xl sm:text-2xl font-bold member-text-fg mt-1.5 tracking-tight">Supplements Store</h1>
+                        <p class="text-xs member-text-muted mt-0.5">Reserve online and pick up directly at gym reception.</p>
+                    </div>
+                    <span class="text-xs font-semibold member-text-muted shrink-0" x-text="filtered.length + (filtered.length === 1 ? ' product' : ' products')"></span>
+                </div>
+
+                <!-- Search -->
+                <div class="relative">
+                    <svg aria-hidden="true" class="w-4 h-4 member-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                    <input type="search" x-model="search" placeholder="Search whey protein, creatine, brand, flavour..."
+                        class="w-full min-h-11 pl-10 pr-4 rounded-xl border member-border-line member-bg-raised text-sm member-text-fg placeholder:member-text-muted focus:outline-none focus:member-border-brand">
+                </div>
+
+                @if($brands->isNotEmpty())
+                    <div class="flex items-center gap-2 overflow-x-auto pb-0.5">
+                        <button type="button" @click="selectedBrand = 'all'"
+                            :class="selectedBrand === 'all' ? 'member-bg-brand member-text-on-brand' : 'member-bg-raised member-text-muted border member-border-line'"
+                            class="min-h-8 px-3 rounded-full text-xs font-semibold shrink-0 transition-colors">
+                            All Brands
+                        </button>
+                        @foreach($brands as $brand)
+                            <button type="button" @click="selectedBrand = {{ Js::from($brand) }}"
+                                :class="selectedBrand === {{ Js::from($brand) }} ? 'member-bg-brand member-text-on-brand' : 'member-bg-raised member-text-muted border member-border-line'"
+                                class="min-h-8 px-3 rounded-full text-xs font-semibold shrink-0 transition-colors">
+                                {{ $brand }}
+                            </button>
+                        @endforeach
+                    </div>
+                @endif
             </div>
 
             @if(session('success'))
-                <div role="status" class="rounded-xl border member-border-brand member-bg-brand-5 p-3.5 text-sm member-text-fg">{{ session('success') }}</div>
+                <div role="status" class="rounded-xl border member-border-brand member-bg-brand-5 p-3.5 text-sm font-medium member-text-fg">{{ session('success') }}</div>
             @endif
             @if($errors->any())
                 <div role="alert" class="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3.5 text-sm text-rose-400">{{ $errors->first() }}</div>
             @endif
 
+            <!-- E-Commerce Product Grid -->
             @if($items->isEmpty())
-                <div class="rounded-2xl border member-border-line member-bg-surface p-8 text-center space-y-1">
+                <div class="rounded-2xl border member-border-line member-bg-surface p-10 text-center space-y-1.5">
                     <p class="text-base font-semibold member-text-fg">No supplements listed yet</p>
                     <p class="text-xs member-text-muted">Check with gym reception for available protein &amp; supplements.</p>
                 </div>
             @else
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                    @foreach($items as $item)
-                        <article class="rounded-2xl border member-border-line member-bg-surface overflow-hidden flex flex-col justify-between">
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
+                    <template x-for="item in filtered" :key="item.id">
+                        <article class="group rounded-2xl border member-border-line member-bg-surface overflow-hidden flex flex-col justify-between hover:member-border-brand transition-all shadow-sm">
                             <div>
-                                @if($item->image_path)
-                                    <img src="{{ Storage::url($item->image_path) }}" alt="{{ $item->name }}" class="w-full h-44 object-cover bg-black/20">
-                                @else
-                                    <div class="w-full h-36 member-bg-raised flex items-center justify-center member-text-accent">
-                                        <svg aria-hidden="true" class="w-12 h-12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v3l2 2v11a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V8l2-2V3z"/><path d="M9 12h6"/></svg>
-                                    </div>
-                                @endif
-                                <div class="p-4 space-y-1.5">
-                                    <div class="flex items-start justify-between gap-2">
-                                        <div>
-                                            @if($item->brand)
-                                                <p class="text-[11px] font-semibold uppercase tracking-wide member-text-accent">{{ $item->brand }}</p>
-                                            @endif
-                                            <h2 class="text-base font-semibold member-text-fg">{{ $item->name }}</h2>
+                                <!-- Clean Padded Product Showcase (No Cropping!) -->
+                                <button type="button" @click="detailItem = item"
+                                    class="relative w-full aspect-square bg-white p-3 sm:p-4 flex items-center justify-center overflow-hidden border-b member-border-line">
+                                    <template x-if="item.image_url">
+                                        <img :src="item.image_url" :alt="item.name" class="w-full h-full object-contain group-hover:scale-105 transition-transform duration-200">
+                                    </template>
+                                    <template x-if="!item.image_url">
+                                        <div class="w-16 h-16 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center">
+                                            <svg aria-hidden="true" class="w-9 h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v3l2 2v11a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V8l2-2V3z"/><path d="M9 12h6"/></svg>
                                         </div>
-                                        <span class="text-base font-bold member-text-fg shrink-0">₹{{ number_format((float) $item->selling_price, 0) }}</span>
+                                    </template>
+
+                                    <!-- Top-left Stock Badge -->
+                                    <span x-show="item.stock_quantity > 0 && item.stock_quantity <= 5"
+                                        class="absolute top-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-700 border border-amber-500/30 backdrop-blur-sm"
+                                        x-text="'Only ' + item.stock_quantity + ' left'"></span>
+                                    <span x-show="item.stock_quantity > 5"
+                                        class="absolute top-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 border border-emerald-500/30 backdrop-blur-sm">
+                                        In Stock
+                                    </span>
+                                    <span x-show="item.stock_quantity <= 0"
+                                        class="absolute top-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-700 border border-rose-500/30 backdrop-blur-sm">
+                                        Out of Stock
+                                    </span>
+
+                                    <!-- Bottom-left Size Pill -->
+                                    <template x-if="item.size_label">
+                                        <span class="absolute bottom-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-900/80 text-white backdrop-blur-sm" x-text="item.size_label"></span>
+                                    </template>
+                                </button>
+
+                                <!-- Product Info -->
+                                <div class="p-3 sm:p-3.5 space-y-1">
+                                    <p x-show="item.brand" class="text-[10px] font-bold uppercase tracking-wider member-text-accent truncate" x-text="item.brand"></p>
+                                    <button type="button" @click="detailItem = item" class="text-left w-full">
+                                        <h2 class="text-xs sm:text-sm font-semibold member-text-fg line-clamp-2 leading-snug" x-text="item.name"></h2>
+                                    </button>
+                                    <div class="pt-1 flex items-baseline justify-between gap-2">
+                                        <span class="text-base sm:text-lg font-bold member-text-fg tabular-nums" x-text="formatPrice(item.selling_price)"></span>
+                                        <span class="text-[10px] member-text-muted">Pay at gym</span>
                                     </div>
-                                    @if($item->size_label)
-                                        <p class="text-xs member-text-muted">{{ $item->size_label }}</p>
-                                    @endif
-                                    @if($item->description)
-                                        <p class="text-xs member-text-muted line-clamp-2">{{ $item->description }}</p>
-                                    @endif
                                 </div>
                             </div>
 
-                            <div class="px-4 pb-4 pt-1">
-                                @if($item->stock_quantity > 0)
-                                    <form method="POST" action="{{ route('app.portal.supplements.order') }}" class="flex items-center gap-2" onsubmit="return confirm('Reserve this supplement for gym pickup?')">
+                            <!-- Action Bar: Stepper + Reserve Button -->
+                            <div class="px-3 sm:px-3.5 pb-3.5 pt-1">
+                                <template x-if="item.stock_quantity > 0">
+                                    <form method="POST" action="{{ route('app.portal.supplements.order') }}" class="space-y-2" onsubmit="return confirm('Reserve this supplement for pickup at gym reception?')">
                                         @csrf
-                                        <input type="hidden" name="inventory_item_id" value="{{ $item->id }}">
-                                        <select name="quantity" class="min-h-11 rounded-lg border member-border-line member-bg-raised px-2.5 text-sm member-text-fg">
-                                            @for($q = 1; $q <= min(5, $item->stock_quantity); $q++)
-                                                <option value="{{ $q }}">{{ $q }}</option>
-                                            @endfor
-                                        </select>
-                                        <button type="submit" class="min-h-11 flex-1 rounded-lg member-bg-brand member-text-on-brand text-xs font-semibold px-3">
-                                            Reserve · Pay at Gym
-                                        </button>
+                                        <input type="hidden" name="inventory_item_id" :value="item.id">
+                                        <input type="hidden" name="quantity" :value="getQty(item.id)">
+                                        <div class="flex items-center gap-1.5">
+                                            <div class="inline-flex items-center rounded-lg border member-border-line member-bg-raised h-9 shrink-0">
+                                                <button type="button" @click="decQty(item.id)" class="w-7 h-full text-sm font-bold member-text-muted hover:member-text-fg">−</button>
+                                                <span class="w-6 text-center text-xs font-bold member-text-fg tabular-nums" x-text="getQty(item.id)"></span>
+                                                <button type="button" @click="incQty(item.id, item.stock_quantity)" class="w-7 h-full text-sm font-bold member-text-muted hover:member-text-fg">+</button>
+                                            </div>
+                                            <button type="submit" class="h-9 flex-1 rounded-lg member-bg-brand member-text-on-brand text-xs font-bold px-2.5 truncate">
+                                                Reserve
+                                            </button>
+                                        </div>
                                     </form>
-                                @else
-                                    <div class="min-h-11 rounded-lg border member-border-line member-bg-raised flex items-center justify-center text-xs font-semibold member-text-muted">
+                                </template>
+                                <template x-if="item.stock_quantity <= 0">
+                                    <div class="h-9 rounded-lg border member-border-line member-bg-raised flex items-center justify-center text-xs font-semibold member-text-muted">
                                         Out of Stock
                                     </div>
-                                @endif
+                                </template>
                             </div>
                         </article>
-                    @endforeach
+                    </template>
+                </div>
+
+                <div x-show="filtered.length === 0" x-cloak class="rounded-2xl border member-border-line member-bg-surface p-8 text-center">
+                    <p class="text-sm member-text-muted">No matching supplements found.</p>
                 </div>
             @endif
 
+            <!-- My Orders -->
             @if($orders->isNotEmpty())
-                <section class="space-y-2.5 pt-2">
-                    <h2 class="text-base font-semibold member-text-fg">My Supplement Orders</h2>
-                    <div class="space-y-2">
+                <section id="my-supplement-orders" class="space-y-3 pt-2">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-base font-bold member-text-fg">My Supplement Orders</h2>
+                        <span class="text-xs member-text-muted">{{ $orders->count() }} {{ Str::plural('order', $orders->count()) }}</span>
+                    </div>
+                    <div class="space-y-2.5">
                         @foreach($orders as $order)
-                            <div class="rounded-xl border member-border-line member-bg-surface p-3.5 flex items-center justify-between gap-3">
-                                <div class="min-w-0">
+                            <div class="rounded-2xl border member-border-line member-bg-surface p-3.5 flex items-center gap-3">
+                                @if($order->item?->image_path)
+                                    <img src="{{ Storage::url($order->item->image_path) }}" alt="" class="w-12 h-12 rounded-xl object-contain bg-white p-1 border member-border-line shrink-0">
+                                @else
+                                    <div class="w-12 h-12 rounded-xl member-bg-raised member-text-accent flex items-center justify-center shrink-0">
+                                        <svg aria-hidden="true" class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 3h6v3l2 2v11a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V8l2-2V3z"/></svg>
+                                    </div>
+                                @endif
+                                <div class="min-w-0 flex-1">
                                     <p class="text-sm font-semibold member-text-fg truncate">{{ $order->item?->name ?? 'Supplement' }} × {{ $order->quantity }}</p>
                                     <p class="text-xs member-text-muted">{{ $order->reference }} · {{ $order->created_at->format('d M Y, g:i A') }}</p>
                                 </div>
                                 <div class="text-right shrink-0">
-                                    <p class="text-sm font-bold member-text-fg">₹{{ number_format((float) $order->total_amount, 0) }}</p>
-                                    <p class="text-[11px] font-semibold {{ $order->order_status === 'COMPLETED' ? 'text-emerald-400' : ($order->order_status === 'CANCELLED' ? 'text-rose-400' : 'member-text-accent') }}">
-                                        {{ $order->order_status }} · {{ $order->payment_status }}
-                                    </p>
+                                    <p class="text-sm font-bold member-text-fg tabular-nums">₹{{ number_format((float) $order->total_amount, 0) }}</p>
+                                    <span class="inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold
+                                        {{ $order->order_status === 'COMPLETED' ? 'bg-emerald-500/15 text-emerald-400' : ($order->order_status === 'CANCELLED' ? 'bg-rose-500/15 text-rose-400' : 'bg-amber-500/15 text-amber-400') }}">
+                                        {{ $order->order_status === 'BOOKED' ? 'Reserved · Pay at Gym' : ($order->order_status === 'READY' ? 'Ready for Pickup' : ucfirst(strtolower($order->order_status))) }}
+                                    </span>
                                 </div>
                             </div>
                         @endforeach
@@ -97,5 +226,44 @@
                 </section>
             @endif
         </main>
+
+        <!-- Product Quick-View Modal -->
+        <div x-show="detailItem !== null" x-cloak class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4" @click.self="detailItem = null">
+            <div class="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl border member-border-line member-bg-surface overflow-hidden shadow-2xl">
+                <div class="relative bg-white p-6 flex items-center justify-center h-64 border-b member-border-line">
+                    <button type="button" @click="detailItem = null" class="absolute top-3 right-3 w-8 h-8 rounded-full bg-slate-900/10 text-slate-700 flex items-center justify-center text-sm font-bold">✕</button>
+                    <template x-if="detailItem && detailItem.image_url">
+                        <img :src="detailItem.image_url" :alt="detailItem.name" class="w-full h-full object-contain">
+                    </template>
+                </div>
+                <div class="p-5 space-y-3" x-show="detailItem">
+                    <div>
+                        <p class="text-xs font-bold uppercase tracking-wider member-text-accent" x-text="detailItem?.brand || ''"></p>
+                        <h3 class="text-lg font-bold member-text-fg mt-0.5" x-text="detailItem?.name"></h3>
+                        <p class="text-xs member-text-muted mt-0.5" x-text="detailItem?.size_label || ''"></p>
+                    </div>
+                    <div class="flex items-center justify-between pt-1">
+                        <span class="text-2xl font-bold member-text-fg tabular-nums" x-text="formatPrice(detailItem?.selling_price)"></span>
+                        <span class="text-xs font-semibold member-text-muted" x-text="(detailItem?.stock_quantity || 0) + ' units in stock'"></span>
+                    </div>
+                    <p x-show="detailItem?.description" class="text-xs member-text-muted leading-relaxed" x-text="detailItem?.description"></p>
+                    <template x-if="detailItem && detailItem.stock_quantity > 0">
+                        <form method="POST" action="{{ route('app.portal.supplements.order') }}" class="pt-2 flex items-center gap-2" onsubmit="return confirm('Reserve this supplement for pickup at gym reception?')">
+                            @csrf
+                            <input type="hidden" name="inventory_item_id" :value="detailItem.id">
+                            <input type="hidden" name="quantity" :value="getQty(detailItem.id)">
+                            <div class="inline-flex items-center rounded-xl border member-border-line member-bg-raised h-11 shrink-0">
+                                <button type="button" @click="decQty(detailItem.id)" class="w-9 h-full text-base font-bold member-text-muted">−</button>
+                                <span class="w-7 text-center text-sm font-bold member-text-fg tabular-nums" x-text="getQty(detailItem.id)"></span>
+                                <button type="button" @click="incQty(detailItem.id, detailItem.stock_quantity)" class="w-9 h-full text-base font-bold member-text-muted">+</button>
+                            </div>
+                            <button type="submit" class="h-11 flex-1 rounded-xl member-bg-brand member-text-on-brand text-sm font-bold">
+                                Reserve · Pay at Gym
+                            </button>
+                        </form>
+                    </template>
+                </div>
+            </div>
+        </div>
     </div>
 </x-app-layout>
