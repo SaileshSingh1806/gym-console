@@ -475,6 +475,6 @@ class SupplementController extends Controller
             ]);
         });
 
-        return back()->with('success', "Reserved! Order #{$order->reference} — pick up & pay ₹".number_format((float) $order->total_amount, 2).' at gym reception.');
+        return back()->with('success', "Order placed! #{$order->reference} — pick up & pay ₹".number_format((float) $order->total_amount, 2).' at gym reception.');
     }
 }

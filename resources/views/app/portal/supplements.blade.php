@@ -66,7 +66,7 @@
                             100% Authentic · Gym Pickup
                         </span>
                         <h1 class="text-xl sm:text-2xl font-bold member-text-fg mt-1.5 tracking-tight">Supplements Store</h1>
-                        <p class="text-xs member-text-muted mt-0.5">Reserve online and pick up directly at gym reception.</p>
+                        <p class="text-xs member-text-muted mt-0.5">Order online and pick up directly at gym reception.</p>
                     </div>
                     <span class="text-xs font-semibold member-text-muted shrink-0" x-text="filtered.length + (filtered.length === 1 ? ' product' : ' products')"></span>
                 </div>
@@ -161,7 +161,7 @@
                             <!-- Action Bar: Stepper + Reserve Button -->
                             <div class="px-3 sm:px-3.5 pb-3.5 pt-1">
                                 <template x-if="item.stock_quantity > 0">
-                                    <form method="POST" action="{{ route('app.portal.supplements.order') }}" class="space-y-2" onsubmit="return confirm('Reserve this supplement for pickup at gym reception?')">
+                                    <form method="POST" action="{{ route('app.portal.supplements.order') }}" class="space-y-2" onsubmit="return confirm('Place order for pickup &amp; pay at gym reception?')">
                                         @csrf
                                         <input type="hidden" name="inventory_item_id" :value="item.id">
                                         <input type="hidden" name="quantity" :value="getQty(item.id)">
@@ -172,7 +172,7 @@
                                                 <button type="button" @click="incQty(item.id, item.stock_quantity)" class="w-7 h-full text-sm font-bold member-text-muted hover:member-text-fg">+</button>
                                             </div>
                                             <button type="submit" class="h-9 flex-1 rounded-lg member-bg-brand member-text-on-brand text-xs font-bold px-2.5 truncate">
-                                                Reserve
+                                                Buy Now
                                             </button>
                                         </div>
                                     </form>
@@ -217,7 +217,7 @@
                                     <p class="text-sm font-bold member-text-fg tabular-nums">₹{{ number_format((float) $order->total_amount, 0) }}</p>
                                     <span class="inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold
                                         {{ $order->order_status === 'COMPLETED' ? 'bg-emerald-500/15 text-emerald-400' : ($order->order_status === 'CANCELLED' ? 'bg-rose-500/15 text-rose-400' : 'bg-amber-500/15 text-amber-400') }}">
-                                        {{ $order->order_status === 'BOOKED' ? 'Reserved · Pay at Gym' : ($order->order_status === 'READY' ? 'Ready for Pickup' : ucfirst(strtolower($order->order_status))) }}
+                                        {{ $order->order_status === 'BOOKED' ? 'Order Placed · Pay at Gym' : ($order->order_status === 'READY' ? 'Ready for Pickup' : ucfirst(strtolower($order->order_status))) }}
                                     </span>
                                 </div>
                             </div>
@@ -248,7 +248,7 @@
                     </div>
                     <p x-show="detailItem?.description" class="text-xs member-text-muted leading-relaxed" x-text="detailItem?.description"></p>
                     <template x-if="detailItem && detailItem.stock_quantity > 0">
-                        <form method="POST" action="{{ route('app.portal.supplements.order') }}" class="pt-2 flex items-center gap-2" onsubmit="return confirm('Reserve this supplement for pickup at gym reception?')">
+                        <form method="POST" action="{{ route('app.portal.supplements.order') }}" class="pt-2 flex items-center gap-2" onsubmit="return confirm('Place order for pickup &amp; pay at gym reception?')">
                             @csrf
                             <input type="hidden" name="inventory_item_id" :value="detailItem.id">
                             <input type="hidden" name="quantity" :value="getQty(detailItem.id)">
@@ -258,7 +258,7 @@
                                 <button type="button" @click="incQty(detailItem.id, detailItem.stock_quantity)" class="w-9 h-full text-base font-bold member-text-muted">+</button>
                             </div>
                             <button type="submit" class="h-11 flex-1 rounded-xl member-bg-brand member-text-on-brand text-sm font-bold">
-                                Reserve · Pay at Gym
+                                Buy Now · Pay at Gym
                             </button>
                         </form>
                     </template>
