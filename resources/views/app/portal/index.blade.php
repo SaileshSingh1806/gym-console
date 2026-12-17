@@ -7,7 +7,6 @@
     <div x-data="{
         tab: @js($activeTab),
         portalTabs: ['overview', 'workouts', 'diets', 'attendance', 'pt', 'memberships'],
-        portalHtml: {},
         portalLoaded: { [@js($activeTab)]: true },
         portalLoading: {},
         portalErrors: {},
@@ -168,7 +167,12 @@
                 if (!response.ok || response.headers.get('X-Portal-Screen') !== name) {
                     throw new Error('Unexpected portal response');
                 }
-                this.portalHtml[name] = await response.text();
+                const html = await response.text();
+                const fragment = document.getElementById('portal-fragment-' + name);
+                if (!fragment) throw new Error('Missing portal screen container');
+                // Mount once, outside an Alpine render effect. Reactive x-html can
+                // reinitialize nested workout components when their state changes.
+                fragment.innerHTML = html;
                 this.portalLoaded[name] = true;
                 this.finishPortalNavigation(name);
             } catch (error) {
@@ -617,7 +621,7 @@
                     @if($screenTab === $activeTab)
                         @include('app.portal.partials.screen')
                     @else
-                        <div x-html="portalHtml[@js($screenTab)] || ''"></div>
+                        <div id="portal-fragment-{{ $screenTab }}"></div>
                         <div x-show="portalLoading[@js($screenTab)]" role="status" aria-live="polite" class="space-y-3">
                             <p class="text-sm member-text-muted" x-text="portalSlow[@js($screenTab)] ? 'Still loading… Your connection may be slow.' : 'Loading…'">Loading…</p>
                             @for($i = 0; $i < 3; $i++)
