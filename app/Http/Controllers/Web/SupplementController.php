@@ -181,7 +181,35 @@ class SupplementController extends Controller
     }
 
     /**
-     * Record a counter/reception supplement sale and deduct stock atomically.
+     * Delete a supplement SKU if it has no order history.
+     */
+    public function deleteItem(int $id): RedirectResponse
+    {
+        $user = auth()->user();
+        $tenant = TenantContext::getTenant() ?? $user->tenant;
+        $item = InventoryItem::withoutGlobalScope(BranchScope::class)
+            ->where('tenant_id', $tenant->id)
+            ->where('category', 'Supplements')
+            ->findOrFail($id);
+
+        if ($item->supplementOrders()->exists()) {
+            return back()->with('error', "'{$item->name}' has order history and cannot be deleted. Set stock to 0 or hide from portal instead.");
+        }
+
+        if ($item->image_path) {
+            Storage::disk('public')->delete($item->image_path);
+        }
+
+        $name = $item->name;
+        $item->delete();
+
+        ActivityLog::log('supplement_deleted', "Deleted supplement: {$name}");
+
+        return back()->with('success', "Deleted supplement: {$name}");
+    }
+
+    /**
+     * Record a counter/reception supplement sale (single item or multi-item cart) and deduct stock atomically.
      */
     public function counterSale(Request $request): RedirectResponse
     {
@@ -190,12 +218,19 @@ class SupplementController extends Controller
         $branch = TenantContext::getBranch() ?? $user->branch ?? Branch::where('tenant_id', $tenant->id)->first();
 
         $validated = $request->validate([
-            'inventory_item_id' => 'required|integer',
+            'items' => 'nullable|array|min:1',
+            'items.*.inventory_item_id' => 'required_with:items|integer',
+            'items.*.quantity' => 'required_with:items|integer|min:1|max:50',
+            'inventory_item_id' => 'required_without:items|integer',
+            'quantity' => 'required_without:items|integer|min:1|max:50',
             'member_id' => 'nullable|integer',
-            'quantity' => 'required|integer|min:1|max:50',
             'payment_method' => 'required|in:CASH,UPI,CARD',
             'notes' => 'nullable|string|max:300',
         ]);
+
+        $cartLines = ! empty($validated['items'])
+            ? $validated['items']
+            : [['inventory_item_id' => $validated['inventory_item_id'], 'quantity' => $validated['quantity']]];
 
         $member = null;
         if (! empty($validated['member_id'])) {
@@ -204,81 +239,96 @@ class SupplementController extends Controller
                 ->findOrFail((int) $validated['member_id']);
         }
 
-        $order = DB::transaction(function () use ($tenant, $branch, $user, $member, $validated) {
-            $item = InventoryItem::withoutGlobalScope(BranchScope::class)
-                ->where('tenant_id', $tenant->id)
-                ->where('category', 'Supplements')
-                ->lockForUpdate()
-                ->findOrFail((int) $validated['inventory_item_id']);
+        $result = DB::transaction(function () use ($tenant, $branch, $user, $member, $validated, $cartLines) {
+            $grandTotal = 0.0;
+            $lockedLines = [];
+            $itemLabels = [];
 
-            $qty = (int) $validated['quantity'];
-            if ($item->stock_quantity < $qty) {
-                throw ValidationException::withMessages([
-                    'quantity' => "Only {$item->stock_quantity} unit(s) left in stock for {$item->name}.",
-                ]);
+            foreach ($cartLines as $line) {
+                $item = InventoryItem::withoutGlobalScope(BranchScope::class)
+                    ->where('tenant_id', $tenant->id)
+                    ->where('category', 'Supplements')
+                    ->lockForUpdate()
+                    ->findOrFail((int) $line['inventory_item_id']);
+
+                $qty = (int) $line['quantity'];
+                if ($item->stock_quantity < $qty) {
+                    throw ValidationException::withMessages([
+                        'quantity' => "Only {$item->stock_quantity} unit(s) left in stock for {$item->name}.",
+                    ]);
+                }
+
+                $item->decrement('stock_quantity', $qty);
+                $lineTotal = round((float) $item->selling_price * $qty, 2);
+                $grandTotal += $lineTotal;
+                $itemLabels[] = "{$item->name} x{$qty}";
+                $lockedLines[] = [$item, $qty, $lineTotal];
             }
-
-            $item->decrement('stock_quantity', $qty);
-
-            $reference = 'SUP-'.strtoupper(Str::random(8));
-
-            InventoryLog::create([
-                'tenant_id' => $tenant->id,
-                'branch_id' => $item->branch_id ?? $branch->id,
-                'is_sale' => true,
-                'inventory_item_id' => $item->id,
-                'type' => 'OUT',
-                'quantity' => $qty,
-                'unit_price' => $item->selling_price,
-                'reference_number' => $reference,
-                'notes' => 'Supplement counter sale',
-            ]);
-
-            $unitCost = (float) $item->cost_price;
-            $unitSelling = (float) $item->selling_price;
-            $totalAmount = round($unitSelling * $qty, 2);
-            $profitAmount = round(($unitSelling - $unitCost) * $qty, 2);
 
             $paymentId = null;
             if ($member) {
                 $payment = MemberPayment::create([
                     'tenant_id' => $tenant->id,
-                    'branch_id' => $item->branch_id ?? $branch->id,
+                    'branch_id' => $lockedLines[0][0]->branch_id ?? $branch->id,
                     'member_id' => $member->id,
                     'invoice_number' => 'SUP-'.now()->format('Ymd').'-'.strtoupper(Str::random(5)),
-                    'amount' => $totalAmount,
+                    'amount' => round($grandTotal, 2),
                     'payment_method' => $validated['payment_method'],
                     'payment_date' => now($tenant->timezone ?: config('app.timezone'))->toDateString(),
                     'received_by_user_id' => $user->id,
-                    'notes' => "Supplement: {$item->name} x{$qty}",
+                    'notes' => 'Supplements: '.implode(', ', $itemLabels),
                 ]);
                 $paymentId = $payment->id;
             }
 
-            return SupplementOrder::create([
-                'tenant_id' => $tenant->id,
-                'branch_id' => $item->branch_id ?? $branch->id,
-                'inventory_item_id' => $item->id,
-                'member_id' => $member?->id,
-                'sold_by_user_id' => $user->id,
-                'member_payment_id' => $paymentId,
-                'reference' => $reference,
-                'quantity' => $qty,
-                'unit_cost_price' => $unitCost,
-                'unit_selling_price' => $unitSelling,
-                'total_amount' => $totalAmount,
-                'profit_amount' => $profitAmount,
-                'payment_method' => $validated['payment_method'],
-                'payment_status' => 'PAID',
-                'order_status' => 'COMPLETED',
-                'source' => 'COUNTER',
-                'notes' => $validated['notes'] ?? null,
-            ]);
+            $orders = [];
+            foreach ($lockedLines as [$item, $qty, $lineTotal]) {
+                $reference = 'SUP-'.strtoupper(Str::random(8));
+
+                InventoryLog::create([
+                    'tenant_id' => $tenant->id,
+                    'branch_id' => $item->branch_id ?? $branch->id,
+                    'is_sale' => true,
+                    'inventory_item_id' => $item->id,
+                    'type' => 'OUT',
+                    'quantity' => $qty,
+                    'unit_price' => $item->selling_price,
+                    'reference_number' => $reference,
+                    'notes' => 'Supplement counter sale',
+                ]);
+
+                $unitCost = (float) $item->cost_price;
+                $unitSelling = (float) $item->selling_price;
+                $profitAmount = round(($unitSelling - $unitCost) * $qty, 2);
+
+                $orders[] = SupplementOrder::create([
+                    'tenant_id' => $tenant->id,
+                    'branch_id' => $item->branch_id ?? $branch->id,
+                    'inventory_item_id' => $item->id,
+                    'member_id' => $member?->id,
+                    'sold_by_user_id' => $user->id,
+                    'member_payment_id' => $paymentId,
+                    'reference' => $reference,
+                    'quantity' => $qty,
+                    'unit_cost_price' => $unitCost,
+                    'unit_selling_price' => $unitSelling,
+                    'total_amount' => $lineTotal,
+                    'profit_amount' => $profitAmount,
+                    'payment_method' => $validated['payment_method'],
+                    'payment_status' => 'PAID',
+                    'order_status' => 'COMPLETED',
+                    'source' => 'COUNTER',
+                    'notes' => $validated['notes'] ?? null,
+                ]);
+            }
+
+            return ['orders' => $orders, 'total' => round($grandTotal, 2), 'count' => count($orders)];
         });
 
-        ActivityLog::log('supplement_sold', "Sold supplement order {$order->reference} (₹{$order->total_amount})", $order);
+        $firstRef = $result['orders'][0]->reference;
+        ActivityLog::log('supplement_sold', "Sold {$result['count']} supplement item(s) starting {$firstRef} (₹{$result['total']})", $result['orders'][0]);
 
-        return back()->with('success', "Sale recorded ({$order->reference}) — ₹".number_format((float) $order->total_amount, 2));
+        return back()->with('success', "Sale completed ({$result['count']} item(s) · {$firstRef}) — ₹".number_format((float) $result['total'], 2));
     }
 
     /**

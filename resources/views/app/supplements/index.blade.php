@@ -95,6 +95,7 @@
                 'id' => $item->id,
                 'name' => $item->name,
                 'brand' => $item->brand,
+                'sku' => $item->sku,
                 'size_label' => $item->size_label,
                 'selling_price' => (float) $item->selling_price,
                 'cost_price' => $isOwner ? (float) $item->cost_price : 0,
@@ -111,15 +112,22 @@
         <div x-data="{
             products: {{ Js::from($posProducts) }},
             members: {{ Js::from($posMembers) }},
-            selectedProductId: {{ Js::from($posProducts->first()['id'] ?? null) }},
+            cart: [],
+            productSearch: '',
             selectedMemberId: '',
             memberSearch: '',
             memberDropdownOpen: false,
-            qty: 1,
             paymentMethod: 'CASH',
             notes: '',
-            get selectedProduct() {
-                return this.products.find(p => p.id === this.selectedProductId) || null;
+            get filteredProducts() {
+                const q = this.productSearch.trim().toLowerCase();
+                if (!q) return this.products;
+                return this.products.filter(p =>
+                    p.name.toLowerCase().includes(q) ||
+                    (p.brand || '').toLowerCase().includes(q) ||
+                    (p.sku || '').toLowerCase().includes(q) ||
+                    (p.size_label || '').toLowerCase().includes(q)
+                );
             },
             get selectedMember() {
                 if (!this.selectedMemberId) return null;
@@ -134,22 +142,52 @@
                     (m.phone || '').toLowerCase().includes(q)
                 ).slice(0, 8);
             },
-            selectProduct(id) {
-                this.selectedProductId = id;
-                const max = this.selectedProduct ? this.selectedProduct.stock_quantity : 1;
-                if (this.qty > max) this.qty = Math.max(1, max);
+            cartQtyFor(id) {
+                const line = this.cart.find(c => c.id === id);
+                return line ? line.qty : 0;
+            },
+            addToCart(p) {
+                const existing = this.cart.find(c => c.id === p.id);
+                if (existing) {
+                    if (existing.qty < Math.min(50, p.stock_quantity)) {
+                        existing.qty++;
+                    }
+                } else {
+                    this.cart.push({ ...p, qty: 1 });
+                }
+            },
+            incCart(id) {
+                const line = this.cart.find(c => c.id === id);
+                if (line && line.qty < Math.min(50, line.stock_quantity)) line.qty++;
+            },
+            decCart(id) {
+                const idx = this.cart.findIndex(c => c.id === id);
+                if (idx === -1) return;
+                if (this.cart[idx].qty > 1) {
+                    this.cart[idx].qty--;
+                } else {
+                    this.cart.splice(idx, 1);
+                }
+            },
+            removeFromCart(id) {
+                this.cart = this.cart.filter(c => c.id !== id);
+            },
+            clearCart() {
+                this.cart = [];
             },
             selectMember(m) {
                 this.selectedMemberId = m ? String(m.id) : '';
                 this.memberSearch = '';
                 this.memberDropdownOpen = false;
             },
+            get totalItems() {
+                return this.cart.reduce((s, c) => s + c.qty, 0);
+            },
             get totalPayable() {
-                return this.selectedProduct ? this.selectedProduct.selling_price * this.qty : 0;
+                return this.cart.reduce((s, c) => s + (c.selling_price * c.qty), 0);
             },
             get estProfit() {
-                if (!this.selectedProduct) return 0;
-                return (this.selectedProduct.selling_price - this.selectedProduct.cost_price) * this.qty;
+                return this.cart.reduce((s, c) => s + ((c.selling_price - c.cost_price) * c.qty), 0);
             },
             fmt(v) {
                 return '₹' + Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -158,11 +196,11 @@
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                     <h2 class="text-base font-semibold text-fg dark:text-white">Counter Sale (POS Billing)</h2>
-                    <p class="text-xs text-fg-muted">Select customer &amp; supplement on the left, verify live bill on the right.</p>
+                    <p class="text-xs text-fg-muted">Search customer &amp; add 1 or more supplements to the cart. Stock &amp; revenue update automatically.</p>
                 </div>
                 <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 self-start">
                     <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                    Auto Stock &amp; Revenue Sync
+                    Multi-SKU Cart POS
                 </span>
             </div>
 
@@ -173,10 +211,14 @@
             @else
                 <form method="POST" action="{{ route('app.supplements.sale') }}" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
                     @csrf
-                    <input type="hidden" name="inventory_item_id" :value="selectedProductId">
                     <input type="hidden" name="member_id" :value="selectedMemberId">
-                    <input type="hidden" name="quantity" :value="qty">
                     <input type="hidden" name="payment_method" :value="paymentMethod">
+                    <template x-for="(line, idx) in cart" :key="line.id">
+                        <div>
+                            <input type="hidden" :name="'items[' + idx + '][inventory_item_id]'" :value="line.id">
+                            <input type="hidden" :name="'items[' + idx + '][quantity]'" :value="line.qty">
+                        </div>
+                    </template>
 
                     <!-- LEFT: Customer + Product Cards -->
                     <div class="lg:col-span-7 space-y-4">
@@ -211,13 +253,17 @@
                             </div>
                         </div>
 
-                        <!-- Step 2: Select Supplement Cards -->
-                        <div class="space-y-2">
-                            <label class="block text-xs font-semibold text-fg dark:text-white">2. Select Supplement</label>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-72 overflow-y-auto pr-1">
-                                <template x-for="p in products" :key="p.id">
-                                    <button type="button" @click="selectProduct(p.id)"
-                                        :class="selectedProductId === p.id ? 'border-indigo-500 bg-indigo-500/10 ring-1 ring-indigo-500/40' : 'border-line bg-raised/60 hover:bg-raised'"
+                        <!-- Step 2: Search & Add Supplements to Cart -->
+                        <div class="space-y-2.5">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                <label class="text-xs font-semibold text-fg dark:text-white">2. Add Supplements (<span x-text="filteredProducts.length"></span> SKUs)</label>
+                                <input type="search" x-model="productSearch" placeholder="Search SKU, name, brand..."
+                                    class="sm:w-56 rounded-lg bg-raised border border-line px-3 py-1.5 text-xs text-fg dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40">
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-80 overflow-y-auto pr-1">
+                                <template x-for="p in filteredProducts" :key="p.id">
+                                    <button type="button" @click="addToCart(p)"
+                                        :class="cartQtyFor(p.id) > 0 ? 'border-indigo-500 bg-indigo-500/10 ring-1 ring-indigo-500/30' : 'border-line bg-raised/60 hover:bg-raised'"
                                         class="rounded-xl border p-2.5 text-left flex items-center gap-3 transition-all cursor-pointer">
                                         <div class="w-12 h-12 rounded-lg bg-white p-1 flex items-center justify-center shrink-0 border border-line overflow-hidden">
                                             <template x-if="p.image_url">
@@ -228,8 +274,11 @@
                                             </template>
                                         </div>
                                         <div class="min-w-0 flex-1">
-                                            <p class="text-xs font-semibold text-fg dark:text-white truncate" x-text="p.name"></p>
-                                            <p class="text-[11px] text-fg-muted truncate" x-text="(p.brand ? p.brand + ' · ' : '') + (p.size_label || '')"></p>
+                                            <div class="flex items-center justify-between gap-1">
+                                                <p class="text-xs font-semibold text-fg dark:text-white truncate" x-text="p.name"></p>
+                                                <span x-show="cartQtyFor(p.id) > 0" class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shrink-0" x-text="cartQtyFor(p.id) + '×'"></span>
+                                            </div>
+                                            <p class="text-[11px] text-fg-muted truncate" x-text="(p.brand ? p.brand + ' · ' : '') + (p.size_label || p.sku || '')"></p>
                                             <div class="flex items-center justify-between mt-1">
                                                 <span class="text-xs font-bold text-emerald-400 tabular-nums" x-text="fmt(p.selling_price)"></span>
                                                 <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-surface text-fg-muted" x-text="'Stock: ' + p.stock_quantity"></span>
@@ -237,16 +286,22 @@
                                         </div>
                                     </button>
                                 </template>
+                                <div x-show="filteredProducts.length === 0" class="sm:col-span-2 py-6 text-center text-xs text-fg-muted">
+                                    No supplements matched your search.
+                                </div>
                             </div>
                         </div>
                     </div>
 
-                    <!-- RIGHT: Live Bill Summary -->
+                    <!-- RIGHT: Live Cart & Bill Summary -->
                     <div class="lg:col-span-5 rounded-2xl bg-raised/70 border border-line p-4 flex flex-col justify-between space-y-4">
                         <div class="space-y-3.5">
                             <div class="flex items-center justify-between border-b border-line pb-2.5">
-                                <span class="text-xs font-bold uppercase tracking-wider text-fg-muted">Bill Summary</span>
-                                <span class="text-[11px] font-semibold text-indigo-400" x-text="selectedMember ? 'Member Billing' : 'Walk-in Billing'"></span>
+                                <span class="text-xs font-bold uppercase tracking-wider text-fg-muted">Cart &amp; Bill (<span x-text="totalItems"></span>)</span>
+                                <div class="flex items-center gap-2">
+                                    <button type="button" x-show="cart.length > 0" @click="clearCart()" class="text-[11px] font-semibold text-rose-400 hover:underline cursor-pointer">Clear Cart</button>
+                                    <span class="text-[11px] font-semibold text-indigo-400" x-text="selectedMember ? 'Member' : 'Walk-in'"></span>
+                                </div>
                             </div>
 
                             <!-- Billing To -->
@@ -266,18 +321,27 @@
                                 </template>
                             </div>
 
-                            <!-- Selected Item & Qty -->
-                            <div class="rounded-xl bg-surface/80 border border-line p-3 space-y-2.5" x-show="selectedProduct">
-                                <div class="flex items-center justify-between gap-2">
-                                    <div class="min-w-0">
-                                        <p class="text-xs font-semibold text-fg dark:text-white truncate" x-text="selectedProduct?.name"></p>
-                                        <p class="text-[11px] text-fg-muted" x-text="fmt(selectedProduct?.selling_price) + ' per unit'"></p>
+                            <!-- Cart Items List -->
+                            <div class="space-y-2 max-h-56 overflow-y-auto pr-0.5">
+                                <template x-for="line in cart" :key="line.id">
+                                    <div class="rounded-xl bg-surface/80 border border-line p-2.5 flex items-center gap-2.5">
+                                        <div class="min-w-0 flex-1">
+                                            <p class="text-xs font-semibold text-fg dark:text-white truncate" x-text="line.name"></p>
+                                            <p class="text-[11px] text-fg-muted tabular-nums" x-text="fmt(line.selling_price) + ' × ' + line.qty + ' = ' + fmt(line.selling_price * line.qty)"></p>
+                                        </div>
+                                        <div class="inline-flex items-center rounded-lg border border-line bg-raised h-7 shrink-0">
+                                            <button type="button" @click="decCart(line.id)" class="w-6 h-full text-xs font-bold text-fg-muted hover:text-fg dark:hover:text-white cursor-pointer">−</button>
+                                            <span class="w-6 text-center text-xs font-bold text-fg dark:text-white tabular-nums" x-text="line.qty"></span>
+                                            <button type="button" @click="incCart(line.id)" class="w-6 h-full text-xs font-bold text-fg-muted hover:text-fg dark:hover:text-white cursor-pointer">+</button>
+                                        </div>
+                                        <button type="button" @click="removeFromCart(line.id)" title="Remove from cart"
+                                            class="w-7 h-7 rounded-lg bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 flex items-center justify-center text-xs font-bold shrink-0 cursor-pointer">
+                                            ✕
+                                        </button>
                                     </div>
-                                    <div class="inline-flex items-center rounded-lg border border-line bg-raised h-8 shrink-0">
-                                        <button type="button" @click="if(qty > 1) qty--" class="w-7 h-full text-sm font-bold text-fg-muted hover:text-fg dark:hover:text-white cursor-pointer">−</button>
-                                        <span class="w-7 text-center text-xs font-bold text-fg dark:text-white tabular-nums" x-text="qty"></span>
-                                        <button type="button" @click="if(selectedProduct && qty < Math.min(50, selectedProduct.stock_quantity)) qty++" class="w-7 h-full text-sm font-bold text-fg-muted hover:text-fg dark:hover:text-white cursor-pointer">+</button>
-                                    </div>
+                                </template>
+                                <div x-show="cart.length === 0" class="rounded-xl border border-dashed border-line p-5 text-center text-xs text-fg-muted">
+                                    Cart is empty. Click any supplement on the left to add it.
                                 </div>
                             </div>
 
@@ -307,9 +371,9 @@
                                     @endif
                                 </div>
                             </div>
-                            <button type="submit" :disabled="!selectedProduct"
-                                class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold shadow-sm transition-colors cursor-pointer">
-                                <span x-text="'Complete Sale · ' + fmt(totalPayable)"></span>
+                            <button type="submit" :disabled="cart.length === 0"
+                                class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold shadow-sm transition-colors cursor-pointer">
+                                <span x-text="cart.length ? ('Complete Sale (' + totalItems + ' item' + (totalItems > 1 ? 's' : '') + ') · ' + fmt(totalPayable)) : 'Add items to cart'"></span>
                             </button>
                         </div>
                     </div>
@@ -317,10 +381,31 @@
             @endif
         </div>
 
-        <!-- Supplements Catalog -->
-        <div class="rounded-2xl bg-surface dark:bg-slate-900/70 border border-line overflow-hidden">
-            <div class="p-4 border-b border-line flex items-center justify-between">
-                <h2 class="text-base font-semibold text-fg dark:text-white">Supplements Catalog ({{ $items->count() }})</h2>
+        <!-- Supplements Catalog (10+ SKU Manager) -->
+        <div x-data="{
+            skuSearch: '',
+            skuFilter: 'all',
+            matchesSku(name, brand, sku, stock, threshold, inPortal) {
+                if (this.skuFilter === 'low' && stock > Math.max(1, threshold)) return false;
+                if (this.skuFilter === 'out' && stock > 0) return false;
+                if (this.skuFilter === 'portal' && !inPortal) return false;
+                const q = this.skuSearch.trim().toLowerCase();
+                if (!q) return true;
+                return (name + ' ' + brand + ' ' + sku).toLowerCase().includes(q);
+            }
+        }" class="rounded-2xl bg-surface dark:bg-slate-900/70 border border-line overflow-hidden">
+            <div class="p-4 border-b border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <h2 class="text-base font-semibold text-fg dark:text-white">Supplements Catalog ({{ $items->count() }} SKUs)</h2>
+                <div class="flex flex-wrap items-center gap-2">
+                    <input type="search" x-model="skuSearch" placeholder="Filter SKUs..."
+                        class="rounded-lg bg-raised border border-line px-3 py-1.5 text-xs text-fg dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40">
+                    <div class="inline-flex rounded-lg bg-raised p-0.5 border border-line text-[11px] font-semibold">
+                        <button type="button" @click="skuFilter = 'all'" :class="skuFilter === 'all' ? 'bg-indigo-600 text-white' : 'text-fg-muted'" class="px-2.5 py-1 rounded-md cursor-pointer">All</button>
+                        <button type="button" @click="skuFilter = 'low'" :class="skuFilter === 'low' ? 'bg-amber-600 text-white' : 'text-fg-muted'" class="px-2.5 py-1 rounded-md cursor-pointer">Low Stock</button>
+                        <button type="button" @click="skuFilter = 'out'" :class="skuFilter === 'out' ? 'bg-rose-600 text-white' : 'text-fg-muted'" class="px-2.5 py-1 rounded-md cursor-pointer">Out</button>
+                        <button type="button" @click="skuFilter = 'portal'" :class="skuFilter === 'portal' ? 'bg-emerald-600 text-white' : 'text-fg-muted'" class="px-2.5 py-1 rounded-md cursor-pointer">Portal</button>
+                    </div>
+                </div>
             </div>
             <div class="overflow-x-auto">
                 <table class="w-full text-left text-xs">
@@ -361,7 +446,7 @@
                                     $itemPayload['cost_price'] = $item->cost_price;
                                 }
                             @endphp
-                            <tr class="hover:bg-raised/40">
+                            <tr x-show="matchesSku({{ Js::from($item->name) }}, {{ Js::from($item->brand ?? '') }}, {{ Js::from($item->sku ?? '') }}, {{ (int) $item->stock_quantity }}, {{ (int) $item->reorder_threshold }}, {{ $item->show_in_portal ? 'true' : 'false' }})" class="hover:bg-raised/40">
                                 <td class="px-4 py-3">
                                     <div class="flex items-center gap-3">
                                         @if($item->image_path)
@@ -398,10 +483,19 @@
                                     </span>
                                 </td>
                                 <td class="px-4 py-3 text-right">
-                                    <button type="button" @click="openEdit({{ Js::from($itemPayload) }})"
-                                        class="px-3 py-1 rounded-lg border border-line hover:bg-raised text-xs font-semibold text-fg dark:text-white cursor-pointer">
-                                        Edit
-                                    </button>
+                                    <div class="inline-flex items-center gap-1.5">
+                                        <button type="button" @click="openEdit({{ Js::from($itemPayload) }})"
+                                            class="px-3 py-1 rounded-lg border border-line hover:bg-raised text-xs font-semibold text-fg dark:text-white cursor-pointer">
+                                            Edit
+                                        </button>
+                                        <form method="POST" action="{{ route('app.supplements.items.delete', $item->id) }}" onsubmit="return confirm('Delete this supplement SKU?')">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="px-2.5 py-1 rounded-lg bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 text-xs font-semibold cursor-pointer">
+                                                Delete
+                                            </button>
+                                        </form>
+                                    </div>
                                 </td>
                             </tr>
                         @empty
@@ -439,7 +533,7 @@
                     </thead>
                     <tbody class="divide-y divide-line">
                         @forelse($orders as $order)
-                            <tr class="hover:bg-raised/40">
+                            <tr x-show="matchesSku({{ Js::from($item->name) }}, {{ Js::from($item->brand ?? '') }}, {{ Js::from($item->sku ?? '') }}, {{ (int) $item->stock_quantity }}, {{ (int) $item->reorder_threshold }}, {{ $item->show_in_portal ? 'true' : 'false' }})" class="hover:bg-raised/40">
                                 <td class="px-4 py-3">
                                     <div class="font-semibold text-fg dark:text-white">{{ $order->reference }}</div>
                                     <div class="text-[11px] text-fg-muted">{{ $order->created_at->format('d M, h:i A') }}</div>

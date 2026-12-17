@@ -124,6 +124,7 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
     Route::prefix('supplements')->name('app.supplements.')->middleware('permission:inventory.view,inventory.edit,inventory.create')->group(function () {
         Route::get('/', [\App\Http\Controllers\Web\SupplementController::class, 'index'])->name('index');
         Route::post('/items/{id?}', [\App\Http\Controllers\Web\SupplementController::class, 'saveItem'])->whereNumber('id')->middleware('throttle:20,1')->name('items.save');
+        Route::delete('/items/{id}', [\App\Http\Controllers\Web\SupplementController::class, 'deleteItem'])->whereNumber('id')->middleware('throttle:20,1')->name('items.delete');
         Route::post('/sale', [\App\Http\Controllers\Web\SupplementController::class, 'counterSale'])->middleware('throttle:20,1')->name('sale');
         Route::post('/orders/{id}/status', [\App\Http\Controllers\Web\SupplementController::class, 'updateOrderStatus'])->whereNumber('id')->middleware('throttle:20,1')->name('orders.status');
     });
