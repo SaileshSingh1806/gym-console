@@ -6,6 +6,9 @@ on:
       - 'app/Http/Controllers/Web/AppController.php'
       - 'app/Http/Controllers/Web/MemberSessionController.php'
       - 'app/Services/*Workout*'
+      - 'public/pwa-worker.js'
+      - 'public/pwa/**'
+      - 'tests/pwa-worker.test.cjs'
       - 'resources/views/app/portal/**'
       - 'resources/views/layouts/app.blade.php'
       - 'tests/Feature/GeneralWorkoutPortalTest.php'
@@ -76,6 +79,8 @@ jobs:
             }
           '
           php -l app/Http/Controllers/Web/AppController.php
+      - name: Check PWA network and offline behavior
+        run: node --test tests/pwa-worker.test.cjs
       - name: Run member portal regression tests against isolated MySQL
         run: |
           php artisan migrate --force
