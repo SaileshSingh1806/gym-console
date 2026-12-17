@@ -163,3 +163,17 @@ test('failed or offline workout requests never create fake completed sets', asyn
     assert.equal(offline.trackerReady, false);
     assert.match(offline.trackerError, /offline/);
 });
+
+test('workout history groups sets by date, plan and exercise', () => {
+    const tracker = workoutTracker(async () => Response.json({}));
+    const row = {logged_on: '2026-12-17', plan_id: 1, exercise_id: 2, exercise_name: 'Squat', plan_title: 'Strength'};
+    tracker.historyRows = [
+        {...row, set_number: 2}, {...row, set_number: 1},
+        {...row, exercise_id: 3, set_number: 1},
+        {...row, logged_on: '2026-12-16', set_number: 1},
+    ];
+    assert.equal(tracker.historyGroups.length, 3);
+    assert.equal(tracker.historyGroups[0].sets.length, 2);
+    assert.equal(tracker.historyGroups[0].sets[0].set_number, 1);
+    assert.equal(tracker.historyGroups[0].title, 'Squat');
+});
