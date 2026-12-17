@@ -89,54 +89,232 @@
             </div>
         </div>
 
-        <!-- Quick Counter Sale -->
-        <div class="p-5 rounded-2xl bg-surface dark:bg-slate-900/70 border border-line space-y-4">
-            <div>
-                <h2 class="text-base font-semibold text-fg dark:text-white">Quick Counter Sale</h2>
-                <p class="text-xs text-fg-muted">Record an immediate reception sale at selling price. Stock deducts automatically.</p>
+        <!-- POS Counter Sale -->
+        @php
+            $posProducts = $items->where('stock_quantity', '>', 0)->map(fn ($item) => [
+                'id' => $item->id,
+                'name' => $item->name,
+                'brand' => $item->brand,
+                'size_label' => $item->size_label,
+                'selling_price' => (float) $item->selling_price,
+                'cost_price' => $isOwner ? (float) $item->cost_price : 0,
+                'stock_quantity' => (int) $item->stock_quantity,
+                'image_url' => $item->image_path ? Storage::url($item->image_path) : null,
+            ])->values();
+            $posMembers = $members->map(fn ($m) => [
+                'id' => $m->id,
+                'name' => trim($m->first_name.' '.$m->last_name),
+                'code' => $m->member_code,
+                'phone' => $m->phone,
+            ])->values();
+        @endphp
+        <div x-data="{
+            products: {{ Js::from($posProducts) }},
+            members: {{ Js::from($posMembers) }},
+            selectedProductId: {{ Js::from($posProducts->first()['id'] ?? null) }},
+            selectedMemberId: '',
+            memberSearch: '',
+            memberDropdownOpen: false,
+            qty: 1,
+            paymentMethod: 'CASH',
+            notes: '',
+            get selectedProduct() {
+                return this.products.find(p => p.id === this.selectedProductId) || null;
+            },
+            get selectedMember() {
+                if (!this.selectedMemberId) return null;
+                return this.members.find(m => String(m.id) === String(this.selectedMemberId)) || null;
+            },
+            get filteredMembers() {
+                const q = this.memberSearch.trim().toLowerCase();
+                if (!q) return this.members.slice(0, 8);
+                return this.members.filter(m =>
+                    m.name.toLowerCase().includes(q) ||
+                    (m.code || '').toLowerCase().includes(q) ||
+                    (m.phone || '').toLowerCase().includes(q)
+                ).slice(0, 8);
+            },
+            selectProduct(id) {
+                this.selectedProductId = id;
+                const max = this.selectedProduct ? this.selectedProduct.stock_quantity : 1;
+                if (this.qty > max) this.qty = Math.max(1, max);
+            },
+            selectMember(m) {
+                this.selectedMemberId = m ? String(m.id) : '';
+                this.memberSearch = '';
+                this.memberDropdownOpen = false;
+            },
+            get totalPayable() {
+                return this.selectedProduct ? this.selectedProduct.selling_price * this.qty : 0;
+            },
+            get estProfit() {
+                if (!this.selectedProduct) return 0;
+                return (this.selectedProduct.selling_price - this.selectedProduct.cost_price) * this.qty;
+            },
+            fmt(v) {
+                return '₹' + Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            }
+        }" class="rounded-2xl bg-surface dark:bg-slate-900/70 border border-line p-5 space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                    <h2 class="text-base font-semibold text-fg dark:text-white">Counter Sale (POS Billing)</h2>
+                    <p class="text-xs text-fg-muted">Select customer &amp; supplement on the left, verify live bill on the right.</p>
+                </div>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 self-start">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                    Auto Stock &amp; Revenue Sync
+                </span>
             </div>
-            <form method="POST" action="{{ route('app.supplements.sale') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
-                @csrf
-                <div class="lg:col-span-2">
-                    <label class="block text-xs font-semibold text-fg-muted mb-1">Supplement *</label>
-                    <select name="inventory_item_id" required class="w-full rounded-xl bg-raised border border-line px-3 py-2 text-xs text-fg dark:text-white">
-                        <option value="">Select supplement...</option>
-                        @foreach($items->where('stock_quantity', '>', 0) as $item)
-                            <option value="{{ $item->id }}">
-                                {{ $item->name }}{{ $item->size_label ? ' ('.$item->size_label.')' : '' }} — ₹{{ number_format((float) $item->selling_price, 0) }} [Stock: {{ $item->stock_quantity }}]
-                            </option>
-                        @endforeach
-                    </select>
+
+            @if($posProducts->isEmpty())
+                <div class="rounded-xl border border-dashed border-line p-6 text-center text-xs text-fg-muted">
+                    No in-stock supplements available for sale. Add stock to a supplement below first.
                 </div>
-                <div>
-                    <label class="block text-xs font-semibold text-fg-muted mb-1">Member (Optional)</label>
-                    <select name="member_id" class="w-full rounded-xl bg-raised border border-line px-3 py-2 text-xs text-fg dark:text-white">
-                        <option value="">Walk-in / Guest</option>
-                        @foreach($members as $m)
-                            <option value="{{ $m->id }}">{{ $m->first_name }} {{ $m->last_name }} ({{ $m->member_code }})</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div class="grid grid-cols-2 gap-2">
-                    <div>
-                        <label class="block text-xs font-semibold text-fg-muted mb-1">Qty *</label>
-                        <input type="number" name="quantity" value="1" min="1" max="50" required class="w-full rounded-xl bg-raised border border-line px-3 py-2 text-xs text-fg dark:text-white">
+            @else
+                <form method="POST" action="{{ route('app.supplements.sale') }}" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                    @csrf
+                    <input type="hidden" name="inventory_item_id" :value="selectedProductId">
+                    <input type="hidden" name="member_id" :value="selectedMemberId">
+                    <input type="hidden" name="quantity" :value="qty">
+                    <input type="hidden" name="payment_method" :value="paymentMethod">
+
+                    <!-- LEFT: Customer + Product Cards -->
+                    <div class="lg:col-span-7 space-y-4">
+                        <!-- Step 1: Customer / Member Search -->
+                        <div class="space-y-2 relative">
+                            <div class="flex items-center justify-between">
+                                <label class="text-xs font-semibold text-fg dark:text-white">1. Customer / Member</label>
+                                <button type="button" @click="selectMember(null)"
+                                    :class="!selectedMemberId ? 'bg-indigo-600 text-white' : 'bg-raised text-fg-muted border border-line'"
+                                    class="px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer transition-colors">
+                                    Walk-in Guest
+                                </button>
+                            </div>
+                            <div class="relative" @click.away="memberDropdownOpen = false">
+                                <input type="text" x-model="memberSearch" @focus="memberDropdownOpen = true" @input="memberDropdownOpen = true"
+                                    placeholder="Search member by name, code (e.g. ARM179) or phone..."
+                                    class="w-full rounded-xl bg-raised border border-line px-3.5 py-2.5 text-xs text-fg dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40">
+                                <div x-show="memberDropdownOpen" x-cloak
+                                    class="absolute z-30 mt-1 w-full rounded-xl bg-surface dark:bg-slate-900 border border-line shadow-xl max-h-56 overflow-y-auto divide-y divide-line">
+                                    <template x-for="m in filteredMembers" :key="m.id">
+                                        <button type="button" @click="selectMember(m)"
+                                            class="w-full px-3.5 py-2.5 text-left hover:bg-raised flex items-center justify-between gap-2 text-xs cursor-pointer">
+                                            <div>
+                                                <span class="font-semibold text-fg dark:text-white" x-text="m.name"></span>
+                                                <span class="text-fg-muted ml-1.5" x-text="'(' + m.code + ')'"></span>
+                                            </div>
+                                            <span class="text-[11px] text-fg-muted tabular-nums" x-text="m.phone || ''"></span>
+                                        </button>
+                                    </template>
+                                    <div x-show="filteredMembers.length === 0" class="px-3.5 py-3 text-xs text-fg-muted">No member matched.</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Step 2: Select Supplement Cards -->
+                        <div class="space-y-2">
+                            <label class="block text-xs font-semibold text-fg dark:text-white">2. Select Supplement</label>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-72 overflow-y-auto pr-1">
+                                <template x-for="p in products" :key="p.id">
+                                    <button type="button" @click="selectProduct(p.id)"
+                                        :class="selectedProductId === p.id ? 'border-indigo-500 bg-indigo-500/10 ring-1 ring-indigo-500/40' : 'border-line bg-raised/60 hover:bg-raised'"
+                                        class="rounded-xl border p-2.5 text-left flex items-center gap-3 transition-all cursor-pointer">
+                                        <div class="w-12 h-12 rounded-lg bg-white p-1 flex items-center justify-center shrink-0 border border-line overflow-hidden">
+                                            <template x-if="p.image_url">
+                                                <img :src="p.image_url" alt="" class="w-full h-full object-contain">
+                                            </template>
+                                            <template x-if="!p.image_url">
+                                                <span class="text-xs font-bold text-slate-500" x-text="p.name.substring(0,2).toUpperCase()"></span>
+                                            </template>
+                                        </div>
+                                        <div class="min-w-0 flex-1">
+                                            <p class="text-xs font-semibold text-fg dark:text-white truncate" x-text="p.name"></p>
+                                            <p class="text-[11px] text-fg-muted truncate" x-text="(p.brand ? p.brand + ' · ' : '') + (p.size_label || '')"></p>
+                                            <div class="flex items-center justify-between mt-1">
+                                                <span class="text-xs font-bold text-emerald-400 tabular-nums" x-text="fmt(p.selling_price)"></span>
+                                                <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-surface text-fg-muted" x-text="'Stock: ' + p.stock_quantity"></span>
+                                            </div>
+                                        </div>
+                                    </button>
+                                </template>
+                            </div>
+                        </div>
                     </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-fg-muted mb-1">Payment *</label>
-                        <select name="payment_method" required class="w-full rounded-xl bg-raised border border-line px-3 py-2 text-xs text-fg dark:text-white">
-                            <option value="CASH">Cash</option>
-                            <option value="UPI">UPI</option>
-                            <option value="CARD">Card</option>
-                        </select>
+
+                    <!-- RIGHT: Live Bill Summary -->
+                    <div class="lg:col-span-5 rounded-2xl bg-raised/70 border border-line p-4 flex flex-col justify-between space-y-4">
+                        <div class="space-y-3.5">
+                            <div class="flex items-center justify-between border-b border-line pb-2.5">
+                                <span class="text-xs font-bold uppercase tracking-wider text-fg-muted">Bill Summary</span>
+                                <span class="text-[11px] font-semibold text-indigo-400" x-text="selectedMember ? 'Member Billing' : 'Walk-in Billing'"></span>
+                            </div>
+
+                            <!-- Billing To -->
+                            <div class="rounded-xl bg-surface/80 border border-line p-3">
+                                <span class="text-[10px] font-bold uppercase tracking-wider text-fg-muted block">Billing To</span>
+                                <template x-if="selectedMember">
+                                    <div class="mt-0.5 flex items-center justify-between gap-2">
+                                        <div>
+                                            <p class="text-sm font-semibold text-fg dark:text-white" x-text="selectedMember.name"></p>
+                                            <p class="text-[11px] text-fg-muted" x-text="selectedMember.code + (selectedMember.phone ? ' · ' + selectedMember.phone : '')"></p>
+                                        </div>
+                                        <button type="button" @click="selectMember(null)" class="text-[11px] text-rose-400 hover:underline cursor-pointer">Clear</button>
+                                    </div>
+                                </template>
+                                <template x-if="!selectedMember">
+                                    <p class="text-sm font-semibold text-fg dark:text-white mt-0.5">Walk-in / Guest Customer</p>
+                                </template>
+                            </div>
+
+                            <!-- Selected Item & Qty -->
+                            <div class="rounded-xl bg-surface/80 border border-line p-3 space-y-2.5" x-show="selectedProduct">
+                                <div class="flex items-center justify-between gap-2">
+                                    <div class="min-w-0">
+                                        <p class="text-xs font-semibold text-fg dark:text-white truncate" x-text="selectedProduct?.name"></p>
+                                        <p class="text-[11px] text-fg-muted" x-text="fmt(selectedProduct?.selling_price) + ' per unit'"></p>
+                                    </div>
+                                    <div class="inline-flex items-center rounded-lg border border-line bg-raised h-8 shrink-0">
+                                        <button type="button" @click="if(qty > 1) qty--" class="w-7 h-full text-sm font-bold text-fg-muted hover:text-fg dark:hover:text-white cursor-pointer">−</button>
+                                        <span class="w-7 text-center text-xs font-bold text-fg dark:text-white tabular-nums" x-text="qty"></span>
+                                        <button type="button" @click="if(selectedProduct && qty < Math.min(50, selectedProduct.stock_quantity)) qty++" class="w-7 h-full text-sm font-bold text-fg-muted hover:text-fg dark:hover:text-white cursor-pointer">+</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Payment Method Pills -->
+                            <div class="space-y-1.5">
+                                <span class="text-[11px] font-semibold text-fg-muted block">Payment Method</span>
+                                <div class="grid grid-cols-3 gap-2">
+                                    @foreach(['CASH' => 'Cash', 'UPI' => 'UPI', 'CARD' => 'Card'] as $pmKey => $pmLabel)
+                                        <button type="button" @click="paymentMethod = '{{ $pmKey }}'"
+                                            :class="paymentMethod === '{{ $pmKey }}' ? 'bg-indigo-600 text-white border-indigo-500' : 'bg-surface text-fg-muted border-line hover:text-fg dark:hover:text-white'"
+                                            class="py-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer">
+                                            {{ $pmLabel }}
+                                        </button>
+                                    @endforeach
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Total & Submit -->
+                        <div class="pt-3 border-t border-line space-y-3">
+                            <div class="flex items-baseline justify-between">
+                                <span class="text-xs font-semibold text-fg-muted">Total Payable</span>
+                                <div class="text-right">
+                                    <span class="text-xl font-bold text-fg dark:text-white tabular-nums" x-text="fmt(totalPayable)"></span>
+                                    @if($isOwner)
+                                        <p class="text-[11px] font-semibold text-emerald-500 tabular-nums" x-text="'Est. Profit: ' + fmt(estProfit)"></p>
+                                    @endif
+                                </div>
+                            </div>
+                            <button type="submit" :disabled="!selectedProduct"
+                                class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold shadow-sm transition-colors cursor-pointer">
+                                <span x-text="'Complete Sale · ' + fmt(totalPayable)"></span>
+                            </button>
+                        </div>
                     </div>
-                </div>
-                <div>
-                    <button type="submit" class="w-full px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer">
-                        Record Sale
-                    </button>
-                </div>
-            </form>
+                </form>
+            @endif
         </div>
 
         <!-- Supplements Catalog -->
