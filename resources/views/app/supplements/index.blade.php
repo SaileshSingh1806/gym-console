@@ -1,5 +1,6 @@
 <x-app-layout header="Supplements Store &amp; Sales">
     <div x-data="{
+        activeTab: 'pos',
         showModal: false,
         editId: null,
         form: {
@@ -89,7 +90,30 @@
             </div>
         </div>
 
-        <!-- POS Counter Sale -->
+        <!-- Clean Navigation Tabs -->
+        <div class="flex flex-wrap items-center gap-2 p-1.5 rounded-2xl bg-surface dark:bg-slate-900/70 border border-line w-fit">
+            <button type="button" @click="activeTab = 'pos'"
+                :class="activeTab === 'pos' ? 'bg-indigo-600 text-white shadow-sm' : 'text-fg-muted hover:text-fg dark:hover:text-white'"
+                class="px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer">
+                POS Counter
+            </button>
+            <button type="button" @click="activeTab = 'catalog'"
+                :class="activeTab === 'catalog' ? 'bg-indigo-600 text-white shadow-sm' : 'text-fg-muted hover:text-fg dark:hover:text-white'"
+                class="px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer">
+                Catalog &amp; Stock ({{ $items->count() }})
+            </button>
+            <button type="button" @click="activeTab = 'orders'"
+                :class="activeTab === 'orders' ? 'bg-indigo-600 text-white shadow-sm' : 'text-fg-muted hover:text-fg dark:hover:text-white'"
+                class="px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer inline-flex items-center gap-2">
+                <span>Orders &amp; History ({{ $orders->count() }})</span>
+                @if($summary['pending_pickups'] > 0)
+                    <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-slate-950">{{ $summary['pending_pickups'] }}</span>
+                @endif
+            </button>
+        </div>
+
+        <!-- TAB 1: POS Counter Sale -->
+        <div x-show="activeTab === 'pos'" class="space-y-4">
         @php
             $posProducts = $items->where('stock_quantity', '>', 0)->map(fn ($item) => [
                 'id' => $item->id,
@@ -192,7 +216,7 @@
             fmt(v) {
                 return '₹' + Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
             }
-        }" class="rounded-2xl bg-surface dark:bg-slate-900/70 border border-line p-5 space-y-5">
+        }" class="rounded-2xl bg-surface dark:bg-slate-900/70 border border-line p-6 space-y-6">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                     <h2 class="text-base font-semibold text-fg dark:text-white">Counter Sale (POS Billing)</h2>
@@ -380,9 +404,10 @@
                 </form>
             @endif
         </div>
+        </div>
 
-        <!-- Supplements Catalog (10+ SKU Manager) -->
-        <div x-data="{
+        <!-- TAB 2: Supplements Catalog (10+ SKU Manager) -->
+        <div x-show="activeTab === 'catalog'" x-cloak x-data="{
             skuSearch: '',
             skuFilter: 'all',
             matchesSku(name, brand, sku, stock, threshold, inPortal) {
@@ -510,8 +535,8 @@
             </div>
         </div>
 
-        <!-- Recent Sales & Portal Orders -->
-        <div class="rounded-2xl bg-surface dark:bg-slate-900/70 border border-line overflow-hidden">
+        <!-- TAB 3: Recent Sales & Portal Orders -->
+        <div x-show="activeTab === 'orders'" x-cloak class="rounded-2xl bg-surface dark:bg-slate-900/70 border border-line overflow-hidden">
             <div class="p-4 border-b border-line">
                 <h2 class="text-base font-semibold text-fg dark:text-white">Recent Sales &amp; Member Portal Orders</h2>
             </div>
