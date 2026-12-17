@@ -174,31 +174,14 @@ class AppController extends Controller
         }
 
         $tab = $request->query('tab', 'overview');
+        $validTabs = ['overview', 'workouts', 'diets', 'attendance', 'pt', 'memberships'];
+        $fragment = $request->header('X-Portal-Screen') === '1';
+        if (! is_string($tab) || ! in_array($tab, $validTabs, true)) {
+            abort_if($fragment, 422, 'Unknown portal screen.');
+            $tab = 'overview';
+        }
 
-        $memberQuery = Member::with([
-            'branch',
-            'assignedTrainer',
-            'activeMembership.plan',
-            'memberships.plan',
-            'memberships.payments',
-            'payments' => fn ($q) => $q->latest('payment_date'),
-            'payments.membership.plan',
-            'payments.receivedBy',
-            'memberPtPackages.ptPlan',
-            'memberPtPackages.trainer',
-            'workoutPlans.exercises',
-            'workoutPlans.trainer',
-            'activeWorkoutPlan.exercises',
-            'activeWorkoutPlan.trainer',
-            'dietPlans.meals',
-            'dietPlans.trainer',
-            'activeDietPlan.meals',
-            'activeDietPlan.trainer',
-            'classBookings.schedule.gymClass.instructor',
-            'classBookings.schedule.trainer',
-            'serviceBookings.service',
-            'attendance' => fn ($q) => $q->latest('date')->latest('id')->take(30),
-        ])->where('tenant_id', $tenant->id);
+        $memberQuery = Member::with(['branch', 'activeMembership.plan'])->where('tenant_id', $tenant->id);
 
         // Always prefer the authenticated account link.
         $linkedMembers = (clone $memberQuery)->where('user_id', $user->id)->limit(2)->get();
@@ -236,39 +219,34 @@ class AppController extends Controller
 
         // Fallback for admin or owner exploring member portal
         if (! $member && in_array($user->role, ['super_admin', 'gym_owner', 'gym_manager'])) {
-            $member = Member::with([
-                'branch',
-                'assignedTrainer',
-                'activeMembership.plan',
-                'memberships.plan',
-                'memberships.payments',
-                'payments' => fn ($q) => $q->latest('payment_date'),
-                'payments.membership.plan',
-                'payments.receivedBy',
-                'memberPtPackages.ptPlan',
-                'memberPtPackages.trainer',
-                'workoutPlans.exercises',
-                'workoutPlans.trainer',
-                'activeWorkoutPlan.exercises',
-                'activeWorkoutPlan.trainer',
-                'dietPlans.meals',
-                'dietPlans.trainer',
-                'activeDietPlan.meals',
-                'activeDietPlan.trainer',
-                'classBookings.schedule.gymClass.instructor',
-                'classBookings.schedule.trainer',
-                'serviceBookings.service',
-                'attendance' => fn ($q) => $q->latest('date')->latest('id')->take(30),
-            ])->where('tenant_id', $tenant->id)->latest()->first();
+            $member = (clone $memberQuery)->latest()->first();
         }
 
-        $activeMembership = $member?->activeMembership ?? $member?->memberships()->latest('end_date')->latest('id')->first();
+        $activeMembership = $member?->activeMembership ?? $member?->memberships()->with('plan')->latest('end_date')->latest('id')->first();
         $daysLeft = $activeMembership && $activeMembership->end_date ? (int) now()->startOfDay()->diffInDays($activeMembership->end_date->startOfDay(), false) : null;
         $isMembershipExpired = $member && $user->isMember() && $member->hasExpiredMembership($activeMembership);
 
+        abort_if($fragment && (! $member || $isMembershipExpired), 403, 'Member portal is unavailable.');
+
+        $showScreen = $member && ! $isMembershipExpired;
+        if ($showScreen) {
+            $screenRelations = match ($tab) {
+                'overview' => ['dietPlans', 'activeDietPlan'],
+                'workouts' => ['workoutPlans.exercises', 'workoutPlans.trainer', 'activeWorkoutPlan.exercises', 'activeWorkoutPlan.trainer'],
+                'diets' => ['dietPlans.meals', 'dietPlans.trainer', 'activeDietPlan.meals', 'activeDietPlan.trainer'],
+                'attendance' => ['attendance' => fn ($q) => $q->latest('date')->latest('id')->take(30)],
+                'pt' => ['assignedTrainer', 'memberPtPackages.ptPlan', 'memberPtPackages.trainer'],
+                'memberships' => [
+                    'payments' => fn ($q) => $q->latest('payment_date'),
+                    'payments.membership.plan', 'payments.receivedBy', 'serviceBookings.service',
+                ],
+            };
+            $member->loadMissing($screenRelations);
+        }
+
         // Keep the recent history bounded, but calculate dashboard metrics from the full relationship.
         $attendanceStats = ['today' => null, 'month' => 0, 'total' => 0, 'week' => 0, 'last_visit' => null, 'week_dates' => [], 'month_dates' => []];
-        if ($member) {
+        if ($showScreen && in_array($tab, ['overview', 'attendance'], true)) {
             $attendance = $member->attendance();
             $attendanceStats['total'] = (clone $attendance)->count();
             $dateRange = static function ($query, $start, $end) {
@@ -295,13 +273,7 @@ class AppController extends Controller
                 ->filter()->unique()->values()->all();
         }
 
-        $measurements = $member ? $member->sortedMeasurements() : [];
-
-        // Available active class schedules for enrolling or viewing
-        $availableClassSchedules = ClassSchedule::where('tenant_id', $tenant->id)
-            ->where('is_active', true)
-            ->with(['gymClass.instructor', 'trainer'])
-            ->get();
+        $measurements = $showScreen && $tab === 'attendance' ? $member->sortedMeasurements() : [];
 
         // Preview actual upcoming class occurrences, not a static activity list.
         $canBookSessions = ! $isMembershipExpired && $member && $user->isMember()
@@ -310,13 +282,13 @@ class AppController extends Controller
             && $user->status === 'ACTIVE' && $user->hasFeature('group_classes')
             && $member->isMembershipActive();
         $upcomingGroupSessions = collect();
-        if ($canBookSessions) {
+        if ($canBookSessions && $tab === 'overview') {
             $upcomingGroupSessions = \App\Services\MemberUpcomingSessions::forMember($member, $tenant);
         }
 
         $canConfirmPt = ! $isMembershipExpired && $user->isMember() && $member && (int) $member->user_id === (int) $user->id;
 
-        $pendingPtSessions = $canConfirmPt ? PtSession::where('tenant_id', $tenant->id)
+        $pendingPtSessions = $canConfirmPt && ! $fragment ? PtSession::where('tenant_id', $tenant->id)
             ->where('member_id', $member->id)
             ->where('status', 'PENDING')
             ->where(function ($q) {
@@ -327,7 +299,7 @@ class AppController extends Controller
             ->latest()
             ->get() : collect();
 
-        $ptSessionsHistory = $member ? PtSession::where('tenant_id', $tenant->id)
+        $ptSessionsHistory = $showScreen && $tab === 'pt' ? PtSession::where('tenant_id', $tenant->id)
             ->where('member_id', $member->id)
             ->whereIn('status', ['CONFIRMED', 'COMPLETED'])
             ->with(['trainer', 'memberPtPackage'])
@@ -336,7 +308,7 @@ class AppController extends Controller
             ->orderByDesc('id')
             ->get() : collect();
 
-        $upcomingPtSessions = $member ? PtSession::where('tenant_id', $tenant->id)
+        $upcomingPtSessions = $showScreen && in_array($tab, ['overview', 'pt'], true) ? PtSession::where('tenant_id', $tenant->id)
             ->where('member_id', $member->id)
             ->where('status', 'SCHEDULED')
             ->whereDate('session_date', '>=', now()->toDateString())
@@ -348,9 +320,10 @@ class AppController extends Controller
         // Match the document controller's ownership rules, never the legacy phone fallback.
         $publishedDietDocuments = collect();
         $generalDietPlans = collect();
-        if ($user->isMember() && strtoupper((string) $user->status) === 'ACTIVE'
+        if ($showScreen && in_array($tab, ['overview', 'diets'], true)
+            && $user->isMember() && strtoupper((string) $user->status) === 'ACTIVE'
             && (int) $user->tenant_id === (int) $tenant->id
-            && $member && (int) $member->user_id === (int) $user->id
+            && (int) $member->user_id === (int) $user->id
             && $user->hasFeature('diet_nutrition')) {
             $publishedDietDocuments = \App\Models\CustomDietPlan::where('tenant_id', $tenant->id)
                 ->where('member_id', $member->id)
@@ -358,7 +331,7 @@ class AppController extends Controller
                 ->orderByDesc('plan_date')->orderByDesc('id')
                 ->get(['id', 'title', 'plan_date', 'published_at', 'pdf_path']);
 
-            if (\Illuminate\Support\Facades\Schema::hasColumn('diet_plans', 'is_general')) {
+            if ($tab === 'diets' && \Illuminate\Support\Facades\Schema::hasColumn('diet_plans', 'is_general')) {
                 $generalDietPlans = DietPlan::with('meals')
                     ->where('tenant_id', $tenant->id)
                     ->where('is_general', true)
@@ -368,12 +341,12 @@ class AppController extends Controller
         }
 
         $generalWorkoutPlans = collect();
-        if ($member && $member->workoutPlans->isEmpty() && ! $member->activeWorkoutPlan) {
+        if ($showScreen && $tab === 'workouts' && $member->workoutPlans->isEmpty() && ! $member->activeWorkoutPlan) {
             $generalWorkoutPlans = \App\Services\GeneralWorkoutLibrary::plans((int) $tenant->id);
         }
 
         $exerciseVideoMatches = [];
-        if ($member) {
+        if ($showScreen && $tab === 'workouts') {
             $memberExercises = $member->workoutPlans
                 ->flatMap(static fn ($plan) => $plan->exercises);
             if ($member->activeWorkoutPlan) {
@@ -401,9 +374,10 @@ class AppController extends Controller
             }
         }
 
-        $exerciseLibrary = \App\Services\ExerciseDatabase::all();
+        $exerciseLibrary = $showScreen && $tab === 'workouts' ? \App\Services\ExerciseDatabase::all() : [];
 
-        return response()->view('app.portal.index', compact(
+        $view = $fragment ? 'app.portal.partials.screen' : 'app.portal.index';
+        $response = response()->view($view, compact(
             'tenant',
             'user',
             'member',
@@ -411,7 +385,6 @@ class AppController extends Controller
             'activeMembership',
             'daysLeft',
             'measurements',
-            'availableClassSchedules',
             'canBookSessions',
             'upcomingGroupSessions',
             'pendingPtSessions',
@@ -425,7 +398,10 @@ class AppController extends Controller
             'generalDietPlans',
             'canConfirmPt',
             'isMembershipExpired'
-        ))->header('Cache-Control', 'private, no-store, max-age=0, must-revalidate');
+        ))->header('Cache-Control', 'private, no-store, max-age=0, must-revalidate')
+            ->header('Vary', 'X-Portal-Screen');
+
+        return $fragment ? $response->header('X-Portal-Screen', $tab) : $response;
     }
 
     public function members(Request $request): View|RedirectResponse|\Illuminate\Http\Response

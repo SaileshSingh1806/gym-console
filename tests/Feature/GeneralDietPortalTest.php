@@ -175,12 +175,18 @@ class GeneralDietPortalTest extends TestCase
             'is_general' => true,
         ]);
 
-        $response = $this->actingAs($this->memberUserA)->get(route('app.dashboard', ['tab' => 'diets']));
+        $response = $this->actingAs($this->memberUserA)->get(route('app.portal', ['tab' => 'diets']));
         $response->assertOk();
         $response->assertSee('General Diets');
         $response->assertSee('Indian Vegetarian Diet Plan — Weight Loss');
         $response->assertSee('Indian Non-Vegetarian Diet Plan — Weight Gain');
         $response->assertDontSee('Secret Other Tenant General Diet');
+
+        $this->get(route('app.portal', ['tab' => 'diets']), ['X-Portal-Screen' => '1'])
+            ->assertOk()
+            ->assertHeader('X-Portal-Screen', 'diets')
+            ->assertSee('General Diets')
+            ->assertDontSee('Secret Other Tenant General Diet');
     }
 
     public function test_owner_can_store_and_toggle_general_diet(): void

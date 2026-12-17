@@ -9,6 +9,7 @@ on:
       - 'resources/views/app/portal/**'
       - 'resources/views/layouts/app.blade.php'
       - 'tests/Feature/GeneralWorkoutPortalTest.php'
+      - 'tests/Feature/GeneralDietPortalTest.php'
       - 'tests/Feature/MemberSessionPageTest.php'
       - '.github/workflows/member-portal-checks.yml'
 
@@ -78,4 +79,4 @@ jobs:
       - name: Run member portal regression tests against isolated MySQL
         run: |
           php artisan migrate --force
-          php artisan test tests/Feature/GeneralWorkoutPortalTest.php tests/Feature/MemberSessionPageTest.php
+          php artisan test tests/Feature/GeneralWorkoutPortalTest.php tests/Feature/MemberSessionPageTest.php tests/Feature/GeneralDietPortalTest.php

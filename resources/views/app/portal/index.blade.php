@@ -1,53 +1,18 @@
 <x-app-layout :header="($isMembershipExpired ?? false) ? 'Membership Expired' : 'My Member Portal'" :hide-bottom-nav="$isMembershipExpired ?? false">
     @php
-        $currency = $tenant?->currency_symbol ?? '₹';
         $activeTab = $tab ?? 'overview';
-        $finalAmt = (float) ($activeMembership?->final_amount ?? 0);
-        $paidAmt = (float) ($activeMembership?->paid_amount ?? 0);
-        $remainingAmt = max(0, $finalAmt - $paidAmt);
-        $activeWorkout = $member?->activeWorkoutPlan ?? $member?->workoutPlans?->first();
-        $activeDiet = $member?->activeDietPlan ?? $member?->dietPlans?->first();
-        $latestMeasurement = !empty($measurements) ? $measurements[0] : null;
-
-        $todayCheckin = $attendanceStats['today'] ?? null;
-        $thisMonthCheckins = $attendanceStats['month'] ?? 0;
-        $totalCheckins = $attendanceStats['total'] ?? 0;
-
-        // Current week (Mon to Sun) checkin timeline
-        $currentWeekDays = [];
-        $startOfWeek = now()->copy()->startOfWeek(); // Monday
-        $attendedDates = $attendanceStats['week_dates'] ?? [];
-
-        for ($i = 0; $i < 7; $i++) {
-            $dayDate = $startOfWeek->copy()->addDays($i);
-            $isAttended = in_array($dayDate->toDateString(), $attendedDates);
-            $isToday = $dayDate->isToday();
-            $isFuture = $dayDate->isFuture() && !$isToday;
-            $currentWeekDays[] = [
-                'day' => $dayDate->format('D'),
-                'date' => $dayDate->format('j'),
-                'attended' => $isAttended,
-                'isToday' => $isToday,
-                'isFuture' => $isFuture,
-            ];
-        }
-
-        // Active PT Package & Assigned Locker
-        $activePt = $member?->memberPtPackages
-            ?->where('status', 'ACTIVE')
-            ->filter(fn ($pkg) => ! $pkg->end_date || $pkg->end_date->endOfDay()->gte(now()))
-            ->sortByDesc('id')
-            ->first();
-        $assignedLocker = $member?->serviceBookings
-            ?->first(fn ($b) => strtolower((string) ($b->status ?? '')) === 'active' && ! empty($b->locker_number));
-        $metaLockerNumber = $member?->metadata['locker_number'] ?? null;
-        $gymLogoRaw = $tenant?->logo_url;
-        $resolvedGymLogo = $gymLogoRaw ? (\Illuminate\Support\Str::startsWith($gymLogoRaw, ['http://', 'https://', '/']) ? $gymLogoRaw : asset('storage/' . $gymLogoRaw)) : null;
         $gymName = $tenant?->name ?? 'GymDeskHub';
     @endphp
 
     <div x-data="{
         tab: @js($activeTab),
+        portalTabs: ['overview', 'workouts', 'diets', 'attendance', 'pt', 'memberships'],
+        portalHtml: {},
+        portalLoaded: { [@js($activeTab)]: true },
+        portalLoading: {},
+        portalErrors: {},
+        portalIntent: null,
+        portalUnavailable: @js(! $member || ($isMembershipExpired ?? false)),
         membershipSection: @js($activeTab === 'attendance' ? 'visits' : 'plan'),
         showPortalScanner: false,
         scannerMode: 'camera',
@@ -155,8 +120,58 @@
             } catch (e) {}
         },
 
-        setPortalTab(name) {
+        async loadPortalScreen(name) {
+            if (this.portalUnavailable || this.portalLoaded[name] || this.portalLoading[name]) return;
+            this.portalLoading[name] = true;
+            this.portalErrors[name] = false;
+            const controller = new AbortController();
+            const timeout = setTimeout(() => controller.abort(), 20000);
+            try {
+                const url = new URL(@js(route('app.portal')), window.location.origin);
+                url.searchParams.set('tab', name);
+                const response = await fetch(url, {
+                    credentials: 'same-origin',
+                    cache: 'no-store',
+                    redirect: 'follow',
+                    headers: { 'X-Portal-Screen': '1' },
+                    signal: controller.signal
+                });
+                if (response.redirected || [401, 403, 419].includes(response.status)) {
+                    this.portalErrors[name] = true;
+                    if (this.tab === name) window.location.reload();
+                    return;
+                }
+                if (!response.ok || response.headers.get('X-Portal-Screen') !== name) {
+                    throw new Error('Unexpected portal response');
+                }
+                this.portalHtml[name] = await response.text();
+                this.portalLoaded[name] = true;
+                this.finishPortalNavigation(name);
+            } catch (error) {
+                this.portalErrors[name] = true;
+            } finally {
+                clearTimeout(timeout);
+                this.portalLoading[name] = false;
+            }
+        },
+
+        finishPortalNavigation(name) {
+            this.$nextTick(() => {
+                if (this.tab !== name || this.portalIntent?.tab !== name) return;
+                const action = this.portalIntent.action;
+                this.portalIntent = null;
+                if (action === 'attendance-history') {
+                    window.dispatchEvent(new CustomEvent('portal-attendance'));
+                } else if (action === 'member-contact') {
+                    document.getElementById('member-contact')?.scrollIntoView({block: 'start'});
+                }
+            });
+        },
+
+        setPortalTab(name, action = null) {
+            if (this.portalUnavailable || !this.portalTabs.includes(name)) return;
             this.tab = name;
+            this.portalIntent = { tab: name, action };
             if (name === 'attendance') this.membershipSection = 'visits';
             if (name === 'memberships') this.membershipSection = 'plan';
             if (name !== 'workouts' && this.activeVideo) {
@@ -172,6 +187,8 @@
                 }
                 window.history.replaceState(null, '', url.toString());
             }
+            if (this.portalLoaded[name]) this.finishPortalNavigation(name);
+            else this.loadPortalScreen(name);
         },
 
         startPortalScanner(mode = 'camera') {
@@ -564,11 +581,29 @@
 <nav class="{{ auth()->user()->isMember() ? 'hidden' : 'hidden lg:grid' }} grid-cols-5 gap-1">@foreach(['overview'=>'Home','workouts'=>'Train','attendance'=>'Progress','pt'=>'Coach','memberships'=>'Me'] as $key=>$label)<button type="button" @click="setPortalTab(@js($key))" class="min-h-11 member-text-fg">{{ $label }}</button>@endforeach</nav>
 
 <template x-if="activePendingPt"><section class="rounded-xl member-bg-surface border member-border-line p-4 space-y-3"><p class="text-xs member-text-accent font-semibold">PT session verification</p><h2 class="text-base font-semibold member-text-fg">Your coach is ready</h2><p class="text-sm member-text-muted">Scan the coach's QR code or enter the PIN to confirm your session.</p><div class="grid grid-cols-2 gap-2"><button type="button" @click="startPortalScanner('camera')" class="min-h-11 rounded-[10px] member-bg-brand member-text-on-brand font-semibold">Scan QR</button><button type="button" @click="startPortalScanner('code')" class="min-h-11 rounded-[10px] member-bg-raised border member-border-line member-text-fg font-semibold">Enter PIN</button></div></section></template>
-@include('app.portal.partials.home')
-@include('app.portal.partials.train')
-@include('app.portal.partials.progress')
-@include('app.portal.partials.coach')
-@include('app.portal.partials.me')
+            @foreach(['overview', 'workouts', 'diets', 'attendance', 'pt', 'memberships'] as $screenTab)
+                <div x-show="tab === @js($screenTab)" x-cloak data-portal-tab="{{ $screenTab }}">
+                    @if($screenTab === $activeTab)
+                        @include('app.portal.partials.screen')
+                    @else
+                        <div x-html="portalHtml[@js($screenTab)] || ''"></div>
+                        <div x-show="portalLoading[@js($screenTab)]" role="status" aria-live="polite" class="space-y-3">
+                            <p class="text-sm member-text-muted">Loading…</p>
+                            @for($i = 0; $i < 3; $i++)
+                                <div class="rounded-xl border member-border-line member-bg-surface p-4 space-y-3" aria-hidden="true">
+                                    <div class="h-4 w-1/3 rounded member-bg-raised"></div>
+                                    <div class="h-12 rounded-lg member-bg-raised"></div>
+                                </div>
+                            @endfor
+                        </div>
+                        <div x-show="portalErrors[@js($screenTab)] && !portalLoading[@js($screenTab)]" role="alert" class="rounded-xl border member-border-line member-bg-surface p-4 space-y-3">
+                            <p class="text-sm font-semibold member-text-fg">Couldn't load this section.</p>
+                            <button type="button" @click="loadPortalScreen(@js($screenTab))" class="min-h-11 w-full rounded-lg member-bg-brand member-text-on-brand text-sm font-semibold">Try again</button>
+                            <a href="{{ route('app.portal', ['tab' => $screenTab]) }}" class="block text-center text-sm font-medium member-text-accent">Reload page</a>
+                        </div>
+                    @endif
+                </div>
+            @endforeach
             <!-- ========================================================= -->
             <!-- DUAL-MODE SMART SCANNER MODAL (SCAN QR OR ENTER SESSION PIN) -->
             <!-- ========================================================= -->

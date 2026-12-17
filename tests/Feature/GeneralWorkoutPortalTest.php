@@ -163,15 +163,62 @@ class GeneralWorkoutPortalTest extends TestCase
             ->assertSee('Mark as Complete');
     }
 
-    public function test_member_home_renders_with_lazy_workout_posters(): void
+    public function test_home_excludes_heavy_tab_payload_and_preserves_lazy_workout_media(): void
     {
         $this->actingAs($this->memberUserA)
             ->get(route('app.portal', ['tab' => 'overview']))
             ->assertOk()
+            ->assertSee('Weekly Attendance')
+            ->assertDontSee('Choose your fitness goal')
+            ->assertDontSee('x-for="ex in visibleExercises"', false)
+            ->assertViewHas('exerciseLibrary', [])
+            ->assertViewHas('generalWorkoutPlans', fn ($plans) => $plans->isEmpty());
+
+        $this->get(route('app.portal', ['tab' => 'workouts']), ['X-Portal-Screen' => '1'])
+            ->assertOk()
+            ->assertHeader('X-Portal-Screen', 'workouts')
+            ->assertViewIs('app.portal.partials.screen')
             ->assertSee('loading="lazy" decoding="async" fetchpriority="low"', false)
             ->assertDontSee('previewSource', false)
             ->assertDontSee('preload="metadata" class="absolute inset-0', false)
+            ->assertDontSee('Weekly Attendance');
+
+        $this->get(route('app.portal', ['tab' => 'memberships']), ['X-Portal-Screen' => '1'])
+            ->assertOk()
             ->assertSee('href="tel:9876543210"', false);
+    }
+
+    public function test_every_portal_screen_renders_directly_and_as_a_private_fragment(): void
+    {
+        $this->actingAs($this->memberUserA);
+        foreach ([
+            'overview' => 'Weekly Attendance',
+            'workouts' => 'Choose your fitness goal',
+            'diets' => 'Nutrition',
+            'attendance' => 'Body measurements',
+            'pt' => 'Coach',
+            'memberships' => 'Contact gym',
+        ] as $tab => $label) {
+            $url = route('app.portal', ['tab' => $tab]);
+            $this->get($url)->assertOk()->assertViewIs('app.portal.index')->assertSee($label);
+            $response = $this->get($url, ['X-Portal-Screen' => '1'])
+                ->assertOk()
+                ->assertHeader('X-Portal-Screen', $tab)
+                ->assertViewIs('app.portal.partials.screen')
+                ->assertSee($label);
+            $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+            $this->assertStringContainsString('private', $response->headers->get('Cache-Control'));
+        }
+        $this->get(route('app.portal', ['tab' => 'invalid']), ['X-Portal-Screen' => '1'])
+            ->assertUnprocessable();
+    }
+
+    public function test_expired_member_cannot_request_portal_fragments(): void
+    {
+        $this->memberA->update(['status' => 'EXPIRED']);
+        $this->actingAs($this->memberUserA)
+            ->get(route('app.portal', ['tab' => 'workouts']), ['X-Portal-Screen' => '1'])
+            ->assertForbidden();
     }
 
     public function test_only_shared_same_tenant_templates_override_starter_plans(): void
