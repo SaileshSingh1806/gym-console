@@ -158,7 +158,10 @@ class GeneralWorkoutPortalTest extends TestCase
             ->assertSee('Weight Loss')
             ->assertSee('Weight Gain')
             ->assertSee('Stay Fit')
-            ->assertSee('View Workout')
+            ->assertSee('Daily exercises')
+            ->assertDontSee('View Workout')
+            ->assertDontSee('Hide Workout')
+            ->assertSee('Choose set')
             ->assertSee('Watch Video')
             ->assertSee('Log Sets')
             ->assertSee('Workout History');
