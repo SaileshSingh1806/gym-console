@@ -12,7 +12,7 @@ class GeneralWorkoutLibrary
      * Starter plans are read-only, tenant-neutral defaults when a gym has no
      * corresponding shared template. Negative IDs are reserved for local progress.
      */
-    public static function plans(int $tenantId): Collection
+    public static function plans(int $tenantId, ?int $memberId = null): Collection
     {
         $schedule = [
             ['Bench Press', 'Incline Dumbbell Press', 'Seated Machine Chest Press', 'Pec Deck Fly', 'Incline Cable Fly', 'Cable Rope Pullover', 'Elevated push up'],
@@ -22,6 +22,8 @@ class GeneralWorkoutLibrary
             ['Dumbbell Bicep Curl Standing', 'Hammer Curls', 'Seated Dumbbell Curl', 'Machine Bicep Curl', 'Cable Rope Tricep Pushdown', 'Overhead Cable Rope Extension', 'Bench Dips'],
             ['Knee raise marches', 'Step-Ups (Bodyweight)', 'Mountain Climbers', 'Crunches', 'Leg Raises', 'Dead Bug', 'Plank'],
         ];
+        $rotationOffset = $memberId === null ? 0 : max(0, $memberId - 1) % count($schedule);
+        $schedule = array_merge(array_slice($schedule, $rotationOffset), array_slice($schedule, 0, $rotationOffset));
         $goal = 'general_fitness';
 
         $templates = WorkoutPlan::where('tenant_id', $tenantId)
