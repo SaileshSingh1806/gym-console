@@ -133,9 +133,12 @@
                                     'ids' => $dList->pluck('id')->map(static fn ($id) => (int) $id)->values()->all(),
                                 ];
                             }
-                            $splitNames = $plan->id < 0
-                                ? ['Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Cardio & Abs']
-                                : [];
+                            $splitNames = [];
+                            if ($plan->id < 0) {
+                                $splitNames = ['Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Cardio & Abs'];
+                                $rotationOffset = max(0, (int) $member->id - 1) % count($splitNames);
+                                $splitNames = array_merge(array_slice($splitNames, $rotationOffset), array_slice($splitNames, 0, $rotationOffset));
+                            }
                             foreach ($weekdayNames as $dayIndex => $weekdayName) {
                                 $dayMeta[$weekdayName]['title'] = $dayMeta[$weekdayName]['count'] > 0
                                     ? ($splitNames[$dayIndex] ?? $dayMeta[$weekdayName]['label'] . ' Workout')
