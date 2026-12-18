@@ -139,7 +139,9 @@ class AuthController extends Controller
             'status' => 'ACTIVE',
         ]);
 
-        return back()->with('status', 'If an active gym owner account matches this email, a secure reset link has been sent.');
+        return back()
+            ->withInput($request->only('email'))
+            ->with('status', 'If an active gym owner account matches this email, a secure reset link has been sent.');
     }
 
     public function showOwnerResetPassword(Request $request, string $token): View
