@@ -13,6 +13,7 @@ use App\Models\WorkoutPlan;
 use App\Services\GeneralWorkoutLibrary;
 use App\Services\SubscriptionService;
 use App\Services\TenantContext;
+use App\Services\WorkoutPlanAssignmentArchiver;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\PlanSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -137,7 +138,7 @@ class GeneralWorkoutPortalTest extends TestCase
 
     public function test_beginner_workout_is_available_without_an_assigned_plan(): void
     {
-        $plans = GeneralWorkoutLibrary::plans($this->tenantA->id);
+        $plans = GeneralWorkoutLibrary::plans($this->tenantA->id, $this->memberA->id);
         $plan = $plans->sole();
 
         $this->assertSame('Beginner Workout Plan', $plan->title);
@@ -173,6 +174,74 @@ class GeneralWorkoutPortalTest extends TestCase
             ->assertSee('Watch Video')
             ->assertSee('Log Sets')
             ->assertSee('Workout History');
+    }
+
+    public function test_beginner_workout_rotates_stably_between_members(): void
+    {
+        $firstGroup = GeneralWorkoutLibrary::plans($this->tenantA->id, 1)->sole();
+        $secondGroup = GeneralWorkoutLibrary::plans($this->tenantA->id, 2)->sole();
+        $sixthGroup = GeneralWorkoutLibrary::plans($this->tenantA->id, 6)->sole();
+
+        $this->assertSame('Bench Press', $firstGroup->exercises->firstWhere('day', 'monday')->exercise_name);
+        $this->assertSame('Lat Pulldown', $secondGroup->exercises->firstWhere('day', 'monday')->exercise_name);
+        $this->assertSame('Knee raise marches', $sixthGroup->exercises->firstWhere('day', 'monday')->exercise_name);
+        $this->assertSame(
+            $secondGroup->exercises->where('day', 'monday')->pluck('exercise_name')->all(),
+            GeneralWorkoutLibrary::plans($this->tenantA->id, 2)->sole()->exercises->where('day', 'monday')->pluck('exercise_name')->all()
+        );
+    }
+
+    public function test_armour_assignments_are_archived_without_touching_other_tenants_and_can_be_restored(): void
+    {
+        $armour = Tenant::create([
+            'name' => 'ARMOUR 24-7 GYM',
+            'slug' => 'armour-24-7-gym',
+            'status' => 'ACTIVE',
+        ]);
+        $armourBranch = $armour->branches()->create([
+            'name' => 'Main Branch',
+            'code' => 'MAIN',
+            'is_main' => true,
+            'is_active' => true,
+        ]);
+        $armourMember = Member::withoutGlobalScopes()->create([
+            'tenant_id' => $armour->id,
+            'branch_id' => $armourBranch->id,
+            'member_code' => 'ARM001',
+            'first_name' => 'Armour',
+            'last_name' => 'Member',
+            'phone' => '9876500010',
+            'join_date' => today(),
+            'status' => 'ACTIVE',
+        ]);
+        $armourPlan = WorkoutPlan::withoutGlobalScopes()->create([
+            'tenant_id' => $armour->id,
+            'member_id' => $armourMember->id,
+            'title' => 'Old assigned plan',
+            'goal' => 'muscle_gain',
+            'is_template' => false,
+        ]);
+        $otherPlan = WorkoutPlan::create([
+            'tenant_id' => $this->tenantA->id,
+            'member_id' => $this->memberA->id,
+            'title' => 'Other tenant plan',
+            'goal' => 'muscle_gain',
+            'is_template' => false,
+        ]);
+
+        $archiver = app(WorkoutPlanAssignmentArchiver::class);
+
+        $this->assertSame(1, $archiver->archiveForTenantName('ARMOUR 24-7 GYM'));
+        $this->assertDatabaseHas('workout_plan_assignment_archives', [
+            'workout_plan_id' => $armourPlan->id,
+            'tenant_id' => $armour->id,
+            'member_id' => $armourMember->id,
+        ]);
+        $this->assertDatabaseHas('workout_plans', ['id' => $armourPlan->id, 'member_id' => null]);
+        $this->assertDatabaseHas('workout_plans', ['id' => $otherPlan->id, 'member_id' => $this->memberA->id]);
+
+        $this->assertSame(1, $archiver->restoreAll());
+        $this->assertDatabaseHas('workout_plans', ['id' => $armourPlan->id, 'member_id' => $armourMember->id]);
     }
 
     public function test_home_excludes_heavy_tab_payload_and_preserves_lazy_workout_media(): void
@@ -280,7 +349,7 @@ class GeneralWorkoutPortalTest extends TestCase
         ]);
         $other->exercises()->create(['day' => 'monday', 'exercise_name' => 'Leg Press', 'sets' => 3, 'reps' => '12']);
 
-        $plans = GeneralWorkoutLibrary::plans($this->tenantA->id);
+        $plans = GeneralWorkoutLibrary::plans($this->tenantA->id, $this->memberA->id);
         $this->assertSame($template->id, $plans->firstWhere('goal', 'general_fitness')->id);
         $this->assertFalse($plans->contains('id', $other->id));
     }
@@ -352,7 +421,7 @@ class GeneralWorkoutPortalTest extends TestCase
     public function test_workout_sets_are_persisted_updated_and_visible_in_history(): void
     {
         $this->actingAs($this->memberUserA);
-        $plan = GeneralWorkoutLibrary::plans($this->tenantA->id)->firstWhere('goal', 'general_fitness');
+        $plan = GeneralWorkoutLibrary::plans($this->tenantA->id, $this->memberA->id)->firstWhere('goal', 'general_fitness');
         $exercise = $plan->exercises->first();
         $date = now('Asia/Kolkata')->toDateString();
         $payload = ['plan_id' => $plan->id, 'exercise_id' => $exercise->id, 'set_number' => 1,
@@ -387,7 +456,7 @@ class GeneralWorkoutPortalTest extends TestCase
     public function test_timed_sets_require_duration_and_can_be_removed_today(): void
     {
         $this->actingAs($this->memberUserA);
-        $plan = GeneralWorkoutLibrary::plans($this->tenantA->id)->firstWhere('goal', 'general_fitness');
+        $plan = GeneralWorkoutLibrary::plans($this->tenantA->id, $this->memberA->id)->firstWhere('goal', 'general_fitness');
         $exercise = $plan->exercises->firstWhere('tracking_type', 'time');
         $payload = ['plan_id' => $plan->id, 'exercise_id' => $exercise->id, 'set_number' => 1,
             'logged_on' => now('Asia/Kolkata')->toDateString(), 'reps' => 10];
