@@ -1,98 +1,85 @@
 <x-guest-layout :hide-nav="true" :hide-footer="true" :noindex="true" title="Sign in — {{ $platformSettings['app_name'] ?? 'GymDeskHub' }}">
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
-        .gdh-login { --surface:#151618; --canvas:#101113; --line:#292c30; --text:#f1f3f5; --muted:#a1a8b0; --accent:#f5a623; font-family:'Plus Jakarta Sans',system-ui,sans-serif; color:var(--text); background:var(--canvas); min-height:100vh; min-height:100dvh; display:grid; grid-template-rows:auto 1fr auto; padding:0 clamp(20px,5vw,72px); font-size:14px; line-height:1.5; color-scheme:dark; }
-        .gdh-login * { box-sizing:border-box; }
-        .gdh-login a { color:var(--accent); text-decoration:none; }
-        .gdh-login a:hover { text-decoration:underline; text-underline-offset:3px; }
-        .gdh-login :focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
-        .gdh-login-header { display:flex; align-items:center; justify-content:space-between; gap:16px; min-height:76px; border-bottom:1px solid var(--line); }
-        .gdh-login-header img { display:block; width:auto; height:32px; max-width:180px; object-fit:contain; }
-        .gdh-login-header a, .gdh-login-footer { font-size:13px; }
-        .gdh-login-content { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); width:100%; max-width:1000px; margin:auto; padding:48px 0; align-items:center; }
-        .gdh-login-intro { padding:24px clamp(24px,5vw,72px) 24px 0; border-right:1px solid var(--line); }
-        .gdh-login-intro h2 { font-size:clamp(28px,3vw,40px); font-weight:600; line-height:1.18; letter-spacing:-.04em; margin:14px 0; max-width:390px; }
-        .gdh-login-intro p { color:var(--muted); max-width:340px; font-size:15px; line-height:1.7; }
-        .gdh-login-kicker { font-size:12px; font-weight:600; color:var(--accent); }
-        .gdh-login-form-area { width:100%; max-width:420px; margin:auto; padding-left:clamp(20px,4vw,54px); }
-        .gdh-login h1 { font-size:28px; line-height:1.25; font-weight:600; letter-spacing:-.035em; margin:0 0 8px; }
-        .gdh-login-description { color:var(--muted); margin-bottom:28px; }
-        .gdh-login-form { display:grid; gap:18px; }
-        .gdh-login-label { font-size:13px; font-weight:500; display:block; margin-bottom:7px; }
-        .gdh-login-field { display:block; width:100%; min-height:46px; border:1px solid var(--line); border-radius:7px; background:var(--surface); color:var(--text); padding:11px 13px; font:inherit; }
-        .gdh-login-field::placeholder { color:#8795a5; }
-        .gdh-login-field:focus { border-color:var(--accent); outline:1px solid var(--accent); outline-offset:0; }
-        .gdh-login-password { position:relative; }
-        .gdh-login-password input { padding-right:66px; }
-        .gdh-login-show { position:absolute; right:5px; top:5px; bottom:5px; padding:0 10px; border-radius:5px; color:var(--muted); font-size:12px; font-weight:500; cursor:pointer; }
-        .gdh-login-show:hover { background:#1c1e21; color:var(--text); }
-        .gdh-login-submit { width:100%; min-height:46px; border-radius:7px; background:var(--accent); color:#151618; font-weight:600; font-size:14px; cursor:pointer; }
-        .gdh-login-submit:hover:not(:disabled) { background:#ffb942; }
-        .gdh-login-submit:disabled { opacity:.65; cursor:wait; }
-        .gdh-login-notice { border:1px solid var(--line); border-left:3px solid currentColor; border-radius:6px; padding:11px 13px; margin-bottom:18px; font-size:13px; }
-        .gdh-login-footer { display:flex; justify-content:space-between; flex-wrap:wrap; gap:12px; border-top:1px solid var(--line); padding:20px 0; color:var(--muted); }
-        @media(max-width:767px) {
-            .gdh-login-content { grid-template-columns:1fr; padding:40px 0; }
-            .gdh-login-intro { display:none; }
-            .gdh-login-form-area { padding:0; max-width:400px; }
-            .gdh-login-header { min-height:66px; }
-            .gdh-login-header img { height:28px; max-width:155px; }
-            .gdh-login-field { font-size:16px; }
+        .gdh-auth { --ink:#111315; --muted:#686d75; --line:#dfe2e6; --accent:#f5a623; min-height:100vh; min-height:100dvh; display:grid; grid-template-columns:minmax(0,1.06fr) minmax(430px,.94fr); background:#f5f5f3; color:var(--ink); font-family:'Plus Jakarta Sans',system-ui,sans-serif; color-scheme:light; }
+        .gdh-auth * { box-sizing:border-box; }
+        .gdh-auth :focus-visible { outline:3px solid rgba(245,166,35,.35); outline-offset:2px; }
+        .gdh-auth-visual { position:relative; min-height:100vh; overflow:hidden; background:#17191b url('https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=1800&q=88') center/cover no-repeat; }
+        .gdh-auth-visual::after { content:''; position:absolute; inset:0; background:linear-gradient(180deg,rgba(8,9,10,.1) 25%,rgba(8,9,10,.88) 100%); }
+        .gdh-auth-brand { position:absolute; z-index:2; top:38px; left:42px; display:inline-flex; padding:12px 15px; border-radius:10px; background:rgba(10,11,12,.72); backdrop-filter:blur(12px); }
+        .gdh-auth-brand img { display:block; height:29px; width:auto; max-width:190px; }
+        .gdh-auth-story { position:absolute; z-index:2; left:clamp(32px,5vw,72px); right:48px; bottom:clamp(38px,7vh,76px); max-width:610px; color:#fff; }
+        .gdh-auth-story span { display:inline-flex; align-items:center; gap:8px; font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
+        .gdh-auth-story span::before { content:''; width:28px; height:2px; background:var(--accent); }
+        .gdh-auth-story h2 { max-width:570px; margin:16px 0 14px; font-size:clamp(38px,4.5vw,66px); line-height:1.02; letter-spacing:-.055em; font-weight:700; }
+        .gdh-auth-story p { margin:0; max-width:500px; color:rgba(255,255,255,.72); font-size:15px; line-height:1.7; }
+        .gdh-auth-panel { min-height:100vh; min-height:100dvh; display:flex; flex-direction:column; background:#fff; }
+        .gdh-auth-panel-top { display:flex; justify-content:flex-end; align-items:center; min-height:78px; padding:0 clamp(28px,5vw,64px); border-bottom:1px solid #eceeed; color:var(--muted); font-size:13px; }
+        .gdh-auth-panel-top a { color:var(--ink); font-weight:600; margin-left:7px; text-decoration:none; }
+        .gdh-auth-form-wrap { width:100%; max-width:500px; margin:auto; padding:50px clamp(28px,5vw,64px); }
+        .gdh-auth-eyebrow { color:#9a650d; font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
+        .gdh-auth h1 { margin:10px 0 8px; font-size:clamp(32px,3vw,43px); line-height:1.12; letter-spacing:-.045em; font-weight:700; }
+        .gdh-auth-description { margin:0 0 32px; color:var(--muted); font-size:14px; line-height:1.65; }
+        .gdh-auth-notice { margin-bottom:20px; border:1px solid #e0e2e5; border-left:3px solid currentColor; border-radius:9px; background:#fafafa; padding:12px 14px; font-size:13px; }
+        .gdh-auth-form { display:grid; gap:20px; }
+        .gdh-auth-label-row { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin-bottom:8px; }
+        .gdh-auth-label { color:#292c30; font-size:13px; font-weight:600; }
+        .gdh-auth-owner-reset { color:#8a5a0a; font-size:12px; font-weight:600; text-decoration:none; }
+        .gdh-auth-owner-reset:hover { text-decoration:underline; text-underline-offset:3px; }
+        .gdh-auth-field { display:block; width:100%; min-height:50px; border:1px solid var(--line); border-radius:9px; background:#fff; color:var(--ink); padding:13px 14px; font:inherit; font-size:14px; transition:border-color .15s,box-shadow .15s; }
+        .gdh-auth-field::placeholder { color:#9ca1a8; }
+        .gdh-auth-field:focus { border-color:#c78417; box-shadow:0 0 0 3px rgba(245,166,35,.12); outline:0; }
+        .gdh-auth-password { position:relative; }
+        .gdh-auth-password input { padding-right:68px; }
+        .gdh-auth-show { position:absolute; top:7px; right:7px; bottom:7px; border:0; border-radius:6px; background:#f1f2f2; color:#545960; padding:0 11px; font:inherit; font-size:12px; font-weight:600; cursor:pointer; }
+        .gdh-auth-remember { display:flex; align-items:center; gap:9px; color:#545960; font-size:13px; cursor:pointer; }
+        .gdh-auth-remember input { width:16px; height:16px; accent-color:#c98516; }
+        .gdh-auth-submit { width:100%; min-height:50px; border:0; border-radius:9px; background:#16181a; color:#fff; font:inherit; font-size:14px; font-weight:700; cursor:pointer; transition:background .15s,transform .15s; }
+        .gdh-auth-submit:hover:not(:disabled) { background:#292c30; }
+        .gdh-auth-submit:active:not(:disabled) { transform:translateY(1px); }
+        .gdh-auth-submit:disabled { opacity:.65; cursor:wait; }
+        .gdh-auth-foot { margin:28px 0 0; padding-top:22px; border-top:1px solid #eceeed; color:var(--muted); font-size:13px; }
+        .gdh-auth-foot a { color:var(--ink); font-weight:700; text-decoration:none; }
+        .gdh-auth-copyright { padding:20px clamp(28px,5vw,64px); color:#8b9097; font-size:12px; }
+        @media(max-width:800px) {
+            .gdh-auth { display:block; min-height:100dvh; background:#111315 url('https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=1100&q=86') center/cover fixed no-repeat; padding:18px; }
+            .gdh-auth::before { content:''; position:fixed; inset:0; background:rgba(7,8,9,.64); }
+            .gdh-auth-visual { display:none; }
+            .gdh-auth-panel { position:relative; min-height:calc(100dvh - 36px); border-radius:18px; background:rgba(255,255,255,.96); overflow:hidden; box-shadow:0 24px 70px rgba(0,0,0,.32); }
+            .gdh-auth-panel-top { min-height:68px; padding:0 24px; }
+            .gdh-auth-form-wrap { max-width:460px; padding:42px 24px 28px; }
+            .gdh-auth h1 { font-size:34px; }
+            .gdh-auth-field { font-size:16px; }
+            .gdh-auth-copyright { padding:18px 24px 22px; }
         }
+        @media(max-width:390px) { .gdh-auth { padding:0; } .gdh-auth-panel { min-height:100dvh; border-radius:0; } .gdh-auth-panel-top { padding:0 20px; } .gdh-auth-form-wrap { padding:34px 20px 24px; } }
     </style>
-    <div class="gdh-login">
-        <header class="gdh-login-header">
-            <a href="{{ route('home') }}" aria-label="Back to website">
-                <img src="{{ asset('images/gymdeskhub-official-dark.svg') }}" alt="{{ $platformSettings['app_name'] ?? 'GymDeskHub' }}">
-            </a>
-            <a href="{{ route('contact') }}">Contact support</a>
-        </header>
-        <div class="gdh-login-content">
-            <aside class="gdh-login-intro">
-                <span class="gdh-login-kicker">Gym management software</span>
-                <h2>Everything you need to run your gym.</h2>
-                <p>Manage memberships, attendance and billing in one workspace.</p>
-            </aside>
-            <section class="gdh-login-form-area" aria-labelledby="login-title" x-data="{ showPassword: false, submitting: false }">
-                <h1 id="login-title">Sign in</h1>
-                <p class="gdh-login-description">Enter your account details to continue.</p>
-                @if ($errors->any())
-                    <div class="gdh-login-notice text-rose-300" role="alert">{{ $errors->first() }}</div>
-                @endif
-                @if (session('status'))
-                    <div class="gdh-login-notice text-emerald-300" role="status">{{ session('status') }}</div>
-                @endif
-                <form action="{{ route('login.post') }}" method="POST" @submit="submitting = true" class="gdh-login-form">
+    <main class="gdh-auth">
+        <aside class="gdh-auth-visual" aria-label="Modern gym workspace">
+            <a class="gdh-auth-brand" href="{{ route('home') }}" aria-label="GymDeskHub home"><img src="{{ asset('images/gymdeskhub-official-dark.svg') }}" alt="{{ $platformSettings['app_name'] ?? 'GymDeskHub' }}"></a>
+            <div class="gdh-auth-story"><span>Built for modern gyms</span><h2>Run your gym with confidence.</h2><p>Members, attendance, billing and daily operations—organized in one reliable workspace.</p></div>
+        </aside>
+        <section class="gdh-auth-panel">
+            <div class="gdh-auth-panel-top">Need an account? <a href="{{ route('register') }}">Start free</a></div>
+            <div class="gdh-auth-form-wrap" x-data="{ showPassword: false, submitting: false }">
+                <span class="gdh-auth-eyebrow">Welcome back</span>
+                <h1>Sign in to your workspace</h1>
+                <p class="gdh-auth-description">Use your registered email, mobile number or member ID.</p>
+                @if ($errors->any())<div class="gdh-auth-notice text-rose-700" role="alert">{{ $errors->first() }}</div>@endif
+                @if (session('status'))<div class="gdh-auth-notice text-emerald-700" role="status">{{ session('status') }}</div>@endif
+                <form action="{{ route('login.post') }}" method="POST" @submit="submitting = true" class="gdh-auth-form">
                     @csrf
+                    <div><div class="gdh-auth-label-row"><label for="email" class="gdh-auth-label">Email, mobile number or member ID</label></div><input type="text" id="email" name="email" value="{{ old('email') }}" required autocomplete="username" autocapitalize="none" spellcheck="false" class="gdh-auth-field" placeholder="Enter your login details"></div>
                     <div>
-                        <label for="email" class="gdh-login-label">Email, mobile number or member ID</label>
-                        <input type="text" id="email" name="email" value="{{ old('email') }}" required autocomplete="username" autocapitalize="none" spellcheck="false" class="gdh-login-field" placeholder="Enter your email, mobile or ID">
+                        <div class="gdh-auth-label-row"><label for="password" class="gdh-auth-label">Password</label><a href="{{ route('password.request') }}" class="gdh-auth-owner-reset">Gym owner? Reset password</a></div>
+                        <div class="gdh-auth-password"><input type="password" :type="showPassword ? 'text' : 'password'" id="password" name="password" required autocomplete="current-password" class="gdh-auth-field" placeholder="Enter your password"><button type="button" @click="showPassword = !showPassword" :aria-pressed="showPassword" aria-controls="password" :aria-label="showPassword ? 'Hide password' : 'Show password'" class="gdh-auth-show"><span x-text="showPassword ? 'Hide' : 'Show'">Show</span></button></div>
                     </div>
-                    <div>
-                        <div class="flex items-baseline justify-between gap-2">
-                            <label for="password" class="gdh-login-label">Password</label>
-                            <span class="text-xs">Forgot password?</span>
-                        </div>
-                        <p class="text-xs mb-2" style="color:var(--muted)">Members: contact your gym reception to reset your password. Owners and staff: <a href="{{ route('contact') }}">contact support</a>.</p>
-                        <div class="gdh-login-password">
-                            <input type="password" :type="showPassword ? 'text' : 'password'" id="password" name="password" required autocomplete="current-password" class="gdh-login-field" placeholder="Enter your password">
-                            <button type="button" @click="showPassword = !showPassword" :aria-pressed="showPassword" aria-controls="password" :aria-label="showPassword ? 'Hide password' : 'Show password'" class="gdh-login-show"><span x-text="showPassword ? 'Hide' : 'Show'">Show</span></button>
-                        </div>
-                    </div>
-                    <label class="flex items-center gap-2.5 cursor-pointer select-none text-sm">
-                        <input type="checkbox" name="remember" @checked(old('remember')) class="w-4 h-4 rounded" style="accent-color:var(--accent)">
-                        <span>Keep me signed in</span>
-                    </label>
-                    <button type="submit" :disabled="submitting" :aria-busy="submitting" class="gdh-login-submit">
-                        <span x-text="submitting ? 'Signing in…' : 'Sign in'">Sign in</span>
-                    </button>
+                    <label class="gdh-auth-remember"><input type="checkbox" name="remember" @checked(old('remember'))><span>Keep me signed in</span></label>
+                    <button type="submit" :disabled="submitting" :aria-busy="submitting" class="gdh-auth-submit"><span x-text="submitting ? 'Signing in…' : 'Sign in'">Sign in</span></button>
                 </form>
-                <p class="mt-6 pt-5 border-t text-sm" style="border-color:var(--line);color:var(--muted)">New to GymDeskHub? <a href="{{ route('register') }}" class="font-medium">Create an account</a></p>
-            </section>
-        </div>
-        <footer class="gdh-login-footer">
-            <span>{{ $platformSettings['footer_copyright'] ?? ('© ' . date('Y') . ' ' . ($platformSettings['app_name'] ?? 'GymDeskHub')) }}</span>
-            <a href="{{ route('home') }}">Back to website</a>
-        </footer>
-    </div>
+                <p class="gdh-auth-foot">New to GymDeskHub? <a href="{{ route('register') }}">Create a gym account</a></p>
+            </div>
+            <div class="gdh-auth-copyright">{{ $platformSettings['footer_copyright'] ?? ('© ' . date('Y') . ' ' . ($platformSettings['app_name'] ?? 'GymDeskHub')) }}</div>
+        </section>
+    </main>
 </x-guest-layout>
