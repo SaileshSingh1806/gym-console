@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -119,6 +120,59 @@ class AuthController extends Controller
         return back()->withErrors([
             'email' => 'The provided credentials do not match our records.',
         ])->onlyInput('email');
+    }
+
+    public function showOwnerForgotPassword(): View
+    {
+        return view('auth.forgot-password');
+    }
+
+    public function sendOwnerPasswordResetLink(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'email'],
+        ]);
+
+        Password::sendResetLink([
+            'email' => $validated['email'],
+            'role' => 'gym_owner',
+            'status' => 'ACTIVE',
+        ]);
+
+        return back()->with('status', 'If an active gym owner account matches this email, a secure reset link has been sent.');
+    }
+
+    public function showOwnerResetPassword(Request $request, string $token): View
+    {
+        return view('auth.reset-password', [
+            'email' => $request->string('email')->toString(),
+            'token' => $token,
+        ]);
+    }
+
+    public function resetOwnerPassword(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'token' => ['required'],
+            'email' => ['required', 'email'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ]);
+
+        $status = Password::reset(
+            [...$validated, 'role' => 'gym_owner', 'status' => 'ACTIVE'],
+            function (User $user, string $password): void {
+                $user->forceFill([
+                    'password' => Hash::make($password),
+                    'remember_token' => Str::random(60),
+                ])->save();
+            }
+        );
+
+        if ($status !== Password::PASSWORD_RESET) {
+            return back()->withErrors(['email' => __($status)])->withInput($request->only('email'));
+        }
+
+        return redirect()->route('login')->with('status', 'Password reset successfully. You can now sign in.');
     }
 
     public function showRegister(Request $request): View
