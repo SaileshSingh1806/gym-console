@@ -6,17 +6,21 @@
         }
         $isGeneralWorkout = $assignedWorkouts->isEmpty();
         $portalWorkouts = $isGeneralWorkout ? ($generalWorkoutPlans ?? collect()) : $assignedWorkouts;
+        $isSingleGeneralWorkout = $isGeneralWorkout && $portalWorkouts->count() === 1;
         $goalLabels = ['muscle_gain' => 'Weight Gain', 'weight_loss' => 'Weight Loss', 'general_fitness' => 'Stay Fit'];
         $workoutChoices = $portalWorkouts->map(static fn ($plan) => ['id' => (int) $plan->id, 'goal' => $plan->goal])->values();
-        $initialWorkoutId = $isGeneralWorkout ? null : (int) ($member->activeWorkoutPlan?->id ?? $portalWorkouts->first()?->id);
+        $initialWorkoutId = $isSingleGeneralWorkout
+            ? (int) $portalWorkouts->first()->id
+            : ($isGeneralWorkout ? null : (int) ($member->activeWorkoutPlan?->id ?? $portalWorkouts->first()?->id));
+        $initialGoal = $isSingleGeneralWorkout ? $portalWorkouts->first()->goal : null;
         $goalStorageKey = 'gym_workout_goal_' . $tenant->id . '_' . $member->id;
     @endphp
     <div x-data="{
         general: {{ Js::from($isGeneralWorkout) }}, choices: {{ Js::from($workoutChoices) }},
-        selectedWorkoutId: {{ Js::from($initialWorkoutId) }}, selectedGoal: null, planPickerOpen: false,
+        selectedWorkoutId: {{ Js::from($initialWorkoutId) }}, selectedGoal: {{ Js::from($initialGoal) }}, planPickerOpen: false,
         goalStorageKey: {{ Js::from($goalStorageKey) }},
         init() {
-            if (!this.general) return;
+            if (!this.general || this.selectedWorkoutId !== null) return;
             try {
                 const saved = Number(localStorage.getItem(this.goalStorageKey));
                 const plan = this.choices.find(item => item.id === saved);
@@ -40,7 +44,7 @@
             try { localStorage.removeItem(this.goalStorageKey); } catch (e) {}
         }
     }" class="space-y-3">
-        @if($isGeneralWorkout)
+        @if($isGeneralWorkout && ! $isSingleGeneralWorkout)
             <div x-show="selectedWorkoutId === null" class="space-y-3">
                 <h3 class="text-base font-semibold member-text-fg">Choose your fitness goal</h3>
                 @foreach(['weight_loss' => ['Weight Loss', 'Strength and fitness'], 'muscle_gain' => ['Weight Gain', 'Build muscle and strength'], 'general_fitness' => ['Stay Fit', 'Stay active and healthy']] as $goalKey => [$goalTitle, $goalDescription])
@@ -130,9 +134,7 @@
                                 ];
                             }
                             $splitNames = $plan->id < 0
-                                ? ($plan->goal === 'muscle_gain'
-                                    ? ['Chest, Shoulders & Triceps', 'Back & Biceps', 'Legs & Core', 'Chest, Shoulders & Triceps', 'Back & Biceps', 'Legs & Core']
-                                    : ['Upper Body', 'Cardio & Core', 'Lower Body', 'Upper Body', 'Cardio & Core', 'Full Body'])
+                                ? ['Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Cardio & Abs']
                                 : [];
                             foreach ($weekdayNames as $dayIndex => $weekdayName) {
                                 $dayMeta[$weekdayName]['title'] = $dayMeta[$weekdayName]['count'] > 0
@@ -258,7 +260,7 @@
                                  class="space-y-3 min-w-0">
 
                             <header class="space-y-3">
-                                @if(!$isGeneralWorkout || $portalWorkouts->where('goal', $plan->goal)->count() > 1)
+                                @if($isSingleGeneralWorkout || !$isGeneralWorkout || $portalWorkouts->where('goal', $plan->goal)->count() > 1)
                                     <div><h2 class="text-xl font-semibold member-text-fg break-words">{{ $plan->title }}</h2>
                                         @if(!$isGeneralWorkout && $plan->trainer)<p class="text-xs member-text-muted">Trainer: {{ $plan->trainer->full_name ?? $plan->trainer->name }}</p>@endif
                                     </div>
@@ -489,6 +491,15 @@
                                     </div>
                                 @endforeach
                             </div>
+                            @if($isGeneralWorkout)
+                                <aside class="rounded-xl border member-border-brand-30 member-bg-brand-5 p-4 space-y-3">
+                                    <div class="space-y-1">
+                                        <h4 class="text-base font-semibold member-text-fg">Want guidance made for you?</h4>
+                                        <p class="text-sm member-text-muted">Get form correction, suitable training weights and a personalised workout plan from a trainer.</p>
+                                    </div>
+                                    <button type="button" @click="setPortalTab('memberships', 'member-contact')" class="w-full min-h-11 rounded-lg member-bg-brand member-text-on-brand px-4 text-sm font-semibold">Get PT Guidance</button>
+                                </aside>
+                            @endif
                         </section>
         @endforeach
     </div>

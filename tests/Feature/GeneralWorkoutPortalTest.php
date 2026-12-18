@@ -135,29 +135,37 @@ class GeneralWorkoutPortalTest extends TestCase
         ]);
     }
 
-    public function test_general_workouts_are_available_without_an_assigned_plan(): void
+    public function test_beginner_workout_is_available_without_an_assigned_plan(): void
     {
         $plans = GeneralWorkoutLibrary::plans($this->tenantA->id);
+        $plan = $plans->sole();
 
-        $this->assertCount(3, $plans);
-        $this->assertEqualsCanonicalizing(['weight_loss', 'muscle_gain', 'general_fitness'], $plans->pluck('goal')->all());
-        foreach ($plans as $plan) {
-            $this->assertEqualsCanonicalizing(
-                ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'],
-                $plan->exercises->pluck('day')->unique()->values()->all()
-            );
-            $this->assertLessThan(0, $plan->id);
-            $this->assertSame($plan->exercises->count(), $plan->exercises->pluck('id')->unique()->count());
+        $this->assertSame('Beginner Workout Plan', $plan->title);
+        $this->assertSame('general_fitness', $plan->goal);
+        $this->assertSame('Beginner', $plan->level);
+        $this->assertEqualsCanonicalizing(
+            ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'],
+            $plan->exercises->pluck('day')->unique()->values()->all()
+        );
+        foreach (['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'] as $day) {
+            $this->assertSame(7, $plan->exercises->where('day', $day)->count());
         }
+        $this->assertLessThan(0, $plan->id);
+        $this->assertSame(42, $plan->exercises->pluck('id')->unique()->count());
 
         $this->actingAs($this->memberUserA)
             ->get(route('app.portal', ['tab' => 'workouts']))
             ->assertOk()
-            ->assertSee('Choose your fitness goal')
+            ->assertSee('Beginner Workout Plan')
             ->assertSee('Exercise Library')
-            ->assertSee('Weight Loss')
-            ->assertSee('Weight Gain')
-            ->assertSee('Stay Fit')
+            ->assertSee('Chest')
+            ->assertSee('Back')
+            ->assertSee('Legs')
+            ->assertSee('Shoulders')
+            ->assertSee('Arms')
+            ->assertSee('Rest Day')
+            ->assertSee('Get PT Guidance')
+            ->assertDontSee('Choose your fitness goal')
             ->assertSee('Daily exercises')
             ->assertDontSee('View Workout')
             ->assertDontSee('Hide Workout')
@@ -197,7 +205,7 @@ class GeneralWorkoutPortalTest extends TestCase
         $this->actingAs($this->memberUserA);
         foreach ([
             'overview' => 'Weekly Attendance',
-            'workouts' => 'Choose your fitness goal',
+            'workouts' => 'Beginner Workout Plan',
             'diets' => 'Nutrition',
             'attendance' => 'Body measurements',
             'pt' => 'Coach',
@@ -250,7 +258,7 @@ class GeneralWorkoutPortalTest extends TestCase
         $template = WorkoutPlan::create([
             'tenant_id' => $this->tenantA->id,
             'title' => 'Gym Shared Strength Routine',
-            'goal' => 'muscle_gain',
+            'goal' => 'general_fitness',
             'is_template' => true,
         ]);
         $template->exercises()->create(['day' => 'monday', 'exercise_name' => 'Leg Press', 'sets' => 3, 'reps' => '12']);
@@ -273,7 +281,7 @@ class GeneralWorkoutPortalTest extends TestCase
         $other->exercises()->create(['day' => 'monday', 'exercise_name' => 'Leg Press', 'sets' => 3, 'reps' => '12']);
 
         $plans = GeneralWorkoutLibrary::plans($this->tenantA->id);
-        $this->assertSame($template->id, $plans->firstWhere('goal', 'muscle_gain')->id);
+        $this->assertSame($template->id, $plans->firstWhere('goal', 'general_fitness')->id);
         $this->assertFalse($plans->contains('id', $other->id));
     }
 
@@ -344,7 +352,7 @@ class GeneralWorkoutPortalTest extends TestCase
     public function test_workout_sets_are_persisted_updated_and_visible_in_history(): void
     {
         $this->actingAs($this->memberUserA);
-        $plan = GeneralWorkoutLibrary::plans($this->tenantA->id)->firstWhere('goal', 'muscle_gain');
+        $plan = GeneralWorkoutLibrary::plans($this->tenantA->id)->firstWhere('goal', 'general_fitness');
         $exercise = $plan->exercises->first();
         $date = now('Asia/Kolkata')->toDateString();
         $payload = ['plan_id' => $plan->id, 'exercise_id' => $exercise->id, 'set_number' => 1,
