@@ -96,8 +96,21 @@
         $invoiceDate = $payment->payment_date ? $payment->payment_date->format('d M Y') : $payment->created_at->format('d M Y');
         $verificationText = !empty($invSettings['verification_text']) ? $invSettings['verification_text'] : 'Verified & Recorded';
 
-        // Financial calculations based on Membership Package or PT Package
-        if (isset($ptPackage) && $ptPackage) {
+        $supplementList = isset($supplementOrders) ? $supplementOrders : collect();
+        $isSupplement = $supplementList->isNotEmpty() || str_starts_with((string) $payment->invoice_number, 'SUP-');
+
+        // Financial calculations based on Supplement, PT Package, or Membership Package
+        if ($isSupplement) {
+            $discountAmount = 0;
+            $totalPackageAmount = (float) $payment->amount;
+            $baseRate = (float) $payment->amount;
+            $totalPaidSoFar = (float) $payment->amount;
+            $totalQty = (int) ($supplementList->sum('quantity') ?: 1);
+            $durationFormatted = $totalQty . ' ' . ($totalQty === 1 ? 'Unit' : 'Units');
+            $startDate = $invoiceDate;
+            $endDate = '—';
+            $membershipStatus = 'Paid & Delivered';
+        } elseif (isset($ptPackage) && $ptPackage) {
             $discountAmount = (float) ($ptPackage->discount ?? 0);
             $totalPackageAmount = (float) ($ptPackage->final_amount > 0 ? $ptPackage->final_amount : $ptPackage->price);
             $baseRate = (float) ($ptPackage->price > 0 ? $ptPackage->price : ($totalPackageAmount + $discountAmount));
@@ -493,12 +506,30 @@
                     </div>
                 </div>
 
-                <!-- Card 2: MEMBERSHIP & PLAN DETAILS -->
+                <!-- Card 2: MEMBERSHIP / PT / SUPPLEMENT DETAILS -->
                 <div class="p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl bg-slate-50/90 border border-slate-100/90 space-y-1">
                     <div class="flex items-center gap-1.5 text-[11px] sm:text-xs font-black text-slate-900 uppercase tracking-wider mb-1">
                         <span class="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-red-500 inline-block shrink-0"></span>
-                        <span>{{ isset($ptPackage) && $ptPackage ? 'PERSONAL TRAINING DETAILS' : 'MEMBERSHIP & PLAN DETAILS' }}</span>
+                        <span>{{ $isSupplement ? 'SUPPLEMENT ORDER DETAILS' : (isset($ptPackage) && $ptPackage ? 'PERSONAL TRAINING DETAILS' : 'MEMBERSHIP & PLAN DETAILS') }}</span>
                     </div>
+                    @if($isSupplement)
+                        <div class="grid grid-cols-12 gap-1 text-[11px] sm:text-xs">
+                            <span class="text-slate-500 font-normal col-span-5 sm:col-span-4">Items:</span>
+                            <span class="font-bold text-slate-900 col-span-7 sm:col-span-8">{{ $durationFormatted }}</span>
+                        </div>
+                        <div class="grid grid-cols-12 gap-1 text-[11px] sm:text-xs">
+                            <span class="text-slate-500 font-normal col-span-5 sm:col-span-4">Sale Date:</span>
+                            <span class="font-bold text-slate-900 col-span-7 sm:col-span-8">{{ $invoiceDate }}</span>
+                        </div>
+                        <div class="grid grid-cols-12 gap-1 text-[11px] sm:text-xs">
+                            <span class="text-slate-500 font-normal col-span-5 sm:col-span-4">Method:</span>
+                            <span class="font-bold text-slate-900 col-span-7 sm:col-span-8">{{ strtoupper($payment->payment_method ?? 'CASH') }}</span>
+                        </div>
+                        <div class="grid grid-cols-12 gap-1 text-[11px] sm:text-xs">
+                            <span class="text-slate-500 font-normal col-span-5 sm:col-span-4">Status:</span>
+                            <span class="font-bold text-emerald-600 col-span-7 sm:col-span-8">{{ $membershipStatus }}</span>
+                        </div>
+                    @else
                     <div class="grid grid-cols-12 gap-1 text-[11px] sm:text-xs">
                         <span class="text-slate-500 font-normal col-span-5 sm:col-span-4">{{ isset($ptPackage) && $ptPackage ? 'Sessions:' : 'Duration:' }}</span>
                         <span class="font-bold text-slate-900 col-span-7 sm:col-span-8">{{ $durationFormatted }}</span>
@@ -522,6 +553,7 @@
                         <span class="font-bold text-emerald-600 col-span-7 sm:col-span-8">{{ $membershipStatus }}</span>
                     </div>
                     @endif
+                    @endif
                 </div>
 
             </div>
@@ -536,7 +568,9 @@
                     <div class="min-w-0 flex-1">
                         <div class="flex items-center gap-1.5">
                             <span class="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] font-bold text-slate-300">#1</span>
-                            @if(isset($ptPackage) && $ptPackage)
+                            @if($isSupplement)
+                                <span class="font-black text-xs text-white truncate block">Supplements Purchase</span>
+                            @elseif(isset($ptPackage) && $ptPackage)
                                 @php
                                     $cleanPkgName = trim($ptPackage->package_name);
                                     $displayTitle = 'Personal Training';
@@ -549,7 +583,11 @@
                                 <span class="font-black text-xs text-white truncate block">{{ $plan->name ?? 'Gym Membership' }}</span>
                             @endif
                         </div>
-                        @if(isset($ptPackage) && $ptPackage)
+                        @if($isSupplement)
+                            <span class="text-[10.5px] text-amber-300/90 block mt-1 leading-snug">
+                                {{ $supplementList->isNotEmpty() ? $supplementList->map(fn ($so) => ($so->item?->name ?? 'Supplement') . ' × ' . $so->quantity)->implode(', ') : ($cleanNote ?: 'Supplement Store') }}
+                            </span>
+                        @elseif(isset($ptPackage) && $ptPackage)
                             <span class="text-[10.5px] text-amber-300/90 block mt-1 leading-snug">
                                 Assigned Coach: {{ $ptPackage->trainer?->full_name ?? 'Personal Trainer' }}
                             </span>
@@ -587,10 +625,31 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
+                        @if($isSupplement && $supplementList->isNotEmpty())
+                            @foreach($supplementList as $idx => $so)
+                                <tr class="text-slate-900">
+                                    <td class="py-3 px-3 text-center text-slate-500 font-medium text-xs">{{ $idx + 1 }}</td>
+                                    <td class="py-3 px-3">
+                                        <span class="font-bold text-slate-950 text-xs sm:text-sm block">{{ $so->item?->name ?? 'Supplement' }}</span>
+                                        <span class="text-[11px] text-slate-500 block mt-0.5">
+                                            {{ collect([$so->item?->brand, $so->item?->size_label, $so->reference])->filter()->implode(' · ') }}
+                                        </span>
+                                    </td>
+                                    <td class="py-3 px-3 text-center font-medium text-slate-700 text-xs">{{ $so->quantity }} {{ $so->quantity === 1 ? 'Unit' : 'Units' }}</td>
+                                    <td class="py-3 px-3 text-right font-medium text-slate-700 text-xs">{{ $currency }}{{ number_format((float) $so->unit_selling_price, 0) }}</td>
+                                    <td class="py-3 px-3 text-right font-bold text-slate-950 text-xs sm:text-sm">{{ $currency }}{{ number_format((float) $so->total_amount, 0) }}</td>
+                                </tr>
+                            @endforeach
+                        @else
                         <tr class="text-slate-900">
                             <td class="py-3 px-3 text-center text-slate-500 font-medium text-xs">1</td>
                             <td class="py-3 px-3">
-                                @if(isset($ptPackage) && $ptPackage)
+                                @if($isSupplement)
+                                    <span class="font-bold text-slate-950 text-xs sm:text-sm block">Supplements Purchase</span>
+                                    @if(!empty($cleanNote))
+                                        <span class="text-[11px] text-slate-500 block mt-0.5">{{ $cleanNote }}</span>
+                                    @endif
+                                @elseif(isset($ptPackage) && $ptPackage)
                                     @php
                                         $cleanPkgName = trim($ptPackage->package_name);
                                         $displayTitle = 'Personal Training';
@@ -611,6 +670,7 @@
                             <td class="py-3 px-3 text-right font-medium text-slate-700 text-xs">{{ $currency }}{{ number_format($baseRate, 0) }}</td>
                             <td class="py-3 px-3 text-right font-bold text-slate-950 text-xs sm:text-sm">{{ $currency }}{{ number_format($totalPackageAmount, 0) }}</td>
                         </tr>
+                        @endif
                     </tbody>
                 </table>
             </div>

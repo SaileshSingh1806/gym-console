@@ -1697,15 +1697,22 @@ class AppController extends Controller
         $this->authorizeInvoiceAccess(auth()->user(), $payment->member, ['payments.invoice_view', 'payments.view']);
 
         $member = $payment->member;
-        $membership = $payment->membership ?? $member->activeMembership ?? $member->memberships()->latest()->first();
+        $supplementOrders = \App\Models\SupplementOrder::withoutGlobalScope(BranchScope::class)
+            ->where('tenant_id', $tenant->id)
+            ->where('member_payment_id', $payment->id)
+            ->with('item')
+            ->get();
+        $isSupplement = $supplementOrders->isNotEmpty() || str_starts_with((string) $payment->invoice_number, 'SUP-');
+
+        $membership = $isSupplement ? null : ($payment->membership ?? $member->activeMembership ?? $member->memberships()->latest()->first());
         $plan = $membership?->plan;
 
-        $ptPackage = app(\App\Services\FinancialCalculationService::class)->resolvePtPackage($payment);
+        $ptPackage = $isSupplement ? null : app(\App\Services\FinancialCalculationService::class)->resolvePtPackage($payment);
         if ($ptPackage) {
             $membership = $plan = null;
         }
 
-        return view('app.invoices.show', compact('payment', 'member', 'membership', 'plan', 'tenant', 'ptPackage'));
+        return view('app.invoices.show', compact('payment', 'member', 'membership', 'plan', 'tenant', 'ptPackage', 'supplementOrders'));
     }
 
     public function showPtPackageInvoice(int $id): View
@@ -1741,15 +1748,22 @@ class AppController extends Controller
         $payment = MemberPayment::with(['tenant', 'branch', 'member.branch', 'membership.plan', 'receivedBy'])->findOrFail($id);
         $tenant = $payment->tenant ?? TenantContext::getTenant() ?? Tenant::find($payment->tenant_id) ?? Tenant::first();
         $member = $payment->member;
-        $membership = $payment->membership ?? $member?->activeMembership ?? $member?->memberships()->latest()->first();
+        $supplementOrders = \App\Models\SupplementOrder::withoutGlobalScope(BranchScope::class)
+            ->where('tenant_id', $tenant->id)
+            ->where('member_payment_id', $payment->id)
+            ->with('item')
+            ->get();
+        $isSupplement = $supplementOrders->isNotEmpty() || str_starts_with((string) $payment->invoice_number, 'SUP-');
+
+        $membership = $isSupplement ? null : ($payment->membership ?? $member?->activeMembership ?? $member?->memberships()->latest()->first());
         $plan = $membership?->plan;
 
-        $ptPackage = app(\App\Services\FinancialCalculationService::class)->resolvePtPackage($payment);
+        $ptPackage = $isSupplement ? null : app(\App\Services\FinancialCalculationService::class)->resolvePtPackage($payment);
         if ($ptPackage) {
             $membership = $plan = null;
         }
 
-        return view('app.invoices.show', compact('payment', 'member', 'membership', 'plan', 'tenant', 'ptPackage'));
+        return view('app.invoices.show', compact('payment', 'member', 'membership', 'plan', 'tenant', 'ptPackage', 'supplementOrders'));
     }
 
     public function toggleFreezeMember(int $id): RedirectResponse
