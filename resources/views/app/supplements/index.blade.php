@@ -1,4 +1,31 @@
-<x-app-layout header="Supplements Store &amp; Sales">
+<x-app-layout header="Supplements Store & Sales">
+    <style>
+        .sup-pos-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 1.5rem;
+            align-items: start;
+        }
+        .sup-sku-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 0.75rem;
+        }
+        @media (min-width: 640px) {
+            .sup-sku-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+        @media (min-width: 1024px) {
+            .sup-pos-grid {
+                grid-template-columns: minmax(0, 1.45fr) minmax(340px, 1fr);
+            }
+            .sup-pos-cart {
+                position: sticky;
+                top: 1.25rem;
+            }
+        }
+    </style>
     <div x-data="{
         activeTab: 'pos',
         showModal: false,
@@ -233,7 +260,7 @@
                     No in-stock supplements available for sale. Add stock to a supplement below first.
                 </div>
             @else
-                <form method="POST" action="{{ route('app.supplements.sale') }}" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <form method="POST" action="{{ route('app.supplements.sale') }}" class="sup-pos-grid">
                     @csrf
                     <input type="hidden" name="member_id" :value="selectedMemberId">
                     <input type="hidden" name="payment_method" :value="paymentMethod">
@@ -245,7 +272,7 @@
                     </template>
 
                     <!-- LEFT: Customer + Product Cards -->
-                    <div class="lg:col-span-7 space-y-4">
+                    <div class="space-y-5 min-w-0">
                         <!-- Step 1: Customer / Member Search -->
                         <div class="space-y-2 relative">
                             <div class="flex items-center justify-between">
@@ -284,7 +311,7 @@
                                 <input type="search" x-model="productSearch" placeholder="Search SKU, name, brand..."
                                     class="sm:w-56 rounded-lg bg-raised border border-line px-3 py-1.5 text-xs text-fg dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40">
                             </div>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-80 overflow-y-auto pr-1">
+                            <div class="sup-sku-grid max-h-96 overflow-y-auto pr-1">
                                 <template x-for="p in filteredProducts" :key="p.id">
                                     <button type="button" @click="addToCart(p)"
                                         :class="cartQtyFor(p.id) > 0 ? 'border-indigo-500 bg-indigo-500/10 ring-1 ring-indigo-500/30' : 'border-line bg-raised/60 hover:bg-raised'"
@@ -318,7 +345,7 @@
                     </div>
 
                     <!-- RIGHT: Live Cart & Bill Summary -->
-                    <div class="lg:col-span-5 rounded-2xl bg-raised/70 border border-line p-4 flex flex-col justify-between space-y-4">
+                    <div class="sup-pos-cart rounded-2xl bg-raised/70 border border-line p-5 flex flex-col justify-between space-y-4">
                         <div class="space-y-3.5">
                             <div class="flex items-center justify-between border-b border-line pb-2.5">
                                 <span class="text-xs font-bold uppercase tracking-wider text-fg-muted">Cart &amp; Bill (<span x-text="totalItems"></span>)</span>
