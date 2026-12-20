@@ -292,7 +292,7 @@
                                 <div x-show="memberDropdownOpen" x-cloak
                                     class="absolute z-30 mt-1 w-full rounded-xl bg-surface dark:bg-slate-900 border border-line shadow-xl max-h-56 overflow-y-auto divide-y divide-line">
                                     <template x-for="m in filteredMembers" :key="m.id">
-                                        <button type="button" @click="selectMember(m)"
+                                        <button type="button" @mousedown.prevent="selectMember(m)" @click="selectMember(m)"
                                             class="w-full px-3.5 py-2.5 text-left hover:bg-raised flex items-center justify-between gap-2 text-xs cursor-pointer">
                                             <div>
                                                 <span class="font-semibold text-fg dark:text-white" x-text="m.name"></span>
@@ -303,6 +303,10 @@
                                     </template>
                                     <div x-show="filteredMembers.length === 0" class="px-3.5 py-3 text-xs text-fg-muted">No member matched.</div>
                                 </div>
+                            </div>
+                            <div x-show="selectedMember" x-cloak class="rounded-xl bg-emerald-500/10 border border-emerald-500/25 px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                                <span class="font-semibold text-emerald-400 truncate" x-text="'✓ Selected: ' + (selectedMember?.name || '') + ' (' + (selectedMember?.code || '') + ')'"></span>
+                                <button type="button" @click="selectMember(null)" class="text-[11px] text-rose-400 hover:underline shrink-0 cursor-pointer">Switch to Walk-in</button>
                             </div>
                         </div>
 
