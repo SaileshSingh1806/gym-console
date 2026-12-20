@@ -10,7 +10,7 @@
         <input type="hidden" name="source_membership_id" value="{{ $upgradeSource->id }}">
         <input type="hidden" name="credit_request_id" value="{{ (string) \Illuminate\Support\Str::uuid() }}">
         <header class="flex items-center justify-between">
-            <h2 class="text-lg font-semibold">Upgrade Package</h2>
+            <h2 class="text-lg font-semibold">Upgrade / Downgrade Package</h2>
             <button type="button" aria-label="Close upgrade" @click="showUpgradeModal = false" :disabled="upgradeSubmitting" class="min-h-11 min-w-11 text-fg-muted">×</button>
         </header>
         <section class="rounded-lg bg-raised p-3 space-y-2 text-sm">
@@ -22,7 +22,7 @@
         </section>
         <label class="block space-y-1 text-sm"><span class="font-semibold">New package</span>
             <select required name="membership_plan_id" x-model="upgradePlanId" @change="refreshUpgrade()" class="w-full min-h-11 rounded-lg border border-line bg-raised text-fg p-2">
-                <option value="">Select a longer package</option>
+                <option value="">Select a new package (Upgrade or Downgrade)</option>
                 @foreach($membershipPlans as $plan)
                     @php
                         $upgradeStart = $upgradeSource->start_date->copy();
@@ -32,8 +32,9 @@
                             default => $upgradeStart->copy()->addMonths($plan->duration_value),
                         };
                     @endphp
-                    @if($plan->id != $upgradeSource->membership_plan_id && $upgradeEnd->gt($upgradeSource->end_date))
-                        <option value="{{ $plan->id }}">{{ $plan->name }} — {{ $currency }}{{ number_format($plan->price, 2) }}</option>
+                    @if($plan->id != $upgradeSource->membership_plan_id && $upgradeEnd->gte(today()))
+                        @php $isUpgradeOption = $upgradeEnd->gt($upgradeSource->end_date); @endphp
+                        <option value="{{ $plan->id }}">{{ $plan->name }} — {{ $currency }}{{ number_format($plan->price, 2) }} ({{ $isUpgradeOption ? 'Upgrade' : 'Downgrade' }})</option>
                     @endif
                 @endforeach
             </select>
@@ -44,16 +45,19 @@
         </label>
         <section class="rounded-lg border border-line p-3 space-y-2 text-sm">
             <div class="flex justify-between"><span>New fee including tax</span><span>{{ $currency }}<span x-text="upgradeTotal.toFixed(2)"></span></span></div>
-            <div class="flex justify-between"><span>Previous payment adjustment</span><span>− {{ $currency }}<span x-text="upgradeCredit.toFixed(2)"></span></span></div>
-            <div class="border-t border-line pt-2 flex justify-between items-center font-semibold"><span>Additional payable</span><span class="text-xl">{{ $currency }}<span x-text="upgradeDue.toFixed(2)"></span></span></div>
-            <p x-show="upgradePlanId && upgradeTotal < upgradeCredit" class="text-red-500">New fee cannot be lower than the previous payment credit.</p>
+            <div class="flex justify-between"><span>Previous payment credit</span><span>− {{ $currency }}<span x-text="Math.min(upgradeTotal, upgradeCredit).toFixed(2)"></span></span></div>
+            <div class="border-t border-line pt-2 flex justify-between items-center font-semibold">
+                <span x-text="upgradeExcess > 0 ? 'Excess credit (No extra due)' : 'Additional payable'"></span>
+                <span class="text-xl" :class="upgradeExcess > 0 ? 'text-emerald-500' : ''">{{ $currency }}<span x-text="(upgradeExcess > 0 ? upgradeExcess : upgradeDue).toFixed(2)"></span></span>
+            </div>
         </section>
-        <div class="grid grid-cols-2 gap-3 text-sm">
-            <label class="block space-y-1"><span>Collect now</span><input required type="number" name="initial_payment_amount" x-model="upgradePaid" step="0.01" min="0" :max="upgradeDue" class="w-full min-h-11 rounded-lg border border-line bg-raised text-fg p-2"></label>
+        <div class="grid grid-cols-2 gap-3 text-sm" x-show="upgradeDue > 0">
+            <label class="block space-y-1"><span>Collect now</span><input :required="upgradeDue > 0" :disabled="upgradeDue <= 0" type="number" name="initial_payment_amount" x-model="upgradePaid" step="0.01" min="0" :max="upgradeDue" class="w-full min-h-11 rounded-lg border border-line bg-raised text-fg p-2"></label>
             <label class="block space-y-1"><span>Payment method</span><select name="payment_method" class="w-full min-h-11 rounded-lg border border-line bg-raised text-fg p-2"><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option><option value="netbanking">Net banking</option><option value="cheque">Cheque</option></select></label>
         </div>
-        <div class="flex justify-between text-sm"><span>Remaining balance</span><strong>{{ $currency }}<span x-text="Math.max(0, upgradeDue - Number(upgradePaid || 0)).toFixed(2)"></span></strong></div>
-        <button type="submit" :disabled="upgradeSubmitting || !upgradePlanId || upgradeTotal < upgradeCredit || Number(upgradePaid) > upgradeDue || Number(upgradeDiscount) > upgradePrice" class="w-full min-h-11 rounded-lg bg-accent text-accent-on ops-primary font-semibold disabled:opacity-50" x-text="upgradeSubmitting ? 'Saving…' : 'Confirm Upgrade'"></button>
+        <input type="hidden" name="initial_payment_amount" value="0" :disabled="upgradeDue > 0">
+        <div class="flex justify-between text-sm" x-show="upgradeDue > 0"><span>Remaining balance</span><strong>{{ $currency }}<span x-text="Math.max(0, upgradeDue - Number(upgradePaid || 0)).toFixed(2)"></span></strong></div>
+        <button type="submit" :disabled="upgradeSubmitting || !upgradePlanId || Number(upgradePaid) > upgradeDue || Number(upgradeDiscount) > upgradePrice" class="w-full min-h-11 rounded-lg bg-accent text-accent-on ops-primary font-semibold disabled:opacity-50" x-text="upgradeSubmitting ? 'Saving…' : (upgradeExcess > 0 ? 'Confirm Downgrade' : 'Confirm Package Change')"></button>
     </form>
 </div>
 @endif

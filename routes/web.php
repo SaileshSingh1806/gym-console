@@ -246,6 +246,8 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
         Route::delete('/pt-plans/{id}', [AppController::class, 'deletePtPlan'])->name('app.pt-plans.delete')->middleware('permission:pt.plans.manage');
         Route::post('/pt-packages', [AppController::class, 'assignPtPackage'])->name('app.pt-packages.store')->middleware('permission:pt.create');
         Route::get('/pt-packages/{id}/invoice', [AppController::class, 'showPtPackageInvoice'])->name('app.pt-packages.invoice')->whereNumber('id');
+        Route::post('/pt-packages/{id}/collect-payment', [AppController::class, 'collectPtPackagePayment'])->name('app.pt-packages.collect-payment')->whereNumber('id')->middleware('permission:pt.edit,payments.record');
+        Route::post('/pt-packages/{id}/change-package', [AppController::class, 'changePtPackage'])->name('app.pt-packages.change-package')->whereNumber('id')->middleware('permission:pt.edit,pt.create');
         Route::post('/pt-packages/{id}/log-session', [AppController::class, 'logPtSession'])->name('app.pt-packages.log-session')->middleware('permission:pt.sessions_manage');
         Route::post('/pt-packages/{id}/cancel', [AppController::class, 'cancelPtPackage'])->name('app.pt-packages.cancel')->middleware('permission:pt.delete');
         Route::post('/pt-sessions', [AppController::class, 'storePtSession'])->name('app.pt-sessions.store')->middleware('permission:pt.sessions_manage');

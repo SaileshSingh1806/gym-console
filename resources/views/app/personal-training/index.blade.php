@@ -28,6 +28,61 @@
         showPlanModal: false,
         showTrainerModal: false,
         showTrainerEditModal: false,
+        showPtCollectModal: false,
+        ptCollectForm: { id: null, member_name: '', package_name: '', final_amount: 0, paid_amount: 0, balance_due: 0, amount: 0, payment_method: 'upi', transaction_reference: '', notes: '' },
+        openPtCollectModal(pkg) {
+            const due = Math.max(0, Math.round((Number(pkg.final_amount) - Number(pkg.paid_amount)) * 100) / 100);
+            this.ptCollectForm = {
+                id: pkg.id,
+                member_name: pkg.member_name || '',
+                package_name: pkg.package_name || '',
+                final_amount: Number(pkg.final_amount || 0),
+                paid_amount: Number(pkg.paid_amount || 0),
+                balance_due: due,
+                amount: due,
+                payment_method: 'upi',
+                transaction_reference: '',
+                notes: ''
+            };
+            this.showPtCollectModal = true;
+        },
+        showPtChangeModal: false,
+        ptChangeForm: { id: null, member_name: '', current_name: '', current_sessions: 0, current_final: 0, current_paid: 0, pt_plan_id: '', trainer_id: '', package_name: '', total_sessions: 12, validity_days: 30, price: 0, discount: 0, collected_amount: 0, payment_method: 'upi', notes: '' },
+        openPtChangeModal(pkg) {
+            this.ptChangeForm = {
+                id: pkg.id,
+                member_name: pkg.member_name || '',
+                current_name: pkg.package_name || '',
+                current_sessions: Number(pkg.total_sessions || 0),
+                current_final: Number(pkg.final_amount || 0),
+                current_paid: Number(pkg.paid_amount || 0),
+                pt_plan_id: '',
+                trainer_id: String(pkg.trainer_id || ''),
+                package_name: pkg.package_name || '',
+                total_sessions: Number(pkg.total_sessions || 12),
+                validity_days: 30,
+                price: Number(pkg.final_amount || 0),
+                discount: 0,
+                collected_amount: 0,
+                payment_method: 'upi',
+                notes: ''
+            };
+            this.showPtChangeModal = true;
+        },
+        onChangePtPlanSelect() {
+            const p = this.plansData.find(item => String(item.id) === String(this.ptChangeForm.pt_plan_id));
+            if (!p) return;
+            this.ptChangeForm.package_name = p.name || '';
+            this.ptChangeForm.total_sessions = Number(p.total_sessions || 12);
+            this.ptChangeForm.validity_days = Number(p.validity_days || 30);
+            this.ptChangeForm.price = Number(p.default_price || 0);
+            this.ptChangeForm.discount = 0;
+            this.ptChangeForm.collected_amount = this.ptChangeDue;
+        },
+        get ptChangeFinal() { return Math.max(0, Math.round((Number(this.ptChangeForm.price || 0) - Number(this.ptChangeForm.discount || 0)) * 100) / 100); },
+        get ptChangeCredit() { return Math.min(Number(this.ptChangeForm.current_paid || 0), this.ptChangeFinal); },
+        get ptChangeDue() { return Math.max(0, Math.round((this.ptChangeFinal - this.ptChangeCredit) * 100) / 100); },
+        get ptChangeExcess() { return Math.max(0, Math.round((Number(this.ptChangeForm.current_paid || 0) - this.ptChangeFinal) * 100) / 100); },
         trainerEditPhotoPreview: null,
         planEditMode: false,
         planForm: {
@@ -855,6 +910,9 @@
                                         <template x-if="status === 'CANCELLED'">
                                             <span class="px-2 py-0.5 rounded text-xs font-semibold bg-raised text-fg-muted border border-line dark:bg-raised dark:text-fg-muted dark:border-line">Cancelled</span>
                                         </template>
+                                        <template x-if="status === 'UPGRADED' || status === 'DOWNGRADED'">
+                                            <span class="px-2 py-0.5 rounded text-xs font-semibold bg-sky-500/10 text-sky-400 border border-sky-500/20" x-text="status === 'UPGRADED' ? 'Upgraded' : 'Downgraded'"></span>
+                                        </template>
                                     </td>
 
                                     <!-- Actions -->
@@ -895,6 +953,29 @@
                                             @endif
 
                                             @if($pkg->status === 'ACTIVE')
+                                                @php
+                                                    $ptPkgPayload = [
+                                                        'id' => $pkg->id,
+                                                        'member_name' => $pkg->member?->full_name ?? 'Member',
+                                                        'package_name' => $pkg->package_name,
+                                                        'trainer_id' => $pkg->trainer_id,
+                                                        'total_sessions' => (int) $pkg->total_sessions,
+                                                        'final_amount' => (float) $pkg->final_amount,
+                                                        'paid_amount' => (float) $pkg->paid_amount,
+                                                    ];
+                                                @endphp
+                                                @if((float) $pkg->paid_amount < (float) $pkg->final_amount)
+                                                    <button type="button" @click="openPtCollectModal({{ Js::from($ptPkgPayload) }})"
+                                                        title="Collect partial / balance payment"
+                                                        class="px-2 py-1 rounded bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-500 text-xs font-semibold border border-emerald-500/30 transition-all cursor-pointer">
+                                                        Collect Pay
+                                                    </button>
+                                                @endif
+                                                <button type="button" @click="openPtChangeModal({{ Js::from($ptPkgPayload) }})"
+                                                    title="Upgrade or downgrade PT package"
+                                                    class="px-2 py-1 rounded bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-400 text-xs font-semibold border border-indigo-500/30 transition-all cursor-pointer">
+                                                    Upgrade / Downgrade
+                                                </button>
                                                 <form action="{{ route('app.pt-packages.cancel', $pkg->id) }}" method="POST" 
                                                       data-confirm="Are you sure you want to cancel this PT package for {{ addslashes($pkg->member->full_name ?? 'this member') }}?" 
                                                       data-confirm-title="Cancel Personal Training Package" 
@@ -2644,6 +2725,147 @@
                         </div>
                     </template>
                 </div>
+            </div>
+        </div>
+
+        <!-- Collect PT Partial Payment Modal -->
+        <div x-show="showPtCollectModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4" @click.self="showPtCollectModal = false">
+            <div class="w-full max-w-md rounded-2xl bg-surface dark:bg-slate-900 border border-line shadow-2xl overflow-hidden">
+                <div class="flex items-center justify-between p-4 border-b border-line">
+                    <div>
+                        <h3 class="text-base font-semibold text-fg dark:text-white">Collect PT Payment</h3>
+                        <p class="text-xs text-fg-muted" x-text="ptCollectForm.member_name + ' · ' + ptCollectForm.package_name"></p>
+                    </div>
+                    <button type="button" @click="showPtCollectModal = false" class="w-8 h-8 rounded-lg bg-raised text-fg-muted flex items-center justify-center cursor-pointer">✕</button>
+                </div>
+                <form method="POST" :action="'{{ url('/app/pt-packages') }}/' + ptCollectForm.id + '/collect-payment'" class="p-4 space-y-3 text-xs">
+                    @csrf
+                    <div class="rounded-xl bg-raised/70 border border-line p-3 space-y-1">
+                        <div class="flex justify-between"><span class="text-fg-muted">Package Total</span><span class="font-semibold text-fg dark:text-white" x-text="'{{ $currency }}' + ptCollectForm.final_amount.toFixed(2)"></span></div>
+                        <div class="flex justify-between"><span class="text-fg-muted">Paid So Far</span><span class="font-semibold text-emerald-500" x-text="'{{ $currency }}' + ptCollectForm.paid_amount.toFixed(2)"></span></div>
+                        <div class="flex justify-between border-t border-line pt-1"><span class="font-semibold text-fg-muted">Balance Due</span><span class="font-bold text-amber-500" x-text="'{{ $currency }}' + ptCollectForm.balance_due.toFixed(2)"></span></div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block font-semibold text-fg-muted mb-1">Collect Amount ({{ $currency }}) *</label>
+                            <input type="number" name="amount" x-model="ptCollectForm.amount" step="0.01" min="0.01" :max="ptCollectForm.balance_due" required class="w-full rounded-xl bg-raised border border-line px-3 py-2 text-fg dark:text-white">
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-fg-muted mb-1">Payment Method *</label>
+                            <select name="payment_method" x-model="ptCollectForm.payment_method" class="w-full rounded-xl bg-raised border border-line px-3 py-2 text-fg dark:text-white">
+                                <option value="cash">Cash</option>
+                                <option value="upi">UPI</option>
+                                <option value="card">Card</option>
+                                <option value="netbanking">Net Banking</option>
+                                <option value="cheque">Cheque</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-fg-muted mb-1">Reference / Notes (Optional)</label>
+                        <input type="text" name="transaction_reference" x-model="ptCollectForm.transaction_reference" placeholder="UPI Ref / Receipt note" class="w-full rounded-xl bg-raised border border-line px-3 py-2 text-fg dark:text-white">
+                    </div>
+                    <div class="flex justify-end gap-2 pt-2 border-t border-line">
+                        <button type="button" @click="showPtCollectModal = false" class="px-4 py-2 rounded-xl border border-line text-fg-muted cursor-pointer">Cancel</button>
+                        <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer">Collect Payment</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- PT Package Upgrade / Downgrade Modal -->
+        <div x-show="showPtChangeModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4" @click.self="showPtChangeModal = false">
+            <div class="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-surface dark:bg-slate-900 border border-line shadow-2xl">
+                <div class="flex items-center justify-between p-4 border-b border-line">
+                    <div>
+                        <h3 class="text-base font-semibold text-fg dark:text-white">Upgrade / Downgrade PT Package</h3>
+                        <p class="text-xs text-fg-muted" x-text="ptChangeForm.member_name + ' · Current: ' + ptChangeForm.current_name"></p>
+                    </div>
+                    <button type="button" @click="showPtChangeModal = false" class="w-8 h-8 rounded-lg bg-raised text-fg-muted flex items-center justify-center cursor-pointer">✕</button>
+                </div>
+                <form method="POST" :action="'{{ url('/app/pt-packages') }}/' + ptChangeForm.id + '/change-package'" class="p-4 space-y-3 text-xs">
+                    @csrf
+                    <div class="rounded-xl bg-raised/70 border border-line p-3 flex justify-between items-center">
+                        <div>
+                            <span class="text-fg-muted block">Current PT Paid Credit</span>
+                            <span class="font-bold text-emerald-500 text-sm" x-text="'{{ $currency }}' + ptChangeForm.current_paid.toFixed(2)"></span>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-fg-muted block">Current Sessions / Fee</span>
+                            <span class="font-semibold text-fg dark:text-white" x-text="ptChangeForm.current_sessions + ' sessions · {{ $currency }}' + ptChangeForm.current_final.toFixed(2)"></span>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block font-semibold text-fg-muted mb-1">Choose PT Plan Template</label>
+                            <select name="pt_plan_id" x-model="ptChangeForm.pt_plan_id" @change="onChangePtPlanSelect()" class="w-full rounded-xl bg-raised border border-line px-3 py-2 text-fg dark:text-white">
+                                <option value="">Custom / Manual</option>
+                                @foreach($plans as $pl)
+                                    <option value="{{ $pl->id }}">{{ $pl->name }} ({{ $pl->total_sessions }}s · {{ $currency }}{{ number_format($pl->default_price, 0) }})</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-fg-muted mb-1">Trainer / Coach *</label>
+                            <select name="trainer_id" x-model="ptChangeForm.trainer_id" required class="w-full rounded-xl bg-raised border border-line px-3 py-2 text-fg dark:text-white">
+                                @foreach($trainers as $tr)
+                                    <option value="{{ $tr->id }}">{{ $tr->full_name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-fg-muted mb-1">New Package Name *</label>
+                            <input type="text" name="package_name" x-model="ptChangeForm.package_name" required class="w-full rounded-xl bg-raised border border-line px-3 py-2 text-fg dark:text-white">
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block font-semibold text-fg-muted mb-1">Sessions *</label>
+                                <input type="number" name="total_sessions" x-model="ptChangeForm.total_sessions" min="1" required class="w-full rounded-xl bg-raised border border-line px-3 py-2 text-fg dark:text-white">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-fg-muted mb-1">Validity (Days) *</label>
+                                <input type="number" name="validity_days" x-model="ptChangeForm.validity_days" min="1" required class="w-full rounded-xl bg-raised border border-line px-3 py-2 text-fg dark:text-white">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-fg-muted mb-1">New Price ({{ $currency }}) *</label>
+                            <input type="number" name="price" x-model="ptChangeForm.price" step="0.01" min="0" required class="w-full rounded-xl bg-raised border border-line px-3 py-2 text-fg dark:text-white">
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-fg-muted mb-1">Discount ({{ $currency }})</label>
+                            <input type="number" name="discount" x-model="ptChangeForm.discount" step="0.01" min="0" class="w-full rounded-xl bg-raised border border-line px-3 py-2 text-fg dark:text-white">
+                        </div>
+                    </div>
+                    <div class="rounded-xl border border-line p-3 space-y-1.5 bg-raised/40">
+                        <div class="flex justify-between"><span class="text-fg-muted">New Final Amount</span><span class="font-semibold text-fg dark:text-white" x-text="'{{ $currency }}' + ptChangeFinal.toFixed(2)"></span></div>
+                        <div class="flex justify-between"><span class="text-fg-muted">Credit Applied from Current PT</span><span class="font-semibold text-emerald-500" x-text="'− {{ $currency }}' + ptChangeCredit.toFixed(2)"></span></div>
+                        <div class="flex justify-between border-t border-line pt-1.5 font-bold">
+                            <span x-text="ptChangeExcess > 0 ? 'Excess Credit (No extra due)' : 'Additional Payable'"></span>
+                            <span class="text-sm" :class="ptChangeExcess > 0 ? 'text-emerald-500' : 'text-amber-500'" x-text="'{{ $currency }}' + (ptChangeExcess > 0 ? ptChangeExcess : ptChangeDue).toFixed(2)"></span>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3" x-show="ptChangeDue > 0">
+                        <div>
+                            <label class="block font-semibold text-fg-muted mb-1">Collect Now ({{ $currency }})</label>
+                            <input type="number" name="collected_amount" x-model="ptChangeForm.collected_amount" :disabled="ptChangeDue <= 0" step="0.01" min="0" :max="ptChangeDue" class="w-full rounded-xl bg-raised border border-line px-3 py-2 text-fg dark:text-white">
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-fg-muted mb-1">Payment Method</label>
+                            <select name="payment_method" x-model="ptChangeForm.payment_method" class="w-full rounded-xl bg-raised border border-line px-3 py-2 text-fg dark:text-white">
+                                <option value="cash">Cash</option>
+                                <option value="upi">UPI</option>
+                                <option value="card">Card</option>
+                                <option value="netbanking">Net Banking</option>
+                                <option value="cheque">Cheque</option>
+                            </select>
+                        </div>
+                    </div>
+                    <input type="hidden" name="collected_amount" value="0" :disabled="ptChangeDue > 0">
+                    <div class="flex justify-end gap-2 pt-2 border-t border-line">
+                        <button type="button" @click="showPtChangeModal = false" class="px-4 py-2 rounded-xl border border-line text-fg-muted cursor-pointer">Cancel</button>
+                        <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold cursor-pointer">Confirm PT Change</button>
+                    </div>
+                </form>
             </div>
         </div>
 

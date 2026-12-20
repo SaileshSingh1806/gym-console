@@ -57,6 +57,7 @@
         get upgradePrice() { return Number(this.plans[this.upgradePlanId]?.price || 0); },
         get upgradeTotal() { const base = Math.max(0, this.upgradePrice - Number(this.upgradeDiscount || 0)); return Math.round(base * (1 + Number(this.plans[this.upgradePlanId]?.tax_rate || 0)/100)*100)/100; },
         get upgradeDue() { return Math.max(0, Math.round((this.upgradeTotal - this.upgradeCredit)*100)/100); },
+        get upgradeExcess() { return Math.max(0, Math.round((this.upgradeCredit - this.upgradeTotal)*100)/100); },
         openUpgrade() { this.upgradePlanId = ''; this.upgradeDiscount = 0; this.upgradePaid = 0; this.upgradeSubmitting = false; this.showUpgradeModal = true; },
         refreshUpgrade() { this.upgradePaid = this.upgradeDue; },
         recalculateValidity: false,
@@ -1400,8 +1401,8 @@
                         @if(auth()->user()->isGymOwner() || auth()->user()->hasPermission('memberships.create') || auth()->user()->hasPermission('memberships.edit') || auth()->user()->hasPermission('plans.create') || auth()->user()->hasPermission('plans.edit') || auth()->user()->hasPermission('members.edit') || auth()->user()->hasPermission('members.create'))
                         <div class="flex flex-wrap gap-2">
                         @if($canUpgradePackage)
-                        <button type="button" @click="openUpgrade()" class="min-h-11 px-4 rounded-xl border border-line bg-raised text-fg font-semibold text-xs flex items-center gap-2">
-                            <svg aria-hidden="true" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17 17 7M7 7h10v10"/></svg> Upgrade Package
+                        <button type="button" @click="openUpgrade()" class="min-h-11 px-4 rounded-xl border border-line bg-raised text-fg font-semibold text-xs flex items-center gap-2 cursor-pointer">
+                            <svg aria-hidden="true" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17 17 7M7 7h10v10"/></svg> Upgrade / Downgrade
                         </button>
                         @endif
                         <button type="button" 
