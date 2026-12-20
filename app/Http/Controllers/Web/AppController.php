@@ -342,7 +342,7 @@ class AppController extends Controller
 
         $generalWorkoutPlans = collect();
         if ($showScreen && $tab === 'workouts' && $member->workoutPlans->isEmpty() && ! $member->activeWorkoutPlan) {
-            $generalWorkoutPlans = \App\Services\GeneralWorkoutLibrary::plans((int) $tenant->id);
+            $generalWorkoutPlans = \App\Services\GeneralWorkoutLibrary::plans((int) $tenant->id, (int) $member->id);
         }
 
         $exerciseVideoMatches = [];

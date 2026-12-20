@@ -48,7 +48,7 @@ class MemberWorkoutLogController extends Controller
             return $assigned->with('exercises')->findOrFail($planId);
         }
 
-        $plan = GeneralWorkoutLibrary::plans((int) $member->tenant_id)->firstWhere('id', $planId);
+        $plan = GeneralWorkoutLibrary::plans((int) $member->tenant_id, (int) $member->id)->firstWhere('id', $planId);
         abort_unless($plan, 404);
 
         return $plan;
