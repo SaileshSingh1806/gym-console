@@ -164,6 +164,7 @@
             products: {{ Js::from($posProducts) }},
             members: {{ Js::from($posMembers) }},
             cart: [],
+            showSaleConfirm: false,
             productSearch: '',
             selectedMemberId: '',
             memberSearch: '',
@@ -260,7 +261,7 @@
                     No in-stock supplements available for sale. Add stock to a supplement below first.
                 </div>
             @else
-                <form method="POST" action="{{ route('app.supplements.sale') }}">
+                <form x-ref="posSaleForm" method="POST" action="{{ route('app.supplements.sale') }}">
                     @csrf
                     <input type="hidden" name="member_id" :value="selectedMemberId">
                     <input type="hidden" name="payment_method" :value="paymentMethod">
@@ -423,7 +424,7 @@
                                     @endif
                                 </div>
                             </div>
-                            <button type="submit" :disabled="cart.length === 0"
+                            <button type="button" :disabled="cart.length === 0" @click="if(cart.length) showSaleConfirm = true"
                                 class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold shadow-sm transition-colors cursor-pointer">
                                 <span x-text="cart.length ? ('Complete Sale (' + totalItems + ' item' + (totalItems > 1 ? 's' : '') + ') · ' + fmt(totalPayable)) : 'Add items to cart'"></span>
                             </button>
@@ -431,6 +432,54 @@
                     </div>
                     </div>
                 </form>
+
+                <!-- Confirm Counter Sale Modal -->
+                <div x-show="showSaleConfirm" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4" @click.self="showSaleConfirm = false" @keydown.escape.window="showSaleConfirm = false">
+                    <div class="w-full max-w-md rounded-2xl bg-surface dark:bg-slate-900 border border-line shadow-2xl overflow-hidden">
+                        <div class="flex items-center justify-between p-4 border-b border-line">
+                            <div>
+                                <h3 class="text-base font-semibold text-fg dark:text-white">Confirm Counter Sale</h3>
+                                <p class="text-[11px] text-fg-muted">Please verify customer, items &amp; payment before completing.</p>
+                            </div>
+                            <button type="button" @click="showSaleConfirm = false" class="w-8 h-8 rounded-lg bg-raised text-fg-muted flex items-center justify-center cursor-pointer">✕</button>
+                        </div>
+                        <div class="p-4 space-y-3 text-xs">
+                            <div class="rounded-xl bg-raised/70 border border-line p-3 flex items-center justify-between">
+                                <span class="text-fg-muted font-semibold">Customer</span>
+                                <span class="font-bold text-fg dark:text-white" x-text="selectedMember ? (selectedMember.name + ' (' + selectedMember.code + ')') : 'Walk-in / Guest'"></span>
+                            </div>
+                            <div class="rounded-xl bg-raised/70 border border-line p-3 space-y-2 max-h-48 overflow-y-auto">
+                                <span class="text-[11px] font-semibold text-fg-muted block">Items (<span x-text="totalItems"></span>)</span>
+                                <template x-for="line in cart" :key="line.id">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="text-fg dark:text-white truncate" x-text="line.name + ' × ' + line.qty"></span>
+                                        <span class="font-semibold text-fg dark:text-white tabular-nums shrink-0" x-text="fmt(line.selling_price * line.qty)"></span>
+                                    </div>
+                                </template>
+                            </div>
+                            <div class="rounded-xl bg-emerald-500/10 border border-emerald-500/25 p-3 flex items-center justify-between">
+                                <div>
+                                    <span class="text-[11px] text-fg-muted block">Payment: <strong class="text-fg dark:text-white" x-text="paymentMethod"></strong></span>
+                                    @if($isOwner)
+                                        <span class="text-[11px] font-semibold text-emerald-500 tabular-nums" x-text="'Est. Profit: ' + fmt(estProfit)"></span>
+                                    @endif
+                                </div>
+                                <div class="text-right">
+                                    <span class="text-[10px] uppercase tracking-wider text-fg-muted block">Total Payable</span>
+                                    <span class="text-lg font-bold text-fg dark:text-white tabular-nums" x-text="fmt(totalPayable)"></span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-end gap-2 p-4 border-t border-line bg-raised/40">
+                            <button type="button" @click="showSaleConfirm = false" class="px-4 py-2 rounded-xl border border-line text-xs font-semibold text-fg-muted hover:text-fg dark:hover:text-white cursor-pointer">
+                                Cancel
+                            </button>
+                            <button type="button" @click="showSaleConfirm = false; $refs.posSaleForm.submit()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm cursor-pointer">
+                                Confirm &amp; Complete Sale
+                            </button>
+                        </div>
+                    </div>
+                </div>
             @endif
         </div>
         </div>
