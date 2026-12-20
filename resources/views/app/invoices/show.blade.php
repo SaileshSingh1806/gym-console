@@ -165,6 +165,13 @@
         }
 
         // Terms
+        $supplementDefaultTerms = [
+            "Supplements once sold and unsealed or opened are strictly non-returnable and non-refundable.",
+            "Please inspect the product seal, batch number, and expiry date at the time of pickup or delivery.",
+            "Exchange is permitted within 48 hours of purchase only for unopened, sealed, and undamaged products with this original invoice.",
+            "Store all supplements in a cool, dry place away from direct sunlight and out of reach of children.",
+            "Consult a qualified physician or nutritionist before use if you have any medical conditions, allergies, or are taking medication."
+        ];
         $defaultTerms = [
             "Fees once paid are strictly non-refundable and non-transferable under any circumstances.",
             "Membership is non-transferable and valid exclusively for the registered individual and specified tenure.",
@@ -177,7 +184,9 @@
             "Gym equipment, weights, and accessories must be handled with care and re-racked after use, and any deliberate misuse or damage to facility property will be charged to the member.",
             "Management strictly enforces zero tolerance against misconduct, harassment, or rule violations, which will result in immediate termination of membership without refund."
         ];
-        if (!empty($invSettings['terms'])) {
+        if ($isSupplement) {
+            $termsList = $supplementDefaultTerms;
+        } elseif (!empty($invSettings['terms'])) {
             $rawTerms = array_filter(array_map('trim', explode("\n", $invSettings['terms'])));
             $termsList = array_map(function($t) {
                 return preg_replace('/^\s*\d+[\.\)]\s*/', '', $t);
@@ -187,7 +196,9 @@
         }
 
         // Footer & Tagline
-        $thankYouText = !empty($invSettings['thank_you']) ? $invSettings['thank_you'] : ("Thank you for training with " . $gymName . "!");
+        $thankYouText = $isSupplement
+            ? ("Thank you for shopping with " . $gymName . "!")
+            : (!empty($invSettings['thank_you']) ? $invSettings['thank_you'] : ("Thank you for training with " . $gymName . "!"));
         $helpline = !empty($invSettings['helpline']) ? $invSettings['helpline'] : $gymPhone;
         $footerEmail = !empty($invSettings['footer_email']) ? $invSettings['footer_email'] : $gymEmail;
         $footerWeb = !empty($invSettings['footer_web']) ? $invSettings['footer_web'] : $gymWeb;
