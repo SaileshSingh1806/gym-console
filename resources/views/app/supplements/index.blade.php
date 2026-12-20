@@ -260,7 +260,7 @@
                     No in-stock supplements available for sale. Add stock to a supplement below first.
                 </div>
             @else
-                <form method="POST" action="{{ route('app.supplements.sale') }}" class="sup-pos-grid">
+                <form method="POST" action="{{ route('app.supplements.sale') }}">
                     @csrf
                     <input type="hidden" name="member_id" :value="selectedMemberId">
                     <input type="hidden" name="payment_method" :value="paymentMethod">
@@ -271,6 +271,7 @@
                         </div>
                     </template>
 
+                    <div class="sup-pos-grid">
                     <!-- LEFT: Customer + Product Cards -->
                     <div class="space-y-5 min-w-0">
                         <!-- Step 1: Customer / Member Search -->
@@ -427,6 +428,7 @@
                                 <span x-text="cart.length ? ('Complete Sale (' + totalItems + ' item' + (totalItems > 1 ? 's' : '') + ') · ' + fmt(totalPayable)) : 'Add items to cart'"></span>
                             </button>
                         </div>
+                    </div>
                     </div>
                 </form>
             @endif
