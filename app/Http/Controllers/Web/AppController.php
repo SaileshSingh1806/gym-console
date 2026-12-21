@@ -3759,32 +3759,67 @@ class AppController extends Controller
     public function logPtSession(Request $request, int $id): JsonResponse|RedirectResponse
     {
         $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
-        $package = MemberPtPackage::where('tenant_id', $tenant->id)->with('member')->findOrFail($id);
-
-        $sessionsToLog = (int) $request->input('count', 1);
-        $newUsed = min($package->total_sessions, $package->used_sessions + $sessionsToLog);
-
-        $updateData = ['used_sessions' => $newUsed];
-        if ($newUsed >= $package->total_sessions) {
-            $updateData['status'] = 'COMPLETED';
-        }
-
-        $package->update($updateData);
-
-        // Also record a completed session log in pt_sessions table
-        PtSession::create([
-            'tenant_id' => $tenant->id,
-            'branch_id' => $package->branch_id,
-            'member_id' => $package->member_id,
-            'trainer_id' => $package->trainer_id,
-            'member_pt_package_id' => $package->id,
-            'session_date' => now()->toDateString(),
-            'start_time' => now()->toTimeString(),
-            'duration_minutes' => 60,
-            'status' => 'COMPLETED',
-            'focus_area' => 'PT Workout Session',
-            'completed_at' => now(),
+        $validated = $request->validate([
+            'count' => 'nullable|integer|min:1|max:20',
+            'scheduled_session_id' => 'nullable|integer',
         ]);
+        $sessionsToLog = (int) ($validated['count'] ?? 1);
+
+        $package = DB::transaction(function () use ($tenant, $id, $sessionsToLog, $validated) {
+            $scheduledQuery = PtSession::where('tenant_id', $tenant->id)
+                ->where('member_pt_package_id', $id)
+                ->where('status', 'SCHEDULED')
+                ->whereDate('session_date', today())
+                ->lockForUpdate();
+            if (! empty($validated['scheduled_session_id'])) {
+                $scheduledQuery->whereKey((int) $validated['scheduled_session_id']);
+            }
+            $scheduled = $scheduledQuery->orderBy('start_time')->first();
+            if (! empty($validated['scheduled_session_id']) && ! $scheduled) {
+                throw ValidationException::withMessages(['scheduled_session_id' => 'The scheduled PT slot is no longer available.']);
+            }
+
+            $package = MemberPtPackage::where('tenant_id', $tenant->id)
+                ->with('member')->lockForUpdate()->findOrFail($id);
+            if (auth()->user()->role === 'trainer') {
+                $trainerId = auth()->user()->trainerProfile()->where('tenant_id', $tenant->id)->value('id');
+                $assignedTrainerId = $package->trainer_id ?: $package->member?->trainer_id;
+                abort_unless($trainerId && (int) $assignedTrainerId === (int) $trainerId, 403, 'This PT package is not assigned to you.');
+            }
+            if ($package->status !== 'ACTIVE' || $sessionsToLog > $package->remaining_sessions) {
+                throw ValidationException::withMessages(['count' => 'The PT package does not have enough active sessions remaining.']);
+            }
+
+            $newUsed = (int) $package->used_sessions + $sessionsToLog;
+            $package->update([
+                'used_sessions' => $newUsed,
+                'status' => $newUsed >= (int) $package->total_sessions ? 'COMPLETED' : 'ACTIVE',
+            ]);
+
+            $remainingToCreate = $sessionsToLog;
+            if ($scheduled) {
+                $scheduled->update(['status' => 'COMPLETED', 'completed_at' => now()]);
+                $remainingToCreate--;
+            }
+            for ($i = 0; $i < $remainingToCreate; $i++) {
+                PtSession::create([
+                    'tenant_id' => $tenant->id,
+                    'branch_id' => $package->branch_id,
+                    'member_id' => $package->member_id,
+                    'trainer_id' => $package->trainer_id,
+                    'member_pt_package_id' => $package->id,
+                    'session_date' => now()->toDateString(),
+                    'start_time' => now()->toTimeString(),
+                    'duration_minutes' => 60,
+                    'status' => 'COMPLETED',
+                    'focus_area' => 'PT Workout Session',
+                    'completed_at' => now(),
+                ]);
+            }
+
+            return $package->fresh('member');
+        });
+        $newUsed = (int) $package->used_sessions;
 
         ActivityLog::log('pt_session_logged', "Logged {$sessionsToLog} PT session(s) for {$package->member?->full_name} on package '{$package->package_name}' (Used: {$newUsed}/{$package->total_sessions})", $package);
 
@@ -3856,22 +3891,39 @@ class AppController extends Controller
     public function completePtSession(int $id): RedirectResponse
     {
         $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
-        $session = PtSession::where('tenant_id', $tenant->id)->with(['member', 'memberPtPackage'])->findOrFail($id);
+        $session = DB::transaction(function () use ($tenant, $id) {
+            $session = PtSession::where('tenant_id', $tenant->id)
+                ->with('member')->lockForUpdate()->findOrFail($id);
+            $this->authorizePtSessionTrainer($session);
 
-        $session->update([
-            'status' => 'COMPLETED',
-            'completed_at' => now(),
-        ]);
-
-        if ($session->memberPtPackage && $session->memberPtPackage->status === 'ACTIVE') {
-            $pkg = $session->memberPtPackage;
-            $newUsed = min($pkg->total_sessions, $pkg->used_sessions + 1);
-            $update = ['used_sessions' => $newUsed];
-            if ($newUsed >= $pkg->total_sessions) {
-                $update['status'] = 'COMPLETED';
+            if ($session->status === 'PENDING') {
+                throw ValidationException::withMessages([
+                    'status' => 'This PT session requires member QR or OTP confirmation.',
+                ]);
             }
-            $pkg->update($update);
-        }
+            if ($session->status !== 'SCHEDULED') {
+                throw ValidationException::withMessages([
+                    'status' => "Only a scheduled PT session can be completed. Current status: {$session->status}.",
+                ]);
+            }
+
+            $package = $session->member_pt_package_id
+                ? MemberPtPackage::where('tenant_id', $tenant->id)->whereKey($session->member_pt_package_id)->lockForUpdate()->first()
+                : null;
+            if ($package) {
+                if ($package->status !== 'ACTIVE' || $package->remaining_sessions <= 0) {
+                    throw ValidationException::withMessages(['status' => 'The linked PT package has no active sessions remaining.']);
+                }
+                $newUsed = (int) $package->used_sessions + 1;
+                $package->update([
+                    'used_sessions' => $newUsed,
+                    'status' => $newUsed >= (int) $package->total_sessions ? 'COMPLETED' : 'ACTIVE',
+                ]);
+            }
+
+            $session->update(['status' => 'COMPLETED', 'completed_at' => now()]);
+            return $session->fresh(['member', 'memberPtPackage']);
+        });
 
         ActivityLog::log('pt_session_completed', "Marked PT session completed for {$session->member?->full_name}", $session);
 
@@ -3881,18 +3933,40 @@ class AppController extends Controller
     public function updatePtSessionStatus(Request $request, int $id): RedirectResponse
     {
         $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
-        $session = PtSession::where('tenant_id', $tenant->id)->findOrFail($id);
-
         $validated = $request->validate([
             'status' => 'required|in:SCHEDULED,COMPLETED,NO_SHOW,CANCELLED',
         ]);
 
-        $session->update([
-            'status' => $validated['status'],
-            'completed_at' => $validated['status'] === 'COMPLETED' ? now() : null,
-        ]);
+        if ($validated['status'] === 'COMPLETED') {
+            return $this->completePtSession($id);
+        }
+
+        DB::transaction(function () use ($tenant, $id, $validated) {
+            $session = PtSession::where('tenant_id', $tenant->id)->lockForUpdate()->findOrFail($id);
+            $this->authorizePtSessionTrainer($session);
+            if ($session->status !== 'SCHEDULED') {
+                throw ValidationException::withMessages([
+                    'status' => "A {$session->status} PT session cannot be changed to {$validated['status']}.",
+                ]);
+            }
+            if (! in_array($validated['status'], ['CANCELLED', 'NO_SHOW'], true)) {
+                throw ValidationException::withMessages(['status' => 'Invalid PT session status transition.']);
+            }
+            $session->update(['status' => $validated['status'], 'completed_at' => null]);
+        });
 
         return back()->with('success', "PT Session status updated to {$validated['status']}.");
+    }
+
+    private function authorizePtSessionTrainer(PtSession $session): void
+    {
+        $user = auth()->user();
+        if ($user->role !== 'trainer') {
+            return;
+        }
+
+        $trainerId = $user->trainerProfile()->where('tenant_id', $session->tenant_id)->value('id');
+        abort_unless($trainerId && (int) $session->trainer_id === (int) $trainerId, 403, 'This PT session is not assigned to you.');
     }
 
     public function logPtSessionWithQr(Request $request): JsonResponse

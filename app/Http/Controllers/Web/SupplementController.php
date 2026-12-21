@@ -481,12 +481,27 @@ class SupplementController extends Controller
             ->where('user_id', $user->id)
             ->firstOrFail();
 
+        if (! $member->isMembershipActive()) {
+            return back()->with('error', 'An active gym membership is required to reserve supplements.');
+        }
+
         $validated = $request->validate([
             'inventory_item_id' => 'required|integer',
             'quantity' => 'required|integer|min:1|max:10',
         ]);
 
         $order = DB::transaction(function () use ($tenant, $member, $user, $validated) {
+            $lockedMember = Member::withoutGlobalScope(BranchScope::class)
+                ->where('tenant_id', $tenant->id)
+                ->whereKey($member->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+            if (! $lockedMember->isMembershipActive()) {
+                throw ValidationException::withMessages([
+                    'membership' => 'An active gym membership is required to reserve supplements.',
+                ]);
+            }
+
             $item = InventoryItem::withoutGlobalScope(BranchScope::class)
                 ->where('tenant_id', $tenant->id)
                 ->where('branch_id', $member->branch_id)

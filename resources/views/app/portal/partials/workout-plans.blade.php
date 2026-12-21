@@ -1,6 +1,11 @@
 <div x-show="tab === 'workouts'" x-cloak class="space-y-4">
     @php
-        $assignedWorkouts = $member->workoutPlans;
+        $today = now()->toDateString();
+        $assignedWorkouts = $member->workoutPlans
+            ->filter(static fn ($plan) => ! $plan->is_template
+                && (! $plan->start_date || $plan->start_date->toDateString() <= $today)
+                && (! $plan->end_date || $plan->end_date->toDateString() >= $today))
+            ->values();
         if ($member->activeWorkoutPlan && ! $assignedWorkouts->contains('id', $member->activeWorkoutPlan->id)) {
             $assignedWorkouts = $assignedWorkouts->prepend($member->activeWorkoutPlan);
         }
