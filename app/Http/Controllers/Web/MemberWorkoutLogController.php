@@ -46,7 +46,7 @@ class MemberWorkoutLogController extends Controller
         $assigned = $member->workoutPlans()
             ->where('tenant_id', $member->tenant_id)
             ->where('is_template', false)
-            ->whereDate('start_date', '<=', $this->today())
+            ->where(fn ($query) => $query->whereNull('start_date')->orWhereDate('start_date', '<=', $this->today()))
             ->where(fn ($query) => $query->whereNull('end_date')->orWhereDate('end_date', '>=', $this->today()));
         if ((clone $assigned)->exists()) {
             return $assigned->with('exercises')->findOrFail($planId);
