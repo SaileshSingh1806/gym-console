@@ -1544,6 +1544,7 @@ class AppController extends Controller
         ])->findOrFail($id);
 
         $membershipPlans = MembershipPlan::where('is_active', true)->get();
+        $ptPlans = PtPlan::where('tenant_id', $tenant->id)->where('is_active', true)->orderBy('sort_order')->orderBy('name')->get();
         $branches = Branch::all();
         $trainers = Trainer::where('status', 'ACTIVE')->get();
         $staff = User::activeStaffForTenant($tenant->id)->get();
@@ -1646,6 +1647,7 @@ class AppController extends Controller
             'monthsActive',
             'lastAttendance',
             'membershipPlans',
+            'ptPlans',
             'branches',
             'trainers',
             'staff',
@@ -1833,67 +1835,41 @@ class AppController extends Controller
             'source_membership_id' => 'required|integer',
             'membership_plan_id' => 'required|integer',
             'discount' => 'nullable|numeric|min:0|decimal:0,2',
-            'initial_payment_amount' => 'nullable|numeric|min:0|decimal:0,2',
+            'paid_now' => 'nullable|numeric|min:0|decimal:0,2',
             'payment_method' => 'required|in:cash,upi,card,netbanking,cheque',
-            'credit_request_id' => 'required|uuid',
+            'transaction_reference' => 'nullable|string|max:100',
+            'use_member_credit' => 'nullable|boolean',
+            'reason' => 'required|string|max:500',
+            'request_id' => 'required|uuid',
         ]);
-        if (! \Illuminate\Support\Facades\Schema::hasTable('membership_payment_credits')) {
-            throw ValidationException::withMessages(['membership_plan_id' => 'Payment credit migration is required.']);
-        }
-        return DB::transaction(function () use ($tenant, $id, $data) {
-            $member = Member::where('tenant_id', $tenant->id)->lockForUpdate()->findOrFail($id);
-            if (DB::table('membership_payment_credits')->where('tenant_id', $tenant->id)->where('member_id', $id)->where('request_id', $data['credit_request_id'])->exists()) {
-                return back()->with('success', 'Upgrade already recorded.');
-            }
-            $source = $member->memberships()->where('tenant_id', $tenant->id)->with('plan')->lockForUpdate()->findOrFail($data['source_membership_id']);
-            $creditService = \App\Services\MembershipCreditService::class;
-            if ($source->status !== 'ACTIVE' || !$source->plan || !$source->start_date || !$source->end_date ||
-                $source->start_date->gt(today()) || $source->end_date->lt(today()) ||
-                (int) $member->activeMembership()->first()?->id !== (int) $source->id ||
-                $creditService::protectedMembership($source) ||
-                $creditService::cents($source->paid_amount) !== $creditService::cents($source->final_amount) ||
-                $creditService::cents($source->paid_amount) <= 0) {
-                throw ValidationException::withMessages(['membership_plan_id' => 'Upgrade requires an active, fully paid membership without previous credit adjustments.']);
-            }
-            $plan = MembershipPlan::where('tenant_id', $tenant->id)->where('is_active', true)->findOrFail($data['membership_plan_id']);
-            $start = $source->start_date->copy();
-            $end = match ($plan->duration_type) {
-                'days' => $start->copy()->addDays($plan->duration_value),
-                'years' => $start->copy()->addYears($plan->duration_value),
-                default => $start->copy()->addMonths($plan->duration_value),
-            };
-            if ($plan->id == $source->membership_plan_id || $end->lte($source->end_date) ||
-                $member->memberships()->where('id', '!=', $source->id)->where('status', 'ACTIVE')
-                    ->whereDate('start_date', '<=', $end->toDateString())->whereDate('end_date', '>=', $start->toDateString())->exists()) {
-                throw ValidationException::withMessages(['membership_plan_id' => 'Choose a longer plan that does not overlap another active subscription.']);
-            }
-            $receipts = $source->payments()->where('tenant_id', $tenant->id)->where('member_id', $id)->lockForUpdate()->get();
-            if ($receipts->isEmpty() || $receipts->contains(fn ($receipt) => !$creditService::eligible($receipt)) ||
-                (int) $receipts->sum(fn ($receipt) => $creditService::cents($receipt->amount)) !== $creditService::cents($source->paid_amount)) {
-                throw ValidationException::withMessages(['membership_plan_id' => 'Previous receipts require review before upgrading.']);
-            }
-            $discount = (float) ($data['discount'] ?? 0);
-            if ($discount > (float) $plan->price) {
-                throw ValidationException::withMessages(['discount' => 'Discount cannot exceed the new package price.']);
-            }
-            $target = $this->membershipService->assignMembership($member, $plan, [
-                'start_date' => $start->toDateString(), 'discount' => $discount,
-                'notes' => 'Upgrade from membership #' . $source->id,
-            ]);
-            $credit = $creditService::apply($member, $target, $receipts->pluck('id')->all(), 'full', 0,
-                'Package upgrade from membership #' . $source->id, $data['credit_request_id']);
-            $received = $creditService::cents($data['initial_payment_amount'] ?? 0);
-            if ($received > $creditService::cents($target->final_amount) - $credit) {
-                throw ValidationException::withMessages(['initial_payment_amount' => 'Payment exceeds the outstanding upgrade balance.']);
-            }
-            if ($received > 0) {
-                $this->paymentService->recordPayment($member, $received / 100, $data['payment_method'], $target, null, 'Package upgrade');
-            }
-            ActivityLog::log('membership_upgraded', 'Upgraded package from membership #' . $source->id . ' with previous payment credit', $target, [
-                'source_membership_id' => $source->id, 'credit_cents' => $credit, 'received_cents' => $received,
-            ]);
-            return back()->with('success', 'Membership upgraded successfully. Previous receipts preserved.');
-        });
+        $member = Member::where('tenant_id', $tenant->id)->findOrFail($id);
+        $source = Membership::where('tenant_id', $tenant->id)->where('member_id', $member->id)->findOrFail($data['source_membership_id']);
+        $plan = MembershipPlan::where('tenant_id', $tenant->id)->where('is_active', true)->findOrFail($data['membership_plan_id']);
+        $conversion = app(\App\Services\PackageConversionService::class)->convertMembership($member, $source, $plan, $data);
+
+        return back()->with('success', ucfirst($conversion->direction).' completed. Previous payment adjusted and original receipts preserved.');
+    }
+
+    public function convertPtPackage(Request $request, int $id): RedirectResponse
+    {
+        $tenant = $this->resolveTenant();
+        $data = $request->validate([
+            'source_pt_package_id' => 'required|integer',
+            'pt_plan_id' => 'required|integer',
+            'discount' => 'nullable|numeric|min:0|decimal:0,2',
+            'paid_now' => 'nullable|numeric|min:0|decimal:0,2',
+            'payment_method' => 'required|in:cash,upi,card,netbanking,cheque',
+            'transaction_reference' => 'nullable|string|max:100',
+            'use_member_credit' => 'nullable|boolean',
+            'reason' => 'required|string|max:500',
+            'request_id' => 'required|uuid',
+        ]);
+        $member = Member::where('tenant_id', $tenant->id)->findOrFail($id);
+        $source = MemberPtPackage::where('tenant_id', $tenant->id)->where('member_id', $member->id)->findOrFail($data['source_pt_package_id']);
+        $plan = PtPlan::where('tenant_id', $tenant->id)->where('is_active', true)->findOrFail($data['pt_plan_id']);
+        $conversion = app(\App\Services\PackageConversionService::class)->convertPt($member, $source, $plan, $data);
+
+        return back()->with('success', 'PT package '.strtolower($conversion->direction).' completed. Payment and used sessions were preserved.');
     }
 
     public function addMemberSubscription(Request $request, int $id): RedirectResponse

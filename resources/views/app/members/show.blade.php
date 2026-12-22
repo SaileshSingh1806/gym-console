@@ -15,15 +15,21 @@
                 'tax_rate' => (float) $p->tax_rate,
             ]];
         });
+        $ptPlansJson = ($ptPlans ?? collect())->mapWithKeys(fn ($p) => [$p->id => [
+            'id' => $p->id,
+            'name' => $p->name,
+            'price' => (float) $p->default_price,
+            'sessions' => (int) $p->total_sessions,
+            'validity_days' => (int) $p->validity_days,
+        ]]);
 
         $canApplyCredit = auth()->user()->isGymOwner() || auth()->user()->isSuperAdmin() || (auth()->user()->hasPermission('payments.record') && auth()->user()->hasPermission('memberships.edit'));
+        $canConvertPt = auth()->user()->isGymOwner() || auth()->user()->isSuperAdmin() || (auth()->user()->hasPermission('payments.record') && auth()->user()->hasPermission('pt.create'));
         $creditReceipts = $canApplyCredit ? \App\Services\MembershipCreditService::available($member) : [];
         $upgradeSource = $member->activeMembership;
         $upgradeReceipts = $upgradeSource ? collect($creditReceipts)->filter(fn ($receipt) => $upgradeSource->payments->contains('id', $receipt['id'])) : collect();
-        $canUpgradePackage = $canApplyCredit && $upgradeSource && (float) $upgradeSource->paid_amount > 0
-            && \App\Services\MembershipCreditService::cents($upgradeSource->paid_amount) === \App\Services\MembershipCreditService::cents($upgradeSource->final_amount)
-            && $upgradeReceipts->sum('available') === \App\Services\MembershipCreditService::cents($upgradeSource->paid_amount)
-            && !\App\Services\MembershipCreditService::protectedMembership($upgradeSource);
+        $canUpgradePackage = $canApplyCredit && $upgradeSource && $upgradeSource->status === 'ACTIVE';
+        $memberCreditBalance = app(\App\Services\MemberCreditService::class)->balanceCents($member) / 100;
         $lockEditPackage = $activeMembership && ((float) $activeMembership->paid_amount > 0 || $activeMembership->payments()->exists() || \App\Services\MembershipCreditService::protectedMembership($activeMembership));
         $finalAmt = (float) ($activeMembership?->final_amount ?? 0);
         $paidAmt = (float) ($activeMembership?->paid_amount ?? 0);
@@ -37,6 +43,7 @@
     <script>
         window.__MEMBERSHIP_PLANS__ = {{ Js::from($plansJson) }};
         window.__MEMBERSHIP_CREDITS__ = {{ Js::from($creditReceipts) }};
+        window.__PT_PLANS__ = {{ Js::from($ptPlansJson) }};
     </script>
 
     <div x-data="{
@@ -54,9 +61,13 @@
         upgradePaid: 0,
         upgradeSubmitting: false,
         upgradeCredit: @js($canUpgradePackage ? (float) $upgradeSource->paid_amount : 0),
+        upgradeWalletCredit: @js($memberCreditBalance),
+        upgradeUseWallet: false,
         get upgradePrice() { return Number(this.plans[this.upgradePlanId]?.price || 0); },
         get upgradeTotal() { const base = Math.max(0, this.upgradePrice - Number(this.upgradeDiscount || 0)); return Math.round(base * (1 + Number(this.plans[this.upgradePlanId]?.tax_rate || 0)/100)*100)/100; },
-        get upgradeDue() { return Math.max(0, Math.round((this.upgradeTotal - this.upgradeCredit)*100)/100); },
+        get upgradeAppliedWallet() { return this.upgradeUseWallet ? Math.min(this.upgradeWalletCredit, Math.max(0, this.upgradeTotal - this.upgradeCredit)) : 0; },
+        get upgradeDue() { return Math.max(0, Math.round((this.upgradeTotal - this.upgradeCredit - this.upgradeAppliedWallet)*100)/100); },
+        get upgradeSurplus() { return Math.max(0, Math.round((this.upgradeCredit - this.upgradeTotal)*100)/100); },
         openUpgrade() { this.upgradePlanId = ''; this.upgradeDiscount = 0; this.upgradePaid = 0; this.upgradeSubmitting = false; this.showUpgradeModal = true; },
         refreshUpgrade() { this.upgradePaid = this.upgradeDue; },
         recalculateValidity: false,
@@ -69,6 +80,29 @@
             this.showCancelMembershipModal = true;
         },
         showAddPtModal: false,
+        showPtConvertModal: false,
+        ptConvertSourceId: '',
+        ptConvertSourceName: '',
+        ptConvertSourcePaid: 0,
+        ptConvertSourceFinal: 0,
+        ptConvertUsedSessions: 0,
+        ptConvertPlanId: '',
+        ptConvertDiscount: 0,
+        ptConvertPaidNow: 0,
+        ptConvertUseWallet: false,
+        ptConvertSubmitting: false,
+        ptPlans: window.__PT_PLANS__ || {},
+        get ptConvertPrice() { return Number(this.ptPlans[this.ptConvertPlanId]?.price || 0); },
+        get ptConvertTotal() { return Math.max(0, Math.round((this.ptConvertPrice - Number(this.ptConvertDiscount || 0))*100)/100); },
+        get ptConvertWalletApplied() { return this.ptConvertUseWallet ? Math.min(this.upgradeWalletCredit, Math.max(0, this.ptConvertTotal - this.ptConvertSourcePaid)) : 0; },
+        get ptConvertDue() { return Math.max(0, Math.round((this.ptConvertTotal - this.ptConvertSourcePaid - this.ptConvertWalletApplied)*100)/100); },
+        get ptConvertSurplus() { return Math.max(0, Math.round((this.ptConvertSourcePaid - this.ptConvertTotal)*100)/100); },
+        openPtConvert(id, name, paid, finalAmount, usedSessions) {
+            this.ptConvertSourceId = id; this.ptConvertSourceName = name; this.ptConvertSourcePaid = Number(paid || 0);
+            this.ptConvertSourceFinal = Number(finalAmount || 0); this.ptConvertUsedSessions = Number(usedSessions || 0);
+            this.ptConvertPlanId = ''; this.ptConvertDiscount = 0; this.ptConvertPaidNow = 0; this.ptConvertUseWallet = false;
+            this.ptConvertSubmitting = false; this.showPtConvertModal = true;
+        },
         showEditModal: {{ request()->boolean('edit') ? 'true' : 'false' }},
         editPlanId: '{{ $activeMembership?->membership_plan_id ?? '' }}',
         editLastPlanId: '{{ $activeMembership?->membership_plan_id ?? '' }}',
@@ -1401,7 +1435,7 @@
                         <div class="flex flex-wrap gap-2">
                         @if($canUpgradePackage)
                         <button type="button" @click="openUpgrade()" class="min-h-11 px-4 rounded-xl border border-line bg-raised text-fg font-semibold text-xs flex items-center gap-2">
-                            <svg aria-hidden="true" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17 17 7M7 7h10v10"/></svg> Upgrade Package
+                            <svg aria-hidden="true" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17 17 7M7 7h10v10"/></svg> Change Package
                         </button>
                         @endif
                         <button type="button" 
@@ -1719,6 +1753,9 @@
                                                 <a href="{{ route('app.pt-packages.invoice', $ptPkg->id) }}" class="px-2.5 py-1 rounded-lg bg-surface dark:bg-raised border border-line text-fg-muted hover:text-fg text-xs font-semibold transition-colors whitespace-nowrap">
                                                     Invoice
                                                 </a>
+                                                @if($canConvertPt && $ptPkg->status === 'ACTIVE' && ($ptPlans ?? collect())->where('id', '!=', $ptPkg->pt_plan_id)->isNotEmpty())
+                                                    <button type="button" @click="openPtConvert({{ $ptPkg->id }}, @js($ptPkg->package_name), {{ (float) $ptPkg->paid_amount }}, {{ (float) $ptPkg->final_amount }}, {{ (int) $ptPkg->used_sessions }})" class="px-2.5 py-1 rounded-lg bg-surface dark:bg-raised border border-line text-fg hover:text-accent text-xs font-semibold whitespace-nowrap">Change Package</button>
+                                                @endif
                                             </div>
                                         </div>
                                     </div>
@@ -3797,6 +3834,7 @@
 
         <!-- ========================================================================= -->
         @include('app.members.partials.upgrade-package')
+        @include('app.members.partials.convert-pt-package')
         <!-- MODAL 3/7: EDIT MEMBER DETAILS (Full Profile & Photos)                    -->
         <!-- ========================================================================= -->
         <div x-show="showEditModal" 
@@ -4170,7 +4208,7 @@
 
                             <input type="hidden" name="recalculate_membership_validity" :value="recalculateValidity ? 1 : 0">
                             <p class="text-xs text-fg-muted">If a member has not started, choose their actual membership start date. Expiry recalculates from that date; registration date and payments stay unchanged.</p>
-                            @if($lockEditPackage)<p class="text-xs text-fg-muted">Paid package and discount are locked. Use Upgrade Package from Subscription History.</p>@endif
+                            @if($lockEditPackage)<p class="text-xs text-fg-muted">Paid package and discount are locked. Use Change Package from Subscription History.</p>@endif
                             <div x-show="editPlanFinal" x-cloak class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line/70 text-[11px] text-fg-muted">
                                 <span>
                                     Plan: <strong class="text-fg dark:text-white">{{ $currency }}<span x-text="editPlanFinal ? editPlanFinal.price.toFixed(2) : '0.00'"></span></strong>
