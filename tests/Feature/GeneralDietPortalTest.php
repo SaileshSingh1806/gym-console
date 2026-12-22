@@ -189,6 +189,24 @@ class GeneralDietPortalTest extends TestCase
             ->assertDontSee('Secret Other Tenant General Diet');
     }
 
+    public function test_ended_personal_diet_is_hidden_from_member_portal(): void
+    {
+        DietPlan::create([
+            'tenant_id' => $this->tenantA->id,
+            'member_id' => $this->memberA->id,
+            'title' => 'Removed Personal Diet',
+            'start_date' => today()->subMonth(),
+            'end_date' => today()->subDay(),
+            'is_template' => false,
+            'is_general' => false,
+        ]);
+
+        $this->actingAs($this->memberUserA)
+            ->get(route('app.portal', ['tab' => 'diets']))
+            ->assertOk()
+            ->assertDontSee('Removed Personal Diet');
+    }
+
     public function test_owner_can_store_and_toggle_general_diet(): void
     {
         $response = $this->actingAs($this->ownerA)->post(route('app.diets.store'), [

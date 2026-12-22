@@ -176,6 +176,41 @@ class GeneralWorkoutPortalTest extends TestCase
             ->assertSee('Workout History');
     }
 
+    public function test_ended_assigned_plan_is_hidden_and_cannot_receive_new_logs(): void
+    {
+        $endedPlan = WorkoutPlan::create([
+            'tenant_id' => $this->tenantA->id,
+            'member_id' => $this->memberA->id,
+            'title' => 'Removed Workout Plan',
+            'goal' => 'general_fitness',
+            'level' => 'beginner',
+            'start_date' => today()->subMonth(),
+            'end_date' => today()->subDay(),
+            'is_template' => false,
+        ]);
+        $exercise = $endedPlan->exercises()->create([
+            'day' => 'monday',
+            'exercise_name' => 'Removed Exercise',
+            'sets' => 3,
+            'tracking_type' => 'reps',
+            'reps' => '10',
+            'sort_order' => 1,
+        ]);
+
+        $this->actingAs($this->memberUserA)
+            ->get(route('app.portal', ['tab' => 'workouts']))
+            ->assertOk()
+            ->assertDontSee('Removed Workout Plan');
+
+        $this->postJson(route('app.portal.workout-logs.store'), [
+            'plan_id' => $endedPlan->id,
+            'exercise_id' => $exercise->id,
+            'logged_on' => today()->toDateString(),
+            'set_number' => 1,
+            'reps' => 10,
+        ])->assertNotFound();
+    }
+
     public function test_beginner_workout_rotates_stably_between_members(): void
     {
         $firstGroup = GeneralWorkoutLibrary::plans($this->tenantA->id, 1)->sole();
