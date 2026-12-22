@@ -375,37 +375,37 @@
             </a>
 
             <a href="{{ route('app.members.index', ['status' => 'ACTIVE']) }}" 
-               class="shrink-0 px-3.5 py-2 rounded-xl border transition-all flex items-center gap-1.5 whitespace-nowrap {{ request('status') === 'ACTIVE' && !request('filter') ? 'bg-emerald-500 text-slate-950 border-emerald-400 font-extrabold shadow-md shadow-emerald-500/20' : 'bg-white dark:bg-slate-900 text-emerald-600 dark:text-emerald-400 border-slate-200 dark:border-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 shadow-sm' }}">
+               class="shrink-0 px-3.5 py-2 rounded-xl border transition-all flex items-center gap-1.5 whitespace-nowrap {{ request('status') === 'ACTIVE' && !request('filter') ? 'bg-emerald-600 text-white border-emerald-500 font-bold shadow-md shadow-emerald-500/20' : 'bg-white dark:bg-slate-900 text-emerald-600 dark:text-emerald-400 border-slate-200 dark:border-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 shadow-sm' }}">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
                 <span>Active</span>
-                <span class="px-1.5 py-0.2 rounded-full text-[10px] {{ request('status') === 'ACTIVE' && !request('filter') ? 'bg-slate-950/30 text-slate-950 font-black' : 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300' }}">{{ $activeCount }}</span>
+                <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold {{ request('status') === 'ACTIVE' && !request('filter') ? 'bg-black/25 text-white' : 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300' }}">{{ $activeCount }}</span>
             </a>
 
             <a href="{{ route('app.members.index', ['filter' => 'due']) }}" 
-               class="shrink-0 px-3.5 py-2 rounded-xl border transition-all flex items-center gap-1.5 whitespace-nowrap {{ request('filter') === 'due' ? 'bg-amber-500 text-slate-950 border-amber-400 font-extrabold shadow-md shadow-amber-500/20' : 'bg-white dark:bg-slate-900 text-amber-600 dark:text-amber-400 border-slate-200 dark:border-slate-800 hover:bg-amber-50 dark:hover:bg-amber-500/10 shadow-sm' }}">
+               class="shrink-0 px-3.5 py-2 rounded-xl border transition-all flex items-center gap-1.5 whitespace-nowrap {{ request('filter') === 'due' ? 'bg-amber-600 text-white border-amber-500 font-bold shadow-md shadow-amber-500/20' : 'bg-white dark:bg-slate-900 text-amber-600 dark:text-amber-400 border-slate-200 dark:border-slate-800 hover:bg-amber-50 dark:hover:bg-amber-500/10 shadow-sm' }}">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
                 <span>Payment Due</span>
-                <span class="px-1.5 py-0.2 rounded-full text-[10px] {{ request('filter') === 'due' ? 'bg-slate-950/30 text-slate-950 font-black' : 'bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300' }}">{{ $pendingFeesCount }}</span>
+                <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold {{ request('filter') === 'due' ? 'bg-black/25 text-white' : 'bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300' }}">{{ $pendingFeesCount }}</span>
             </a>
 
             <a href="{{ route('app.members.index', ['status' => 'EXPIRED']) }}" 
-               class="shrink-0 px-3.5 py-2 rounded-xl border transition-all flex items-center gap-1.5 whitespace-nowrap {{ request('status') === 'EXPIRED' ? 'bg-rose-500 text-white border-rose-400 font-extrabold shadow-md shadow-rose-500/20' : 'bg-white dark:bg-slate-900 text-rose-600 dark:text-rose-400 border-slate-200 dark:border-slate-800 hover:bg-rose-50 dark:hover:bg-rose-500/10 shadow-sm' }}">
+               class="shrink-0 px-3.5 py-2 rounded-xl border transition-all flex items-center gap-1.5 whitespace-nowrap {{ request('status') === 'EXPIRED' ? 'bg-rose-600 text-white border-rose-500 font-bold shadow-md shadow-rose-500/20' : 'bg-white dark:bg-slate-900 text-rose-600 dark:text-rose-400 border-slate-200 dark:border-slate-800 hover:bg-rose-50 dark:hover:bg-rose-500/10 shadow-sm' }}">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/></svg>
                 <span>Expired</span>
             </a>
 
             <a href="{{ route('app.members.index', ['filter' => 'expiring']) }}" 
-               class="shrink-0 px-3.5 py-2 rounded-xl border transition-all flex items-center gap-1.5 whitespace-nowrap {{ request('filter') === 'expiring' ? 'bg-rose-500 text-white border-rose-400 font-extrabold shadow-md shadow-rose-500/20' : 'bg-white dark:bg-slate-900 text-rose-600 dark:text-rose-400 border-slate-200 dark:border-slate-800 hover:bg-rose-50 dark:hover:bg-rose-500/10 shadow-sm' }}">
+               class="shrink-0 px-3.5 py-2 rounded-xl border transition-all flex items-center gap-1.5 whitespace-nowrap {{ request('filter') === 'expiring' ? 'bg-rose-600 text-white border-rose-500 font-bold shadow-md shadow-rose-500/20' : 'bg-white dark:bg-slate-900 text-rose-600 dark:text-rose-400 border-slate-200 dark:border-slate-800 hover:bg-rose-50 dark:hover:bg-rose-500/10 shadow-sm' }}">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                 <span>Expiring Soon</span>
-                <span class="px-1.5 py-0.2 rounded-full text-[10px] {{ request('filter') === 'expiring' ? 'bg-white/20 text-white' : 'bg-rose-100 dark:bg-rose-500/20 text-rose-800 dark:text-rose-300' }}">{{ $expiringSoonCount }}</span>
+                <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold {{ request('filter') === 'expiring' ? 'bg-black/25 text-white' : 'bg-rose-100 dark:bg-rose-500/20 text-rose-800 dark:text-rose-300' }}">{{ $expiringSoonCount }}</span>
             </a>
 
             <a href="{{ route('app.members.index', ['filter' => 'absent_7d']) }}" 
-               class="shrink-0 px-3.5 py-2 rounded-xl border transition-all flex items-center gap-1.5 whitespace-nowrap {{ request('filter') === 'absent_7d' ? 'bg-orange-500 text-slate-950 border-orange-400 font-extrabold shadow-md shadow-orange-500/20' : 'bg-white dark:bg-slate-900 text-orange-600 dark:text-orange-400 border-slate-200 dark:border-slate-800 hover:bg-orange-50 dark:hover:bg-orange-500/10 shadow-sm' }}">
+               class="shrink-0 px-3.5 py-2 rounded-xl border transition-all flex items-center gap-1.5 whitespace-nowrap {{ request('filter') === 'absent_7d' ? 'bg-orange-600 text-white border-orange-500 font-bold shadow-md shadow-orange-500/20' : 'bg-white dark:bg-slate-900 text-orange-600 dark:text-orange-400 border-slate-200 dark:border-slate-800 hover:bg-orange-50 dark:hover:bg-orange-500/10 shadow-sm' }}">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/></svg>
                 <span>Absent 7+ Days (Call)</span>
-                <span class="px-1.5 py-0.2 rounded-full text-[10px] {{ request('filter') === 'absent_7d' ? 'bg-slate-950/25 text-slate-950 font-black' : 'bg-orange-100 dark:bg-orange-500/20 text-orange-800 dark:text-orange-300' }}">{{ $absent7dCount ?? 0 }}</span>
+                <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold {{ request('filter') === 'absent_7d' ? 'bg-black/25 text-white' : 'bg-orange-100 dark:bg-orange-500/20 text-orange-800 dark:text-orange-300' }}">{{ $absent7dCount ?? 0 }}</span>
             </a>
 
             <a href="{{ route('app.members.index', ['status' => 'INACTIVE']) }}" 

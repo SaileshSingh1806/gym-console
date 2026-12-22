@@ -438,7 +438,25 @@ class AppController extends Controller
 
         if ($request->status) {
             $status = strtoupper($request->status);
-            $query->where('status', $status);
+            if ($status === 'EXPIRED') {
+                $todayDate = now()->toDateString();
+                $query->where(function ($q) use ($todayDate) {
+                    $q->where('status', 'EXPIRED')
+                        ->orWhere(function ($sub) use ($todayDate) {
+                            $sub->where('status', '!=', 'INACTIVE')
+                                ->whereHas('memberships', function ($mq) use ($todayDate) {
+                                    $mq->where('status', '!=', 'CANCELLED')
+                                        ->whereDate('end_date', '<', $todayDate);
+                                })
+                                ->whereDoesntHave('memberships', function ($mq) use ($todayDate) {
+                                    $mq->where('status', 'ACTIVE')
+                                        ->whereDate('end_date', '>=', $todayDate);
+                                });
+                        });
+                });
+            } else {
+                $query->where('status', $status);
+            }
         }
 
         if ($request->filter === 'expiring') {
@@ -454,9 +472,11 @@ class AppController extends Controller
         } elseif ($request->filter === 'due' || $request->filter === 'pending_fee') {
             $query->where(function ($subQ) {
                 $subQ->whereHas('activeMembership', function ($q) {
-                    $q->whereRaw('final_amount > paid_amount');
+                    $q->where('status', '!=', 'CANCELLED')
+                        ->whereRaw('final_amount > paid_amount');
                 })->orWhereHas('memberships', function ($q) {
-                    $q->whereRaw('final_amount > paid_amount');
+                    $q->where('status', '!=', 'CANCELLED')
+                        ->whereRaw('final_amount > paid_amount');
                 });
             });
         } elseif ($request->filter === 'birthday') {
