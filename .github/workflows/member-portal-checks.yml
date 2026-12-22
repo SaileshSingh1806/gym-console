@@ -9,6 +9,11 @@ on:
       - 'database/migrations/*member_workout_logs*'
       - 'routes/web.php'
       - 'app/Services/*Workout*'
+      - 'app/Services/PackageConversionService.php'
+      - 'app/Services/MemberCreditService.php'
+      - 'app/Models/MemberPackageConversion.php'
+      - 'app/Models/MemberCreditTransaction.php'
+      - 'database/migrations/*member_package_conversions*'
       - 'public/pwa-worker.js'
       - 'public/pwa/**'
       - 'tests/pwa-worker.test.cjs'
@@ -17,6 +22,8 @@ on:
       - 'tests/Feature/GeneralWorkoutPortalTest.php'
       - 'tests/Feature/GeneralDietPortalTest.php'
       - 'tests/Feature/MemberSessionPageTest.php'
+      - 'tests/Feature/PtAndTrainerSecurityRegressionTest.php'
+      - 'tests/Feature/PackageConversionTest.php'
       - '.github/workflows/member-portal-checks.yml'
 
 permissions:
@@ -83,10 +90,15 @@ jobs:
           '
           php -l app/Http/Controllers/Web/AppController.php
           php -l app/Http/Controllers/Web/MemberWorkoutLogController.php
+          php -l app/Http/Controllers/Web/SupplementController.php
+          php -l app/Http/Controllers/Web/TrainerController.php
           php -l database/migrations/2026_12_17_160000_create_member_workout_logs_table.php
+          php -l app/Services/PackageConversionService.php
+          php -l app/Services/MemberCreditService.php
+          php -l database/migrations/2026_12_22_120000_create_member_package_conversions_and_credits.php
       - name: Check PWA network and offline behavior
         run: node --test tests/pwa-worker.test.cjs
       - name: Run member portal regression tests against isolated MySQL
         run: |
           php artisan migrate --force
-          php artisan test tests/Feature/GeneralWorkoutPortalTest.php tests/Feature/MemberSessionPageTest.php tests/Feature/GeneralDietPortalTest.php
+          php artisan test tests/Feature/GeneralWorkoutPortalTest.php tests/Feature/MemberSessionPageTest.php tests/Feature/GeneralDietPortalTest.php tests/Feature/PtAndTrainerSecurityRegressionTest.php tests/Feature/PackageConversionTest.php

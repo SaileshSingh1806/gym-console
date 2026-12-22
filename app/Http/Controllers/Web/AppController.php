@@ -1544,6 +1544,7 @@ class AppController extends Controller
         ])->findOrFail($id);
 
         $membershipPlans = MembershipPlan::where('is_active', true)->get();
+        $ptPlans = PtPlan::where('tenant_id', $tenant->id)->where('is_active', true)->orderBy('sort_order')->orderBy('name')->get();
         $branches = Branch::all();
         $trainers = Trainer::where('status', 'ACTIVE')->get();
         $staff = User::activeStaffForTenant($tenant->id)->get();
@@ -1646,6 +1647,7 @@ class AppController extends Controller
             'monthsActive',
             'lastAttendance',
             'membershipPlans',
+            'ptPlans',
             'branches',
             'trainers',
             'staff',
@@ -1833,79 +1835,41 @@ class AppController extends Controller
             'source_membership_id' => 'required|integer',
             'membership_plan_id' => 'required|integer',
             'discount' => 'nullable|numeric|min:0|decimal:0,2',
-            'initial_payment_amount' => 'nullable|numeric|min:0|decimal:0,2',
+            'paid_now' => 'nullable|numeric|min:0|decimal:0,2',
             'payment_method' => 'required|in:cash,upi,card,netbanking,cheque',
-            'credit_request_id' => 'required|uuid',
+            'transaction_reference' => 'nullable|string|max:100',
+            'use_member_credit' => 'nullable|boolean',
+            'reason' => 'required|string|max:500',
+            'request_id' => 'required|uuid',
         ]);
-        if (! \Illuminate\Support\Facades\Schema::hasTable('membership_payment_credits')) {
-            throw ValidationException::withMessages(['membership_plan_id' => 'Payment credit migration is required.']);
-        }
-        return DB::transaction(function () use ($tenant, $id, $data) {
-            $member = Member::where('tenant_id', $tenant->id)->lockForUpdate()->findOrFail($id);
-            if (DB::table('membership_payment_credits')->where('tenant_id', $tenant->id)->where('member_id', $id)->where('request_id', $data['credit_request_id'])->exists()) {
-                return back()->with('success', 'Upgrade already recorded.');
-            }
-            $source = $member->memberships()->where('tenant_id', $tenant->id)->with('plan')->lockForUpdate()->findOrFail($data['source_membership_id']);
-            $creditService = \App\Services\MembershipCreditService::class;
-            if ($source->status !== 'ACTIVE' || !$source->plan || !$source->start_date || !$source->end_date ||
-                $source->start_date->gt(today()) || $source->end_date->lt(today()) ||
-                (int) $member->activeMembership()->first()?->id !== (int) $source->id ||
-                $creditService::protectedMembership($source) ||
-                $creditService::cents($source->paid_amount) !== $creditService::cents($source->final_amount) ||
-                $creditService::cents($source->paid_amount) <= 0) {
-                throw ValidationException::withMessages(['membership_plan_id' => 'Upgrade requires an active, fully paid membership without previous credit adjustments.']);
-            }
-            $plan = MembershipPlan::where('tenant_id', $tenant->id)->where('is_active', true)->findOrFail($data['membership_plan_id']);
-            $start = $source->start_date->copy();
-            $end = match ($plan->duration_type) {
-                'days' => $start->copy()->addDays($plan->duration_value),
-                'years' => $start->copy()->addYears($plan->duration_value),
-                default => $start->copy()->addMonths($plan->duration_value),
-            };
-            if ($plan->id == $source->membership_plan_id || $end->lt(today()) ||
-                $member->memberships()->where('id', '!=', $source->id)->where('status', 'ACTIVE')
-                    ->whereDate('start_date', '<=', $end->toDateString())->whereDate('end_date', '>=', $start->toDateString())->exists()) {
-                throw ValidationException::withMessages(['membership_plan_id' => 'Choose a different plan whose validity is still active and does not overlap another subscription.']);
-            }
-            $isDowngrade = $end->lte($source->end_date);
-            $receipts = $source->payments()->where('tenant_id', $tenant->id)->where('member_id', $id)->lockForUpdate()->get();
-            if ($receipts->isEmpty() || $receipts->contains(fn ($receipt) => !$creditService::eligible($receipt)) ||
-                (int) $receipts->sum(fn ($receipt) => $creditService::cents($receipt->amount)) !== $creditService::cents($source->paid_amount)) {
-                throw ValidationException::withMessages(['membership_plan_id' => 'Previous receipts require review before changing package.']);
-            }
-            $discount = (float) ($data['discount'] ?? 0);
-            if ($discount > (float) $plan->price) {
-                throw ValidationException::withMessages(['discount' => 'Discount cannot exceed the new package price.']);
-            }
-            $actionLabel = $isDowngrade ? 'Downgrade' : 'Upgrade';
-            $target = $this->membershipService->assignMembership($member, $plan, [
-                'start_date' => $start->toDateString(), 'discount' => $discount,
-                'notes' => "{$actionLabel} from membership #" . $source->id,
-            ]);
-            $sourcePaidCents = $creditService::cents($source->paid_amount);
-            $targetFinalCents = $creditService::cents($target->final_amount);
-            $creditToApplyCents = min($sourcePaidCents, $targetFinalCents);
-            $excessCents = max(0, $sourcePaidCents - $targetFinalCents);
+        $member = Member::where('tenant_id', $tenant->id)->findOrFail($id);
+        $source = Membership::where('tenant_id', $tenant->id)->where('member_id', $member->id)->findOrFail($data['source_membership_id']);
+        $plan = MembershipPlan::where('tenant_id', $tenant->id)->where('is_active', true)->findOrFail($data['membership_plan_id']);
+        $conversion = app(\App\Services\PackageConversionService::class)->convertMembership($member, $source, $plan, $data);
 
-            $credit = $creditToApplyCents > 0
-                ? $creditService::apply($member, $target, $receipts->pluck('id')->all(), 'partial', $creditToApplyCents,
-                    "Package {$actionLabel} from membership #" . $source->id, $data['credit_request_id'])
-                : 0;
-            $received = $creditService::cents($data['initial_payment_amount'] ?? 0);
-            if ($received > max(0, $targetFinalCents - $credit)) {
-                throw ValidationException::withMessages(['initial_payment_amount' => 'Payment exceeds the outstanding balance.']);
-            }
-            if ($received > 0) {
-                $this->paymentService->recordPayment($member, $received / 100, $data['payment_method'], $target, null, "Package {$actionLabel}");
-            }
-            if ($excessCents > 0) {
-                $target->update(['notes' => trim(($target->notes ?? '') . ' | Excess credit: ' . number_format($excessCents / 100, 2, '.', ''))]);
-            }
-            ActivityLog::log($isDowngrade ? 'membership_downgraded' : 'membership_upgraded', "{$actionLabel}d package from membership #" . $source->id . ' with previous payment credit', $target, [
-                'source_membership_id' => $source->id, 'credit_cents' => $credit, 'received_cents' => $received, 'excess_cents' => $excessCents,
-            ]);
-            return back()->with('success', "Membership {$actionLabel}d successfully. Previous receipts preserved.");
-        });
+        return back()->with('success', ucfirst($conversion->direction).' completed. Previous payment adjusted and original receipts preserved.');
+    }
+
+    public function convertPtPackage(Request $request, int $id): RedirectResponse
+    {
+        $tenant = $this->resolveTenant();
+        $data = $request->validate([
+            'source_pt_package_id' => 'required|integer',
+            'pt_plan_id' => 'required|integer',
+            'discount' => 'nullable|numeric|min:0|decimal:0,2',
+            'paid_now' => 'nullable|numeric|min:0|decimal:0,2',
+            'payment_method' => 'required|in:cash,upi,card,netbanking,cheque',
+            'transaction_reference' => 'nullable|string|max:100',
+            'use_member_credit' => 'nullable|boolean',
+            'reason' => 'required|string|max:500',
+            'request_id' => 'required|uuid',
+        ]);
+        $member = Member::where('tenant_id', $tenant->id)->findOrFail($id);
+        $source = MemberPtPackage::where('tenant_id', $tenant->id)->where('member_id', $member->id)->findOrFail($data['source_pt_package_id']);
+        $plan = PtPlan::where('tenant_id', $tenant->id)->where('is_active', true)->findOrFail($data['pt_plan_id']);
+        $conversion = app(\App\Services\PackageConversionService::class)->convertPt($member, $source, $plan, $data);
+
+        return back()->with('success', 'PT package '.strtolower($conversion->direction).' completed. Payment and used sessions were preserved.');
     }
 
     public function addMemberSubscription(Request $request, int $id): RedirectResponse
@@ -3771,32 +3735,67 @@ class AppController extends Controller
     public function logPtSession(Request $request, int $id): JsonResponse|RedirectResponse
     {
         $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
-        $package = MemberPtPackage::where('tenant_id', $tenant->id)->with('member')->findOrFail($id);
-
-        $sessionsToLog = (int) $request->input('count', 1);
-        $newUsed = min($package->total_sessions, $package->used_sessions + $sessionsToLog);
-
-        $updateData = ['used_sessions' => $newUsed];
-        if ($newUsed >= $package->total_sessions) {
-            $updateData['status'] = 'COMPLETED';
-        }
-
-        $package->update($updateData);
-
-        // Also record a completed session log in pt_sessions table
-        PtSession::create([
-            'tenant_id' => $tenant->id,
-            'branch_id' => $package->branch_id,
-            'member_id' => $package->member_id,
-            'trainer_id' => $package->trainer_id,
-            'member_pt_package_id' => $package->id,
-            'session_date' => now()->toDateString(),
-            'start_time' => now()->toTimeString(),
-            'duration_minutes' => 60,
-            'status' => 'COMPLETED',
-            'focus_area' => 'PT Workout Session',
-            'completed_at' => now(),
+        $validated = $request->validate([
+            'count' => 'nullable|integer|min:1|max:20',
+            'scheduled_session_id' => 'nullable|integer',
         ]);
+        $sessionsToLog = (int) ($validated['count'] ?? 1);
+
+        $package = DB::transaction(function () use ($tenant, $id, $sessionsToLog, $validated) {
+            $scheduledQuery = PtSession::where('tenant_id', $tenant->id)
+                ->where('member_pt_package_id', $id)
+                ->where('status', 'SCHEDULED')
+                ->whereDate('session_date', today())
+                ->lockForUpdate();
+            if (! empty($validated['scheduled_session_id'])) {
+                $scheduledQuery->whereKey((int) $validated['scheduled_session_id']);
+            }
+            $scheduled = $scheduledQuery->orderBy('start_time')->first();
+            if (! empty($validated['scheduled_session_id']) && ! $scheduled) {
+                throw ValidationException::withMessages(['scheduled_session_id' => 'The scheduled PT slot is no longer available.']);
+            }
+
+            $package = MemberPtPackage::where('tenant_id', $tenant->id)
+                ->with('member')->lockForUpdate()->findOrFail($id);
+            if (auth()->user()->role === 'trainer') {
+                $trainerId = auth()->user()->trainerProfile()->where('tenant_id', $tenant->id)->value('id');
+                $assignedTrainerId = $package->trainer_id ?: $package->member?->trainer_id;
+                abort_unless($trainerId && (int) $assignedTrainerId === (int) $trainerId, 403, 'This PT package is not assigned to you.');
+            }
+            if ($package->status !== 'ACTIVE' || $sessionsToLog > $package->remaining_sessions) {
+                throw ValidationException::withMessages(['count' => 'The PT package does not have enough active sessions remaining.']);
+            }
+
+            $newUsed = (int) $package->used_sessions + $sessionsToLog;
+            $package->update([
+                'used_sessions' => $newUsed,
+                'status' => $newUsed >= (int) $package->total_sessions ? 'COMPLETED' : 'ACTIVE',
+            ]);
+
+            $remainingToCreate = $sessionsToLog;
+            if ($scheduled) {
+                $scheduled->update(['status' => 'COMPLETED', 'completed_at' => now()]);
+                $remainingToCreate--;
+            }
+            for ($i = 0; $i < $remainingToCreate; $i++) {
+                PtSession::create([
+                    'tenant_id' => $tenant->id,
+                    'branch_id' => $package->branch_id,
+                    'member_id' => $package->member_id,
+                    'trainer_id' => $package->trainer_id,
+                    'member_pt_package_id' => $package->id,
+                    'session_date' => now()->toDateString(),
+                    'start_time' => now()->toTimeString(),
+                    'duration_minutes' => 60,
+                    'status' => 'COMPLETED',
+                    'focus_area' => 'PT Workout Session',
+                    'completed_at' => now(),
+                ]);
+            }
+
+            return $package->fresh('member');
+        });
+        $newUsed = (int) $package->used_sessions;
 
         ActivityLog::log('pt_session_logged', "Logged {$sessionsToLog} PT session(s) for {$package->member?->full_name} on package '{$package->package_name}' (Used: {$newUsed}/{$package->total_sessions})", $package);
 
@@ -3827,176 +3826,6 @@ class AppController extends Controller
         ActivityLog::log('pt_package_cancelled', "Cancelled PT Package '{$package->package_name}' for member ID {$package->member_id}", $package);
 
         return back()->with('success', "PT Package '{$package->package_name}' cancelled.");
-    }
-
-    /**
-     * Collect a partial or remaining installment payment for an active PT package.
-     */
-    public function collectPtPackagePayment(Request $request, int $id): RedirectResponse
-    {
-        $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
-
-        $validated = $request->validate([
-            'amount' => 'required|numeric|min:0.01',
-            'payment_method' => 'required|string|in:cash,upi,card,netbanking,cheque',
-            'transaction_reference' => 'nullable|string|max:100',
-            'notes' => 'nullable|string|max:300',
-        ]);
-
-        return DB::transaction(function () use ($tenant, $id, $validated) {
-            $package = MemberPtPackage::where('tenant_id', $tenant->id)
-                ->with('member')
-                ->lockForUpdate()
-                ->findOrFail($id);
-
-            if ($package->status !== 'ACTIVE') {
-                throw ValidationException::withMessages(['amount' => 'Payments can only be collected on an ACTIVE PT package.']);
-            }
-
-            $amount = round((float) $validated['amount'], 2);
-            $balanceDue = max(0, round((float) $package->final_amount - (float) $package->paid_amount, 2));
-            if ($balanceDue <= 0) {
-                throw ValidationException::withMessages(['amount' => 'This PT package is already fully paid.']);
-            }
-            if ($amount > $balanceDue + 0.01) {
-                throw ValidationException::withMessages(['amount' => 'Payment exceeds the remaining PT balance due (₹'.number_format($balanceDue, 2).').']);
-            }
-
-            $newPaid = min((float) $package->final_amount, round((float) $package->paid_amount + $amount, 2));
-            $package->update(['paid_amount' => $newPaid]);
-
-            $invoiceNumber = 'RCP-PT-'.date('Ymd').rand(1000, 9999);
-            $payment = MemberPayment::create([
-                'tenant_id' => $tenant->id,
-                'branch_id' => $package->branch_id,
-                'member_id' => $package->member_id,
-                'member_pt_package_id' => $package->id,
-                'invoice_number' => $invoiceNumber,
-                'amount' => $amount,
-                'payment_method' => $validated['payment_method'],
-                'transaction_reference' => $validated['transaction_reference'] ?? null,
-                'payment_date' => now($tenant->timezone ?: config('app.timezone'))->toDateString(),
-                'received_by_user_id' => auth()->id(),
-                'notes' => trim(($validated['notes'] ?? '') !== '' ? $validated['notes'] : "PT Installment: {$package->package_name}"),
-            ]);
-
-            ActivityLog::log('pt_payment_collected', "Collected ₹{$amount} for PT Package '{$package->package_name}' ({$invoiceNumber})", $payment);
-
-            return back()->with('success', "Collected ₹".number_format($amount, 2)." for PT Package '{$package->package_name}'.");
-        });
-    }
-
-    /**
-     * Upgrade or downgrade an active PT package, carrying forward previous paid amount as credit.
-     */
-    public function changePtPackage(Request $request, int $id): RedirectResponse
-    {
-        $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
-
-        $validated = $request->validate([
-            'pt_plan_id' => 'nullable|exists:pt_plans,id',
-            'trainer_id' => 'required|exists:trainers,id',
-            'package_name' => 'required|string|max:150',
-            'total_sessions' => 'required|integer|min:1',
-            'validity_days' => 'required|integer|min:1',
-            'price' => 'required|numeric|min:0',
-            'discount' => 'nullable|numeric|min:0',
-            'collected_amount' => 'nullable|numeric|min:0',
-            'payment_method' => 'nullable|string|in:cash,upi,card,netbanking,cheque',
-            'transaction_reference' => 'nullable|string|max:100',
-            'notes' => 'nullable|string|max:500',
-        ]);
-
-        return DB::transaction(function () use ($tenant, $id, $validated) {
-            $source = MemberPtPackage::where('tenant_id', $tenant->id)
-                ->with('member')
-                ->lockForUpdate()
-                ->findOrFail($id);
-
-            if ($source->status !== 'ACTIVE') {
-                throw ValidationException::withMessages(['package_name' => 'Only an ACTIVE PT package can be upgraded or downgraded.']);
-            }
-
-            $trainer = Trainer::where('tenant_id', $tenant->id)->findOrFail($validated['trainer_id']);
-            $ptPlan = ! empty($validated['pt_plan_id']) ? PtPlan::find($validated['pt_plan_id']) : null;
-
-            $price = round((float) $validated['price'], 2);
-            $discount = round((float) ($validated['discount'] ?? 0), 2);
-            if ($discount > $price) {
-                throw ValidationException::withMessages(['discount' => 'Discount cannot exceed the new PT package price.']);
-            }
-
-            $newFinal = max(0, round($price - $discount, 2));
-            $previousPaid = round((float) $source->paid_amount, 2);
-            $creditApplied = min($previousPaid, $newFinal);
-            $excessCredit = max(0, round($previousPaid - $newFinal, 2));
-            $additionalDue = max(0, round($newFinal - $creditApplied, 2));
-
-            $collected = round((float) ($validated['collected_amount'] ?? 0), 2);
-            if ($collected > $additionalDue + 0.01) {
-                throw ValidationException::withMessages(['collected_amount' => 'Collected amount exceeds the remaining PT balance (₹'.number_format($additionalDue, 2).').']);
-            }
-
-            $isDowngrade = $newFinal < (float) $source->final_amount || (int) $validated['total_sessions'] < (int) $source->total_sessions;
-            $actionLabel = $isDowngrade ? 'Downgrade' : 'Upgrade';
-
-            $startDate = $source->start_date ? $source->start_date->copy() : now();
-            $endDate = $startDate->copy()->addDays((int) $validated['validity_days']);
-
-            $source->update([
-                'status' => $isDowngrade ? 'DOWNGRADED' : 'UPGRADED',
-                'notes' => trim(($source->notes ?? '')." | {$actionLabel}d to {$validated['package_name']}"),
-            ]);
-
-            $noteParts = ["{$actionLabel} from PT #{$source->id} ({$source->package_name}); credit ₹".number_format($creditApplied, 2)];
-            if ($excessCredit > 0) {
-                $noteParts[] = 'Excess credit: ₹'.number_format($excessCredit, 2);
-            }
-            if (! empty($validated['notes'])) {
-                $noteParts[] = $validated['notes'];
-            }
-
-            $newPackage = MemberPtPackage::create([
-                'tenant_id' => $tenant->id,
-                'branch_id' => $source->branch_id,
-                'member_id' => $source->member_id,
-                'trainer_id' => $trainer->id,
-                'pt_plan_id' => $ptPlan?->id,
-                'package_name' => $validated['package_name'],
-                'total_sessions' => (int) $validated['total_sessions'],
-                'used_sessions' => 0,
-                'start_date' => $startDate->toDateString(),
-                'end_date' => $endDate->toDateString(),
-                'price' => $price,
-                'discount' => $discount,
-                'final_amount' => $newFinal,
-                'paid_amount' => round($creditApplied + $collected, 2),
-                'trainer_commission_percent' => $source->trainer_commission_percent ?? $trainer->commission_percent ?? $ptPlan?->trainer_commission_percent ?? 40.0,
-                'status' => 'ACTIVE',
-                'notes' => implode(' | ', $noteParts),
-            ]);
-
-            if ($collected > 0) {
-                $invoiceNumber = 'RCP-PT-'.date('Ymd').rand(1000, 9999);
-                MemberPayment::create([
-                    'tenant_id' => $tenant->id,
-                    'branch_id' => $source->branch_id,
-                    'member_id' => $source->member_id,
-                    'member_pt_package_id' => $newPackage->id,
-                    'invoice_number' => $invoiceNumber,
-                    'amount' => $collected,
-                    'payment_method' => $validated['payment_method'] ?? 'upi',
-                    'transaction_reference' => $validated['transaction_reference'] ?? null,
-                    'payment_date' => now($tenant->timezone ?: config('app.timezone'))->toDateString(),
-                    'received_by_user_id' => auth()->id(),
-                    'notes' => "PT {$actionLabel}: {$newPackage->package_name} (Credit ₹".number_format($creditApplied, 2).' applied)',
-                ]);
-            }
-
-            ActivityLog::log($isDowngrade ? 'pt_package_downgraded' : 'pt_package_upgraded', "{$actionLabel}d PT Package from '{$source->package_name}' to '{$newPackage->package_name}'", $newPackage);
-
-            return back()->with('success', "PT Package {$actionLabel}d to '{$newPackage->package_name}' successfully!");
-        });
     }
 
     public function storePtSession(Request $request): RedirectResponse
@@ -4038,22 +3867,39 @@ class AppController extends Controller
     public function completePtSession(int $id): RedirectResponse
     {
         $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
-        $session = PtSession::where('tenant_id', $tenant->id)->with(['member', 'memberPtPackage'])->findOrFail($id);
+        $session = DB::transaction(function () use ($tenant, $id) {
+            $session = PtSession::where('tenant_id', $tenant->id)
+                ->with('member')->lockForUpdate()->findOrFail($id);
+            $this->authorizePtSessionTrainer($session);
 
-        $session->update([
-            'status' => 'COMPLETED',
-            'completed_at' => now(),
-        ]);
-
-        if ($session->memberPtPackage && $session->memberPtPackage->status === 'ACTIVE') {
-            $pkg = $session->memberPtPackage;
-            $newUsed = min($pkg->total_sessions, $pkg->used_sessions + 1);
-            $update = ['used_sessions' => $newUsed];
-            if ($newUsed >= $pkg->total_sessions) {
-                $update['status'] = 'COMPLETED';
+            if ($session->status === 'PENDING') {
+                throw ValidationException::withMessages([
+                    'status' => 'This PT session requires member QR or OTP confirmation.',
+                ]);
             }
-            $pkg->update($update);
-        }
+            if ($session->status !== 'SCHEDULED') {
+                throw ValidationException::withMessages([
+                    'status' => "Only a scheduled PT session can be completed. Current status: {$session->status}.",
+                ]);
+            }
+
+            $package = $session->member_pt_package_id
+                ? MemberPtPackage::where('tenant_id', $tenant->id)->whereKey($session->member_pt_package_id)->lockForUpdate()->first()
+                : null;
+            if ($package) {
+                if ($package->status !== 'ACTIVE' || $package->remaining_sessions <= 0) {
+                    throw ValidationException::withMessages(['status' => 'The linked PT package has no active sessions remaining.']);
+                }
+                $newUsed = (int) $package->used_sessions + 1;
+                $package->update([
+                    'used_sessions' => $newUsed,
+                    'status' => $newUsed >= (int) $package->total_sessions ? 'COMPLETED' : 'ACTIVE',
+                ]);
+            }
+
+            $session->update(['status' => 'COMPLETED', 'completed_at' => now()]);
+            return $session->fresh(['member', 'memberPtPackage']);
+        });
 
         ActivityLog::log('pt_session_completed', "Marked PT session completed for {$session->member?->full_name}", $session);
 
@@ -4063,18 +3909,40 @@ class AppController extends Controller
     public function updatePtSessionStatus(Request $request, int $id): RedirectResponse
     {
         $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
-        $session = PtSession::where('tenant_id', $tenant->id)->findOrFail($id);
-
         $validated = $request->validate([
             'status' => 'required|in:SCHEDULED,COMPLETED,NO_SHOW,CANCELLED',
         ]);
 
-        $session->update([
-            'status' => $validated['status'],
-            'completed_at' => $validated['status'] === 'COMPLETED' ? now() : null,
-        ]);
+        if ($validated['status'] === 'COMPLETED') {
+            return $this->completePtSession($id);
+        }
+
+        DB::transaction(function () use ($tenant, $id, $validated) {
+            $session = PtSession::where('tenant_id', $tenant->id)->lockForUpdate()->findOrFail($id);
+            $this->authorizePtSessionTrainer($session);
+            if ($session->status !== 'SCHEDULED') {
+                throw ValidationException::withMessages([
+                    'status' => "A {$session->status} PT session cannot be changed to {$validated['status']}.",
+                ]);
+            }
+            if (! in_array($validated['status'], ['CANCELLED', 'NO_SHOW'], true)) {
+                throw ValidationException::withMessages(['status' => 'Invalid PT session status transition.']);
+            }
+            $session->update(['status' => $validated['status'], 'completed_at' => null]);
+        });
 
         return back()->with('success', "PT Session status updated to {$validated['status']}.");
+    }
+
+    private function authorizePtSessionTrainer(PtSession $session): void
+    {
+        $user = auth()->user();
+        if ($user->role !== 'trainer') {
+            return;
+        }
+
+        $trainerId = $user->trainerProfile()->where('tenant_id', $session->tenant_id)->value('id');
+        abort_unless($trainerId && (int) $session->trainer_id === (int) $trainerId, 403, 'This PT session is not assigned to you.');
     }
 
     public function logPtSessionWithQr(Request $request): JsonResponse

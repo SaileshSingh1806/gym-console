@@ -3,7 +3,12 @@
                 @php
                     $dietDocuments = $publishedDietDocuments ?? collect();
                     $generalDiets = ($generalDietPlans ?? collect())->values();
-                    $orderedMealPlans = $member->dietPlans->sortByDesc('id')->values();
+                    $today = now()->toDateString();
+                    $orderedMealPlans = $member->dietPlans
+                        ->filter(static fn ($plan) => ! $plan->is_template
+                            && (! $plan->start_date || $plan->start_date->toDateString() <= $today)
+                            && (! $plan->end_date || $plan->end_date->toDateString() >= $today))
+                        ->sortByDesc('id')->values();
                     $currentMealPlan = $orderedMealPlans->first();
                     $previousPlanCount = max(0, $orderedMealPlans->count() - 1) + max(0, $dietDocuments->count() - 1);
                 @endphp

@@ -147,7 +147,7 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
     Route::get('/staff/schedule-requests', [\App\Http\Controllers\Web\StaffScheduleRequestController::class,'index'])->name('app.schedule-requests.index');
     Route::post('/staff/schedule-requests/{id}/review', [\App\Http\Controllers\Web\StaffScheduleRequestController::class,'review'])->whereNumber('id')->name('app.schedule-requests.review');
     // Trainer Workspace (Mobile-First)
-    Route::get('/trainer', [TrainerController::class, 'workspace'])->name('trainer.workspace');
+    Route::get('/trainer', [TrainerController::class, 'workspace'])->middleware('role:trainer,gym_manager')->name('trainer.workspace');
     Route::middleware('role:trainer')->group(function () {
         Route::get('/trainer/payslips', [\App\Http\Controllers\Web\TrainerPayslipController::class, 'index'])->name('trainer.payslips.index');
         Route::get('/trainer/payslips/{id}', [\App\Http\Controllers\Web\TrainerPayslipController::class, 'document'])->whereNumber('id')->name('trainer.payslips.document');
@@ -162,7 +162,7 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
     Route::delete('/trainer/members/{id}/workout-plan', [TrainerController::class, 'removeWorkoutPlan'])->name('trainer.members.remove-workout')->whereNumber('id');
     Route::delete('/trainer/members/{id}/diet-plan', [TrainerController::class, 'removeDietPlan'])->name('trainer.members.remove-diet')->whereNumber('id');
     Route::post('/trainer/plans/clone', [TrainerController::class, 'clonePlan'])->name('trainer.plans.clone');
-    Route::post('/trainer/plans/save-template', [TrainerController::class, 'saveAsTemplate'])->name('trainer.plans.save-template');
+    Route::post('/trainer/plans/save-template', [TrainerController::class, 'saveAsTemplate'])->middleware('role:trainer,gym_manager')->name('trainer.plans.save-template');
     Route::post('/trainer/sessions/schedule', [TrainerController::class, 'scheduleSession'])->name('trainer.sessions.schedule');
     Route::delete('/trainer/sessions/{id}/cancel-scheduled', [TrainerController::class, 'cancelScheduledSession'])->name('trainer.sessions.cancel-scheduled')->whereNumber('id');
 
@@ -185,6 +185,7 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
         Route::post('/members/{id}/freeze', [AppController::class, 'toggleFreezeMember'])->name('app.members.freeze')->middleware('permission:members.freeze');
         Route::post('/members/{id}/add-subscription', [AppController::class, 'addMemberSubscription'])->name('app.members.add-subscription')->middleware('permission:memberships.create,memberships.edit,plans.create,plans.edit,members.create,members.edit');
         Route::post('/members/{id}/upgrade-package', [AppController::class, 'upgradeMemberPackage'])->name('app.members.upgrade-package')->whereNumber('id')->middleware('permission:memberships.edit');
+        Route::post('/members/{id}/convert-pt-package', [AppController::class, 'convertPtPackage'])->name('app.members.convert-pt-package')->whereNumber('id')->middleware(['permission:pt.create', 'permission:payments.record']);
         Route::post('/members/{id}/cancel-membership', [AppController::class, 'cancelMembership'])->name('app.members.cancel-membership')->middleware('permission:memberships.edit,members.edit,members.delete');
         Route::post('/members/{id}/add-pt-package', [AppController::class, 'addPtPackage'])->name('app.members.add-pt-package')->middleware('permission:pt.create');
         Route::post('/members/{id}/enroll-class', [AppController::class, 'enrollMemberInClass'])->name('app.members.enroll-class')->middleware('permission:classes.book');

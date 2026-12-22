@@ -1304,10 +1304,13 @@ class TrainerController extends Controller
                         'day' => $ex->day,
                         'exercise_name' => $ex->exercise_name,
                         'sets' => $ex->sets,
+                        'tracking_type' => $ex->tracking_type,
+                        'duration_seconds' => $ex->duration_seconds,
                         'reps' => $ex->reps,
                         'weight' => $ex->weight,
                         'rest_seconds' => $ex->rest_seconds,
                         'notes' => $ex->notes,
+                        'video_url' => $ex->video_url,
                         'sort_order' => $ex->sort_order,
                     ]);
                 }
@@ -1458,10 +1461,13 @@ class TrainerController extends Controller
                         'day' => $ex->day,
                         'exercise_name' => $ex->exercise_name,
                         'sets' => $ex->sets,
+                        'tracking_type' => $ex->tracking_type,
+                        'duration_seconds' => $ex->duration_seconds,
                         'reps' => $ex->reps,
                         'weight' => $ex->weight,
                         'rest_seconds' => $ex->rest_seconds,
                         'notes' => $ex->notes,
+                        'video_url' => $ex->video_url,
                         'sort_order' => $ex->sort_order,
                     ]);
                 }
