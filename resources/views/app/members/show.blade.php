@@ -1512,6 +1512,10 @@
                                                     <span class="px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-400 font-semibold text-xs">
                                                         Active
                                                     </span>
+                                                @elseif($sub->status === 'CANCELLED' && str_contains((string) $sub->notes, '[CONVERTED to'))
+                                                    <span class="px-2.5 py-0.5 rounded-full bg-sky-50 dark:bg-sky-500/15 border border-sky-200 dark:border-sky-500/30 text-sky-700 dark:text-sky-400 font-semibold text-xs">
+                                                        Converted
+                                                    </span>
                                                 @elseif($sub->status === 'CANCELLED')
                                                     <span class="px-2.5 py-0.5 rounded-full bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-400 font-semibold text-xs">
                                                         Cancelled
