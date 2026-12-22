@@ -31,7 +31,7 @@ return new class extends Migration
             $table->timestamps();
 
             $table->unique(['tenant_id', 'request_id']);
-            $table->index(['tenant_id', 'member_id', 'package_type']);
+            $table->index(['tenant_id', 'member_id', 'package_type'], 'pkg_conversions_member_type_idx');
         });
 
         Schema::create('member_credit_transactions', function (Blueprint $table) {
