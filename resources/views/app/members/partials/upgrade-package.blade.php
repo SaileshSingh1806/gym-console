@@ -39,9 +39,10 @@
             <div class="border-t border-line pt-2 flex justify-between font-semibold"><span>Amount still due</span><span class="text-xl">{{ $currency }}<span x-text="upgradeDue.toFixed(2)"></span></span></div>
             <p x-show="upgradeSurplus > 0" class="text-emerald-600">Extra {{ $currency }}<span x-text="upgradeSurplus.toFixed(2)"></span> will be saved as Member Credit.</p>
         </section>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
             <label class="block space-y-1"><span>Collect now</span><input type="number" name="paid_now" x-model="upgradePaid" step="0.01" min="0" :max="upgradeDue" class="w-full min-h-11 rounded-lg border border-line bg-raised text-fg p-2"></label>
             <label class="block space-y-1"><span>Payment method</span><select name="payment_method" class="w-full min-h-11 rounded-lg border border-line bg-raised text-fg p-2"><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option><option value="netbanking">Net banking</option><option value="cheque">Cheque</option></select></label>
+            <label class="block space-y-1"><span>Payment date</span><input type="date" name="payment_date" value="{{ now()->toDateString() }}" class="w-full min-h-11 rounded-lg border border-line bg-raised text-fg p-2"></label>
         </div>
         <label class="block space-y-1 text-sm"><span>Reason</span><textarea required name="reason" maxlength="500" rows="2" placeholder="Requested by member" class="w-full rounded-lg border border-line bg-raised text-fg p-2"></textarea></label>
         <div class="flex justify-between text-sm"><span>Due after this payment</span><strong>{{ $currency }}<span x-text="Math.max(0, upgradeDue - Number(upgradePaid || 0)).toFixed(2)"></span></strong></div>

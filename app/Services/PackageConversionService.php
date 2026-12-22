@@ -152,14 +152,15 @@ class PackageConversionService
             $this->walletTransaction($member, $conversion, 'credit', $walletCredit, 'Extra paid amount saved after package downgrade');
         }
         if ($paidNow > 0) {
+            $paymentDate = ! empty($data['payment_date']) ? \Carbon\Carbon::parse($data['payment_date'])->toDateString() : now()->toDateString();
             if ($type === 'membership') {
                 $target->update(['paid_amount' => number_format(($targetPaid - $paidNow) / 100, 2, '.', '')]);
-                $this->paymentService->recordPayment($member, $paidNow / 100, $data['payment_method'], $target, $data['transaction_reference'] ?? null, 'Package conversion payment');
+                $this->paymentService->recordPayment($member, $paidNow / 100, $data['payment_method'], $target, $data['transaction_reference'] ?? null, 'Package conversion payment', $paymentDate);
             } else {
                 $payment = \App\Models\MemberPayment::create([
                     'tenant_id' => $member->tenant_id, 'branch_id' => $member->branch_id, 'member_id' => $member->id,
                     'member_pt_package_id' => $target->id, 'amount' => $paidNow / 100, 'payment_method' => $data['payment_method'],
-                    'transaction_reference' => $data['transaction_reference'] ?? null, 'notes' => 'PT package conversion payment',
+                    'transaction_reference' => $data['transaction_reference'] ?? null, 'payment_date' => $paymentDate, 'notes' => 'PT package conversion payment',
                 ]);
                 ActivityLog::log('pt_payment_received', 'Recorded PT package conversion payment', $payment);
             }

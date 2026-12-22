@@ -18,9 +18,10 @@ class MemberPaymentService
         string $paymentMethod,
         ?Membership $membership = null,
         ?string $reference = null,
-        ?string $notes = null
+        ?string $notes = null,
+        ?string $paymentDate = null
     ): MemberPayment {
-        return DB::transaction(function () use ($member, $amount, $paymentMethod, $membership, $reference, $notes) {
+        return DB::transaction(function () use ($member, $amount, $paymentMethod, $membership, $reference, $notes, $paymentDate) {
             Member::where('tenant_id', $member->tenant_id)->lockForUpdate()->findOrFail($member->id);
             if ($membership) {
                 $membership = Membership::where('tenant_id', $member->tenant_id)->where('member_id', $member->id)->lockForUpdate()->findOrFail($membership->id);
@@ -39,7 +40,7 @@ class MemberPaymentService
                 'amount' => $amount,
                 'payment_method' => $paymentMethod,
                 'transaction_reference' => $reference,
-                'payment_date' => now()->toDateString(),
+                'payment_date' => $paymentDate ? \Carbon\Carbon::parse($paymentDate)->toDateString() : now()->toDateString(),
                 'received_by_user_id' => auth()->id(),
                 'notes' => $notes,
             ]);
