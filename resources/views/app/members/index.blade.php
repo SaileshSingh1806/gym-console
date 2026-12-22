@@ -402,7 +402,7 @@
             </a>
 
             <a href="{{ route('app.members.index', ['filter' => 'absent_7d']) }}" 
-               class="shrink-0 px-3.5 py-2 rounded-xl border transition-all flex items-center gap-1.5 whitespace-nowrap {{ request('filter') === 'absent_7d' ? 'bg-orange-600 text-white border-orange-500 font-bold shadow-md shadow-orange-500/20' : 'bg-white dark:bg-slate-900 text-orange-600 dark:text-orange-400 border-slate-200 dark:border-slate-800 hover:bg-orange-50 dark:hover:bg-orange-500/10 shadow-sm' }}">
+               class="shrink-0 px-3.5 py-2 rounded-xl border transition-all flex items-center gap-1.5 whitespace-nowrap {{ request('filter') === 'absent_7d' ? 'bg-orange-500 text-white border-orange-500 font-bold shadow-md shadow-orange-500/20' : 'bg-white dark:bg-slate-900 text-orange-600 dark:text-orange-400 border-slate-200 dark:border-slate-800 hover:bg-orange-50 dark:hover:bg-orange-500/10 shadow-sm' }}">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/></svg>
                 <span>Absent 7+ Days (Call)</span>
                 <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold {{ request('filter') === 'absent_7d' ? 'bg-black/25 text-white' : 'bg-orange-100 dark:bg-orange-500/20 text-orange-800 dark:text-orange-300' }}">{{ $absent7dCount ?? 0 }}</span>
