@@ -14,6 +14,7 @@ use App\Models\Trainer;
 use App\Models\User;
 use App\Services\MemberCreditService;
 use App\Services\PackageConversionService;
+use App\Services\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -34,6 +35,8 @@ class PackageConversionTest extends TestCase
         $this->tenant = Tenant::create(['name' => 'Conversion Gym', 'slug' => 'conversion-gym', 'email' => 'owner@conversion.test', 'phone' => '9999999999', 'currency' => 'INR', 'timezone' => 'Asia/Kolkata', 'status' => 'ACTIVE']);
         $this->branch = Branch::create(['tenant_id' => $this->tenant->id, 'name' => 'Main', 'code' => 'MAIN', 'is_main' => true, 'is_active' => true]);
         $this->owner = User::create(['tenant_id' => $this->tenant->id, 'name' => 'Owner', 'email' => 'owner@conversion.test', 'password' => Hash::make('password'), 'role' => 'gym_owner', 'status' => 'ACTIVE']);
+        TenantContext::setTenant($this->tenant);
+        TenantContext::setBranch($this->branch);
         $this->member = Member::create(['tenant_id' => $this->tenant->id, 'branch_id' => $this->branch->id, 'member_code' => 'CON001', 'first_name' => 'Test', 'last_name' => 'Member', 'phone' => '9876543210', 'join_date' => '2026-12-01', 'status' => 'ACTIVE']);
         $this->actingAs($this->owner);
     }
