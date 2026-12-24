@@ -146,7 +146,10 @@
         </table>
         @if($previous)
             <details class="member-bg-surface rounded-xl p-3 space-y-3">
-                <summary class="cursor-pointer member-text-fg font-semibold py-2">View measurement history</summary>
+                <summary class="cursor-pointer member-text-fg font-semibold py-2">Assessment History</summary>
+                @include('app.portal.partials.measurement-trends')
+        @else
+            @include('app.portal.partials.measurement-trends')
         @endif
 
                                 @foreach($measurements as $idx => $m)
