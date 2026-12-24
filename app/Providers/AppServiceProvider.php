@@ -23,6 +23,18 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        foreach ([\App\Models\WorkoutPlan::class=>'workout', \App\Models\DietPlan::class=>'diet'] as $model=>$type) {
+            $model::saved(function ($plan) use ($type) {
+                if (!$plan->wasRecentlyCreated && !$plan->wasChanged('member_id')) return;
+                \Illuminate\Support\Facades\DB::afterCommit(function () use ($plan,$type) {
+                    try {
+                        \App\Services\MemberAlerts::assigned($plan,$type);
+                    } catch (\Throwable $e) {
+                        report($e);
+                    }
+                });
+            });
+        }
         Blade::if('feature', function (string $featureCode) {
             $user = auth()->user();
             if (! $user) {
