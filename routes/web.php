@@ -161,9 +161,9 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
     Route::post('/trainer/members/{id}/assign-diet', [TrainerController::class, 'assignDiet'])->name('trainer.members.assign-diet')->whereNumber('id');
     Route::delete('/trainer/members/{id}/workout-plan', [TrainerController::class, 'removeWorkoutPlan'])->name('trainer.members.remove-workout')->whereNumber('id');
     Route::delete('/trainer/members/{id}/diet-plan', [TrainerController::class, 'removeDietPlan'])->name('trainer.members.remove-diet')->whereNumber('id');
-    Route::post('/trainer/plans/clone', [TrainerController::class, 'clonePlan'])->name('trainer.plans.clone');
+    Route::post('/trainer/plans/clone', [TrainerController::class, 'clonePlan'])->middleware('role:trainer,gym_manager')->name('trainer.plans.clone');
     Route::post('/trainer/plans/save-template', [TrainerController::class, 'saveAsTemplate'])->middleware('role:trainer,gym_manager')->name('trainer.plans.save-template');
-    Route::post('/trainer/sessions/schedule', [TrainerController::class, 'scheduleSession'])->name('trainer.sessions.schedule');
+    Route::post('/trainer/sessions/schedule', [TrainerController::class, 'scheduleSession'])->middleware('role:trainer,gym_manager')->name('trainer.sessions.schedule');
     Route::delete('/trainer/sessions/{id}/cancel-scheduled', [TrainerController::class, 'cancelScheduledSession'])->name('trainer.sessions.cancel-scheduled')->whereNumber('id');
 
     // 1. Members Management
@@ -227,7 +227,8 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
         Route::post('/payments/{id}/update-method', [AppController::class, 'updatePaymentMethod'])->name('app.payments.update-method')->middleware('permission:payments.edit_method');
         Route::post('/payments/{id}/send-email', [AppController::class, 'sendPaymentReceipt'])->name('app.payments.send-email')->middleware('permission:payments.view,payments.record');
     });
-    Route::middleware(['feature:payments_pos'])->get('/invoices/{id}', [AppController::class, 'showInvoice'])->name('app.invoices.show')->whereNumber('id');
+    // Staff are gated by payments.* permissions (feature-mapped); members must always reach their own receipts.
+    Route::get('/invoices/{id}', [AppController::class, 'showInvoice'])->name('app.invoices.show')->whereNumber('id');
 
     // 4. Attendance
     Route::middleware('feature:attendance_checkin')->group(function () {

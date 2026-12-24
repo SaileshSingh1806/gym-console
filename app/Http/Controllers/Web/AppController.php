@@ -232,7 +232,13 @@ class AppController extends Controller
         if ($showScreen) {
             $screenRelations = match ($tab) {
                 'overview' => ['dietPlans', 'activeDietPlan'],
-                'workouts' => ['workoutPlans.exercises', 'workoutPlans.trainer', 'activeWorkoutPlan.exercises', 'activeWorkoutPlan.trainer'],
+                'workouts' => [
+                    // Plans unassigned by a trainer get an end_date in the past; never show them to the member.
+                    'workoutPlans' => fn ($q) => $q->where('is_template', false)
+                        ->where(fn ($d) => $d->whereNull('start_date')->orWhereDate('start_date', '<=', today()))
+                        ->where(fn ($d) => $d->whereNull('end_date')->orWhereDate('end_date', '>=', today())),
+                    'workoutPlans.exercises', 'workoutPlans.trainer', 'activeWorkoutPlan.exercises', 'activeWorkoutPlan.trainer',
+                ],
                 'diets' => ['dietPlans.meals', 'dietPlans.trainer', 'activeDietPlan.meals', 'activeDietPlan.trainer'],
                 'attendance' => ['attendance' => fn ($q) => $q->latest('date')->latest('id')->take(30)],
                 'pt' => ['assignedTrainer', 'memberPtPackages.ptPlan', 'memberPtPackages.trainer'],
@@ -1692,9 +1698,10 @@ class AppController extends Controller
     protected function authorizeInvoiceAccess(User $user, ?Member $member, array $staffPermissions): void
     {
         if ($user->isMember()) {
+            $hasLinkedProfile = Member::withoutGlobalScopes()->where('user_id', $user->id)->exists();
             $isOwnInvoice = $member && (
                 ($member->user_id && (int) $member->user_id === (int) $user->id)
-                || (! $member->user_id && (
+                || (! $hasLinkedProfile && ! $member->user_id && (
                     (! empty($user->phone) && $member->phone === $user->phone)
                     || (! empty($user->email) && $member->email === $user->email)
                 ))
@@ -4056,85 +4063,77 @@ class AppController extends Controller
         return redirect()->route('app.pt.index', ['tab' => 'sessions'])->with('success', "PT Session scheduled for {$member->full_name} on {$session->session_date->format('d M Y')}!");
     }
 
-    public function completePtSession(int $id): RedirectResponse
+    /**
+     * Trainers may only touch their own sessions; terminal sessions can never be re-completed.
+     */
+    private function ptSessionForStaff(int $id)
     {
         $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
-        $session = DB::transaction(function () use ($tenant, $id) {
-            $session = PtSession::where('tenant_id', $tenant->id)
-                ->with('member')->lockForUpdate()->findOrFail($id);
-            $this->authorizePtSessionTrainer($session);
+        $session = PtSession::where('tenant_id', $tenant->id)->lockForUpdate()->findOrFail($id);
+        abort_unless(auth()->user()->role !== 'trainer' || (int) auth()->user()->trainerProfile?->id === (int) $session->trainer_id, 403);
 
-            if ($session->status === 'PENDING') {
-                throw ValidationException::withMessages([
-                    'status' => 'This PT session requires member QR or OTP confirmation.',
-                ]);
-            }
-            if ($session->status !== 'SCHEDULED') {
-                throw ValidationException::withMessages([
-                    'status' => "Only a scheduled PT session can be completed. Current status: {$session->status}.",
-                ]);
-            }
+        return $session;
+    }
 
-            $package = $session->member_pt_package_id
-                ? MemberPtPackage::where('tenant_id', $tenant->id)->whereKey($session->member_pt_package_id)->lockForUpdate()->first()
-                : null;
-            if ($package) {
-                if ($package->status !== 'ACTIVE' || $package->remaining_sessions <= 0) {
-                    throw ValidationException::withMessages(['status' => 'The linked PT package has no active sessions remaining.']);
-                }
-                $newUsed = (int) $package->used_sessions + 1;
-                $package->update([
-                    'used_sessions' => $newUsed,
-                    'status' => $newUsed >= (int) $package->total_sessions ? 'COMPLETED' : 'ACTIVE',
-                ]);
+    public function completePtSession(int $id): RedirectResponse
+    {
+        $result = DB::transaction(function () use ($id) {
+            $session = $this->ptSessionForStaff($id);
+            if (in_array($session->status, ['COMPLETED', 'CONFIRMED', 'CANCELLED', 'NO_SHOW'], true)) {
+                return [false, $session];
             }
-
+            $session->load(['member', 'memberPtPackage']);
             $session->update(['status' => 'COMPLETED', 'completed_at' => now()]);
-            return $session->fresh(['member', 'memberPtPackage']);
+
+            $pkg = $session->memberPtPackage ? \App\Models\MemberPtPackage::whereKey($session->memberPtPackage->id)->lockForUpdate()->first() : null;
+            if ($pkg && $pkg->status === 'ACTIVE') {
+                $newUsed = min($pkg->total_sessions, $pkg->used_sessions + 1);
+                $update = ['used_sessions' => $newUsed];
+                if ($newUsed >= $pkg->total_sessions) {
+                    $update['status'] = 'COMPLETED';
+                }
+                $pkg->update($update);
+            }
+
+            ActivityLog::log('pt_session_completed', "Marked PT session completed for {$session->member?->full_name}", $session);
+
+            return [true, $session];
         });
 
-        ActivityLog::log('pt_session_completed', "Marked PT session completed for {$session->member?->full_name}", $session);
+        [$done, $session] = $result;
+        if (! $done) {
+            return back()->with('error', 'This PT session is already closed and cannot be completed again.');
+        }
 
         return back()->with('success', "PT Session for {$session->member?->full_name} marked as completed!");
     }
 
     public function updatePtSessionStatus(Request $request, int $id): RedirectResponse
     {
-        $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
         $validated = $request->validate([
             'status' => 'required|in:SCHEDULED,COMPLETED,NO_SHOW,CANCELLED',
         ]);
 
-        if ($validated['status'] === 'COMPLETED') {
-            return $this->completePtSession($id);
-        }
-
-        DB::transaction(function () use ($tenant, $id, $validated) {
-            $session = PtSession::where('tenant_id', $tenant->id)->lockForUpdate()->findOrFail($id);
-            $this->authorizePtSessionTrainer($session);
-            if ($session->status !== 'SCHEDULED') {
-                throw ValidationException::withMessages([
-                    'status' => "A {$session->status} PT session cannot be changed to {$validated['status']}.",
-                ]);
+        $error = DB::transaction(function () use ($id, $validated) {
+            $session = $this->ptSessionForStaff($id);
+            // Completed/confirmed sessions already consumed a package credit; reopening or
+            // re-marking them here would desync the package balance.
+            if (in_array($session->status, ['COMPLETED', 'CONFIRMED'], true)) {
+                return 'Completed sessions cannot be changed.';
             }
-            if (! in_array($validated['status'], ['CANCELLED', 'NO_SHOW'], true)) {
-                throw ValidationException::withMessages(['status' => 'Invalid PT session status transition.']);
+            if ($validated['status'] === 'COMPLETED') {
+                return 'Use "Complete" so the package session is deducted correctly.';
             }
             $session->update(['status' => $validated['status'], 'completed_at' => null]);
+
+            return null;
         });
 
-        return back()->with('success', "PT Session status updated to {$validated['status']}.");
-    }
-
-    private function authorizePtSessionTrainer(PtSession $session): void
-    {
-        $user = auth()->user();
-        if ($user->role !== 'trainer') {
-            return;
+        if ($error) {
+            return back()->with('error', $error);
         }
 
-        $trainerId = $user->trainerProfile()->where('tenant_id', $session->tenant_id)->value('id');
-        abort_unless($trainerId && (int) $session->trainer_id === (int) $trainerId, 403, 'This PT session is not assigned to you.');
+        return back()->with('success', "PT Session status updated to {$validated['status']}.");
     }
 
     public function logPtSessionWithQr(Request $request): JsonResponse
@@ -4175,7 +4174,7 @@ class AppController extends Controller
             $otpCode = (string) random_int(100000, 999999);
         } while (PtSession::where('tenant_id', $tenant->id)->where('status', 'PENDING')->where('otp_code', $otpCode)->exists());
 
-        $session = PtSession::create([
+        $attrs = [
             'tenant_id' => $tenant->id,
             'branch_id' => $package->branch_id ?? $member->branch_id,
             'member_id' => $member->id,
@@ -4191,7 +4190,19 @@ class AppController extends Controller
             'token_expires_at' => now()->addMinutes(30),
             'logged_by_user_id' => auth()->id(),
             'otp_code' => $otpCode,
-        ]);
+        ];
+        // Logging today's booked slot converts it, instead of leaving a second SCHEDULED row
+        // that keeps reserving a package session.
+        $scheduled = PtSession::where('tenant_id', $tenant->id)->where('member_id', $member->id)
+            ->where('member_pt_package_id', $package->id)->where('trainer_id', $trainerId)
+            ->where('status', 'SCHEDULED')->whereDate('session_date', today())
+            ->orderBy('start_time')->first();
+        if ($scheduled) {
+            $scheduled->update($attrs);
+            $session = $scheduled;
+        } else {
+            $session = PtSession::create($attrs);
+        }
 
         $session->load(['member', 'trainer', 'memberPtPackage']);
 

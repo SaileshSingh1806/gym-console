@@ -1303,6 +1303,9 @@ class TrainerController extends Controller
                     $newPlan->exercises()->create([
                         'day' => $ex->day,
                         'exercise_name' => $ex->exercise_name,
+                        'tracking_type' => $ex->tracking_type ?? 'reps',
+                        'duration_seconds' => $ex->duration_seconds,
+                        'video_url' => $ex->video_url,
                         'sets' => $ex->sets,
                         'tracking_type' => $ex->tracking_type,
                         'duration_seconds' => $ex->duration_seconds,
@@ -1460,6 +1463,9 @@ class TrainerController extends Controller
                     $newTemplate->exercises()->create([
                         'day' => $ex->day,
                         'exercise_name' => $ex->exercise_name,
+                        'tracking_type' => $ex->tracking_type ?? 'reps',
+                        'duration_seconds' => $ex->duration_seconds,
+                        'video_url' => $ex->video_url,
                         'sets' => $ex->sets,
                         'tracking_type' => $ex->tracking_type,
                         'duration_seconds' => $ex->duration_seconds,
