@@ -23,6 +23,15 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Logout::class, function ($event) {
+            if (!$event->user?->isMember() || !request()->hasSession()) return;
+            $fingerprint = session()->pull('member_push_fingerprint');
+            if ($fingerprint) {
+                \App\Services\MemberAlerts::scoped('member_devices',$event->user->tenant_id,$event->user->id)
+                    ->where('fingerprint',$fingerprint)->delete();
+            }
+        });
+
         foreach ([\App\Models\WorkoutPlan::class=>'workout', \App\Models\DietPlan::class=>'diet'] as $model=>$type) {
             $model::saved(function ($plan) use ($type) {
                 if (!$plan->wasRecentlyCreated && !$plan->wasChanged('member_id')) return;
