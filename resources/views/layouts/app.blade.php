@@ -195,6 +195,9 @@
         <nav class="flex-1 overflow-y-auto px-3 pb-4 pt-3" aria-label="Main">
             <div class="space-y-0.5">
                 <x-nav-item :href="route('app.dashboard')" icon="home" :active="$is('app.dashboard')">Dashboard</x-nav-item>
+                    @if(auth()->user()->role === 'gym_owner')
+                        <x-nav-item :href="route('gym.alerts')" icon="bell" :active="$is('gym.alerts')">Member notifications</x-nav-item>
+                    @endif
             </div>
 
             @if($canGymOps)
@@ -1343,4 +1346,3 @@
     @endif
 </body>
 </html>
-
