@@ -136,6 +136,38 @@ class GeneralWorkoutPortalTest extends TestCase
         ]);
     }
 
+    public function test_member_profile_limits_contact_updates_and_renders_receipts(): void
+    {
+        $this->actingAs($this->memberUserA)->post(route('app.portal.contact.update'), [
+            'address' => 'New address', 'phone' => '0000000000', 'status' => 'EXPIRED',
+            'emergency_contact_phone' => '9876543210',
+        ])->assertSessionHas('profile_saved');
+        $member = $this->memberA->fresh();
+        $this->assertSame('New address', $member->address);
+        $this->assertSame('9876500001', $member->phone);
+        $this->assertSame('ACTIVE', $member->status);
+        $this->post(route('app.portal.contact.update'), ['emergency_contact_phone'=>'invalid'])
+            ->assertSessionHasErrors('emergency_contact_phone');
+
+        $payment = $member->payments()->create([
+            'tenant_id'=>$member->tenant_id, 'branch_id'=>$member->branch_id,
+            'membership_id'=>$member->activeMembership->id, 'amount'=>500,
+            'payment_method'=>'CASH', 'invoice_number'=>'INV-PROFILE-01',
+        ]);
+        $this->get(route('app.portal', ['tab'=>'memberships']), ['X-Portal-Screen'=>'1'])
+            ->assertOk()->assertSee('View membership')->assertSee('Payment history')
+            ->assertSee('View receipt')->assertSee(route('app.invoices.show', $payment->id), false);
+    }
+
+    public function test_armour_member_palette_does_not_replace_other_gym_colours(): void
+    {
+        $url = route('app.portal', ['tab'=>'memberships']);
+        $this->actingAs($this->memberUserA)->get($url)->assertOk()->assertDontSee('--member-brand: 213 9 32', false);
+        $this->tenantA->update(['name'=>'ARMOUR 24-7 GYM']);
+        $this->memberUserA->unsetRelation('tenant');
+        $this->get($url)->assertOk()->assertSee('--member-brand: 213 9 32', false);
+    }
+
     public function test_beginner_workout_is_available_without_an_assigned_plan(): void
     {
         $plans = GeneralWorkoutLibrary::plans($this->tenantA->id, $this->memberA->id);

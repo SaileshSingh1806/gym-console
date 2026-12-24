@@ -193,7 +193,7 @@
                 if (action === 'attendance-history') {
                     window.dispatchEvent(new CustomEvent('portal-attendance'));
                 } else if (action === 'member-contact') {
-                    document.getElementById('member-contact')?.scrollIntoView({block: 'start'});
+                    window.dispatchEvent(new CustomEvent('portal-contact'));
                 }
             });
         },

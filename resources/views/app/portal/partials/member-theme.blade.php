@@ -1,5 +1,9 @@
 @php
-    $memberAccent = $memberThemeTenant?->settings['member_accent_color'] ?? '#F5A524';
+    $armourMember = auth()->user()?->isMember() && in_array(
+        preg_replace('/[^a-z0-9]/', '', strtolower((string) $memberThemeTenant?->name)),
+        ['armour247gym', 'armourgym247'], true
+    );
+    $memberAccent = $armourMember ? '#D50920' : $memberThemeTenant?->settings['member_accent_color'] ?? '#F5A524';
     if (!is_string($memberAccent) || !preg_match('/^#[0-9a-fA-F]{6}$/D', $memberAccent)) $memberAccent = '#F5A524';
     $memberRgb = [hexdec(substr($memberAccent,1,2)), hexdec(substr($memberAccent,3,2)), hexdec(substr($memberAccent,5,2))];
     $linear = static fn ($v) => ($v / 255 <= 0.04045) ? $v / 255 / 12.92 : (($v / 255 + 0.055) / 1.055) ** 2.4;
@@ -23,11 +27,12 @@
     (() => {
         const preference = window.matchMedia('(prefers-color-scheme: dark)');
         const apply = () => {
-            document.documentElement.classList.toggle('dark', preference.matches);
-            document.documentElement.classList.toggle('light', !preference.matches);
-            document.documentElement.style.colorScheme = preference.matches ? 'dark' : 'light';
+            const dark = @js($armourMember) || preference.matches;
+            document.documentElement.classList.toggle('dark', dark);
+            document.documentElement.classList.toggle('light', !dark);
+            document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
             const meta = document.querySelector('meta[name="theme-color"]');
-            if (meta) meta.content = preference.matches ? '#0D0E10' : '#F4F6F8';
+            if (meta) meta.content = dark ? '#0D0E10' : '#F4F6F8';
         };
         apply();
         document.addEventListener('DOMContentLoaded', apply, {once:true});
@@ -40,10 +45,10 @@
     html.light { background: #F4F6F8; }
     .member-app-shell {
         --member-brand: {{ implode(' ', $memberRgb) }};
-        --member-accent-fg: {{ $darkAccent }};
+        --member-accent-fg: {{ $armourMember ? '255 63 78' : $darkAccent }};
         --member-on-accent: {{ $memberOnAccent }};
-        --member-canvas: 13 14 16;
-        --member-surface: 20 21 24;
+        --member-canvas: {{ $armourMember ? '6 6 7' : '13 14 16' }};
+        --member-surface: {{ $armourMember ? '27 27 29' : '20 21 24' }};
         --member-raised: 27 29 33;
         --member-line: 38 40 45;
         --member-fg: 236 237 239;
