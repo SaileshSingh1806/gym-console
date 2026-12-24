@@ -89,3 +89,24 @@ self.addEventListener('fetch', event => {
     if (!legacy && !branded) return;
     event.respondWith(navigate(request));
 });
+
+self.addEventListener('push', event => {
+    if (!event.data) return;
+    const message = event.data.json();
+    const local = path => typeof path === 'string' && new URL(path, self.location.origin).origin === self.location.origin;
+    if (!local(message.url)) return;
+    event.waitUntil(self.registration.showNotification(message.title, {
+        body: message.body, tag: message.tag, data: {url:message.url},
+        icon: local(message.icon) ? message.icon : undefined,
+        image: local(message.image) ? message.image : undefined
+    }));
+});
+self.addEventListener('notificationclick', event => {
+    event.notification.close();
+    const path = event.notification.data?.url;
+    if (!path) return;
+    const target = new URL(path, self.location.origin);
+    if (target.origin === self.location.origin && target.pathname === '/app/portal/alerts') {
+        event.waitUntil(self.clients.openWindow(target.href));
+    }
+});
