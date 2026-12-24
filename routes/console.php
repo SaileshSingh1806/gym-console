@@ -85,3 +85,20 @@ Artisan::command('fuel:recover-expired', function () {
     app(\App\Http\Controllers\Web\FuelBarController::class)->recoverExpiredReservations();
 })->purpose('Recover expired Fuel Bar reservations');
 Schedule::command('fuel:recover-expired')->everyFiveMinutes()->withoutOverlapping(10);
+
+Artisan::command('members:alerts', function () {
+    \App\Models\Tenant::with('activeSubscription')->chunkById(50, function ($gyms) {
+        foreach ($gyms as $gym) {
+            if (!$gym->isSubscriptionActive()) continue;
+            foreach (['broadcasts','reminders'] as $task) {
+                try {
+                    app(\App\Services\MemberAlerts::class)->$task($gym);
+                } catch (\Throwable $e) {
+                    report($e);
+                }
+            }
+        }
+    });
+    app(\App\Services\MemberPush::class)->drain();
+})->purpose('Process scheduled member alerts and pending Web Push deliveries');
+Schedule::command('members:alerts')->everyMinute()->withoutOverlapping(10);
