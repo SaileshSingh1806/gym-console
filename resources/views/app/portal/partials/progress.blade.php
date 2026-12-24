@@ -1,242 +1,157 @@
 <div x-show="tab === 'attendance'" x-cloak class="member-screen member-screen-progress space-y-4" x-data="{ progressSection: 'body' }" @portal-attendance.window="progressSection = 'attendance'"><h1 class="text-2xl member-text-fg font-semibold">Progress</h1><div class="member-segment grid grid-cols-2 gap-1 rounded-xl border member-border-line member-bg-surface p-1">@foreach(['body'=>'Body','attendance'=>'Attendance'] as $key=>$label)<button type="button" @click="progressSection = @js($key)" :class="progressSection === @js($key) ? 'member-bg-raised member-text-accent' : 'member-text-muted'" class="min-h-11 rounded-lg">{{ $label }}</button>@endforeach</div><div x-show="progressSection === 'body'" class="space-y-3">
-                <details open class="rounded-xl member-bg-surface border member-border-line p-3 space-y-3" x-data="{ showAllMeasurements: true }">
-                    <summary class="flex items-center justify-between gap-3 cursor-pointer list-none">
-                        <div class="flex items-center gap-3 min-w-0">
-                            <div class="w-10 h-10 rounded-[10px] member-bg-brand-15 member-text-accent flex items-center justify-center font-semibold text-lg shrink-0 border member-border-brand-30">
-                                <svg aria-hidden="true" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20V4m0 16h16M7 15l4-5 4 3 5-7"/></svg>
-                            </div>
-                            <div class="min-w-0">
-                                <h3 class="text-sm sm:text-base font-semibold member-text-fg tracking-tight truncate">Body measurements</h3>
-                                <p class="text-xs font-medium member-text-muted truncate">
-                                    @if(!empty($latestMeasurement))
-                                        Latest check-in: {{ \Carbon\Carbon::parse($latestMeasurement['date'] ?? now())->format('d M Y') }}
-                                    @else
-                                        Tracked date-wise by your gym trainer
-                                    @endif
-                                </p>
-                            </div>
-                        </div>
-
-                        @if(!empty($measurements))
-                            <span class="px-2.5 py-1 rounded-[10px] text-xs font-semibold   member-bg-brand-15 member-text-accent border member-border-brand-30 shrink-0">
-                                {{ count($measurements) }} {{ count($measurements) === 1 ? 'Check-in' : 'Check-ins' }}
-                            </span>
-                        @endif
-                    </summary>
-
-                    @if(!empty($latestMeasurement))
-                        @php
-                            $prevMeasurement = count($measurements) > 1 ? $measurements[1] : null;
-                            $weightDiff = (!empty($latestMeasurement['weight']) && $prevMeasurement && !empty($prevMeasurement['weight'])) ? round((float)$latestMeasurement['weight'] - (float)$prevMeasurement['weight'], 1) : null;
-                            $waistDiff = (!empty($latestMeasurement['waist']) && $prevMeasurement && !empty($prevMeasurement['waist'])) ? round((float)$latestMeasurement['waist'] - (float)$prevMeasurement['waist'], 1) : null;
-                            $fatDiff = (!empty($latestMeasurement['body_fat']) && $prevMeasurement && !empty($prevMeasurement['body_fat'])) ? round((float)$latestMeasurement['body_fat'] - (float)$prevMeasurement['body_fat'], 1) : null;
-                        @endphp
-
-                        <!-- Latest Stats Primary Highlight Card (Athletic Stealth) -->
-                        <div class="p-4 sm:p-5 rounded-[10px] member-bg-surface border member-border-brand-25 member-text-fg space-y-4 shadow-none">
-                            
-                            <!-- Header of Latest Check-in -->
-                            <div class="flex items-center justify-between text-xs pb-3 border-b member-border-line-10 flex-wrap gap-2">
-                                <div class="flex items-center gap-2">
-                                    <span class="px-2.5 py-1 rounded-lg member-bg-brand-15 member-text-accent border member-border-brand-30 font-mono text-xs font-semibold">
-                                        {{ \Carbon\Carbon::parse($latestMeasurement['date'])->format('d M Y') }}
-                                    </span>
-                                    <span class="text-xs member-text-muted">Latest Assessment</span>
-                                </div>
-                                <span class="text-xs member-text-muted font-medium">
-                                    Coach: <strong class="member-text-fg">{{ $latestMeasurement['logged_by'] ?? 'Trainer' }}</strong>
-                                </span>
-                            </div>
-
-                            @php
-                                $latestBicep = $latestMeasurement['bicep'] ?? ($latestMeasurement['bicep_left'] ?? null);
-                                $latestThigh = $latestMeasurement['thighs'] ?? ($latestMeasurement['thigh_left'] ?? null);
-                                $hasBcaMetrics = !empty($latestMeasurement['bmi']) || !empty($latestMeasurement['body_fat']) || !empty($latestMeasurement['visceral_fat']) || !empty($latestMeasurement['resting_metabolism']) || !empty($latestMeasurement['body_age']);
-                            @endphp
-
-                            <!-- Section 1: Body Measurements (Key Metrics) -->
-                            <div class="space-y-1.5">
-                                <span class="text-xs font-semibold   member-text-muted block">Body Measurements</span>
-                                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
-                                    <!-- 1. Weight -->
-                                    @if(!empty($latestMeasurement['weight']))
-                                        <div class="p-3 rounded-[10px] member-bg-raised-5 border member-border-line-10 hover:member-border-brand-40 transition-colors">
-                                            <span class="text-xs  font-semibold member-text-accent  block">Weight</span>
-                                            <div class="text-lg sm:text-xl font-semibold member-text-fg mt-0.5 font-mono">{{ $latestMeasurement['weight'] }} <span class="text-xs member-text-muted">kg</span></div>
-                                            @if($weightDiff !== null)
-                                                <span class="inline-block px-1.5 py-0.2 rounded text-xs font-semibold mt-1 member-bg-raised member-text-fg">
-                                                    {{ $weightDiff <= 0 ? ($weightDiff . ' kg') : ('+' . $weightDiff . ' kg') }}
-                                                </span>
-                                            @else
-                                                <span class="text-xs member-text-muted block mt-1 font-semibold">Bodyweight</span>
-                                            @endif
-                                        </div>
-                                    @endif
-
-                                    <!-- 2. Height -->
-                                    @if(!empty($latestMeasurement['height']))
-                                        <div class="p-3 rounded-[10px] member-bg-raised-5 border member-border-line-10 hover:member-border-brand-40 transition-colors">
-                                            <span class="text-xs  font-semibold member-text-accent  block">Height</span>
-                                            <div class="text-lg sm:text-xl font-semibold member-text-fg mt-0.5 font-mono">{{ $latestMeasurement['height'] }} <span class="text-xs member-text-muted">cm</span></div>
-                                            <span class="text-xs member-text-muted block mt-1 font-semibold">Stature</span>
-                                        </div>
-                                    @endif
-
-                                    <!-- 3. Waist -->
-                                    @if(!empty($latestMeasurement['waist']))
-                                        <div class="p-3 rounded-[10px] member-bg-raised-5 border member-border-line-10 hover:border-emerald-500/30 transition-colors">
-                                            <span class="text-xs  font-semibold text-emerald-400  block">Waist</span>
-                                            <div class="text-lg sm:text-xl font-semibold member-text-fg mt-0.5 font-mono">{{ $latestMeasurement['waist'] }} <span class="text-xs member-text-muted">in</span></div>
-                                            @if($waistDiff !== null)
-                                                <span class="inline-block px-1.5 py-0.2 rounded text-xs font-semibold mt-1 member-bg-raised member-text-fg">
-                                                    {{ $waistDiff <= 0 ? ($waistDiff . ' in') : ('+' . $waistDiff . ' in') }}
-                                                </span>
-                                            @else
-                                                <span class="text-xs member-text-muted block mt-1 font-semibold">Midsection</span>
-                                            @endif
-                                        </div>
-                                    @endif
-
-                                    <!-- 4. Arms / Bicep -->
-                                    @if(!empty($latestBicep))
-                                        <div class="p-3 rounded-[10px] member-bg-raised-5 border member-border-line-10 hover:member-border-brand-30 transition-colors">
-                                            <span class="text-xs  font-semibold member-text-accent  block">Arms</span>
-                                            <div class="text-lg sm:text-xl font-semibold member-text-fg mt-0.5 font-mono">{{ $latestBicep }} <span class="text-xs member-text-muted">in</span></div>
-                                            <span class="text-xs member-text-muted block mt-1 font-semibold">Bicep Peak</span>
-                                        </div>
-                                    @endif
-                                </div>
-                            </div>
-
-                            <!-- Secondary Tape Measurements Grid -->
-                            @php
-                                $tapeMetrics = [];
-                                if (!empty($latestMeasurement['neck'])) $tapeMetrics[] = ['label' => 'Neck', 'val' => $latestMeasurement['neck'] . ' in'];
-                                if (!empty($latestMeasurement['shoulders'])) $tapeMetrics[] = ['label' => 'Shoulder', 'val' => $latestMeasurement['shoulders'] . ' in'];
-                                if (!empty($latestMeasurement['chest'])) $tapeMetrics[] = ['label' => 'Normal Chest', 'val' => $latestMeasurement['chest'] . ' in'];
-                                if (!empty($latestMeasurement['bicep_left'])) $tapeMetrics[] = ['label' => 'Left Bicep', 'val' => $latestMeasurement['bicep_left'] . ' in'];
-                                if (!empty($latestMeasurement['bicep_right'])) $tapeMetrics[] = ['label' => 'Right Bicep', 'val' => $latestMeasurement['bicep_right'] . ' in'];
-                                if (!empty($latestMeasurement['forearm'])) $tapeMetrics[] = ['label' => 'Forearm', 'val' => $latestMeasurement['forearm'] . ' in'];
-                                if (!empty($latestMeasurement['wrist'])) $tapeMetrics[] = ['label' => 'Wrist', 'val' => $latestMeasurement['wrist'] . ' in'];
-                                if (!empty($latestMeasurement['upper_abdomen'])) $tapeMetrics[] = ['label' => 'Upper Abd.', 'val' => $latestMeasurement['upper_abdomen'] . ' in'];
-                                if (!empty($latestMeasurement['lower_abdomen'])) $tapeMetrics[] = ['label' => 'Lower Abd.', 'val' => $latestMeasurement['lower_abdomen'] . ' in'];
-                                if (!empty($latestMeasurement['hips'])) $tapeMetrics[] = ['label' => 'Hips', 'val' => $latestMeasurement['hips'] . ' in'];
-                                if (!empty($latestThigh)) $tapeMetrics[] = ['label' => 'Thigh', 'val' => $latestThigh . ' in'];
-                                if (!empty($latestMeasurement['calves'])) $tapeMetrics[] = ['label' => 'Calf', 'val' => $latestMeasurement['calves'] . ' in'];
-                                if (!empty($latestMeasurement['ankle'])) $tapeMetrics[] = ['label' => 'Ankle', 'val' => $latestMeasurement['ankle'] . ' in'];
-                            @endphp
-
-                            @if(!empty($tapeMetrics))
-                                <div class="space-y-1.5 pt-2 border-t member-border-line-10">
-                                    <span class="text-xs font-semibold   member-text-muted block">Tape Measurements</span>
-                                    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2 text-center">
-                                        @foreach($tapeMetrics as $tm)
-                                            <div class="p-2 rounded-[10px] member-bg-raised-5 border member-border-line-10">
-                                                <span class="text-xs member-text-muted  font-semibold block">{{ $tm['label'] }}</span>
-                                                <span class="text-xs font-semibold member-text-fg font-mono block mt-0.5">{{ $tm['val'] }}</span>
-                                            </div>
-                                        @endforeach
-                                    </div>
-                                </div>
+    <h2 class="text-xl font-semibold member-text-fg tracking-tight">Body measurements</h2>
+    @if(empty($latestMeasurement))
+        <section class="text-center member-text-fg px-3 py-8 space-y-4">
+            <svg aria-hidden="true" class="mx-auto member-bg-raised rounded-full" width="144" height="144" viewBox="0 0 144 144" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round">
+                <ellipse cx="71" cy="52" rx="43" ry="19"/>
+                <ellipse cx="71" cy="52" rx="24" ry="10"/>
+                <path d="M28 52v28c0 22 49 14 77 33l8-26C86 68 39 79 28 60M114 52v29l-2 6M40 65v10m9-7v6m10-4v7m10-6v6m10-6v9m10-11v9m10-11v13m9-18v14M41 79v9m10-7v6m10-4v11m11-9v7m11-4v12m10-9v7"/>
+                <path class="member-text-accent" stroke-width="6" d="M112 86l-8 26"/>
+            </svg>
+            <h3 class="text-xl font-semibold">No measurements yet</h3>
+            <p class="text-sm member-text-muted max-w-xs mx-auto">Ask a trainer at the gym to take your first measurements.</p>
+            @php
+                $gymNumber = preg_replace('/[^0-9+]/', '', (string) ($tenant?->phone ?? ''));
+            @endphp
+            @if(preg_match('/^\+?[0-9]{7,15}$/', $gymNumber))
+                <a href="tel:{{ $gymNumber }}" class="inline-flex items-center justify-center min-h-12 px-6 rounded-xl member-bg-brand member-text-on-brand font-semibold">Contact Gym</a>
+            @else
+                <p class="text-sm member-text-muted">Visit reception for help.</p>
+            @endif
+        </section>
+        <aside class="member-bg-surface rounded-xl p-4">
+            <h3 class="font-semibold member-text-fg">Track your progress</h3>
+            <p class="text-sm member-text-muted mt-1">After your second measurement, you’ll see how your measurements have changed.</p>
+        </aside>
+    @else
+        @php
+            $previous = $measurements[1] ?? null;
+            $fields = [
+                'weight'=>'Weight', 'height'=>'Height', 'bmi'=>'BMI', 'body_fat'=>'Body fat',
+                'visceral_fat'=>'Visceral fat', 'resting_metabolism'=>'Resting metabolism', 'body_age'=>'Body age',
+                'neck'=>'Neck', 'shoulders'=>'Shoulders', 'chest'=>'Chest', 'waist'=>'Waist',
+                'upper_abdomen'=>'Upper abdomen', 'lower_abdomen'=>'Lower abdomen', 'hips'=>'Hips',
+                'bicep'=>'Biceps', 'bicep_left'=>'Left bicep', 'bicep_right'=>'Right bicep',
+                'forearm'=>'Forearm', 'wrist'=>'Wrist', 'thighs'=>'Thighs', 'thigh_left'=>'Left thigh',
+                'thigh_right'=>'Right thigh', 'calves'=>'Calves', 'ankle'=>'Ankle',
+            ];
+            $units = ['weight'=>'kg','height'=>'cm','bmi'=>'','body_fat'=>'%','visceral_fat'=>'','resting_metabolism'=>'kcal','body_age'=>'yr'];
+            $dateOf = static fn ($report) => empty($report['date']) ? null : \Carbon\CarbonImmutable::parse($report['date']);
+            $latestDate = $dateOf($latestMeasurement);
+            $series = [];
+            foreach ($fields as $key => $label) {
+                if ($latestDate && is_numeric($latestMeasurement[$key] ?? null)) {
+                    $series[$key] = ['label'=>$label, 'unit'=>$units[$key] ?? 'in', 'points'=>[]];
+                }
+            }
+            foreach (array_reverse($measurements) as $report) {
+                $day = $dateOf($report);
+                if (!$day || !$latestDate || $day->lt($latestDate->subYearNoOverflow()->startOfDay())) continue;
+                foreach ($series as $key => $metric) {
+                    if (is_numeric($report[$key] ?? null)) {
+                        $series[$key]['points'][] = [$day->timestamp, (float)$report[$key], $day->format('d M Y')];
+                    }
+                }
+            }
+            $series = array_values(array_filter($series, static fn ($metric) => count($metric['points']) >= 2));
+            $cutoffs = [];
+            if ($latestDate) {
+                foreach ([3,6,12] as $months) {
+                    $cutoffs[$months] = $latestDate->subMonthsNoOverflow($months)->startOfDay()->timestamp;
+                }
+            }
+        @endphp
+        <p class="text-sm member-text-muted">Last measured {{ $latestDate?->format('d M Y') ?? '—' }}</p>
+        @if($series)
+            <section class="member-bg-surface rounded-xl p-4 space-y-3 member-text-fg" x-data="{
+                series: {{ Js::from($series) }}, cutoffs: {{ Js::from($cutoffs) }}, selected: 0, months: 3,
+                get metric() { return this.series[this.selected] },
+                get recent() { return this.metric.points.filter(p => p[0] >= this.cutoffs[this.months]) },
+                get last() { return this.metric.points.at(-1) },
+                get change() {
+                    const prev = this.metric.points.at(-2)
+                    const delta = Math.round((this.last[1] - prev[1]) * 100) / 100
+                    return (delta > 0 ? '+' : '') + delta + ' ' + this.metric.unit + ' since ' + prev[2]
+                },
+                get coordinates() {
+                    const rows = this.recent
+                    if (rows.length < 2) return []
+                    const values = rows.map(p => p[1])
+                    const low = Math.min(...values), span = Math.max(...values) - low
+                    const duration = rows.at(-1)[0] - rows[0][0]
+                    return rows.map(([time,value,date],i) => ({
+                        x: 6 + 288 * (duration ? (time - rows[0][0]) / duration : i / (rows.length - 1)),
+                        y: span ? 90 - 80 * (value - low) / span : 50, value, date
+                    }))
+                }
+            }">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <select aria-label="Measurement" x-model.number="selected" class="rounded-lg member-bg-raised member-text-fg text-sm font-semibold p-2 max-w-full">
+                        @foreach($series as $index => $metric)
+                            <option value="{{ $index }}">{{ $metric['label'] }}</option>
+                        @endforeach
+                    </select>
+                    <div class="flex gap-1">
+                        @foreach([3=>'3M',6=>'6M',12=>'1Y'] as $range=>$caption)
+                            <button type="button" class="rounded-lg px-3 min-h-11 text-sm font-semibold" :aria-pressed="months === {{ $range }}" :class="months === {{ $range }} ? 'member-bg-brand member-text-on-brand' : 'member-text-muted'" @click="months = {{ $range }}">{{ $caption }}</button>
+                        @endforeach
+                    </div>
+                </div>
+                <strong class="block text-3xl" x-text="last[1] + ' ' + metric.unit"></strong>
+                <p class="text-sm member-text-muted" x-text="change"></p>
+                <div x-show="recent.length >= 2">
+                    <svg class="w-full member-text-accent" viewBox="0 0 300 100" role="img" :aria-label="metric.label + ' trend. ' + recent.map(p => p[2] + ' ' + p[1]).join(', ')">
+                        <path d="M6 10H294M6 50H294M6 90H294" stroke="currentColor" opacity=".18"/>
+                        <polyline fill="none" stroke="currentColor" stroke-width="2" :points="coordinates.map(p => p.x + ',' + p.y).join(' ')"/>
+                        <path fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" :d="coordinates.map(p => 'M' + p.x + ' ' + p.y + 'h0.01').join(' ')"/>
+                    </svg>
+                    <div class="flex justify-between text-xs member-text-muted">
+                        <span x-text="recent[0]?.[2]"></span><span x-text="last[2]"></span>
+                    </div>
+                </div>
+                <p x-show="recent.length < 2" class="text-sm member-text-muted">Only one reading in this period. Select a longer range.</p>
+            </section>
+        @endif
+        <table class="w-full text-sm member-text-fg text-right">
+            <caption class="text-left font-semibold text-base py-3">{{ $previous ? 'Measurements' : 'First measurement' }}</caption>
+            <thead class="text-xs member-text-muted">
+                <tr>
+                    <th class="text-left py-2">Metric</th>
+                    <th>{{ $latestDate?->format('d M') ?? 'Latest' }}</th>
+                    @if($previous)
+                        <th>{{ $dateOf($previous)?->format('d M') ?? 'Previous' }}</th>
+                        <th>Change</th>
+                    @endif
+                </tr>
+            </thead>
+            <tbody>
+                @foreach($fields as $key => $label)
+                    @php
+                        $current = $latestMeasurement[$key] ?? null;
+                        $prior = $previous[$key] ?? null;
+                        $delta = is_numeric($current) && is_numeric($prior) ? round($current - $prior, 2) : null;
+                    @endphp
+                    @if(is_numeric($current) || is_numeric($prior))
+                        <tr class="border-t member-border-line">
+                            <th scope="row" class="text-left py-3 font-medium">{{ $label }} <span class="text-xs member-text-muted">{{ $units[$key] ?? 'in' }}</span></th>
+                            <td class="font-semibold">{{ is_numeric($current) ? $current : '—' }}</td>
+                            @if($previous)
+                                <td class="member-text-muted">{{ is_numeric($prior) ? $prior : '—' }}</td>
+                                <td>{{ $delta === null ? '—' : (($delta > 0 ? '+' : '').$delta) }}</td>
                             @endif
+                        </tr>
+                    @endif
+                @endforeach
+            </tbody>
+        </table>
+        @if($previous)
+            <details class="member-bg-surface rounded-xl p-3 space-y-3">
+                <summary class="cursor-pointer member-text-fg font-semibold py-2">View measurement history</summary>
+        @endif
 
-                            <!-- Section 2: BCA & BMI Report -->
-                            @if($hasBcaMetrics)
-                                <div class="space-y-2 pt-3 border-t member-border-line-10">
-                                    <div class="flex items-center justify-between gap-2">
-                                        <span class="text-xs font-semibold   member-text-accent flex items-center gap-1.5">
-                                            <span class="px-1.5 py-0.5 rounded member-bg-brand-15 border member-border-brand-30 text-xs">BCA</span>
-                                            <span>BCA &amp; BMI Report</span>
-                                        </span>
-                                        <span class="text-xs member-text-muted">Body Composition Analysis</span>
-                                    </div>
-                                    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2 text-center">
-                                        @if(!empty($latestMeasurement['bmi']))
-                                            <div class="p-2.5 rounded-[10px] member-bg-brand-10 border member-border-brand-25">
-                                                <span class="text-xs  font-semibold member-text-accent block">B.M.I.</span>
-                                                <div class="text-base font-semibold member-text-fg mt-0.5 font-mono">{{ $latestMeasurement['bmi'] }}</div>
-                                            </div>
-                                        @endif
-                                        @if(!empty($latestMeasurement['body_fat']))
-                                            <div class="p-2.5 rounded-[10px] member-bg-brand-10 border member-border-brand-25">
-                                                <span class="text-xs  font-semibold member-text-accent block">Body Fat</span>
-                                                <div class="text-base font-semibold member-text-fg mt-0.5 font-mono">{{ $latestMeasurement['body_fat'] }}%</div>
-                                                @if($fatDiff !== null)
-                                                    <span class="inline-block px-1.5 py-0.2 rounded text-xs font-semibold mt-0.5 member-bg-raised member-text-fg">
-                                                        {{ $fatDiff <= 0 ? ($fatDiff . '%') : ('+' . $fatDiff . '%') }}
-                                                    </span>
-                                                @endif
-                                            </div>
-                                        @endif
-                                        @if(!empty($latestMeasurement['visceral_fat']))
-                                            <div class="p-2.5 rounded-[10px] member-bg-brand-10 border member-border-brand-25">
-                                                <span class="text-xs  font-semibold member-text-accent block">Visceral Fat</span>
-                                                <div class="text-base font-semibold member-text-fg mt-0.5 font-mono">{{ $latestMeasurement['visceral_fat'] }}</div>
-                                            </div>
-                                        @endif
-                                        @if(!empty($latestMeasurement['resting_metabolism']))
-                                            <div class="p-2.5 rounded-[10px] member-bg-brand-10 border member-border-brand-25">
-                                                <span class="text-xs  font-semibold member-text-accent block">Resting Metab.</span>
-                                                <div class="text-base font-semibold member-text-fg mt-0.5 font-mono">{{ $latestMeasurement['resting_metabolism'] }} <span class="text-xs member-text-muted">kcal</span></div>
-                                            </div>
-                                        @endif
-                                        @if(!empty($latestMeasurement['body_age']))
-                                            <div class="p-2.5 rounded-[10px] member-bg-brand-10 border member-border-brand-25">
-                                                <span class="text-xs  font-semibold member-text-accent block">Body Age</span>
-                                                <div class="text-base font-semibold member-text-fg mt-0.5 font-mono">{{ $latestMeasurement['body_age'] }} <span class="text-xs member-text-muted">yrs</span></div>
-                                            </div>
-                                        @endif
-                                    </div>
-                                </div>
-                            @endif
-
-                            <!-- Custom Metrics Chips -->
-                            @if(!empty($latestMeasurement['custom_metrics']) && is_array($latestMeasurement['custom_metrics']))
-                                @php
-                                    $validCustom = array_filter($latestMeasurement['custom_metrics'], fn($c) => !empty($c['name']) && !empty($c['value']));
-                                @endphp
-                                @if(!empty($validCustom))
-                                    <div class="flex items-center gap-1.5 flex-wrap pt-1">
-                                        @foreach($validCustom as $cm)
-                                            <span class="px-2.5 py-1 rounded-[10px] member-bg-brand-10 member-text-accent border member-border-brand-20 text-xs font-semibold">
-                                                <span class="member-text-muted">{{ $cm['name'] }}:</span> <strong class="member-text-fg">{{ $cm['value'] }}</strong>
-                                            </span>
-                                        @endforeach
-                                    </div>
-                                @endif
-                            @endif
-
-                            <!-- Coach's Observation / Advice Quote -->
-                            @if(!empty($latestMeasurement['notes']))
-                                <div class="p-3 rounded-[10px] member-bg-brand-10 border member-border-brand-25 text-xs member-text-accent leading-relaxed space-y-1">
-                                    <div class="flex items-center gap-1.5">
-                                        <span class="text-sm"><svg aria-hidden="true" class="w-5 h-5 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11a8 8 0 0 1-8 8H5l2-4a8 8 0 1 1 14-4z"/></svg></span>
-                                        <span class="font-semibold   text-xs member-text-accent">Coach's Observation &amp; Feedback</span>
-                                    </div>
-                                    <p class="font-medium member-text-muted pl-5 text-xs">{{ $latestMeasurement['notes'] }}</p>
-                                </div>
-                            @endif
-                        </div>
-
-                        @include('app.portal.partials.measurement-trends')
-                        <!-- Date-Wise Historical Logs Section -->
-                        <div class="pt-1 space-y-2.5">
-                            <div class="flex items-center justify-between">
-                                <span class="text-xs font-semibold member-text-fg  ">Assessment History</span>
-                                @if(count($measurements) > 0)
-                                    <button type="button" 
-                                            @click="showAllMeasurements = !showAllMeasurements" 
-                                            class="text-xs font-semibold member-text-accent hover:underline cursor-pointer flex items-center gap-1">
-                                        <span x-text="showAllMeasurements ? 'Hide History &uarr;' : 'View All ({{ count($measurements) }} Logs) &rarr;'"></span>
-                                    </button>
-                                @endif
-                            </div>
-
-                            <!-- List of Measurements by Date -->
-                            <div class="space-y-2" x-show="showAllMeasurements" x-cloak style="display: none;">
                                 @foreach($measurements as $idx => $m)
-<details class="rounded-xl member-bg-canvas-70 border member-border-line p-3 space-y-2"><summary class="min-h-11 cursor-pointer text-sm font-semibold member-text-fg">{{ \Carbon\Carbon::parse($m['date'] ?? now())->format('d M Y') }} · View full report</summary>
-                                        
+<details @if(!$previous) open @endif class="rounded-xl member-bg-canvas-70 border member-border-line p-3 space-y-2"><summary class="min-h-11 cursor-pointer text-sm font-semibold member-text-fg">{{ \Carbon\Carbon::parse($m['date'] ?? now())->format('d M Y') }} · View full report</summary>
+
                                         <!-- Log Header -->
                                         <div class="flex items-center justify-between gap-2 flex-wrap">
                                             <div class="flex items-center gap-2 flex-wrap">
@@ -392,17 +307,10 @@
                                         @endif
 </details>
                                 @endforeach
-                            </div>
-                        </div>
-                    @else
-                        <div class="py-6 px-4 text-center rounded-[10px] member-bg-canvas-50 border border-dashed member-border-line space-y-1.5">
-                            <div class="text-xs font-semibold member-text-muted">No body measurements recorded yet</div>
-                            <p class="text-xs member-text-muted max-w-sm mx-auto leading-relaxed">
-                                Your personal trainer will record your weight, body fat %, and tape measurements date-wise during your coaching sessions.
-                            </p>
-                        </div>
-                    @endif
-                </details>
+        @if($previous)
+            </details>
+        @endif
+    @endif
 </div><div x-show="progressSection === 'attendance'" class="space-y-4">
 <!-- Attendance and weekly consistency -->
             <section class="rounded-[10px] member-bg-surface border member-border-line p-4 space-y-4 member-text-fg">
