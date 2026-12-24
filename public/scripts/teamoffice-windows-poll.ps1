@@ -57,11 +57,17 @@ try {
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     $total = 0
     foreach ($file in Get-ChildItem -LiteralPath $root -Filter 'pending-*.json' | Sort-Object LastWriteTime) {
-        $batch = @(Get-Content -Raw -LiteralPath $file.FullName | ConvertFrom-Json | Sort-Object punch_time)
+        # Windows PowerShell 5.1 emits a JSON array as one pipeline object.
+        $decoded = ConvertFrom-Json -InputObject (Get-Content -Raw -LiteralPath $file.FullName)
+        $batch = @(foreach ($row in $decoded) {
+            if ([string]::IsNullOrWhiteSpace([string]$row.machine_user_id) -or [string]::IsNullOrWhiteSpace([string]$row.punch_time)) { throw 'Invalid queued attendance row; queue retained' }
+            @{machine_user_id=[string]$row.machine_user_id; punch_time=[string]$row.punch_time; verification_mode=[string]$row.verification_mode}
+        })
+        $batch = @($batch | Sort-Object { $_['punch_time'] })
         for ($i=0; $i -lt $batch.Count; $i+=500) {
             $end = [Math]::Min($i+499,$batch.Count-1)
             $part = @($batch[$i..$end])
-            $body = @{punches=$part} | ConvertTo-Json -Depth 5 -Compress
+            $body = ConvertTo-Json -InputObject @{punches=@($part)} -Depth 5 -Compress
             $res = Invoke-RestMethod -Uri ($c.Api+'/staff-punches') -Method Post -Headers @{'X-Bridge-Secret'=$secret} -ContentType 'application/json' -Body $body -TimeoutSec 30
             if (!$res.success -or ([int]$res.inserted+[int]$res.duplicates) -ne $part.Count) { throw 'Upload not fully confirmed' }
             $total += $part.Count
