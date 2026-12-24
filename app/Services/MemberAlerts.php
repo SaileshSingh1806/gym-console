@@ -87,7 +87,7 @@ class MemberAlerts
         $now = CarbonImmutable::now(self::zone($tenant));
         $until = $now->addMinutes(30);
         PtSession::where('tenant_id',$tenant->id)->where('status','SCHEDULED')
-            ->whereBetween('session_date',[$now->toDateString(),$until->toDateString()])
+            ->whereDate('session_date','>=',$now->toDateString())->whereDate('session_date','<=',$until->toDateString())
             ->whereNotNull('start_time')->with('member')->chunkById(100,function ($appointments) use ($now,$until,$tenant) {
                 foreach ($appointments as $pt) {
                     $m = $pt->member;
@@ -104,12 +104,14 @@ class MemberAlerts
         if (cache()->has($run)) return;
         $dates = array_map(fn ($days) => $now->addDays($days)->toDateString(), [-1,1,3,7]);
         Membership::where('tenant_id',$tenant->id)->whereIn('status',['ACTIVE','EXPIRED'])
-            ->whereIn('end_date',$dates)->with('member')->chunkById(100,function ($plans) use ($tenant,$now,$day) {
+            ->where(function ($q) use ($dates) {
+                foreach ($dates as $date) $q->orWhereDate('end_date',$date);
+            })->with('member')->chunkById(100,function ($plans) use ($tenant,$now,$day) {
                 foreach ($plans as $plan) {
                     $m = $plan->member;
                     if (!$m || !$m->user_id || $m->tenant_id != $tenant->id || $m->branch_id != $plan->branch_id) continue;
                     if ($m->memberships()->where('tenant_id',$tenant->id)->whereIn('status',['ACTIVE','UPCOMING','PENDING'])
-                        ->where('end_date','>',$plan->end_date->toDateString())->exists()) continue;
+                        ->whereDate('end_date','>',$plan->end_date->toDateString())->exists()) continue;
                     $end = $plan->end_date->toDateString();
                     $days = (int) $now->startOfDay()->diffInDays(CarbonImmutable::parse($end,$now->timezone));
                     if ($days > 0 && $plan->status !== 'ACTIVE') continue;
