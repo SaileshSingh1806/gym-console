@@ -526,6 +526,13 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
     Route::post('/feedback/{id}/status', [AppController::class, 'updateMemberFeedbackStatus'])->middleware('role:gym_manager,staff')->name('app.feedback.status')->whereNumber('id');
     Route::delete('/feedback/{id}', [AppController::class, 'deleteMemberFeedback'])->middleware('role:gym_manager,staff')->name('app.feedback.delete')->whereNumber('id');
 
+    Route::controller(\App\Http\Controllers\Web\MemberAlertController::class)->group(function () {
+        Route::get('/portal/alerts','index')->middleware('role:member')->name('member.alerts');
+        Route::post('/portal/alerts','save')->middleware(['role:member','throttle:30,1'])->name('member.alerts.save');
+        Route::get('/member-announcements','manage')->middleware('role:gym_owner')->name('gym.alerts');
+        Route::post('/member-announcements','publish')->middleware(['role:gym_owner','throttle:20,1'])->name('gym.alerts.publish');
+    });
+
     // In-App Notification Center
     Route::get('/notifications/feed', [AppController::class, 'notificationFeed'])->name('app.notifications.feed');
     Route::post('/notifications/mark-read', [AppController::class, 'markNotificationRead'])->name('app.notifications.mark-read');

@@ -346,6 +346,14 @@ class Member extends Model
         $meta['measurements'] = $measurements;
         $this->metadata = $meta;
         $this->save();
+        \Illuminate\Support\Facades\DB::afterCommit(function () use ($entry) {
+            try {
+                \App\Services\MemberAlerts::notify($this,'measurement','measurement:'.$entry['id'],
+                    'Measurements updated','Your latest body measurement report is ready.','attendance');
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        });
 
         return [
             'entry' => $entry,

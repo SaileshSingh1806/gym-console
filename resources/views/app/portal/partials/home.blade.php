@@ -11,7 +11,16 @@
                             <h1 class="text-xl sm:text-2xl font-semibold tracking-tight member-text-fg break-words">{{ $member->full_name }}</h1>
                         </div>
                     </div>
-                    <span class="px-2.5 py-1 rounded-full border member-border-line member-bg-surface text-xs font-medium member-text-muted shrink-0">{{ ucfirst(strtolower($member->status)) }}</span>
+                    @if(auth()->id() == $member->user_id)
+                        @php
+                            $alertCount = \App\Services\MemberAlerts::scoped('member_alerts',$tenant->id,auth()->id())
+                                ->where('member_id',$member->id)->where('inbox',true)->whereNull('read_at')->count();
+                        @endphp
+                        <a href="{{ route('member.alerts') }}" class="relative member-text-fg p-3" aria-label="Notifications, {{ $alertCount }} unread">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 11a7 7 0 0 1 14 0v3l2 4H3l2-4zM10 20a2 2 0 0 0 4 0M12 2v2"/></svg>
+                            @if($alertCount)<span class="absolute top-0 right-0 member-bg-brand member-text-on-brand text-xs font-semibold px-1 rounded-full">{{ $alertCount > 99 ? '99+' : $alertCount }}</span>@endif
+                        </a>
+                    @endif
                 </div>
                 <section class="rounded-xl border member-border-line member-bg-surface p-4 space-y-3" aria-label="Membership overview">
                     <div class="flex items-start justify-between gap-3">

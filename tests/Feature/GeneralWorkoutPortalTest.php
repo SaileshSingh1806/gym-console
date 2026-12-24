@@ -168,6 +168,59 @@ class GeneralWorkoutPortalTest extends TestCase
         $this->get($url)->assertOk()->assertSee('--member-brand: 213 9 32', false);
     }
 
+    public function test_member_alerts_are_private_deduplicated_and_preference_aware(): void
+    {
+        $alerts = new \App\Services\MemberAlerts();
+        $url = route('member.alerts');
+        $this->actingAs($this->memberUserA);
+        foreach ([1,2] as $_) {
+            $alerts::notify($this->memberA,'measurement','measurement:abc','New report','Open report','attendance');
+        }
+        $this->assertDatabaseCount('member_alerts',1);
+        $this->get($url)->assertOk()->assertSee('New report')->assertSee('Mark all as read');
+        $this->post($url,['action'=>'read'])->assertRedirect();
+        $this->get($url.'?unread=1')->assertOk()->assertDontSee('New report');
+        $this->post($url,['action'=>'preferences','enabled'=>['membership']])->assertRedirect();
+        $alerts::notify($this->memberA,'offer','offer:1','Promo','Gym offer','overview');
+        $this->assertDatabaseCount('member_alerts',1);
+        $this->get(route('gym.alerts'))->assertForbidden();
+        $this->assertFalse(\App\Services\MemberPush::validEndpoint('https://localhost/push'));
+        $this->assertTrue(\App\Services\MemberPush::validEndpoint('https://fcm.googleapis.com/fcm/send/test'));
+    }
+
+    public function test_owner_can_review_and_queue_a_branch_announcement_once(): void
+    {
+        $url = route('gym.alerts');
+        $this->actingAs($this->ownerA)->get($url)->assertOk()->assertSee('Review announcement');
+        $input = ['title'=>'Notice','body'=>'New hours','category'=>'announcement','inbox'=>1,
+            'audience'=>'active','branch'=>$this->branchA->id,'timing'=>'now','request_id'=>(string) \Illuminate\Support\Str::uuid()];
+        $this->postJson($url,$input+['preview'=>1])->assertOk()->assertJson(['inbox'=>1,'push'=>0]);
+        $this->assertDatabaseCount('gym_broadcasts',0);
+        $this->post($url,$input+['confirmed'=>1])->assertRedirect();
+        $service = new \App\Services\MemberAlerts();
+        $service->broadcasts($this->tenantA);
+        $service->broadcasts($this->tenantA);
+        $this->assertDatabaseCount('member_alerts',1);
+        $this->actingAs($this->memberUserA)->get(route('member.alerts'))->assertOk()->assertSee('New hours');
+    }
+
+    public function test_expiry_and_dues_are_deduplicated_and_settlement_suppresses_pending_push(): void
+    {
+        $this->travelTo(now('Asia/Kolkata')->setTime(10,0));
+        TenantContext::reset();
+        $membership = Membership::where('tenant_id',$this->tenantA->id)->where('member_id',$this->memberA->id)->sole();
+        $membership->update(['end_date'=>now('Asia/Kolkata')->addDays(3)->toDateString(),'paid_amount'=>500]);
+        $service = new \App\Services\MemberAlerts();
+        $service->reminders($this->tenantA);
+        $service->reminders($this->tenantA);
+        $this->assertDatabaseCount('member_alerts',2);
+        $alert = \Illuminate\Support\Facades\DB::table('member_alerts')->where('category','payment')->first();
+        $sender = new \App\Services\MemberPush();
+        $this->assertTrue($sender->current($alert));
+        $membership->update(['paid_amount'=>2000]);
+        $this->assertFalse($sender->current($alert));
+    }
+
     public function test_beginner_workout_is_available_without_an_assigned_plan(): void
     {
         $plans = GeneralWorkoutLibrary::plans($this->tenantA->id, $this->memberA->id);
