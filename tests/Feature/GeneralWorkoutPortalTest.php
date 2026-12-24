@@ -207,7 +207,8 @@ class GeneralWorkoutPortalTest extends TestCase
     public function test_expiry_and_dues_are_deduplicated_and_settlement_suppresses_pending_push(): void
     {
         $this->travelTo(now('Asia/Kolkata')->setTime(10,0));
-        $membership = $this->memberA->activeMembership;
+        TenantContext::reset();
+        $membership = Membership::where('tenant_id',$this->tenantA->id)->where('member_id',$this->memberA->id)->sole();
         $membership->update(['end_date'=>now('Asia/Kolkata')->addDays(3)->toDateString(),'paid_amount'=>500]);
         $service = new \App\Services\MemberAlerts();
         $service->reminders($this->tenantA);
