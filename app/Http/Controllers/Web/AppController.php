@@ -232,7 +232,13 @@ class AppController extends Controller
         if ($showScreen) {
             $screenRelations = match ($tab) {
                 'overview' => ['dietPlans', 'activeDietPlan'],
-                'workouts' => ['workoutPlans.exercises', 'workoutPlans.trainer', 'activeWorkoutPlan.exercises', 'activeWorkoutPlan.trainer'],
+                'workouts' => [
+                    // Plans unassigned by a trainer get a past end_date; never show them to the member.
+                    'workoutPlans' => fn ($q) => $q->where('is_template', false)
+                        ->where(fn ($d) => $d->whereNull('start_date')->orWhereDate('start_date', '<=', today()))
+                        ->where(fn ($d) => $d->whereNull('end_date')->orWhereDate('end_date', '>=', today())),
+                    'workoutPlans.exercises', 'workoutPlans.trainer', 'activeWorkoutPlan.exercises', 'activeWorkoutPlan.trainer',
+                ],
                 'diets' => ['dietPlans.meals', 'dietPlans.trainer', 'activeDietPlan.meals', 'activeDietPlan.trainer'],
                 'attendance' => ['attendance' => fn ($q) => $q->latest('date')->latest('id')->take(30)],
                 'pt' => ['assignedTrainer', 'memberPtPackages.ptPlan', 'memberPtPackages.trainer'],
@@ -1692,9 +1698,10 @@ class AppController extends Controller
     protected function authorizeInvoiceAccess(User $user, ?Member $member, array $staffPermissions): void
     {
         if ($user->isMember()) {
+            $hasLinkedProfile = Member::withoutGlobalScopes()->where('user_id', $user->id)->exists();
             $isOwnInvoice = $member && (
                 ($member->user_id && (int) $member->user_id === (int) $user->id)
-                || (! $member->user_id && (
+                || (! $hasLinkedProfile && ! $member->user_id && (
                     (! empty($user->phone) && $member->phone === $user->phone)
                     || (! empty($user->email) && $member->email === $user->email)
                 ))
@@ -4175,7 +4182,7 @@ class AppController extends Controller
             $otpCode = (string) random_int(100000, 999999);
         } while (PtSession::where('tenant_id', $tenant->id)->where('status', 'PENDING')->where('otp_code', $otpCode)->exists());
 
-        $session = PtSession::create([
+        $attrs = [
             'tenant_id' => $tenant->id,
             'branch_id' => $package->branch_id ?? $member->branch_id,
             'member_id' => $member->id,
@@ -4191,7 +4198,19 @@ class AppController extends Controller
             'token_expires_at' => now()->addMinutes(30),
             'logged_by_user_id' => auth()->id(),
             'otp_code' => $otpCode,
-        ]);
+        ];
+        // Logging today's booked slot converts it, instead of leaving a second SCHEDULED row
+        // that keeps reserving a package session.
+        $scheduled = PtSession::where('tenant_id', $tenant->id)->where('member_id', $member->id)
+            ->where('member_pt_package_id', $package->id)->where('trainer_id', $trainerId)
+            ->where('status', 'SCHEDULED')->whereDate('session_date', today())
+            ->orderBy('start_time')->lockForUpdate()->first();
+        if ($scheduled) {
+            $scheduled->update($attrs);
+            $session = $scheduled;
+        } else {
+            $session = PtSession::create($attrs);
+        }
 
         $session->load(['member', 'trainer', 'memberPtPackage']);
 

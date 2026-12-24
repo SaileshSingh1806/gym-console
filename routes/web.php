@@ -227,7 +227,8 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
         Route::post('/payments/{id}/update-method', [AppController::class, 'updatePaymentMethod'])->name('app.payments.update-method')->middleware('permission:payments.edit_method');
         Route::post('/payments/{id}/send-email', [AppController::class, 'sendPaymentReceipt'])->name('app.payments.send-email')->middleware('permission:payments.view,payments.record');
     });
-    Route::middleware(['feature:payments_pos'])->get('/invoices/{id}', [AppController::class, 'showInvoice'])->name('app.invoices.show')->whereNumber('id');
+    // Staff are gated by payments.* permissions (feature-mapped); members must always reach their own receipts.
+    Route::get('/invoices/{id}', [AppController::class, 'showInvoice'])->name('app.invoices.show')->whereNumber('id');
 
     // 4. Attendance
     Route::middleware('feature:attendance_checkin')->group(function () {
