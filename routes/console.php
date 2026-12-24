@@ -19,6 +19,11 @@ Artisan::command('system:purge-dummy-data', function () {
     DB::statement('SET FOREIGN_KEY_CHECKS=0;');
 
     $tables = [
+        'member_push_jobs',
+        'member_alerts',
+        'member_devices',
+        'member_alert_settings',
+        'gym_broadcasts',
         'access_logs',
         'activity_logs',
         'attendances',
@@ -87,6 +92,7 @@ Artisan::command('fuel:recover-expired', function () {
 Schedule::command('fuel:recover-expired')->everyFiveMinutes()->withoutOverlapping(10);
 
 Artisan::command('members:alerts', function () {
+    \App\Services\TenantContext::reset();
     \App\Models\Tenant::with('activeSubscription')->chunkById(50, function ($gyms) {
         foreach ($gyms as $gym) {
             if (!$gym->isSubscriptionActive()) continue;
