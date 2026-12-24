@@ -19,7 +19,8 @@
         'contact'=>'M3 4h5l2 5-3 2a16 16 0 0 0 6 6l2-3 6 2v5C11 22 2 13 3 4z',
         'help'=>'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M9 9a3 3 0 1 1 4 3q-1 0-1 2m0 3v.1',
     ];
-    $initial = session('profile_saved') || $errors->any() ? 'personal' : 'profile';
+    $initial = session('profile_saved') || $errors->any() ? 'personal'
+        : (in_array(request('alert_kind'), ['payment','membership'], true) ? 'plan' : 'profile');
 @endphp
 <div x-show="tab === 'memberships'" x-cloak class="member-screen member-screen-me member-text-fg space-y-5"
     x-data="{
@@ -86,6 +87,9 @@
                 @endforeach
             </div>
         @endforeach
+        @if($ownProfile)
+            <a class="flex justify-between py-3" href="{{ route('member.alerts') }}">Notifications <span>›</span></a>
+        @endif
         <form action="{{ route('logout') }}" method="POST" onsubmit="return confirm('Log out of your account?')">
             @csrf
             <button class="min-h-11 member-text-accent font-semibold" type="submit">Log out</button>
