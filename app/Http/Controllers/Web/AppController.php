@@ -164,6 +164,24 @@ class AppController extends Controller
         return redirect()->route('app.dashboard')->with('success','Monthly revenue target saved.');
     }
 
+    public function updatePortalContact(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        $tenant = $this->resolveTenant();
+        abort_unless($user->isMember() && $tenant && (int) $user->tenant_id === (int) $tenant->id, 403);
+        $links = Member::where('tenant_id', $tenant->id)->where('user_id', $user->id)->limit(2)->get();
+        abort_unless($links->count() === 1 && ! $links->first()->hasExpiredMembership(), 403);
+
+        $data = $request->validate([
+            'address' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'emergency_contact_name' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'emergency_contact_phone' => ['sometimes', 'nullable', 'string', 'regex:/^\+?[0-9]{7,15}$/D'],
+        ]);
+        $links->first()->update($data);
+
+        return redirect()->route('app.portal', ['tab' => 'memberships'])->with('profile_saved', true);
+    }
+
     public function memberPortal(Request $request): View|RedirectResponse|\Illuminate\Http\Response
     {
         $user = auth()->user();
@@ -243,8 +261,10 @@ class AppController extends Controller
                 'attendance' => ['attendance' => fn ($q) => $q->latest('date')->latest('id')->take(30)],
                 'pt' => ['assignedTrainer', 'memberPtPackages.ptPlan', 'memberPtPackages.trainer'],
                 'memberships' => [
-                    'payments' => fn ($q) => $q->latest('payment_date'),
+                    'payments' => fn ($q) => $q->where('tenant_id', $tenant->id)->latest('payment_date')->latest('id'),
                     'payments.membership.plan', 'payments.receivedBy', 'serviceBookings.service',
+                    'memberships' => fn ($q) => $q->where('tenant_id', $tenant->id)->with('plan')->latest('start_date'),
+                    'latestAgreement' => fn ($q) => $q->where('member_agreements.tenant_id', $tenant->id),
                 ],
             };
             $member->loadMissing($screenRelations);
@@ -277,6 +297,17 @@ class AppController extends Controller
             $attendanceStats['week_dates'] = $weekVisits
                 ->map(fn ($visit) => ($visit->date ?? $visit->check_in)?->toDateString())
                 ->filter()->unique()->values()->all();
+        }
+
+        $paymentKinds = [];
+        if ($showScreen && $tab === 'memberships') {
+            $payments = $member->payments()->where('tenant_id', $tenant->id);
+            $paymentKinds = [
+                'collected' => (clone $payments)->collected()->pluck('id')->flip(),
+                'pt' => (clone $payments)->personalTraining()->pluck('id')->flip(),
+                'supplements' => \App\Models\SupplementOrder::where('tenant_id', $tenant->id)
+                    ->where('member_id', $member->id)->whereNotNull('member_payment_id')->pluck('member_payment_id')->flip(),
+            ];
         }
 
         $measurements = $showScreen && $tab === 'attendance' ? $member->sortedMeasurements() : [];
@@ -394,6 +425,7 @@ class AppController extends Controller
             'activeMembership',
             'daysLeft',
             'measurements',
+            'paymentKinds',
             'canBookSessions',
             'upcomingGroupSessions',
             'pendingPtSessions',
