@@ -68,6 +68,7 @@
                 @endif
             </div>
 
+            @if($items->isNotEmpty())
             <!-- Store Hero / Search -->
             <div class="rounded-2xl border member-border-line member-bg-surface p-4 sm:p-5 space-y-3.5">
                 <div class="flex items-start justify-between gap-3">
@@ -105,6 +106,7 @@
                     </div>
                 @endif
             </div>
+            @endif
 
             @if(session('success'))
                 <div role="status" class="rounded-2xl border border-emerald-500/35 bg-emerald-500/10 p-4 flex items-start gap-3 shadow-sm">
@@ -124,10 +126,35 @@
 
             <!-- E-Commerce Product Grid -->
             @if($items->isEmpty())
-                <div class="rounded-2xl border member-border-line member-bg-surface p-10 text-center space-y-1.5">
-                    <p class="text-base font-semibold member-text-fg">No supplements listed yet</p>
-                    <p class="text-xs member-text-muted">Check with gym reception for available protein &amp; supplements.</p>
-                </div>
+                <style>
+                    .supp-empty { text-align:center; padding:clamp(36px,9vh,88px) 12px 40px }
+                    .supp-empty svg { display:block; margin:auto; width:184px; max-width:100% }
+                    .supp-empty h2 { font-size:21px; line-height:1.25; letter-spacing:-.6px; margin:28px 0 10px; font-weight:700 }
+                    .supp-empty p { font-size:14px; line-height:1.6; max-width:280px; margin:auto }
+                    .supp-empty a { display:inline-flex; align-items:center; justify-content:center; margin-top:26px; min-height:46px; border-radius:12px; padding:0 26px; font-size:14px; font-weight:700 }
+                </style>
+                <h1 class="member-text-fg" style="font-size:28px;letter-spacing:-1px;font-weight:750;line-height:1.2">Supplement Store</h1>
+                <section class="supp-empty member-text-fg">
+                    <svg viewBox="0 0 184 142" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+                        <circle cx="92" cy="75" r="65" fill="rgb(var(--member-raised))" stroke="none"/>
+                        <path d="M10 128H174" opacity=".4"/>
+                        <g fill="rgb(var(--member-surface))">
+                            <path d="M106 49h48l-6 74q0 5-6 5h-24q-6 0-6-5Z"/>
+                            <rect x="103" y="40" width="54" height="10" rx="4"/>
+                            <path d="M110 40l6-12h17v-7h13v19Z"/>
+                            <path d="M44 47v7q-12 6-12 15v50q0 9 9 9h59q9 0 9-9V69q0-9-12-15v-7Z"/>
+                            <rect x="39" y="33" width="63" height="15" rx="4"/>
+                        </g>
+                        <path d="M47 37v7m6-7v7m6-7v7m6-7v7m6-7v7m6-7v7m6-7v7m6-7v7m6-7v7M32 72h77M32 113h77" opacity=".45"/>
+                        <g class="member-text-accent">
+                            <path d="M53 103l12-21h9l-12 21zm14 0 12-21h9l-12 21z" fill="currentColor" stroke="none"/>
+                            <path d="M128 69h12m-8 10h8m-12 10h12m-8 10h8" stroke-width="3"/>
+                        </g>
+                    </svg>
+                    <h2>No supplements listed yet</h2>
+                    <p class="member-text-muted">Check with gym reception to see what’s available at your branch.</p>
+                    <a class="member-bg-brand member-text-on-brand" href="{{ route('app.portal') }}">Back to Home</a>
+                </section>
             @else
                 <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
                     <template x-for="item in filtered" :key="item.id">
@@ -203,6 +230,7 @@
 
                 <div x-show="filtered.length === 0" x-cloak class="rounded-2xl border member-border-line member-bg-surface p-8 text-center">
                     <p class="text-sm member-text-muted">No matching supplements found.</p>
+                    <button type="button" class="min-h-11 text-sm font-semibold member-text-accent" @click="search = ''; selectedBrand = 'all'">Clear filters</button>
                 </div>
             @endif
 
