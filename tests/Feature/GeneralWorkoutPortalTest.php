@@ -172,7 +172,9 @@ class GeneralWorkoutPortalTest extends TestCase
             ->assertDontSee('Hide Workout')
             ->assertSee('Choose set')
             ->assertSee('Watch Video')
-            ->assertSee('Log Sets')
+            ->assertSee('Log First Set')
+            ->assertSee('Back to plan')
+            ->assertDontSee('aria-label="Workout sections"', false)
             ->assertSee('Workout History');
     }
 
