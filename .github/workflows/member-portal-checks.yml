@@ -17,6 +17,8 @@ on:
       - 'public/pwa-worker.js'
       - 'public/pwa/**'
       - 'tests/pwa-worker.test.cjs'
+      - 'resources/views/app/alerts/**'
+      - 'tests/Feature/AnnouncementCardTest.php'
       - 'resources/views/app/portal/**'
       - 'resources/views/layouts/app.blade.php'
       - 'tests/Feature/GeneralWorkoutPortalTest.php'
@@ -101,4 +103,4 @@ jobs:
       - name: Run member portal regression tests against isolated MySQL
         run: |
           php artisan migrate --force
-          php artisan test tests/Feature/GeneralWorkoutPortalTest.php tests/Feature/MemberSessionPageTest.php tests/Feature/GeneralDietPortalTest.php tests/Feature/PtAndTrainerSecurityRegressionTest.php tests/Feature/PackageConversionTest.php tests/Feature/InstantBroadcastTest.php
+          php artisan test tests/Feature/GeneralWorkoutPortalTest.php tests/Feature/MemberSessionPageTest.php tests/Feature/GeneralDietPortalTest.php tests/Feature/PtAndTrainerSecurityRegressionTest.php tests/Feature/PackageConversionTest.php tests/Feature/InstantBroadcastTest.php tests/Feature/AnnouncementCardTest.php
