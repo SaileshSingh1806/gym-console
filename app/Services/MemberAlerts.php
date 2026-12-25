@@ -14,7 +14,7 @@ class MemberAlerts
         'measurement'=>'Measurements', 'announcement'=>'Gym announcements', 'offer'=>'Offers',
     ];
     public const GROUPS = [
-        'all'=>'All members', 'active'=>'Active members', 'expired'=>'Expired members',
+        'all'=>'All portal members', 'active'=>'Active members', 'expired'=>'Expired members',
         'dues'=>'Outstanding dues', 'pt'=>'PT members', 'specific'=>'Selected members',
     ];
 
@@ -37,6 +37,9 @@ class MemberAlerts
     {
         $date = now(self::zone($tenant))->toDateString();
         $query = Member::where('members.tenant_id',$tenant->id)->whereNotNull('user_id')
+            // An active login alone does not mean the gym granted portal access.
+            ->where('members.metadata->portal_access_enabled', true)
+            ->where('members.status', '!=', 'SUSPENDED')
             ->whereHas('user', fn ($q) => $q->where('tenant_id',$tenant->id)->where('role','member')->where('status','ACTIVE'))
             ->when($branch, fn ($q) => $q->where('members.branch_id',$branch));
         $current = fn ($q) => $q->where('tenant_id',$tenant->id)->where('status','ACTIVE')
