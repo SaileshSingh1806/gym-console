@@ -47,6 +47,21 @@
                     <h2 class="mt-6 uppercase text-xs tracking-wider member-text-muted font-semibold">{{ $group }}</h2>
                     @php $lastGroup = $group; @endphp
                 @endif
+                @if($item->broadcast_id)
+                    <a class="block py-3" href="{{ route('member.alerts',['open'=>$item->id]) }}">
+                        <div class="flex items-center gap-2 text-xs member-text-muted mb-2">
+                            @if(!$item->read_at && !$selected)
+                                <span class="w-2 h-2 rounded-full member-bg-brand"></span> Unread ·
+                            @endif
+                            <time>{{ $date->format('d M · g:i A') }}</time>
+                        </div>
+                        @include('app.alerts.card', [
+                            'live'=>false, 'gymName'=>$tenant->name, 'announcement'=>$item,
+                            'attachment'=>$images->get($item->broadcast_id),
+                        ])
+                    </a>
+                    @continue
+                @endif
                 <a class="flex gap-3 py-4 border-b member-border-line" href="{{ route('member.alerts',['open'=>$item->id]) }}">
                     <span class="w-10 h-10 shrink-0 member-bg-raised rounded-full flex items-center justify-center relative">
                         <svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.7" aria-hidden="true">
@@ -65,9 +80,6 @@
                         <time class="float-right text-xs member-text-muted ml-2">{{ $date->format($group==='Today'?'g:i A':'d M') }}</time>
                         <strong>{{ $item->title }}</strong>
                         <p class="text-sm member-text-muted mt-1">{{ $item->body }}</p>
-                        @if($images->get($item->broadcast_id))
-                            <img src="{{ asset('storage/'.$images[$item->broadcast_id]) }}" alt="" loading="lazy" class="rounded-xl w-full mt-3">
-                        @endif
                     </div>
                 </a>
             @empty

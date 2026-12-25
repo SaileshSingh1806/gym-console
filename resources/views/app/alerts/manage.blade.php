@@ -50,10 +50,10 @@
         .alerts-ui input[type=file] { border-style:dashed }
         .alerts-ui ::file-selector-button { background:transparent; color:inherit; font-weight:600; border:0; margin-right:12px }
         .alerts-ui button[type=submit],.alerts-ui aside button { width:100%; background:#c82030 }
-        .alerts-ui aside { position:sticky; top:85px; overflow-wrap:anywhere }
+        .alerts-ui aside { position:sticky; top:85px; max-height:calc(100dvh - 100px); overflow-y:auto; overflow-wrap:anywhere }
         @media(max-width:900px) {
             .alerts-ui .compose { grid-template-columns:minmax(0,1fr) }
-            .alerts-ui aside { position:static }
+            .alerts-ui aside { position:static; max-height:none; overflow:visible }
             .alerts-ui .panel { padding:16px }
         }
         @media(max-width:540px) {
@@ -173,9 +173,10 @@
                         <select name="category" class="block mt-1 w-full rounded-lg"><option value="announcement">Gym announcement</option><option value="offer">Offer</option></select>
                     </label>
                     <label class="block">Title <small x-text="title.length + '/70'"></small><input placeholder="Enter a short title" required maxlength="70" name="title" class="block w-full rounded-lg mt-1" x-model="title"></label>
-                    <label class="block">Message <small x-text="body.length + '/240'"></small><textarea placeholder="Write your message…" required maxlength="240" rows="4" name="body" class="block w-full rounded-lg mt-1" x-model="body"></textarea></label>
+                    <label class="block">Message <small x-text="body.length + '/240'"></small><textarea placeholder="Write your message…" required maxlength="240" rows="4" name="body" class="block w-full rounded-lg mt-1" x-model="body"
+                        @input="$el.style.height='auto'; $el.style.height=($el.scrollHeight + 2)+'px'"></textarea></label>
                     <label class="block text-sm">Public image (optional, up to 2 MB)
-                        <input type="file" name="image" class="block mt-2 max-w-full" accept="image/png,image/jpeg,image/webp" @change="image=$event.target.files.length ? URL.createObjectURL($event.target.files[0]) : ''">
+                        <input type="file" name="image" class="block mt-2 max-w-full" accept="image/png,image/jpeg,image/webp" @change="if (image) URL.revokeObjectURL(image); image=$event.target.files.length ? URL.createObjectURL($event.target.files[0]) : ''">
                     </label>
                     <h2 class="divider">Delivery</h2>
                     <div class="choice flex gap-4">
@@ -197,12 +198,7 @@
             <aside class="space-y-4">
                 <div class="panel space-y-3">
                     <h2 class="font-semibold">Live preview</h2>
-                    <div class="rounded-xl p-4 bg-zinc-800 text-white break-words">
-                        <p class="text-xs uppercase">{{ $gym->name }}</p>
-                        <strong class="block mt-2" x-text="title || 'Announcement title'"></strong>
-                        <p class="text-sm" x-text="body || 'Your message will appear here.'"></p>
-                        <template x-if="image"><img :src="image" class="rounded-xl w-full mt-2" alt="Preview"></template>
-                    </div>
+                    @include('app.alerts.card', ['live'=>true, 'gymName'=>$gym->name, 'announcement'=>null])
                     <div class="line divider">
                         <small>Audience</small>
                         <strong x-text="group==='specific' ? chosen.length + (chosen.length===1 ? ' member' : ' members') : @js(\App\Services\MemberAlerts::GROUPS)[group]"></strong>
@@ -236,7 +232,7 @@
                 @endphp
                 <article class="p-4 rounded-xl border space-y-2">
                     <strong>{{ $row->title }}</strong>
-                    <p>{{ $row->body }}</p>
+                    <p style="white-space:pre-wrap;overflow-wrap:anywhere">{{ $row->body }}</p>
                     <p class="text-sm">{{ \Carbon\CarbonImmutable::createFromTimestamp($row->due,$zone)->format('d M Y, g:i A') }} · {{ $row->audience }} · {{ $status }}</p>
                     <p class="text-sm">Recipients {{ $counts->get($row->id)?->total ?? 0 }} · Read {{ $counts->get($row->id)?->opened ?? 0 }}
                         @foreach($delivery->get($row->id,[]) as $result)
