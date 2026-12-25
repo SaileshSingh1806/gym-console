@@ -17,6 +17,8 @@ on:
       - 'public/pwa-worker.js'
       - 'public/pwa/**'
       - 'tests/pwa-worker.test.cjs'
+      - 'app/Services/MemberAlerts.php'
+      - 'tests/Feature/InstantBroadcastTest.php'
       - 'resources/views/app/alerts/**'
       - 'tests/Feature/AnnouncementCardTest.php'
       - 'resources/views/app/portal/**'
