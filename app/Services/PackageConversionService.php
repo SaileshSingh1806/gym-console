@@ -106,7 +106,7 @@ class PackageConversionService
         $sourceKey = $type === 'membership' ? 'membership_id' : 'member_pt_package_id';
         if (DB::table('recorded_refunds')->where('tenant_id',$member->tenant_id)
             ->whereIn('payment_id', DB::table('member_payments')->where('tenant_id',$member->tenant_id)
-                ->where('member_id',$member->id)->where($sourceKey,$source->id))->exists()) {
+                ->where('member_id',$member->id)->where($sourceKey,$source->id)->select('id'))->exists()) {
             throw ValidationException::withMessages(['paid_now'=>'Reconcile the recorded refund before transferring package credit.']);
         }
         $sourcePaid = self::cents($source->paid_amount);
