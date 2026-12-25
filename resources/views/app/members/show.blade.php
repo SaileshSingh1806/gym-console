@@ -973,7 +973,7 @@
 
                     <!-- Actions: Delete -->
                     <form action="{{ route('app.members.delete', $member->id) }}" method="POST" 
-                          data-confirm="Are you sure you want to permanently delete member '{{ addslashes($member->full_name) }}'? All membership records, workout history, and payments will be removed." 
+                          data-confirm="Are you sure you want to permanently delete member '{{ addslashes($member->full_name) }}'? Membership records and workout history will be removed. Payment receipts stay in financial reports." 
                           data-confirm-title="Delete Gym Member" 
                           data-confirm-btn="Yes, Delete Member" 
                           data-confirm-type="danger" 

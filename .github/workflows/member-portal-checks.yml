@@ -11,6 +11,7 @@ on:
       - 'app/Http/Controllers/Web/FinanceRegisterController.php'
       - 'resources/views/app/finance/**'
       - 'tests/Feature/FinanceRegisterTest.php'
+      - 'tests/Feature/FinanceReportFixesTest.php'
       - 'routes/web.php'
       - 'app/Services/*Workout*'
       - 'app/Services/PackageConversionService.php'
@@ -109,4 +110,4 @@ jobs:
       - name: Run member portal regression tests against isolated MySQL
         run: |
           php artisan migrate --force
-          php artisan test tests/Feature/GeneralWorkoutPortalTest.php tests/Feature/MemberSessionPageTest.php tests/Feature/GeneralDietPortalTest.php tests/Feature/PtAndTrainerSecurityRegressionTest.php tests/Feature/PackageConversionTest.php tests/Feature/InstantBroadcastTest.php tests/Feature/AnnouncementCardTest.php tests/Feature/FinanceRegisterTest.php
+          php artisan test tests/Feature/GeneralWorkoutPortalTest.php tests/Feature/MemberSessionPageTest.php tests/Feature/GeneralDietPortalTest.php tests/Feature/PtAndTrainerSecurityRegressionTest.php tests/Feature/PackageConversionTest.php tests/Feature/InstantBroadcastTest.php tests/Feature/AnnouncementCardTest.php tests/Feature/FinanceRegisterTest.php tests/Feature/FinanceReportFixesTest.php

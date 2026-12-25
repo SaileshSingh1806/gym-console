@@ -12,40 +12,74 @@ class FinanceRegister
         return (int) round((float) $value * 100);
     }
 
+    /** Splits a "split" receipt into its recorded modes, only when the parts add up exactly. */
+    private function splitParts(MemberPayment $payment, int $total): ?array
+    {
+        $one = '(CASH|UPI|CARD|POS|NETBANKING|CHEQUE|BANK_TRANSFER|ONLINE) [^\d|]*?([\d,]+\.\d{2})';
+        if (strtolower((string) $payment->payment_method) !== 'split'
+            || !preg_match('/Split Payment: '.$one.'(?: \(Ref: [^|]*?\))? \+ '.$one.'/u', (string) $payment->notes, $m)) {
+            return null;
+        }
+        $parts = [];
+        foreach ([[$m[1],$m[2]],[$m[3],$m[4]]] as [$mode,$amount]) {
+            $value = $this->money(str_replace(',','',$amount));
+            if ($value) $parts[$mode] = ($parts[$mode] ?? 0) + $value;
+        }
+
+        return array_sum($parts) === $total ? $parts : null;
+    }
+
     public function build(int $tenant, ?int $branch, string $from, string $to): array
     {
         $range = fn ($date) => $date && $date >= $from && $date <= $to;
         $day = fn ($date) => substr((string)$date,0,10);
         $scope = fn ($query) => $query->where('tenant_id',$tenant)
             ->when($branch, fn ($q) => $q->where('branch_id',$branch));
-        $names = Member::withTrashed()->where('tenant_id',$tenant)->get(['id','member_code','first_name','last_name'])
+        $members = Member::withTrashed()->where('tenant_id',$tenant)->get(['id','member_code','first_name','last_name','deleted_at']);
+        $deleted = $members->whereNotNull('deleted_at')->mapWithKeys(fn ($m) => [$m->id => $day($m->deleted_at)]);
+        $names = $members
             ->mapWithKeys(fn ($m) => [$m->id => trim($m->member_code.' · '.$m->first_name.' '.$m->last_name)]);
         $users = DB::table('users')->where('tenant_id',$tenant)->pluck('name','id');
         $branches = DB::table('branches')->where('tenant_id',$tenant)->pluck('name','id');
         $sales = $collections = $expenses = $refunds = $dues = $adjustments = $review = $modes = [];
         $payments = $receiptNames = [];
         $gross = $discount = $billed = $received = $returned = $spent = $opening = $closing = $tax = 0;
-        $cash = function ($date,$ref,$party,$type,$mode,$amount,$trace,$staff,$location,$id = null)
+        $cash = function ($date,$ref,$party,$type,$mode,$amount,$trace,$staff,$location,$id = null,$parts = null)
             use (&$collections,&$received,&$modes,$branches) {
             $received += $amount;
-            $modes[$mode][0] = ($modes[$mode][0] ?? 0) + $amount;
+            foreach ($parts ?: [$mode => $amount] as $method => $part) {
+                $modes[$method][0] = ($modes[$method][0] ?? 0) + $part;
+            }
             $collections[] = [$date,$ref,$party,$type,$mode,$amount/100,$trace,$staff,$branches[$location] ?? '—',$id];
         };
         $refund = function ($date,$ref,$party,$mode,$amount,$trace,$reason,$staff,$location)
             use (&$refunds,&$returned,&$modes,$branches) {
             $returned += $amount;
+            $mode = $mode === 'BANK' ? 'BANK_TRANSFER' : $mode;
             $modes[$mode][1] = ($modes[$mode][1] ?? 0) + $amount;
             $refunds[] = [$date,$ref,$party,$mode,$amount/100,$trace,$reason,$staff,$branches[$location] ?? '—'];
         };
         $financial = app(FinancialCalculationService::class);
+        $supplements = $financial->supplements($tenant, $branch);
+        $supplementReceipts = array_flip($supplements['receipts']);
         foreach ($scope(MemberPayment::query())->where('payment_date','<=',$to)->lazyById() as $p) {
             $date = $day($p->payment_date);
             $name = $names[$p->member_id] ?? 'Member #'.$p->member_id;
             $ref = $p->invoice_number ?: 'Receipt #'.$p->id;
             $receiptNames[$p->id] = [$ref,$name];
             $value = $this->money($p->amount);
-            if (preg_match('/REVERSED|CANCELLED|TRANSFERRED|\[REFUNDED\]/i',$p->notes ?? '',$match)) {
-                if ($range($date)) $adjustments[] = [$date,$ref,$name,$match[0].' · original receipt date',$value/100];
+            if (preg_match(MemberPayment::VOID_PATTERN,$p->notes ?? '',$match)) {
+                if ($range($date)) $adjustments[] = [$date,$ref,$name,$match[1].' · original receipt date',$value/100];
+                continue;
+            }
+            if (isset($supplementReceipts[$p->id])) {
+                if ($range($date)) {
+                    $gross += $value;
+                    $billed += $value;
+                    $sales[] = [$date,$ref,$name,'POS',$value/100,0,0,0,$value/100,$branches[$p->branch_id] ?? '—'];
+                    $cash($date,$ref,$name,'POS',strtoupper($p->payment_method ?: 'Unknown'),$value,
+                        $p->transaction_reference,$users[$p->received_by_user_id] ?? '—',$p->branch_id,$p->id);
+                }
                 continue;
             }
             $pt = $p->member_pt_package_id || preg_match('/PT Package|Personal Training/i',$p->notes ?? '');
@@ -58,7 +92,7 @@ class FinanceRegister
                 $review[] = [$ref,'Receipt has no unique package link',$value/100];
             }
             if ($range($date)) $cash($date,$ref,$name,$type,strtoupper($p->payment_method ?: 'Unknown'),$value,
-                $p->transaction_reference,$users[$p->received_by_user_id] ?? '—',$p->branch_id,$p->id);
+                $p->transaction_reference,$users[$p->received_by_user_id] ?? '—',$p->branch_id,$p->id,$this->splitParts($p,$value));
         }
         foreach ($scope(DB::table('recorded_refunds'))->whereBetween('refunded_on',[$from,$to])->get() as $r) {
             [$ref,$name] = $receiptNames[$r->payment_id] ?? ['Receipt #'.$r->payment_id,'—'];
@@ -80,7 +114,10 @@ class FinanceRegister
             ->selectRaw('target_membership_id, SUM(amount_cents) AS applied')->groupBy('target_membership_id')
             ->pluck('applied','target_membership_id');
         foreach (['Membership'=>Membership::class,'PT'=>MemberPtPackage::class] as $type=>$model) {
-            foreach ($scope($model::query())->lazyById() as $m) {
+            foreach ($scope($model::withTrashed())->lazyById() as $m) {
+                // A deleted member keeps their sales history but no longer owes anything.
+                $gone = $deleted[$m->member_id] ?? null;
+                if ($m->trashed() && !$gone) continue;
                 $date = $day($m->created_at ?: $m->start_date);
                 if (!$date || $date > $to) continue;
                 $key = $type.' #'.$m->id;
@@ -94,14 +131,14 @@ class FinanceRegister
                 $before = $payments[$key][0] ?? 0;
                 $paid = $before + ($payments[$key][1] ?? 0);
                 $applied = ($carry[$key] ?? 0) + $credit;
-                $open = $date < $from && (!$cancelDate || $cancelDate >= $from) ? max(0,$fee-$before-$applied) : 0;
-                $close = (!$cancelDate || $cancelDate > $to) ? max(0,$fee-$paid-$applied) : 0;
+                $open = $date < $from && (!$cancelDate || $cancelDate >= $from) && (!$gone || $gone >= $from) ? max(0,$fee-$before-$applied) : 0;
+                $close = (!$cancelDate || $cancelDate > $to) && (!$gone || $gone > $to) ? max(0,$fee-$paid-$applied) : 0;
                 if ($close || $open) {
                     $dues[] = [$name,$key,$date,$open/100,$fee/100,$paid/100,$applied/100,$close/100,$branches[$m->branch_id] ?? '—'];
                     $opening += $open;
                     $closing += $close;
                 }
-                if ($to >= now()->toDateString() && !$cancelled && $paid + $applied !== $this->money($m->paid_amount)) {
+                if ($to >= now()->toDateString() && !$cancelled && !$gone && $paid + $applied !== $this->money($m->paid_amount)) {
                     $review[] = [$key,'Package paid less linked receipts and credits',($this->money($m->paid_amount)-$paid-$applied)/100];
                 }
                 if ($range($date)) {
@@ -129,8 +166,20 @@ class FinanceRegister
             $cash($date,$ref,'—',$type,$mode,$amount,$trace,'—',$location);
         };
         $window = [$from.' 00:00:00',$to.' 23:59:59'];
-        foreach ($scope(InventoryLog::query())->where('type','OUT')->where('is_sale',true)->whereBetween('created_at',$window)->get() as $p) {
+        foreach ($scope(InventoryLog::query())->where('type','OUT')->where('is_sale',true)->whereBetween('created_at',$window)
+            ->where(fn ($q) => $q->whereNull('reference_number')->orWhereNotIn('reference_number',$supplements['references']))->get() as $p) {
             $direct($day($p->created_at),'POS #'.$p->id,'POS',$this->money($p->quantity*$p->unit_price),$p->branch_id,'Unknown',$p->reference_number);
+        }
+        foreach ($supplements['walkins'] as $s) {
+            if ($range($s['date'])) {
+                $direct($s['date'],$s['reference'],'POS',$this->money($s['amount']),$s['branch'],$s['method'],$s['reference']);
+            }
+        }
+        foreach ($supplements['refunds'] as $s) {
+            if ($range($s['date'])) {
+                $refund($s['date'],$s['reference'],'—',$s['method'],$this->money($s['amount']),$s['reference'],
+                    'Supplement order cancelled','—',$s['branch']);
+            }
         }
         foreach ($scope(GymServiceBooking::query())->whereIn('status',['active','completed'])
             ->whereBetween(DB::raw('COALESCE(paid_at,created_at)'),$window)->get() as $s) {
@@ -197,7 +246,7 @@ class FinanceRegister
         'Billing uses package creation or start date. Sales show original entries. Net billing includes cancellation adjustments.',
         'Historical dues are reconstructed from linked receipts and credits. Changed, deleted or unlinked records can affect earlier periods. Verify against originals.',
         'Refunds reduce cash on their actual date. They do not change the original bill, access or amount owed. Post any separate cancellation or credit independently.',
-        'POS uses recorded sales. Fuel and services use paid value. Service date falls back to creation. Unknown modes require reconciliation.',
+        'Member supplement sales use the receipt, walk-in sales use the paid order, other POS uses recorded sales. Fuel and services use paid value. Service date falls back to creation. Unknown modes require reconciliation.',
         'Tax is shown only where recorded. Cash surplus is net collection less recorded expenses. Review equipment and other capital purchases separately.',
     ];
 }

@@ -38,14 +38,18 @@ class BalanceSheetService
             ->whereRaw('COALESCE(paid_at, created_at) < ?', [$end->addDay()->startOfDay()->toDateTimeString()])
             ->sum('amount_paid');
 
-        ['posSales' => $posSales, 'fuelIncome' => $fuelIncome] = $financial->merchandise(
-            $tenantId, $branchId, $start->toDateString(), $end->toDateString());
+        ['posSales' => $posSales, 'fuelIncome' => $fuelIncome, 'supplementReceipts' => $supplementReceipts,
+            'supplementRefunds' => $supplementRefunds] = $financial->merchandise(
+                $tenantId, $branchId, $start->toDateString(), $end->toDateString());
+        // Supplement receipts are part of POS sales, not membership income.
+        $membershipIncome = round($membershipIncome - $supplementReceipts, 2);
 
         $otherIncome = $serviceIncome + $ptIncome + $fuelIncome;
         $recordedRefunds = DB::table('recorded_refunds')->where('tenant_id',$tenantId)
             ->when($branchId !== null, fn ($q) => $q->where('branch_id',$branchId))
             ->whereBetween('refunded_on',[$start->toDateString(),$end->toDateString()])
             ->sum('amount_paise') / 100;
+        $recordedRefunds = round($recordedRefunds + $supplementRefunds, 2);
         $totalIncome = round($membershipIncome + $posSales + $otherIncome - $recordedRefunds, 2);
 
         return compact('recordedRefunds', 'membershipIncome', 'ptIncome', 'serviceIncome', 'posSales', 'fuelIncome', 'otherIncome', 'totalIncome');
@@ -61,6 +65,8 @@ class BalanceSheetService
     {
         return (float) ($this->scoped($model, $tenantId, $branchId)
             ->whereNotIn('status', ['CANCELLED', 'CANCELED', 'TRANSFERRED'])
+            ->whereNotIn('member_id', DB::table('members')->select('id')
+                ->where('tenant_id', $tenantId)->whereNotNull('deleted_at'))
             ->whereRaw('COALESCE(final_amount, price) > COALESCE(paid_amount, 0)')
             ->selectRaw('SUM(COALESCE(final_amount, price) - COALESCE(paid_amount, 0)) as due')->value('due') ?? 0);
     }

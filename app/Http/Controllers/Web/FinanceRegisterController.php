@@ -16,7 +16,7 @@ class FinanceRegisterController
         abort_unless($tenant, 403);
         $data = $request->validate([
             'tab'=>'nullable|string|max:40', 'from'=>'nullable|date_format:Y-m-d', 'to'=>'nullable|date_format:Y-m-d',
-            'receipt'=>'nullable|string|max:100','branch'=>'nullable|integer|min:1', 'format'=>'nullable|in:pdf,xlsx',
+            'receipt'=>'nullable|string|max:100','branch'=>['nullable','regex:/^(all|[1-9][0-9]*)$/'], 'format'=>'nullable|in:pdf,xlsx',
             'fy'=>'nullable|integer|min:2000|max:2100',
         ]);
         $today = now($tenant->timezone ?: config('app.timezone'));
@@ -28,12 +28,17 @@ class FinanceRegisterController
         }
         if ($from > $to) throw ValidationException::withMessages(['from'=>'Start must precede the end date.']);
         $branches = Branch::where('tenant_id',$tenant->id)->get();
-        $branch = TenantContext::getBranchId() ?: ($data['branch'] ?? null);
+        // Defaults to the active branch; "all" gives the consolidated register.
+        $active = TenantContext::getBranch();
+        $selected = $data['branch'] ?? $active?->id;
+        $branch = $selected === null || $selected === 'all' ? null : (int) $selected;
         abort_if($branch && !$branches->contains('id',$branch),404);
+        TenantContext::setBranch($branches->firstWhere('id',$branch));
         $sheets = app(FinanceRegister::class)->build($tenant->id, $branch, $from, $to);
         $label = $branches->firstWhere('id',$branch)?->name ?? 'All branches';
         $format = $data['format'] ?? 'screen';
         if ($format === 'xlsx') {
+            TenantContext::setBranch($active);
             if (!class_exists(\ZipArchive::class)) {
                 return back()->withErrors(['export'=>'Enable PHP ZipArchive for Excel exports. Print / PDF is available.']);
             }
@@ -49,6 +54,7 @@ class FinanceRegisterController
                     ->where('tenant_id',$tenant->id)->where('payment_id',$receipt->id)->sum('amount_paise') / 100, 2);
             }
         }
+        TenantContext::setBranch($active);
         return response()->view('app.finance.register', compact('receipt','tenant','branches','branch','label','from','to','sheets','format','today'))
             ->header('Cache-Control','private, no-store');
     }
@@ -64,6 +70,9 @@ class FinanceRegisterController
             'method'=>'required|in:Cash,UPI,Card,Bank,Razorpay,Other',
             'reference'=>'required|string|max:100','reason'=>'required|string|max:500','confirmed'=>'accepted',
         ]);
+        // The receipt may belong to any branch of this gym shown in the register.
+        $active = TenantContext::getBranch();
+        TenantContext::setBranch(null);
         DB::transaction(function () use ($tenant,$data,$request) {
             $receipt = MemberPayment::where('tenant_id',$tenant->id)->findOrFail($data['payment_id']);
             Member::where('tenant_id',$tenant->id)->lockForUpdate()->findOrFail($receipt->member_id);
@@ -89,8 +98,9 @@ class FinanceRegisterController
             ] + array_intersect_key($data,array_flip(['method','refunded_on','reference','reason','request_id'])));
             if (!$inserted) throw ValidationException::withMessages(['reference'=>'Check for a duplicate refund reference.']);
         });
+        TenantContext::setBranch($active);
         return redirect()->route('app.finance.register', [
-            'from'=>$data['refunded_on'],'to'=>$data['refunded_on'],'tab'=>'Refunds',
+            'branch'=>'all','from'=>$data['refunded_on'],'to'=>$data['refunded_on'],'tab'=>'Refunds',
         ])->with('finance_saved','Refund recorded. No money was transferred.');
     }
 }

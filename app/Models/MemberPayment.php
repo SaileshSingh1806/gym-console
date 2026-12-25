@@ -89,13 +89,18 @@ class MemberPayment extends Model
         return $prefix . strtoupper(Str::random(6));
     }
 
+    /** System-written markers that void a receipt. Ordinary words typed in notes must not match. */
+    public const VOID_MARKERS = ['[REVERSED', '[CANCELLED', '[TRANSFERRED', '[REFUNDED'];
+
+    public const VOID_PATTERN = '/\[(REVERSED|CANCELLED|TRANSFERRED|REFUNDED)/i';
+
     public function scopeCollected($query)
     {
-        return $query->where(fn ($q) => $q->whereNull('notes')->orWhere(fn ($n) => $n
-            ->where('notes', 'not like', '%REVERSED%')
-            ->where('notes', 'not like', '%CANCELLED%')
-            ->where('notes', 'not like', '%TRANSFERRED%')
-            ->where('notes', 'not like', '%[REFUNDED]%')));
+        return $query->where(fn ($q) => $q->whereNull('notes')->orWhere(function ($n) {
+            foreach (self::VOID_MARKERS as $marker) {
+                $n->where('notes', 'not like', '%'.$marker.'%');
+            }
+        }));
     }
 
     public function scopePersonalTraining($query)
