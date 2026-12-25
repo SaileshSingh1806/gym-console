@@ -63,7 +63,7 @@
         }
     </style>
     <main class="alerts-ui max-w-6xl mx-auto p-4 space-y-5" x-data="{
-        mode:'Compose', title:'', body:'', group:'specific', branch:'', timing:'now', inbox:true, push:@js($ready),
+        mode:@js($mode), title:'', body:'', group:'specific', branch:'', timing:'now', inbox:true, push:@js($ready),
         review:null, error:'', busy:false, image:'',
         directory:@js($directory), chosen:[], query:'', limit:30,
         get matches() {
@@ -105,11 +105,15 @@
         @if(session('saved'))<p role="status">{{ session('saved') }}</p>@endif
         @if($errors->any())<p role="alert">{{ $errors->first() }}</p>@endif
         <nav class="flex flex-wrap gap-5 border-b">
-            @foreach(['Compose','Scheduled','History','Automatic reminders'] as $mode)
-                <button class="py-3 text-sm font-semibold" :class="mode===@js($mode) && 'border-b-2 border-red-500'" @click="mode=@js($mode)">{{ $mode }}</button>
+            @foreach(['Compose','Scheduled','History','Automatic reminders'] as $tab)
+                @if(in_array($tab, ['History','Scheduled']))
+                    <a href="{{ route('gym.alerts', ['view'=>$tab]) }}" class="py-3 text-sm font-semibold" :class="mode===@js($tab) && 'border-b-2 border-red-500'">{{ $tab }}</a>
+                @else
+                    <button class="py-3 text-sm font-semibold" :class="mode===@js($tab) && 'border-b-2 border-red-500'" @click="mode=@js($tab)">{{ $tab }}</button>
+                @endif
             @endforeach
         </nav>
-        <section x-show="mode==='Compose'" class="compose">
+        <section x-show="mode==='Compose'" x-cloak class="compose">
             <form x-ref="form" class="panel space-y-4" method="POST" action="{{ route('gym.alerts.publish') }}" enctype="multipart/form-data"
                 @input="review=null" @change="review=null" @submit.prevent="if (!busy) preview()">
                 @csrf
@@ -218,15 +222,40 @@
         </section>
         <section x-show="mode==='History'||mode==='Scheduled'" x-cloak class="space-y-3">
             @forelse($history as $row)
-                <article x-show="mode===@js($row->state==='scheduled'?'Scheduled':'History')" class="p-4 rounded-xl border space-y-2">
+                @php
+                    $total = $counts->get($row->id)?->total ?? 0;
+                    $pending = $row->state === 'scheduled' && $row->due <= time();
+                    $status = match (true) {
+                        (bool) $row->delivery_error => 'Failed',
+                        $pending => $row->cursor ? 'Partially processed' : 'Pending',
+                        $row->state === 'scheduled' => 'Scheduled',
+                        !$total => 'No eligible recipients',
+                        (bool) $row->inbox => 'Sent in-app',
+                        default => 'Push only · see job counts',
+                    };
+                @endphp
+                <article class="p-4 rounded-xl border space-y-2">
                     <strong>{{ $row->title }}</strong>
                     <p>{{ $row->body }}</p>
-                    <p class="text-sm">{{ \Carbon\CarbonImmutable::createFromTimestamp($row->due,$zone)->format('d M Y, g:i A') }} · {{ $row->audience }} · {{ $row->state }}</p>
+                    <p class="text-sm">{{ \Carbon\CarbonImmutable::createFromTimestamp($row->due,$zone)->format('d M Y, g:i A') }} · {{ $row->audience }} · {{ $status }}</p>
                     <p class="text-sm">Recipients {{ $counts->get($row->id)?->total ?? 0 }} · Read {{ $counts->get($row->id)?->opened ?? 0 }}
                         @foreach($delivery->get($row->id,[]) as $result)
                             · Push {{ $result->state }} {{ $result->total }}
                         @endforeach
                     </p>
+                    @if($row->delivery_error)
+                        <p role="alert">{{ $row->delivery_error }}</p>
+                    @elseif($pending && $row->due < time() - 120)
+                        <p>Delivery is overdue. Check the scheduler or continue manually.</p>
+                    @endif
+                    @if($pending)
+                        <form method="POST" action="{{ route('gym.alerts.retry', $row->id) }}">
+                            @csrf
+                            <button class="rounded-lg px-4 py-3 text-white font-semibold" type="submit">
+                                {{ $row->delivery_error ? 'Retry delivery' : ($row->cursor ? 'Continue delivery' : 'Send now') }}
+                            </button>
+                        </form>
+                    @endif
                 </article>
             @empty
                 <p>No announcements yet.</p>
