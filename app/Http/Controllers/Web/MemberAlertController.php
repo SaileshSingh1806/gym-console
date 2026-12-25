@@ -94,20 +94,25 @@ class MemberAlertController
         $zone = Alerts::zone($gym);
         $branches = $gym->branches()->get();
         $members = Alerts::audience($gym)->orderBy('first_name')->get(['members.id','first_name','last_name','member_code','branch_id']);
-        $history = DB::table('gym_broadcasts')->where('tenant_id',$gym->id)->latest('id')->paginate(20);
+        $mode = in_array($request->query('view'), ['History', 'Scheduled'], true) ? $request->query('view') : 'Compose';
+        $history = DB::table('gym_broadcasts')->where('tenant_id',$gym->id)
+            ->when($mode === 'Scheduled', fn ($q) => $q->where('state','scheduled')->whereNull('delivery_error')->where('due','>',time()))
+            ->when($mode === 'History', fn ($q) => $q->where(fn ($q) => $q->where('state','!=','scheduled')->orWhereNotNull('delivery_error')->orWhere('due','<=',time())))
+            ->latest('id')->paginate(20)->withQueryString();
         $historyIds = $history->pluck('id');
         $counts = DB::table('member_alerts')->where('tenant_id',$gym->id)->whereIn('broadcast_id',$historyIds)
             ->selectRaw('broadcast_id, count(*) as total, count(read_at) as opened')->groupBy('broadcast_id')->get()->keyBy('broadcast_id');
         $delivery = DB::table('member_push_jobs as j')->join('member_alerts as a','a.id','=','j.alert_id')
             ->where('a.tenant_id',$gym->id)->whereIn('a.broadcast_id',$historyIds)
             ->selectRaw('a.broadcast_id, j.state, count(*) as total')->groupBy('a.broadcast_id','j.state')->get()->groupBy('broadcast_id');
-        return response()->view('app.alerts.manage',compact('branches','members','history','counts','delivery','gym','zone'))
+        return response()->view('app.alerts.manage',compact('mode','branches','members','history','counts','delivery','gym','zone'))
             ->header('Cache-Control','private, no-store');
     }
 
     public function publish(Request $request)
     {
         $gym = $request->user()->tenant;
+        abort_unless($gym->isSubscriptionActive(), 403);
         $zone = Alerts::zone($gym);
         $data = $request->validate([
             'request_id'=>'required|uuid','title'=>'required|string|max:70','body'=>'required|string|max:240',
@@ -135,16 +140,46 @@ class MemberAlertController
                 DB::table('member_devices')->where('tenant_id',$gym->id)->select('user_id'))->count()]);
         }
         $request->validate(['confirmed'=>'accepted']);
-        if ($request->boolean('push') && !MemberPush::ready()) return back()->withErrors(['push'=>'Push setup is pending.'])->withInput();
+        $pushUnavailable = $request->boolean('push') && !MemberPush::ready();
+        if ($pushUnavailable && !$request->boolean('inbox')) return back()->withErrors(['push'=>'Push setup is pending.'])->withInput();
         $row = [
             'tenant_id'=>$gym->id,'author_id'=>$request->user()->id,'branch_id'=>$branch,
             'audience'=>$data['audience'],'selected'=>json_encode($ids),'category'=>$data['category'],
-            'inbox'=>$request->boolean('inbox'),'push'=>$request->boolean('push'),'due'=>$due,
+            'inbox'=>$request->boolean('inbox'),'push'=>$request->boolean('push') && !$pushUnavailable,'due'=>$due,
             'image'=>$request->file('image')?->store('gym-announcements','public'),
             'title'=>$data['title'],'body'=>$data['body'],'request_id'=>$data['request_id'],
             'created_at'=>now(),'updated_at'=>now(),
         ];
-        DB::table('gym_broadcasts')->insertOrIgnore($row);
-        return redirect()->route('gym.alerts')->with('saved','Announcement queued for delivery.');
+        $inserted = DB::table('gym_broadcasts')->insertOrIgnore($row);
+        $id = DB::table('gym_broadcasts')->where('tenant_id', $gym->id)
+            ->where('request_id', $data['request_id'])->value('id');
+        if (!$id) return back()->withErrors(['delivery'=>'Could not save this announcement.']);
+        if (!$inserted) return redirect()->route('gym.alerts', ['view'=>'History'])->with('saved','Already submitted.');
+        $notice = $pushUnavailable ? ' Push unavailable. In-app only.' : '';
+        if ($data['timing'] === 'later') {
+            return redirect()->route('gym.alerts', ['view'=>'Scheduled'])->with('saved','Announcement scheduled.'.$notice);
+        }
+        return $this->deliverNow($gym, $id, $notice);
+    }
+
+    public function retry(Request $request, int $id)
+    {
+        $gym = $request->user()->tenant;
+        abort_unless($gym->isSubscriptionActive(), 403);
+        abort_unless(DB::table('gym_broadcasts')->where('tenant_id', $gym->id)->where('id', $id)
+            ->where('state', 'scheduled')->where('due', '<=', time())->exists(), 404);
+        return $this->deliverNow($gym, $id);
+    }
+
+    private function deliverNow($gym, int $id, string $notice = '')
+    {
+        $result = app(Alerts::class)->deliver($gym, $id, true);
+        $message = match ($result) {
+            'failed' => 'Delivery stopped. Check History and retry.',
+            'pending' => 'Partially processed. Continue here or wait for the scheduler.',
+            'processed' => 'Processing complete. Check recipient and push counts below.',
+            default => 'No pending delivery.',
+        };
+        return redirect()->route('gym.alerts', ['view'=>'History'])->with('saved', $message.$notice);
     }
 }

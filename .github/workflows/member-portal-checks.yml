@@ -101,4 +101,4 @@ jobs:
       - name: Run member portal regression tests against isolated MySQL
         run: |
           php artisan migrate --force
-          php artisan test tests/Feature/GeneralWorkoutPortalTest.php tests/Feature/MemberSessionPageTest.php tests/Feature/GeneralDietPortalTest.php tests/Feature/PtAndTrainerSecurityRegressionTest.php tests/Feature/PackageConversionTest.php
+          php artisan test tests/Feature/GeneralWorkoutPortalTest.php tests/Feature/MemberSessionPageTest.php tests/Feature/GeneralDietPortalTest.php tests/Feature/PtAndTrainerSecurityRegressionTest.php tests/Feature/PackageConversionTest.php tests/Feature/InstantBroadcastTest.php

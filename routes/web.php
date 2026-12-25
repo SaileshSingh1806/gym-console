@@ -531,6 +531,7 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
         Route::post('/portal/alerts','save')->middleware(['role:member','throttle:30,1'])->name('member.alerts.save');
         Route::get('/member-announcements','manage')->middleware('role:gym_owner')->name('gym.alerts');
         Route::post('/member-announcements','publish')->middleware(['role:gym_owner','throttle:20,1'])->name('gym.alerts.publish');
+        Route::post('/member-announcements/{id}/retry','retry')->whereNumber('id')->middleware(['role:gym_owner','throttle:20,1'])->name('gym.alerts.retry');
     });
 
     // In-App Notification Center

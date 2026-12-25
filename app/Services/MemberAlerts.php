@@ -138,17 +138,59 @@ class MemberAlerts
 
     public function broadcasts(Tenant $tenant): void
     {
-        $query = DB::table('gym_broadcasts')->where('tenant_id',$tenant->id)->where('state','scheduled')->where('due','<=',time());
-        foreach ($query->orderBy('due')->limit(10)->get() as $campaign) {
-            $rows = self::audience($tenant,$campaign->branch_id,$campaign->audience,json_decode($campaign->selected,true))
-                ->where('members.id','>',$campaign->cursor)->orderBy('members.id')->limit(100)->get();
-            foreach ($rows as $m) {
-                self::notify($m,$campaign->category,'campaign:'.$campaign->id,$campaign->title,$campaign->body,'overview',$campaign);
-            }
-            DB::table('gym_broadcasts')->where('id',$campaign->id)->update([
-                'cursor'=>$rows->last()?->id ?? $campaign->cursor,
-                'state'=>$rows->count() < 100 ? 'processed' : 'scheduled', 'updated_at'=>now(),
-            ]);
+        $ids = DB::table('gym_broadcasts')->where('tenant_id', $tenant->id)
+            ->where('state', 'scheduled')->whereNull('delivery_error')->where('due', '<=', time())
+            ->orderBy('due')->limit(10)->pluck('id');
+        foreach ($ids as $id) {
+            $this->deliver($tenant, $id, false);
         }
+    }
+
+    public function deliver(Tenant $tenant, int $id, bool $manual): string
+    {
+        $pending = DB::table('gym_broadcasts')->where('tenant_id', $tenant->id)
+            ->where('id', $id)->where('state', 'scheduled')->where('due', '<=', time());
+        if (!$manual) $pending->whereNull('delivery_error');
+
+        // Serialize manual retries and scheduled runs. Commit progress one batch at a time.
+        $deadline = microtime(true) + ($manual ? 6 : 0);
+        do {
+            $cursor = null;
+            try {
+                $result = DB::transaction(function () use ($tenant, $pending, &$cursor) {
+                    $campaign = (clone $pending)->lockForUpdate()->first();
+                    if (!$campaign) return 'unchanged';
+                    $cursor = $campaign->cursor;
+                    $rows = self::audience($tenant, $campaign->branch_id, $campaign->audience,
+                        json_decode($campaign->selected, true, 512, JSON_THROW_ON_ERROR))
+                        ->where('members.id', '>', $cursor)->orderBy('members.id')->limit(101)->get();
+                    $batch = $rows->take(100);
+                    foreach ($batch as $member) {
+                        self::notify($member, $campaign->category, 'campaign:'.$campaign->id,
+                            $campaign->title, $campaign->body, 'overview', $campaign);
+                    }
+                    $more = $rows->count() > 100;
+                    (clone $pending)->update([
+                        'cursor' => $batch->last()?->id ?? $cursor,
+                        'state' => $more ? 'scheduled' : 'processed',
+                        'delivery_error' => null, 'updated_at' => now(),
+                    ]);
+                    return $more ? 'pending' : 'processed';
+                });
+            } catch (\Throwable $error) {
+                report($error);
+                $reason = $error instanceof \Illuminate\Database\QueryException
+                    ? 'Database error while saving notifications.'
+                    : 'Could not process the recipient batch. Check the application log.';
+                if ($cursor !== null) {
+                    (clone $pending)->where('cursor', $cursor)->update([
+                        'delivery_error' => $reason, 'updated_at' => now(),
+                    ]);
+                }
+                return 'failed';
+            }
+        } while ($result === 'pending' && microtime(true) < $deadline);
+
+        return $result;
     }
 }
