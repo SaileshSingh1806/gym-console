@@ -31,7 +31,8 @@ class MembershipCreditService
             return false;
         }
         if (in_array($membership->status, ['CANCELLED', 'TRANSFERRED'], true)
-            || preg_match('/REVERSED|CANCELLED|TRANSFERRED|PT Package|Personal Training/i', $payment->notes ?? '')) {
+            || preg_match(MemberPayment::VOID_PATTERN, $payment->notes ?? '')
+            || preg_match('/PT Package|Personal Training/i', $payment->notes ?? '')) {
             return false;
         }
         if (self::cents($payment->amount) <= 0

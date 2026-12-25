@@ -1455,6 +1455,14 @@ class AppController extends Controller
         }
     }
 
+    private function assertWithinBalance(Membership $membership, float $amount, string $field): void
+    {
+        $due = max(0, round((float) $membership->final_amount - (float) $membership->paid_amount, 2));
+        if ($amount > $due + 0.001) {
+            throw ValidationException::withMessages([$field => 'Payment exceeds the membership balance due ('.number_format($due, 2).').']);
+        }
+    }
+
     public function collectMemberFee(Request $request, int $id): RedirectResponse
     {
         $member = Member::with('activeMembership')->findOrFail($id);
@@ -1491,6 +1499,10 @@ class AppController extends Controller
         $method2 = $request->input('split_method_2', $request->input('split_online_method', 'upi'));
         $amt2 = (float) $request->input('split_amount_2', $request->input('split_online_amount', 0));
         $ref2 = $request->input('split_ref_2', $request->input('split_online_reference'));
+
+        if ($membership) {
+            $this->assertWithinBalance($membership, $isSplit && ($amt1 > 0 || $amt2 > 0) ? $amt1 + $amt2 : (float) $validated['amount'], 'amount');
+        }
 
         if ($isSplit && ($amt1 > 0 || $amt2 > 0)) {
             $totalCollected = $amt1 + $amt2;
@@ -1543,8 +1555,7 @@ class AppController extends Controller
                 ->whereIn('payment_id',MemberPayment::where('member_id',$member->id)->select('id'))->exists()) {
                 return back()->with('error','This member has recorded refunds.');
             }
-            // Cascade delete associated payments and memberships
-            MemberPayment::where('member_id', $member->id)->delete();
+            // Receipts are financial records and stay in reports after the member is removed.
             Membership::where('member_id', $member->id)->delete();
             $member->delete();
     
@@ -3105,6 +3116,9 @@ class AppController extends Controller
             } elseif ($itemType === 'due') {
                 $membership = $membership ?? $member->activeMembership ?? $member->memberships()->latest()->first();
                 $itemLabel = ! empty($validated['custom_item_name']) ? $validated['custom_item_name'] : 'Due Payment Clearance';
+                if ($membership) {
+                    $this->assertWithinBalance($membership, $collectedAmount, 'collected_amount');
+                }
             } else {
                 $membership = $membership ?? $member->activeMembership ?? $member->memberships()->latest()->first();
                 $itemLabel = ! empty($validated['custom_item_name']) ? $validated['custom_item_name'] : 'Fee Payment / General Item';
@@ -3197,7 +3211,7 @@ class AppController extends Controller
     {
         return DB::transaction(function () use ($id) {
             $payment = MemberPayment::where('id', $id)->firstOrFail();
-            Member::where('tenant_id', $payment->tenant_id)->lockForUpdate()->findOrFail($payment->member_id);
+            Member::withTrashed()->where('tenant_id', $payment->tenant_id)->lockForUpdate()->findOrFail($payment->member_id);
             $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
             $payment = MemberPayment::with('membership')->findOrFail($id);
             if (DB::table('recorded_refunds')->where('tenant_id',$payment->tenant_id)->where('payment_id',$payment->id)->exists()) {
@@ -3231,7 +3245,7 @@ class AppController extends Controller
     {
         return DB::transaction(function () use ($id) {
             $payment = MemberPayment::where('id', $id)->firstOrFail();
-            Member::where('tenant_id', $payment->tenant_id)->lockForUpdate()->findOrFail($payment->member_id);
+            Member::withTrashed()->where('tenant_id', $payment->tenant_id)->lockForUpdate()->findOrFail($payment->member_id);
             $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
             $user = auth()->user();
     
@@ -7275,7 +7289,11 @@ class AppController extends Controller
         }
         $branches = Branch::where('tenant_id', $tenant->id)->get();
         $branchId = $request->filled('branch_id') && $request->branch_id !== 'all' ? (int) $request->branch_id : null;
-        $activeBranch = $branchId ? $branches->firstWhere('id', $branchId) : null;
+        abort_if($branchId !== null && ! $branches->contains('id', $branchId), 404);
+        $activeBranch = $branches->firstWhere('id', $branchId);
+        // Scope every query below to the chosen branch (or all), not the header's active branch.
+        $headerBranch = TenantContext::getBranch();
+        TenantContext::setBranch($activeBranch);
 
         $startDate = $request->get('start_date', now()->startOfMonth()->toDateString());
         $endDate = $request->get('end_date', now()->toDateString());
@@ -7368,6 +7386,8 @@ class AppController extends Controller
             ->take(10)
             ->get();
 
+        TenantContext::setBranch($headerBranch);
+
         return view('app.finance.expense_report', compact(
             'tenant',
             'branches',
@@ -7405,7 +7425,11 @@ class AppController extends Controller
         }
         $branches = Branch::where('tenant_id', $tenant->id)->get();
         $branchId = $request->filled('branch_id') && $request->branch_id !== 'all' ? (int) $request->branch_id : null;
-        $activeBranch = $branchId ? $branches->firstWhere('id', $branchId) : $branches->first();
+        abort_if($branchId !== null && ! $branches->contains('id', $branchId), 404);
+        $activeBranch = $branches->firstWhere('id', $branchId);
+        // Scope every query below to the chosen branch (or all), not the header's active branch.
+        $headerBranch = TenantContext::getBranch();
+        TenantContext::setBranch($activeBranch);
 
         $startDate = $request->get('start_date', now()->startOfMonth()->toDateString());
         $endDate = $request->get('end_date', now()->toDateString());
@@ -7509,11 +7533,8 @@ class AppController extends Controller
         $sources = [];
         foreach ($allMembers as $m) {
             $meta = is_array($m->metadata) ? $m->metadata : (is_string($m->metadata) ? json_decode($m->metadata, true) : []);
-            $src = $meta['referral_source'] ?? $meta['source'] ?? 'Walk-in';
+            $src = $meta['referral_source'] ?? $meta['source'] ?? 'Not recorded';
             $sources[$src] = ($sources[$src] ?? 0) + 1;
-        }
-        if (empty($sources) && $totalMembers > 0) {
-            $sources['Walk-in'] = $totalMembers;
         }
 
         // Demographics: Fitness Goals
@@ -7525,16 +7546,8 @@ class AppController extends Controller
                 $goals[$g] = ($goals[$g] ?? 0) + 1;
             }
         }
-        if (empty($goals) && $totalMembers > 0) {
-            $genFit = max(1, $totalMembers - 2);
-            $goals['General Fitness'] = $genFit;
-            if ($totalMembers >= 2) {
-                $goals['Muscle Gain'] = 1;
-            }
-            if ($totalMembers >= 3) {
-                $goals['Weight Loss'] = 1;
-            }
-        }
+
+        TenantContext::setBranch($headerBranch);
 
         return view('app.finance.member_report_pdf', compact(
             'tenant',

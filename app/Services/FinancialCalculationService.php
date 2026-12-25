@@ -20,6 +20,54 @@ class FinancialCalculationService
             ->when($branch !== null, fn ($q) => $q->where('branch_id', $branch))->collected();
     }
 
+    /**
+     * Supplement sales are tracked in three places (stock log, order, member receipt).
+     * Money is taken from exactly one of them: the receipt for members, the paid
+     * order for walk-ins. The stock log of an order is never income by itself.
+     */
+    public function supplements(int $tenant, ?int $branch = null): array
+    {
+        $ledger = ['references' => [], 'receipts' => [], 'walkins' => [], 'refunds' => []];
+        if (! Schema::hasTable('supplement_orders')) {
+            return $ledger;
+        }
+        $orders = DB::table('supplement_orders')->where('tenant_id', $tenant)->get();
+        $ledger['references'] = $orders->pluck('reference')->all();
+        $ledger['receipts'] = $orders->pluck('member_payment_id')->filter()->unique()->values()->all();
+        $inBranch = fn ($row) => $branch === null || (int) $row->branch_id === $branch;
+        $event = fn ($row, $at, $amount, $paymentId = null) => [
+            'date' => substr((string) $at, 0, 10), 'reference' => $row->reference, 'amount' => $amount,
+            'method' => strtoupper($row->payment_method ?: 'Unknown'), 'branch' => $row->branch_id,
+            'payment_id' => $paymentId,
+        ];
+
+        foreach ($orders->whereNull('member_id')->whereNull('member_payment_id')
+            ->whereIn('payment_status', ['PAID', 'REFUNDED'])->filter($inBranch) as $order) {
+            $ledger['walkins'][] = $event($order, $order->created_at, (float) $order->total_amount);
+        }
+
+        $cancelled = $orders->where('order_status', 'CANCELLED')->where('payment_status', 'REFUNDED');
+        foreach ($cancelled->whereNull('member_payment_id')->whereNull('member_id')->filter($inBranch) as $order) {
+            $ledger['refunds'][] = $event($order, $order->updated_at, (float) $order->total_amount);
+        }
+        foreach ($cancelled->whereNotNull('member_payment_id')->groupBy('member_payment_id') as $paymentId => $group) {
+            $receipt = $this->receipts($tenant, $branch)->find($paymentId);
+            if (! $receipt) {
+                continue;
+            }
+            // A refund already recorded by hand against this receipt is not counted again.
+            $recorded = DB::table('recorded_refunds')->where('tenant_id', $tenant)
+                ->where('payment_id', $paymentId)->sum('amount_paise') / 100;
+            $due = round(min((float) $group->sum('total_amount'), (float) $receipt->amount) - $recorded, 2);
+            if ($due > 0) {
+                $last = $group->sortBy('updated_at')->last();
+                $ledger['refunds'][] = $event($last, $last->updated_at, $due, (int) $paymentId);
+            }
+        }
+
+        return $ledger;
+    }
+
     public function merchandise(int $tenant, ?int $branch, ?string $start, ?string $end): array
     {
         $end ??= now()->toDateString();
@@ -27,7 +75,16 @@ class FinancialCalculationService
             ->when($branch !== null, fn ($q) => $q->where('branch_id', $branch))
             ->when($start, fn ($q) => $q->where('created_at', '>=', $start.' 00:00:00'))
             ->where('created_at', '<', Carbon::parse($end)->addDay()->startOfDay());
+        $ledger = $this->supplements($tenant, $branch);
+        $pos->where(fn ($q) => $q->whereNull('reference_number')->orWhereNotIn('reference_number', $ledger['references']));
         $posSales = (float) ($pos->selectRaw('SUM(quantity * unit_price) as total')->value('total') ?? 0);
+        $within = fn ($row) => (! $start || $row['date'] >= $start) && $row['date'] <= $end;
+        $supplementReceipts = (float) $this->receipts($tenant, $branch)->whereIn('id', $ledger['receipts'])
+            ->when($start, fn ($q) => $q->where('payment_date', '>=', $start))
+            ->where('payment_date', '<=', $end)->sum('amount');
+        $posSales = round($posSales + $supplementReceipts
+            + array_sum(array_column(array_filter($ledger['walkins'], $within), 'amount')), 2);
+        $supplementRefunds = round(array_sum(array_column(array_filter($ledger['refunds'], $within), 'amount')), 2);
         $fuelIncome = 0.0;
         if (Schema::hasTable('fuel_orders')) {
             $base = DB::table('fuel_orders')->where('tenant_id', $tenant)
@@ -43,7 +100,7 @@ class FinancialCalculationService
             $fuelIncome = ((int) $paid - (int) $refund) / 100;
         }
 
-        return ['posSales' => $posSales, 'fuelIncome' => $fuelIncome];
+        return compact('posSales', 'fuelIncome', 'supplementReceipts', 'supplementRefunds');
     }
 
     public function resolvePtPackage(MemberPayment $payment): ?MemberPtPackage

@@ -1,6 +1,6 @@
 @php
     $print = $format === 'pdf';
-    $params = compact('from','to','branch');
+    $params = compact('from','to') + ['branch' => $branch ?? 'all'];
     $active = is_string(request('tab')) && array_key_exists(request('tab'),$sheets) ? request('tab','Overview') : 'Overview';
     $money = ['Gross','Discount','Tax','Credit','Billed','Received','Refunds','Net','Opening','Bill','Paid to date','Credits','Closing','Amount','Refund','Value','Difference'];
 @endphp
@@ -61,11 +61,9 @@
                 @endfor
             </select>
             <select name="branch" aria-label="Branch">
-                @unless(\App\Services\TenantContext::getBranchId())<option value="">All branches</option>@endunless
+                <option value="all" @selected(!$branch)>All branches</option>
                 @foreach($branches as $b)
-                    @if(!\App\Services\TenantContext::getBranchId() || $b->id == $branch)
-                        <option value="{{ $b->id }}" @selected($branch==$b->id)>{{ $b->name }}</option>
-                    @endif
+                    <option value="{{ $b->id }}" @selected($branch==$b->id)>{{ $b->name }}</option>
                 @endforeach
             </select>
             <button class="primary">Apply</button>
