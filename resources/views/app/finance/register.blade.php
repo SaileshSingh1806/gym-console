@@ -1,7 +1,7 @@
 @php
     $print = $format === 'pdf';
     $params = compact('from','to','branch');
-    $active = array_key_exists(request('tab','Overview'),$sheets) ? request('tab','Overview') : 'Overview';
+    $active = is_string(request('tab')) && array_key_exists(request('tab'),$sheets) ? request('tab','Overview') : 'Overview';
     $money = ['Gross','Discount','Tax','Credit','Billed','Received','Refunds','Net','Opening','Bill','Paid to date','Credits','Closing','Amount','Refund','Value','Difference'];
 @endphp
 <x-app-layout header="Financial Report">
@@ -131,9 +131,15 @@
                 @forelse($rows as $row)
                     <tr>@foreach($row as $i=>$cell)
                         @if(in_array($columns[$i],$money))
-                            <td class="num">{{ number_format($cell,2) }}</td>
+                            <td class="num">{{ $cell === null ? '—' : number_format($cell,2) }}</td>
                         @else
-                            <td>{{ $cell ?? '—' }}</td>
+                            <td>
+                                @if(!$print && $name==='Collections' && $i===1 && $row[9] && auth()->user()->hasPermission('payments.refund'))
+                                    <a class="underline" href="{{ route('app.finance.register',$params+['tab'=>'Refunds','receipt'=>$cell]) }}">{{ $cell }}</a>
+                                @else
+                                    {{ $cell ?? '—' }}
+                                @endif
+                            </td>
                         @endif
                     @endforeach</tr>
                 @empty
