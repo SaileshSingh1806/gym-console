@@ -194,6 +194,9 @@ class GeneralWorkoutPortalTest extends TestCase
         $this->actingAs($this->ownerA)->get($url)->assertOk()->assertSee('Review announcement');
         $input = ['title'=>'Notice','body'=>'New hours','category'=>'announcement','inbox'=>1,
             'audience'=>'active','branch'=>$this->branchA->id,'timing'=>'now','request_id'=>(string) \Illuminate\Support\Str::uuid()];
+        $this->memberA->update(['metadata'=>['portal_access_enabled'=>false]]);
+        $this->postJson($url,$input+['preview'=>1])->assertOk()->assertJson(['inbox'=>0,'push'=>0]);
+        $this->memberA->update(['metadata'=>['portal_access_enabled'=>true]]);
         $this->postJson($url,$input+['preview'=>1])->assertOk()->assertJson(['inbox'=>1,'push'=>0]);
         $this->assertDatabaseCount('gym_broadcasts',0);
         $this->post($url,$input+['confirmed'=>1])->assertRedirect();
