@@ -329,7 +329,7 @@
                             <x-nav-sub :href="route('app.finance.expense-report')" :active="$is('app.finance.expense-report', 'app.finance.member-report', 'app.reports.*')">Member report</x-nav-sub>
                         @endif
                         @if($user->hasPermission('reports.balance_sheet'))
-                            <x-nav-sub :href="route('app.finance.balance-sheet')" :active="$is('app.finance.balance-sheet', 'app.balance-sheet.*')">Balance sheet</x-nav-sub>
+                            <x-nav-sub :href="route('app.finance.register')" :active="$is('app.finance.register','app.finance.balance-sheet', 'app.balance-sheet.*')">Financial Report</x-nav-sub>
                         @endif
                         @if($user->hasAnyPermission($expensePerms))
                             <x-nav-sub :href="route('app.expenses.index')" :active="$is('app.expenses.*')">Expenses</x-nav-sub>
