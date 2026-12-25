@@ -66,6 +66,9 @@
         mode:@js($mode), title:'', body:'', group:'specific', branch:'', timing:'now', inbox:true, push:@js($ready),
         review:null, error:'', busy:false, image:'',
         directory:@js($directory), chosen:[], query:'', limit:30,
+        get portalCount() {
+            return this.directory.filter(person => !this.branch || person.branch === this.branch).length;
+        },
         get matches() {
             const term = this.query.trim().toLowerCase();
             return this.directory.filter(person => (!this.branch || person.branch === this.branch)
@@ -119,7 +122,11 @@
                 @csrf
                 <input type="hidden" name="request_id" value="{{ \Illuminate\Support\Str::uuid() }}">
                 <fieldset :disabled="busy">
-                    <h2>Recipients</h2>
+                    <div>
+                        <h2>Recipients</h2>
+                        <small aria-live="polite" x-text="'Portal access enabled · ' + portalCount + (portalCount === 1 ? ' member' : ' members')"></small>
+                        <p class="text-sm mt-1">Only members with portal access enabled can receive announcements.</p>
+                    </div>
                     <div class="pair">
                         <label>Branch
                             <select name="branch" x-model="branch" @change="resetMembers()" class="w-full mt-1 rounded-lg">
@@ -165,7 +172,7 @@
                                 </label>
                             </template>
                             <button type="button" class="w-full py-3 underline" x-show="matches.length>limit" @click="limit+=30">Show more members</button>
-                            <p class="p-4 text-center" x-show="!matches.length">No matches. Check the branch, name or member ID.</p>
+                            <p class="p-4 text-center" x-show="!matches.length">No matching members. Check the branch or enable portal access in the member profile.</p>
                         </div>
                     </div>
                     <h2 class="divider">Announcement</h2>
