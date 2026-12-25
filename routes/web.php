@@ -429,6 +429,11 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
         Route::delete('/expenses/{id}', [AppController::class, 'deleteExpense'])->name('app.expenses.delete')->whereNumber('id')->middleware('permission:expenses.delete');
         Route::post('/expenses/categories', [AppController::class, 'storeExpenseCategory'])->name('app.expenses.categories.store')->middleware('permission:expenses.categories,expenses.create');
 
+        Route::middleware('permission:reports.balance_sheet')->group(function () {
+            Route::get('/finance/report', [\App\Http\Controllers\Web\FinanceRegisterController::class, 'index'])->name('app.finance.register');
+            Route::post('/finance/record-refund', [\App\Http\Controllers\Web\FinanceRegisterController::class, 'record'])
+                ->middleware(['permission:payments.refund','throttle:20,1'])->name('app.finance.record-refund');
+        });
         Route::get('/finance/balance-sheet', [AppController::class, 'balanceSheet'])->name('app.finance.balance-sheet')->middleware('permission:reports.balance_sheet');
         Route::get('/finance/balance-sheet/pdf', [AppController::class, 'balanceSheetPdf'])->name('app.finance.balance-sheet.pdf')->middleware('permission:reports.balance_sheet');
         Route::get('/balance-sheet', [AppController::class, 'balanceSheet'])->name('app.balance-sheet.index')->middleware('permission:reports.balance_sheet');

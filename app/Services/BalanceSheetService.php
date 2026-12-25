@@ -42,9 +42,13 @@ class BalanceSheetService
             $tenantId, $branchId, $start->toDateString(), $end->toDateString());
 
         $otherIncome = $serviceIncome + $ptIncome + $fuelIncome;
-        $totalIncome = round($membershipIncome + $posSales + $otherIncome, 2);
+        $recordedRefunds = DB::table('recorded_refunds')->where('tenant_id',$tenantId)
+            ->when($branchId !== null, fn ($q) => $q->where('branch_id',$branchId))
+            ->whereBetween('refunded_on',[$start->toDateString(),$end->toDateString()])
+            ->sum('amount_paise') / 100;
+        $totalIncome = round($membershipIncome + $posSales + $otherIncome - $recordedRefunds, 2);
 
-        return compact('membershipIncome', 'ptIncome', 'serviceIncome', 'posSales', 'fuelIncome', 'otherIncome', 'totalIncome');
+        return compact('recordedRefunds', 'membershipIncome', 'ptIncome', 'serviceIncome', 'posSales', 'fuelIncome', 'otherIncome', 'totalIncome');
     }
 
     private function expenses(int $tenantId, ?int $branchId, CarbonImmutable $start, CarbonImmutable $end)

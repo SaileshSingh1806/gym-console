@@ -115,6 +115,9 @@
             if (($ptIncome ?? 0) != 0) {
                 $incList[] = ['name' => 'Personal Training (PT) Packages', 'amount' => $ptIncome];
             }
+            if ($recordedRefunds > 0) {
+                $incList[] = ['name' => 'Less recorded refunds', 'amount' => -$recordedRefunds];
+            }
             if ($fuelIncome != 0) {
                 $incList[] = ['name' => 'Fuel Bar (net of refunds)', 'amount' => $fuelIncome];
             }

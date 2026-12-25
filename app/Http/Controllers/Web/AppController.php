@@ -1539,6 +1539,10 @@ class AppController extends Controller
             }
             $name = $member->full_name;
     
+            if (DB::table('recorded_refunds')->where('tenant_id',$member->tenant_id)
+                ->whereIn('payment_id',MemberPayment::where('member_id',$member->id)->select('id'))->exists()) {
+                return back()->with('error','This member has recorded refunds.');
+            }
             // Cascade delete associated payments and memberships
             MemberPayment::where('member_id', $member->id)->delete();
             Membership::where('member_id', $member->id)->delete();
@@ -2827,18 +2831,10 @@ class AppController extends Controller
         if ($request->filled('type') && $request->type !== 'all') {
             $type = strtolower($request->type);
             if ($type === 'pt') {
-                $query->where(function ($q) {
-                    $q->where('notes', 'like', '%PT Package%')
-                      ->orWhere('notes', 'like', '%Personal Training%');
-                });
+                $query->personalTraining();
             } elseif ($type === 'gym') {
-                $query->where(function ($q) {
-                    $q->whereNull('notes')
-                      ->orWhere(function ($sq) {
-                          $sq->where('notes', 'not like', '%PT Package%')
-                             ->where('notes', 'not like', '%Personal Training%');
-                      });
-                });
+                $query->whereNull('member_pt_package_id')->where(fn ($q) => $q->whereNull('notes')
+                    ->orWhere(fn ($n) => $n->where('notes','not like','%PT Package%')->where('notes','not like','%Personal Training%')));
             }
         }
 
@@ -3204,6 +3200,9 @@ class AppController extends Controller
             Member::where('tenant_id', $payment->tenant_id)->lockForUpdate()->findOrFail($payment->member_id);
             $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
             $payment = MemberPayment::with('membership')->findOrFail($id);
+            if (DB::table('recorded_refunds')->where('tenant_id',$payment->tenant_id)->where('payment_id',$payment->id)->exists()) {
+                return back()->with('error', 'A recorded refund protects this receipt from reversal or deletion.');
+            }
             if (\App\Services\MembershipCreditService::protectedPayment($payment)) {
                 return back()->with('error', 'This receipt is linked to a membership credit and cannot be reversed or deleted.');
             }
@@ -3242,6 +3241,9 @@ class AppController extends Controller
             }
     
             $payment = MemberPayment::with('membership')->where('tenant_id', $tenant->id)->findOrFail($id);
+            if (DB::table('recorded_refunds')->where('tenant_id',$payment->tenant_id)->where('payment_id',$payment->id)->exists()) {
+                return back()->with('error', 'A recorded refund protects this receipt from reversal or deletion.');
+            }
             if (\App\Services\MembershipCreditService::protectedPayment($payment)) {
                 return back()->with('error', 'This receipt is linked to a membership credit and cannot be reversed or deleted.');
             }
