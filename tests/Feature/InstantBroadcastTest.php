@@ -12,6 +12,7 @@ class InstantBroadcastTest extends TestCase
 {
     public function test_manual_delivery_respects_scope_schedule_and_retry_cursor(): void
     {
+        \App\Services\TenantContext::reset();
         config(['database.connections.alert_test' => ['driver'=>'sqlite', 'database'=>':memory:']]);
         DB::setDefaultConnection('alert_test');
         DB::statement('CREATE TABLE users (id INTEGER PRIMARY KEY, tenant_id INTEGER, role TEXT, status TEXT, deleted_at TEXT)');
@@ -40,7 +41,9 @@ class InstantBroadcastTest extends TestCase
         $this->assertSame('unchanged', $alerts->deliver($other, $campaign, true));
         $this->assertSame(0, DB::table('member_alerts')->count());
 
+        $this->assertSame(101, MemberAlerts::audience($gym, 1, 'specific', range(1,102))->count());
         $alerts->broadcasts($gym);
+        $this->assertNull(DB::table('gym_broadcasts')->value('delivery_error'));
         $this->assertSame(100, DB::table('member_alerts')->count());
         DB::table('gym_broadcasts')->update(['delivery_error'=>'Interrupted']);
         $alerts->broadcasts($gym);
