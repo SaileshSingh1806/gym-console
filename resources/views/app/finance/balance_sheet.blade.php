@@ -103,7 +103,7 @@
             <div class="p-4 sm:p-5 rounded-xl bg-surface dark:bg-surface border border-line dark:border-line relative overflow-hidden">
                 <div class="flex items-center gap-1.5 sm:gap-2 text-emerald-600 dark:text-emerald-400 text-xs sm:text-xs font-semibold mb-1">
                     <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 14l-7 7m0 0l-7-7m7 7V3"/></svg>
-                    <span class="truncate">Total Income</span>
+                    <span class="truncate">Net Collection</span>
                 </div>
                 <div class="text-xl sm:text-2xl lg:text-3xl font-semibold text-emerald-600 dark:text-emerald-400 tracking-tight truncate">
                     {{ $currency }}{{ number_format($totalIncome, 2) }}
@@ -127,10 +127,10 @@
                 </div>
             </div>
 
-            <!-- 3. Net Profit -->
+            <!-- 3. Cash Surplus -->
             <div class="p-4 sm:p-5 rounded-xl bg-surface dark:bg-surface border border-line dark:border-line relative overflow-hidden">
                 <div class="text-xs sm:text-xs font-semibold text-sky-600 dark:text-sky-400 mb-1 truncate">
-                    Net Profit
+                    Cash Surplus
                 </div>
                 <div class="text-xl sm:text-2xl lg:text-3xl font-semibold text-sky-600 dark:text-sky-400 tracking-tight truncate">
                     {{ $currency }}{{ number_format($netProfit, 2) }}
@@ -279,6 +279,12 @@
                         </div>
                     </div>
 
+                    @if($recordedRefunds > 0)
+                        <div class="flex items-center justify-between">
+                            <span>Recorded refunds</span>
+                            <span>−{{ $currency }}{{ number_format($recordedRefunds, 2) }}</span>
+                        </div>
+                    @endif
                     <!-- POS Sales -->
                     <div class="space-y-1.5">
                         <div class="flex items-center justify-between">
