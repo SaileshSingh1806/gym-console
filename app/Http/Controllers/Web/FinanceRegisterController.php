@@ -15,7 +15,7 @@ class FinanceRegisterController
         $tenant = TenantContext::getTenant() ?? $request->user()->tenant;
         abort_unless($tenant, 403);
         $data = $request->validate([
-            'from'=>'nullable|date_format:Y-m-d', 'to'=>'nullable|date_format:Y-m-d',
+            'tab'=>'nullable|string|max:40', 'from'=>'nullable|date_format:Y-m-d', 'to'=>'nullable|date_format:Y-m-d',
             'receipt'=>'nullable|string|max:100','branch'=>'nullable|integer|min:1', 'format'=>'nullable|in:pdf,xlsx',
             'fy'=>'nullable|integer|min:2000|max:2100',
         ]);
@@ -34,6 +34,9 @@ class FinanceRegisterController
         $label = $branches->firstWhere('id',$branch)?->name ?? 'All branches';
         $format = $data['format'] ?? 'screen';
         if ($format === 'xlsx') {
+            if (!class_exists(\ZipArchive::class)) {
+                return back()->withErrors(['export'=>'Enable PHP ZipArchive for Excel exports. Print / PDF is available.']);
+            }
             return app(FinanceWorkbook::class)->download($sheets, $tenant->name, $label, $from, $to);
         }
         $receipt = null;
@@ -73,6 +76,12 @@ class FinanceRegisterController
             if (!$p->payment_date || $p->payment_date->toDateString() > $data['refunded_on']
                 || $used + $amount > round($p->amount * 100) || MembershipCreditService::protectedPayment($p)) {
                 throw ValidationException::withMessages(['amount'=>'Check date, available receipt balance and linked credits.']);
+            }
+            $source = $p->member_pt_package_id ? 'source_pt_package_id' : 'source_membership_id';
+            $packageId = $p->member_pt_package_id ?: $p->membership_id;
+            if ($packageId && DB::table('member_package_conversions')->where('tenant_id',$tenant->id)
+                ->where($source,$packageId)->exists()) {
+                throw ValidationException::withMessages(['amount'=>'Receipt already transferred to another package. Review the conversion before recording a refund.']);
             }
             $inserted = DB::table('recorded_refunds')->insertOrIgnore([
                 'tenant_id'=>$tenant->id,'branch_id'=>$p->branch_id,'payment_id'=>$p->id,
