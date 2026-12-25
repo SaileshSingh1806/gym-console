@@ -76,6 +76,27 @@ class FinanceRegisterTest extends TestCase
         $zip->close();
     }
 
+    public function test_later_payment_does_not_erase_previous_month_dues(): void
+    {
+        $this->travelTo(now()->setDate(2026,1,5));
+        $plan = $this->membershipPlan('Annual',15000,1,'years');
+        $package = $this->membership($plan,15000);
+        foreach (['2026-01-05'=>5000,'2026-02-05'=>10000] as $date=>$amount) {
+            MemberPayment::create(['tenant_id'=>$this->tenant->id,'branch_id'=>$this->branch->id,
+                'member_id'=>$this->member->id,'membership_id'=>$package->id,'amount'=>$amount,
+                'payment_date'=>$date,'payment_method'=>'cash']);
+        }
+        $this->travelTo(now()->setDate(2026,2,8));
+        $report = app(\App\Services\FinanceRegister::class);
+        $jan = $report->build($this->tenant->id,null,'2026-01-01','2026-01-31')['Overview'][1];
+        $feb = $report->build($this->tenant->id,null,'2026-02-01','2026-02-28')['Overview'][1];
+        $this->assertEquals(10000,$jan[10][1]);
+        $this->assertEquals(10000,$feb[9][1]);
+        $this->assertEquals(0,$feb[10][1]);
+        $this->assertEquals(0,$feb[3][1]);
+        $this->assertEquals(10000,$feb[4][1]);
+    }
+
     private function membershipPlan(string $name, float $price, int $duration, string $type): MembershipPlan
     {
         return MembershipPlan::create(['tenant_id' => $this->tenant->id, 'name' => $name, 'duration_type' => $type, 'duration_value' => $duration, 'price' => $price, 'tax_rate' => 0, 'is_active' => true]);
