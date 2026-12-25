@@ -18,6 +18,9 @@ class MembershipCreditService
 
     public static function eligible(MemberPayment $payment): bool
     {
+        if (DB::table('recorded_refunds')->where('payment_id',$payment->id)->exists()) {
+            return false;
+        }
         $membership = $payment->membership;
         $plan = $membership?->plan;
         if (! $membership || $membership->trashed() || ! $plan) {
