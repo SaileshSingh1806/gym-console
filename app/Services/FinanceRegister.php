@@ -23,7 +23,7 @@ class FinanceRegister
         $users = DB::table('users')->where('tenant_id',$tenant)->pluck('name','id');
         $branches = DB::table('branches')->where('tenant_id',$tenant)->pluck('name','id');
         $sales = $collections = $expenses = $refunds = $dues = $adjustments = $review = $modes = [];
-        $payments = $refunded = $receiptNames = [];
+        $payments = $receiptNames = [];
         $gross = $discount = $billed = $received = $returned = $spent = $opening = $closing = $tax = 0;
         $cash = function ($date,$ref,$party,$type,$mode,$amount,$trace,$staff,$location,$id = null)
             use (&$collections,&$received,&$modes,$branches) {
@@ -161,6 +161,23 @@ class FinanceRegister
             ['Cash surplus',($received-$returned-$spent)/100],['Opening dues',$opening/100],['Closing dues',$closing/100],
         ];
         $sorted = fn ($rows) => collect($rows)->sortByDesc(fn ($row) => $row[0])->values()->all();
+        $grouped = [];
+        foreach ($sales as $row) {
+            foreach (['Service'=>$row[3],'Branch'=>$row[9]] as $group=>$label) {
+                $grouped[$group][$label]['billing'] = ($grouped[$group][$label]['billing'] ?? 0) + $this->money($row[8]);
+            }
+        }
+        foreach ($collections as $row) {
+            foreach (['Service'=>$row[3],'Branch'=>$row[8],'Collector'=>$row[7]] as $group=>$label) {
+                $grouped[$group][$label]['receipts'] = ($grouped[$group][$label]['receipts'] ?? 0) + $this->money($row[5]);
+            }
+        }
+        $breakdown = [];
+        foreach ($grouped as $group=>$items) {
+            foreach ($items as $label=>$values) {
+                $breakdown[] = [$group,$label,$group === 'Collector' ? null : ($values['billing'] ?? 0)/100,($values['receipts'] ?? 0)/100];
+            }
+        }
         return [
             'Overview'=>[['Particulars','Amount'],$summary],
             'Sales'=>[['Date','Record','Member','Service','Gross','Discount','Tax','Credit','Billed','Branch'],$sorted($sales)],
@@ -170,11 +187,13 @@ class FinanceRegister
             'Expenses'=>[['Date','Voucher','Category','Description','Mode','Amount','Branch'],$expenses],
             'Refunds'=>[['Date','Receipt','Member','Mode','Refund','Reference','Reason','Recorded by','Branch'],$sorted($refunds)],
             'Adjustments'=>[['Date','Record','Member','Event','Value'],$sorted($adjustments)],
+            'Breakdown'=>[['Group','Name','Billed','Received'],$breakdown],
             'Review'=>[['Record','Reconciliation check','Difference'],$review],
         ];
     }
 
     public const NOTES = [
+        'Breakdown groups overlap. Compare groups separately. Collector means staff receiving payment. Sales and breakdown exclude subsequent cancellation adjustments.',
         'Billing uses package creation or start date. Sales show original entries. Net billing includes cancellation adjustments.',
         'Historical dues are reconstructed from linked receipts and credits. Changed, deleted or unlinked records can affect earlier periods. Verify against originals.',
         'Refunds reduce cash on their actual date. They do not change the original bill, access or amount owed. Post any separate cancellation or credit independently.',
