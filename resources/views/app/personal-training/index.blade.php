@@ -958,8 +958,8 @@
                                             <a href="{{ route('app.pt-packages.invoice', $pkg->id) }}" 
                                                target="_blank" 
                                                title="View / Print Tax Invoice" 
-                                               class="px-2 py-1 rounded bg-raised hover:bg-amber-50 text-fg-muted hover:text-amber-600 border border-line dark:bg-raised dark:hover:bg-amber-500/20 dark:text-fg-muted dark:hover:text-amber-400 dark:border-line text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer">
-                                                <svg class="w-3 h-3 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                               class="px-2 py-1 rounded bg-raised hover:bg-amber-50 text-fg-muted hover:text-amber-600 border border-line dark:bg-raised dark:hover:bg-amber-500/20 dark:text-fg-muted dark:hover:text-amber-400 dark:border-line text-xs font-semibold flex items-center gap-1 whitespace-nowrap transition-all cursor-pointer">
+                                                <svg class="w-3 h-3 text-amber-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                                                 <span>Invoice</span>
                                             </a>
 
@@ -968,18 +968,18 @@
                                                 <button type="button" 
                                                         @click="openLogQrModal({{ $pkg->member_id }}, {{ $pkg->id }}, '{{ addslashes($pkg->member?->full_name ?? '') }}', '{{ addslashes($pkg->package_name) }}', {{ $pkg->remaining_sessions }}, '{{ $pkg->trainer_id ?? '' }}')" 
                                                         title="Log session with Member QR scan" 
-                                                        class="px-2 py-1 rounded bg-amber-500/15 hover:bg-amber-500/25 text-amber-600 dark:text-amber-400 text-xs font-semibold border border-amber-500/30 flex items-center gap-1 transition-all cursor-pointer"
+                                                        class="px-2 py-1 rounded bg-amber-500/15 hover:bg-amber-500/25 text-amber-600 dark:text-amber-400 text-xs font-semibold border border-amber-500/30 flex items-center gap-1 whitespace-nowrap transition-all cursor-pointer"
                                                         x-show="status === 'ACTIVE' && used < total">
-                                                    <svg class="w-3 h-3 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/></svg>
+                                                    <svg class="w-3 h-3 text-amber-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/></svg>
                                                     <span>QR Log</span>
                                                 </button>
 
                                                 <form x-ref="fallbackLogForm" action="{{ route('app.pt-packages.log-session', $pkg->id) }}" method="POST" class="inline" x-show="status === 'ACTIVE' && used < total">
                                                     @csrf
                                                     @if(auth()->user()?->role === 'gym_owner')
-                                                        <button type="button" @click="openPtBulkLogModal({ id: {{ $pkg->id }}, member_name: memberName, package_name: packageName, remaining_sessions: Math.max(0, total - used) }, () => executeLogOne())" :disabled="logging || used >= total" title="Log today's session or missed past dates" class="px-2 py-1 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/15 dark:hover:bg-emerald-500/25 dark:text-emerald-400 text-xs font-semibold dark:border-emerald-500/30 flex items-center gap-1 transition-all disabled:opacity-50 cursor-pointer">
+                                                        <button type="button" @click="openPtBulkLogModal({ id: {{ $pkg->id }}, member_name: memberName, package_name: packageName, remaining_sessions: Math.max(0, total - used) }, () => executeLogOne())" :disabled="logging || used >= total" title="Log today's session or missed past dates" class="px-2 py-1 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/15 dark:hover:bg-emerald-500/25 dark:text-emerald-400 text-xs font-semibold dark:border-emerald-500/30 flex items-center gap-1 whitespace-nowrap transition-all disabled:opacity-50 cursor-pointer">
                                                     @else
-                                                        <button type="button" @click="logOne()" :disabled="logging || used >= total" title="Log 1 session completed" class="px-2 py-1 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/15 dark:hover:bg-emerald-500/25 dark:text-emerald-400 text-xs font-semibold dark:border-emerald-500/30 flex items-center gap-1 transition-all disabled:opacity-50 cursor-pointer">
+                                                        <button type="button" @click="logOne()" :disabled="logging || used >= total" title="Log 1 session completed" class="px-2 py-1 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/15 dark:hover:bg-emerald-500/25 dark:text-emerald-400 text-xs font-semibold dark:border-emerald-500/30 flex items-center gap-1 whitespace-nowrap transition-all disabled:opacity-50 cursor-pointer">
                                                     @endif
                                                         <template x-if="!logging">
                                                             <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
@@ -1007,14 +1007,14 @@
                                                 @if((float) $pkg->paid_amount < (float) $pkg->final_amount)
                                                     <button type="button" @click="openPtCollectModal({{ Js::from($ptPkgPayload) }})"
                                                         title="Collect partial / balance payment"
-                                                        class="px-2 py-1 rounded bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-500 text-xs font-semibold border border-emerald-500/30 transition-all cursor-pointer">
-                                                        Collect Pay
+                                                        class="px-2 py-1 rounded bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-500 text-xs font-semibold border border-emerald-500/30 whitespace-nowrap transition-all cursor-pointer">
+                                                        Pay Due
                                                     </button>
                                                 @endif
                                                 <button type="button" @click="openPtChangeModal({{ Js::from($ptPkgPayload) }})"
                                                     title="Upgrade or downgrade PT package"
-                                                    class="px-2 py-1 rounded bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-400 text-xs font-semibold border border-indigo-500/30 transition-all cursor-pointer">
-                                                    Upgrade / Downgrade
+                                                    class="px-2 py-1 rounded bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-400 text-xs font-semibold border border-indigo-500/30 whitespace-nowrap transition-all cursor-pointer">
+                                                    Change
                                                 </button>
                                                 <form action="{{ route('app.pt-packages.cancel', $pkg->id) }}" method="POST" 
                                                       data-confirm="Are you sure you want to cancel this PT package for {{ addslashes($pkg->member->full_name ?? 'this member') }}?" 
