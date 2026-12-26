@@ -1186,6 +1186,8 @@ class AppController extends Controller
                     }
                     return $redir;
                 }
+            } else {
+                $this->syncMatchingLeadsToPaidForMember($member, (float) ($membership->paid_amount ?? $membership->final_amount ?? 0));
             }
 
             $successMsg = $enrolledGroupCount > 0
@@ -2036,6 +2038,8 @@ class AppController extends Controller
                     ! empty($validated['notes']) ? trim($validated['notes']) : null
                 );
             }
+
+            $this->syncMatchingLeadsToPaidForMember($member, $initialPay > 0 ? $initialPay : (float) ($membership->final_amount ?? 0));
 
             return back()->with('success', "New subscription '{$plan->name}' assigned to '{$member->full_name}' successfully!");
         } catch (\Illuminate\Validation\ValidationException | \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
@@ -6574,6 +6578,72 @@ class AppController extends Controller
         return back()->with('success', "Lead stage updated to {$lead->formatted_stage}".(isset($updateData['estimated_value']) && $updateData['estimated_value'] > 0 ? " (Paid: {$updateData['estimated_value']})" : '').'.');
     }
 
+    protected function syncMatchingLeadsToPaidForMember(Member $member, ?float $paidAmount = null): ?Lead
+    {
+        $rawPhone = trim((string) ($member->phone ?? ''));
+        $digits = preg_replace('/\D+/', '', $rawPhone);
+        $last10 = strlen($digits) >= 10 ? substr($digits, -10) : $digits;
+        $email = trim((string) ($member->email ?? ''));
+
+        if ($last10 === '' && $email === '') {
+            return null;
+        }
+
+        $matchingLeads = Lead::where('tenant_id', $member->tenant_id)
+            ->where(function ($q) {
+                $q->whereNull('status')
+                    ->orWhereNotIn('status', ['CONVERTED']);
+            })
+            ->whereRaw("UPPER(COALESCE(stage, '')) NOT IN ('PAID', 'CONVERTED')")
+            ->where(function ($q) use ($rawPhone, $last10, $email) {
+                $hasCondition = false;
+                if ($rawPhone !== '') {
+                    $q->where('phone', $rawPhone);
+                    $hasCondition = true;
+                }
+                if ($last10 !== '') {
+                    $method = $hasCondition ? 'orWhere' : 'where';
+                    $q->{$method}('phone', 'like', '%' . $last10);
+                    $hasCondition = true;
+                }
+                if ($email !== '') {
+                    $method = $hasCondition ? 'orWhere' : 'where';
+                    $q->{$method}('email', $email);
+                }
+            })
+            ->get();
+
+        if ($matchingLeads->isEmpty()) {
+            return null;
+        }
+
+        $firstMatched = null;
+        foreach ($matchingLeads as $lead) {
+            if (! $firstMatched) {
+                $firstMatched = $lead;
+            }
+            $update = [
+                'status' => 'CONVERTED',
+                'stage' => 'PAID',
+                'converted_member_id' => $member->id,
+                'notes' => trim(($lead->notes ? $lead->notes . ' | ' : '') . "Auto-marked Paid from Member: {$member->full_name} ({$member->member_code})"),
+            ];
+            if ($lead->trial_status === 'upcoming') {
+                $update['trial_status'] = 'completed';
+            }
+            if ($paidAmount !== null && $paidAmount > 0 && (float) ($lead->estimated_value ?? 0) <= 0) {
+                $update['estimated_value'] = $paidAmount;
+            }
+            $lead->update($update);
+        }
+
+        if (! $member->lead_id && $firstMatched) {
+            $member->update(['lead_id' => $firstMatched->id]);
+        }
+
+        return $firstMatched;
+    }
+
     protected function convertLeadToMember(Lead $lead, ?float $paidAmount = null): ?Member
     {
         $tenant = $lead->tenant ?? TenantContext::getTenant() ?? auth()->user()?->tenant;
@@ -6583,18 +6653,35 @@ class AppController extends Controller
 
         $branchId = $lead->branch_id ?? session('active_branch_id') ?? TenantContext::getBranchId() ?? $tenant->branches()->first()?->id;
 
-        $member = Member::withoutGlobalScope(BranchScope::class)
-            ->where('tenant_id', $tenant->id)
-            ->where(function ($q) use ($lead) {
-                if (! empty($lead->phone)) {
-                    $q->where('phone', $lead->phone);
-                }
-                if (! empty($lead->email)) {
-                    $q->orWhere('email', $lead->email);
-                }
-            })
-            ->first();
+        $leadPhone = trim((string) ($lead->phone ?? ''));
+        $leadDigits = preg_replace('/\D+/', '', $leadPhone);
+        $leadLast10 = strlen($leadDigits) >= 10 ? substr($leadDigits, -10) : $leadDigits;
+        $leadEmail = trim((string) ($lead->email ?? ''));
 
+        $member = null;
+        if ($leadPhone !== '' || $leadLast10 !== '' || $leadEmail !== '') {
+            $member = Member::withoutGlobalScope(BranchScope::class)
+                ->where('tenant_id', $tenant->id)
+                ->where(function ($q) use ($leadPhone, $leadLast10, $leadEmail) {
+                    $hasCondition = false;
+                    if ($leadPhone !== '') {
+                        $q->where('phone', $leadPhone);
+                        $hasCondition = true;
+                    }
+                    if ($leadLast10 !== '') {
+                        $method = $hasCondition ? 'orWhere' : 'where';
+                        $q->{$method}('phone', 'like', '%' . $leadLast10);
+                        $hasCondition = true;
+                    }
+                    if ($leadEmail !== '') {
+                        $method = $hasCondition ? 'orWhere' : 'where';
+                        $q->{$method}('email', $leadEmail);
+                    }
+                })
+                ->first();
+        }
+
+        $wasExistingMember = $member !== null;
         $nameParts = explode(' ', trim($lead->name), 2);
         $firstName = ! empty($nameParts[0]) ? $nameParts[0] : 'Lead';
         $lastName = ! empty($nameParts[1]) ? $nameParts[1] : $firstName;
@@ -6621,9 +6708,34 @@ class AppController extends Controller
             ]);
         }
 
+        if (! $lead->converted_member_id) {
+            $lead->update(['converted_member_id' => $member->id]);
+        }
+
         $amount = $paidAmount ?? (float) ($lead->estimated_value ?? 0);
         if ($amount > 0) {
             $activeMembership = $member->activeMembership;
+
+            // If the member already has an active membership with payment(s) recorded,
+            // do NOT double-charge or create a duplicate payment when marking the CRM lead Paid.
+            $alreadyPaidInMembers = $wasExistingMember
+                && $activeMembership
+                && (
+                    (float) $activeMembership->paid_amount > 0
+                    || MemberPayment::withoutGlobalScope(BranchScope::class)
+                        ->where('tenant_id', $tenant->id)
+                        ->where('membership_id', $activeMembership->id)
+                        ->exists()
+                );
+
+            if ($alreadyPaidInMembers) {
+                if ((float) ($lead->estimated_value ?? 0) <= 0) {
+                    $lead->update(['estimated_value' => (float) $activeMembership->paid_amount]);
+                }
+
+                return $member;
+            }
+
             $leadPlan = $lead->membership_plan_id ? MembershipPlan::where('tenant_id', $tenant->id)->find($lead->membership_plan_id) : null;
             $defaultPlan = $leadPlan ?? MembershipPlan::where('tenant_id', $tenant->id)->first() ?? MembershipPlan::create([
                 'tenant_id' => $tenant->id,
