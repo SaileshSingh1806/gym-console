@@ -47,6 +47,34 @@
             this.showPtCollectModal = true;
         },
         showPtChangeModal: false,
+        showPtBulkLogModal: false,
+        ptBulkLogForm: { id: null, member_name: '', package_name: '', remaining_sessions: 0, date_input: '', dates: [], start_time: '08:00', focus_area: 'PT Workout Session', notes: '' },
+        openPtBulkLogModal(pkg) {
+            this.ptBulkLogForm = {
+                id: pkg.id,
+                member_name: pkg.member_name || '',
+                package_name: pkg.package_name || '',
+                remaining_sessions: Number(pkg.remaining_sessions || 0),
+                date_input: '',
+                dates: [],
+                start_time: '08:00',
+                focus_area: 'PT Workout Session',
+                notes: ''
+            };
+            this.showPtBulkLogModal = true;
+        },
+        addPtBulkDate() {
+            const d = (this.ptBulkLogForm.date_input || '').trim();
+            if (!d) return;
+            if (!this.ptBulkLogForm.dates.includes(d)) {
+                this.ptBulkLogForm.dates.push(d);
+                this.ptBulkLogForm.dates.sort();
+            }
+            this.ptBulkLogForm.date_input = '';
+        },
+        removePtBulkDate(idx) {
+            this.ptBulkLogForm.dates.splice(idx, 1);
+        },
         ptChangeForm: { id: null, member_name: '', current_name: '', current_sessions: 0, current_final: 0, current_paid: 0, pt_plan_id: '', trainer_id: '', package_name: '', total_sessions: 12, validity_days: 30, price: 0, discount: 0, collected_amount: 0, payment_method: 'upi', notes: '' },
         openPtChangeModal(pkg) {
             this.ptChangeForm = {
@@ -960,10 +988,19 @@
                                                         'package_name' => $pkg->package_name,
                                                         'trainer_id' => $pkg->trainer_id,
                                                         'total_sessions' => (int) $pkg->total_sessions,
+                                                        'remaining_sessions' => (int) $pkg->remaining_sessions,
                                                         'final_amount' => (float) $pkg->final_amount,
                                                         'paid_amount' => (float) $pkg->paid_amount,
                                                     ];
                                                 @endphp
+                                                @if(auth()->user()?->role === 'gym_owner' && $pkg->remaining_sessions > 0)
+                                                    <button type="button" @click="openPtBulkLogModal({{ Js::from($ptPkgPayload) }})"
+                                                        title="Owner only: Bulk log missed past PT session dates"
+                                                        class="px-2 py-1 rounded bg-sky-500/15 hover:bg-sky-500/25 text-sky-400 text-xs font-semibold border border-sky-500/30 flex items-center gap-1 transition-all cursor-pointer">
+                                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                                                        <span>Past Dates</span>
+                                                    </button>
+                                                @endif
                                                 @if((float) $pkg->paid_amount < (float) $pkg->final_amount)
                                                     <button type="button" @click="openPtCollectModal({{ Js::from($ptPkgPayload) }})"
                                                         title="Collect partial / balance payment"
@@ -2868,6 +2905,72 @@
                 </form>
             </div>
         </div>
+
+        @if(auth()->user()?->role === 'gym_owner')
+        <!-- Owner-Only Bulk Log Past PT Sessions Modal -->
+        <div x-show="showPtBulkLogModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4" @click.self="showPtBulkLogModal = false">
+            <div class="w-full max-w-md rounded-2xl bg-surface dark:bg-slate-900 border border-line shadow-2xl overflow-hidden">
+                <div class="flex items-center justify-between p-4 border-b border-line">
+                    <div>
+                        <h3 class="text-base font-semibold text-fg dark:text-white">Bulk Log Past PT Sessions</h3>
+                        <p class="text-xs text-fg-muted" x-text="ptBulkLogForm.member_name + ' · ' + ptBulkLogForm.package_name + ' (' + ptBulkLogForm.remaining_sessions + ' left)'"></p>
+                    </div>
+                    <button type="button" @click="showPtBulkLogModal = false" class="w-8 h-8 rounded-lg bg-raised text-fg-muted flex items-center justify-center cursor-pointer">✕</button>
+                </div>
+                <form method="POST" :action="'{{ url('/app/pt-packages') }}/' + ptBulkLogForm.id + '/bulk-log-sessions'" class="p-4 space-y-3 text-xs">
+                    @csrf
+                    <div>
+                        <label class="block font-semibold text-fg-muted mb-1">Pick Missed Session Date(s) *</label>
+                        <div class="flex gap-2">
+                            <input type="date" x-model="ptBulkLogForm.date_input" max="{{ now()->toDateString() }}" @keydown.enter.prevent="addPtBulkDate()" class="flex-1 rounded-xl bg-raised border border-line px-3 py-2 text-fg dark:text-white">
+                            <button type="button" @click="addPtBulkDate()" class="px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-semibold cursor-pointer whitespace-nowrap">+ Add Date</button>
+                        </div>
+                        <p class="text-[11px] text-fg-muted mt-1">Select a past date and click "+ Add Date" to build your list. Duplicate dates are automatically skipped.</p>
+                    </div>
+
+                    <div class="rounded-xl bg-raised/70 border border-line p-3 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="font-semibold text-fg-muted">Selected Dates</span>
+                            <span class="font-bold" :class="ptBulkLogForm.dates.length > ptBulkLogForm.remaining_sessions ? 'text-rose-500' : 'text-sky-400'" x-text="ptBulkLogForm.dates.length + ' / ' + ptBulkLogForm.remaining_sessions + ' remaining'"></span>
+                        </div>
+                        <template x-if="ptBulkLogForm.dates.length === 0">
+                            <p class="text-fg-muted italic">No dates added yet.</p>
+                        </template>
+                        <div class="flex flex-wrap gap-1.5" x-show="ptBulkLogForm.dates.length > 0">
+                            <template x-for="(d, idx) in ptBulkLogForm.dates" :key="d">
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-500/15 border border-sky-500/30 text-sky-400 font-semibold">
+                                    <span x-text="d"></span>
+                                    <input type="hidden" name="dates[]" :value="d">
+                                    <button type="button" @click="removePtBulkDate(idx)" class="hover:text-rose-400 cursor-pointer font-bold">×</button>
+                                </span>
+                            </template>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block font-semibold text-fg-muted mb-1">Session Time</label>
+                            <input type="time" name="start_time" x-model="ptBulkLogForm.start_time" class="w-full rounded-xl bg-raised border border-line px-3 py-2 text-fg dark:text-white">
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-fg-muted mb-1">Focus Area</label>
+                            <input type="text" name="focus_area" x-model="ptBulkLogForm.focus_area" maxlength="120" class="w-full rounded-xl bg-raised border border-line px-3 py-2 text-fg dark:text-white">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block font-semibold text-fg-muted mb-1">Notes (Optional)</label>
+                        <input type="text" name="notes" x-model="ptBulkLogForm.notes" placeholder="e.g. Synced from physical PT register" maxlength="500" class="w-full rounded-xl bg-raised border border-line px-3 py-2 text-fg dark:text-white">
+                    </div>
+
+                    <div class="flex justify-end gap-2 pt-2 border-t border-line">
+                        <button type="button" @click="showPtBulkLogModal = false" class="px-4 py-2 rounded-xl border border-line text-fg-muted cursor-pointer">Cancel</button>
+                        <button type="submit" :disabled="ptBulkLogForm.dates.length === 0 || ptBulkLogForm.dates.length > ptBulkLogForm.remaining_sessions" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white font-semibold cursor-pointer" x-text="'Log ' + ptBulkLogForm.dates.length + ' Session(s)'"></button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        @endif
 
     </div>
 </x-app-layout>

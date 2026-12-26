@@ -3893,6 +3893,114 @@ class AppController extends Controller
         return back()->with('success', "Session logged for {$package->member?->full_name}!{$statusMsg}");
     }
 
+    /**
+     * Owner-only: bulk log multiple past PT session dates for a package in one go.
+     */
+    public function bulkLogPtSessions(Request $request, int $id): RedirectResponse
+    {
+        abort_unless(auth()->user()?->role === 'gym_owner', 403, 'Only the gym owner can bulk log past PT sessions.');
+
+        $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
+        $today = now()->toDateString();
+
+        $validated = $request->validate([
+            'dates' => ['required', 'array', 'min:1', 'max:50'],
+            'dates.*' => ['required', 'date', 'before_or_equal:' . $today],
+            'start_time' => ['nullable', 'date_format:H:i'],
+            'focus_area' => ['nullable', 'string', 'max:120'],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $requestedDates = collect($validated['dates'])
+            ->map(fn (string $date): string => Carbon::parse($date)->toDateString())
+            ->unique()
+            ->sort()
+            ->values();
+
+        $startTime = ($validated['start_time'] ?? '08:00') . ':00';
+        $focusArea = trim((string) ($validated['focus_area'] ?? '')) ?: 'PT Workout Session';
+        $notes = trim((string) ($validated['notes'] ?? '')) ?: null;
+
+        $result = DB::transaction(function () use ($tenant, $id, $requestedDates, $startTime, $focusArea, $notes) {
+            $package = MemberPtPackage::where('tenant_id', $tenant->id)
+                ->with('member')
+                ->lockForUpdate()
+                ->findOrFail($id);
+
+            if ($package->status !== 'ACTIVE' || $package->remaining_sessions <= 0) {
+                throw ValidationException::withMessages([
+                    'dates' => 'This PT package has no active sessions remaining.',
+                ]);
+            }
+
+            $existingDates = PtSession::where('tenant_id', $tenant->id)
+                ->where('member_pt_package_id', $package->id)
+                ->whereIn('session_date', $requestedDates->all())
+                ->where('status', '!=', 'CANCELLED')
+                ->pluck('session_date')
+                ->map(fn ($d): string => Carbon::parse($d)->toDateString())
+                ->all();
+
+            $newDates = $requestedDates->reject(fn (string $d): bool => in_array($d, $existingDates, true))->values();
+
+            if ($newDates->isEmpty()) {
+                throw ValidationException::withMessages([
+                    'dates' => 'All selected dates are already logged for this PT package.',
+                ]);
+            }
+
+            if ($newDates->count() > $package->remaining_sessions) {
+                throw ValidationException::withMessages([
+                    'dates' => "Only {$package->remaining_sessions} session(s) remaining on this package, but {$newDates->count()} new date(s) were selected.",
+                ]);
+            }
+
+            foreach ($newDates as $date) {
+                PtSession::create([
+                    'tenant_id' => $tenant->id,
+                    'branch_id' => $package->branch_id,
+                    'member_id' => $package->member_id,
+                    'trainer_id' => $package->trainer_id,
+                    'member_pt_package_id' => $package->id,
+                    'session_date' => $date,
+                    'start_time' => $startTime,
+                    'duration_minutes' => 60,
+                    'status' => 'COMPLETED',
+                    'logged_by_user_id' => auth()->id(),
+                    'focus_area' => $focusArea,
+                    'notes' => $notes,
+                    'completed_at' => Carbon::parse($date . ' ' . $startTime),
+                ]);
+            }
+
+            $newUsed = (int) $package->used_sessions + $newDates->count();
+            $package->update([
+                'used_sessions' => $newUsed,
+                'status' => $newUsed >= (int) $package->total_sessions ? 'COMPLETED' : 'ACTIVE',
+            ]);
+
+            return [
+                'package' => $package->fresh('member'),
+                'added_count' => $newDates->count(),
+                'skipped_count' => count($existingDates),
+            ];
+        });
+
+        $package = $result['package'];
+        $addedCount = $result['added_count'];
+        $skippedCount = $result['skipped_count'];
+
+        ActivityLog::log(
+            'pt_session_bulk_logged',
+            "Owner bulk-logged {$addedCount} past PT session(s) for {$package->member?->full_name} on '{$package->package_name}' (Used: {$package->used_sessions}/{$package->total_sessions})",
+            $package
+        );
+
+        $skippedNote = $skippedCount > 0 ? " ({$skippedCount} duplicate date(s) skipped)" : '';
+
+        return back()->with('success', "Logged {$addedCount} past PT session(s) for {$package->member?->full_name}!{$skippedNote}");
+    }
+
     public function cancelPtPackage(int $id): RedirectResponse
     {
         $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;

@@ -253,6 +253,7 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
         Route::post('/pt-packages/{id}/collect-payment', [AppController::class, 'collectPtPackagePayment'])->name('app.pt-packages.collect-payment')->whereNumber('id')->middleware('permission:pt.edit,payments.record');
         Route::post('/pt-packages/{id}/change-package', [AppController::class, 'changePtPackage'])->name('app.pt-packages.change-package')->whereNumber('id')->middleware('permission:pt.edit,pt.create');
         Route::post('/pt-packages/{id}/log-session', [AppController::class, 'logPtSession'])->name('app.pt-packages.log-session')->middleware('permission:pt.sessions_manage');
+        Route::post('/pt-packages/{id}/bulk-log-sessions', [AppController::class, 'bulkLogPtSessions'])->name('app.pt-packages.bulk-log-sessions')->whereNumber('id')->middleware('role:gym_owner');
         Route::post('/pt-packages/{id}/cancel', [AppController::class, 'cancelPtPackage'])->name('app.pt-packages.cancel')->middleware('permission:pt.delete');
         Route::post('/pt-sessions', [AppController::class, 'storePtSession'])->name('app.pt-sessions.store')->middleware('permission:pt.sessions_manage');
         Route::post('/pt-sessions/log-with-qr', [AppController::class, 'logPtSessionWithQr'])->name('app.pt-sessions.log-with-qr')->middleware('permission:pt.sessions_manage');
