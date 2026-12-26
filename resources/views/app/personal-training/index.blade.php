@@ -48,8 +48,8 @@
         },
         showPtChangeModal: false,
         showPtBulkLogModal: false,
-        ptBulkLogForm: { id: null, member_name: '', package_name: '', remaining_sessions: 0, date_input: '', dates: [], start_time: '08:00', focus_area: 'PT Workout Session', notes: '' },
-        openPtBulkLogModal(pkg) {
+        ptBulkLogForm: { id: null, member_name: '', package_name: '', remaining_sessions: 0, date_input: '', dates: [], start_time: '08:00', focus_area: 'PT Workout Session', notes: '', onLogToday: null },
+        openPtBulkLogModal(pkg, onLogToday = null) {
             this.ptBulkLogForm = {
                 id: pkg.id,
                 member_name: pkg.member_name || '',
@@ -59,9 +59,17 @@
                 dates: [],
                 start_time: '08:00',
                 focus_area: 'PT Workout Session',
-                notes: ''
+                notes: '',
+                onLogToday: onLogToday
             };
             this.showPtBulkLogModal = true;
+        },
+        logTodayFromModal() {
+            const cb = this.ptBulkLogForm.onLogToday;
+            this.showPtBulkLogModal = false;
+            if (typeof cb === 'function') {
+                cb();
+            }
         },
         addPtBulkDate() {
             const d = (this.ptBulkLogForm.date_input || '').trim();
@@ -968,7 +976,11 @@
 
                                                 <form x-ref="fallbackLogForm" action="{{ route('app.pt-packages.log-session', $pkg->id) }}" method="POST" class="inline" x-show="status === 'ACTIVE' && used < total">
                                                     @csrf
-                                                    <button type="button" @click="logOne()" :disabled="logging || used >= total" title="Log 1 session completed" class="px-2 py-1 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/15 dark:hover:bg-emerald-500/25 dark:text-emerald-400 text-xs font-semibold dark:border-emerald-500/30 flex items-center gap-1 transition-all disabled:opacity-50 cursor-pointer">
+                                                    @if(auth()->user()?->role === 'gym_owner')
+                                                        <button type="button" @click="openPtBulkLogModal({ id: {{ $pkg->id }}, member_name: memberName, package_name: packageName, remaining_sessions: Math.max(0, total - used) }, () => executeLogOne())" :disabled="logging || used >= total" title="Log today's session or missed past dates" class="px-2 py-1 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/15 dark:hover:bg-emerald-500/25 dark:text-emerald-400 text-xs font-semibold dark:border-emerald-500/30 flex items-center gap-1 transition-all disabled:opacity-50 cursor-pointer">
+                                                    @else
+                                                        <button type="button" @click="logOne()" :disabled="logging || used >= total" title="Log 1 session completed" class="px-2 py-1 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/15 dark:hover:bg-emerald-500/25 dark:text-emerald-400 text-xs font-semibold dark:border-emerald-500/30 flex items-center gap-1 transition-all disabled:opacity-50 cursor-pointer">
+                                                    @endif
                                                         <template x-if="!logging">
                                                             <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
                                                         </template>
@@ -988,19 +1000,10 @@
                                                         'package_name' => $pkg->package_name,
                                                         'trainer_id' => $pkg->trainer_id,
                                                         'total_sessions' => (int) $pkg->total_sessions,
-                                                        'remaining_sessions' => (int) $pkg->remaining_sessions,
                                                         'final_amount' => (float) $pkg->final_amount,
                                                         'paid_amount' => (float) $pkg->paid_amount,
                                                     ];
                                                 @endphp
-                                                @if(auth()->user()?->role === 'gym_owner' && $pkg->remaining_sessions > 0)
-                                                    <button type="button" @click="openPtBulkLogModal({{ Js::from($ptPkgPayload) }})"
-                                                        title="Owner only: Bulk log missed past PT session dates"
-                                                        class="px-2 py-1 rounded bg-sky-500/15 hover:bg-sky-500/25 text-sky-400 text-xs font-semibold border border-sky-500/30 flex items-center gap-1 transition-all cursor-pointer">
-                                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                                                        <span>Past Dates</span>
-                                                    </button>
-                                                @endif
                                                 @if((float) $pkg->paid_amount < (float) $pkg->final_amount)
                                                     <button type="button" @click="openPtCollectModal({{ Js::from($ptPkgPayload) }})"
                                                         title="Collect partial / balance payment"
@@ -2912,12 +2915,26 @@
             <div class="w-full max-w-md rounded-2xl bg-surface dark:bg-slate-900 border border-line shadow-2xl overflow-hidden">
                 <div class="flex items-center justify-between p-4 border-b border-line">
                     <div>
-                        <h3 class="text-base font-semibold text-fg dark:text-white">Bulk Log Past PT Sessions</h3>
+                        <h3 class="text-base font-semibold text-fg dark:text-white">Log PT Session</h3>
                         <p class="text-xs text-fg-muted" x-text="ptBulkLogForm.member_name + ' · ' + ptBulkLogForm.package_name + ' (' + ptBulkLogForm.remaining_sessions + ' left)'"></p>
                     </div>
                     <button type="button" @click="showPtBulkLogModal = false" class="w-8 h-8 rounded-lg bg-raised text-fg-muted flex items-center justify-center cursor-pointer">✕</button>
                 </div>
-                <form method="POST" :action="'{{ url('/app/pt-packages') }}/' + ptBulkLogForm.id + '/bulk-log-sessions'" class="p-4 space-y-3 text-xs">
+                <div class="p-4 pb-0 space-y-3 text-xs" x-show="typeof ptBulkLogForm.onLogToday === 'function'">
+                    <div class="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-3 flex items-center justify-between gap-3">
+                        <div>
+                            <span class="font-semibold text-fg dark:text-white block">Today's Session ({{ now()->format('d M Y') }})</span>
+                            <span class="text-[11px] text-fg-muted">Log 1 completed session for today right away</span>
+                        </div>
+                        <button type="button" @click="logTodayFromModal()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold whitespace-nowrap cursor-pointer">+ Log Today</button>
+                    </div>
+                    <div class="relative flex items-center py-1">
+                        <div class="flex-grow border-t border-line"></div>
+                        <span class="px-2.5 text-[10px] font-semibold uppercase tracking-wider text-fg-muted">Or Log Missed / Past Dates</span>
+                        <div class="flex-grow border-t border-line"></div>
+                    </div>
+                </div>
+                <form method="POST" :action="'{{ url('/app/pt-packages') }}/' + ptBulkLogForm.id + '/bulk-log-sessions'" class="p-4 pt-3 space-y-3 text-xs">
                     @csrf
                     <div>
                         <label class="block font-semibold text-fg-muted mb-1">Pick Missed Session Date(s) *</label>
