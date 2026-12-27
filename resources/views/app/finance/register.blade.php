@@ -69,11 +69,17 @@
 .fr-print-only{display:none}
 @media print{
     @page{size:A4 portrait;margin:10mm}
+    html,body{margin:0!important;padding:0!important;background:white!important;width:100%!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
     body *:not(:has(.fr),.fr,.fr *){display:none!important}
-    body:has(.fr),body *:has(.fr){display:block!important;margin:0!important;padding:0!important;overflow:visible!important;width:100%!important;height:auto!important}
-    .fr,.fr *{color:#111827!important;background:white!important;overflow:visible!important;border-color:#d1d5db!important;box-shadow:none!important}
+    .fr-shell,body:has(.fr),main.fr{margin:0!important;padding:0!important;width:100%!important;max-width:100%!important;overflow:visible!important}
+    .fr *{color:#111827!important;background:white!important;border-color:#d1d5db!important;box-shadow:none!important}
     .fr .screen{display:none!important}
     .fr-print-only{display:block!important}
+    .fr .fr-kpi-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important}
+    .fr .fr-strip-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important}
+    .fr .fr-breakdown-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:10px!important}
+    .fr .fr-insights-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+    .fr .fr-exp-scroll{max-height:none!important;overflow:visible!important}
     .fr .fr-sheet{break-before:page;padding:0!important;border:1px solid #d1d5db!important;margin-top:8px!important}
     .fr td,.fr th{white-space:normal;overflow-wrap:anywhere;padding:4px 6px!important;font-size:9.5px!important}
     .fr tr{break-inside:avoid}.fr thead{display:table-header-group}
@@ -82,23 +88,28 @@
 
 <main class="fr space-y-5">
     <!-- Top Header -->
-    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-            <div class="flex items-center gap-2.5 flex-wrap">
-                <h1 class="text-xl sm:text-2xl font-bold text-fg dark:text-white tracking-tight">Financial &amp; Business Performance</h1>
-                <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-accent/15 text-accent border border-accent/25">{{ $label }}</span>
-                @if($category !== 'all')
-                    <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-sky-500/15 text-sky-400 border border-sky-500/25">{{ $category }}</span>
-                @endif
-                @if($method !== 'all')
-                    <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-indigo-500/15 text-indigo-400 border border-indigo-500/25">{{ $method }}</span>
-                @endif
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-3 border-b border-line">
+        <div class="flex items-center gap-3.5">
+            @if(!empty($tenant?->logo_url))
+                <img src="{{ $tenant->logo_url }}" alt="{{ $tenant->name }}" class="h-12 w-12 rounded-xl object-contain bg-white border border-line p-1 shrink-0">
+            @endif
+            <div>
+                <div class="flex items-center gap-2.5 flex-wrap">
+                    <h1 class="text-xl sm:text-2xl font-bold text-fg dark:text-white tracking-tight">Financial &amp; Business Performance</h1>
+                    <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-accent/15 text-accent border border-accent/25">{{ $label }}</span>
+                    @if($category !== 'all')
+                        <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-sky-500/15 text-sky-400 border border-sky-500/25">{{ $category }}</span>
+                    @endif
+                    @if($method !== 'all')
+                        <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-indigo-500/15 text-indigo-400 border border-indigo-500/25">{{ $method }}</span>
+                    @endif
+                </div>
+                <p class="text-xs text-fg-muted mt-1">
+                    {{ $tenant->name }} &bull; Period: <strong class="text-fg dark:text-white">{{ \Carbon\Carbon::parse($from)->format('d M Y') }} – {{ \Carbon\Carbon::parse($to)->format('d M Y') }}</strong> &bull; INR
+                    @if($tenant->gstin) &bull; GSTIN: {{ $tenant->gstin }} @endif
+                    &bull; Generated {{ $today->format('d M Y, g:i A') }}
+                </p>
             </div>
-            <p class="text-xs text-fg-muted mt-1">
-                {{ $tenant->name }} &bull; Period: <strong class="text-fg dark:text-white">{{ \Carbon\Carbon::parse($from)->format('d M Y') }} – {{ \Carbon\Carbon::parse($to)->format('d M Y') }}</strong> &bull; INR
-                @if($tenant->gstin) &bull; GSTIN: {{ $tenant->gstin }} @endif
-                &bull; Generated {{ $today->format('d M Y, g:i A') }}
-            </p>
         </div>
 
         <div class="flex items-center gap-2 flex-wrap screen">
@@ -213,7 +224,7 @@
 
     @if($active==='Overview' || $print)
         <!-- Executive P&L KPI Cards -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <div class="fr-kpi-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
             <!-- Net Collection -->
             <a href="{{ route('app.finance.register',$params+['tab'=>'Collections']) }}" class="rounded-2xl bg-surface border border-line p-4 hover:border-emerald-500/40 transition-colors block">
                 <div class="flex items-center justify-between">
@@ -268,7 +279,7 @@
             <a href="{{ route('app.finance.register',$params+['tab'=>'Ageing']) }}" class="rounded-2xl bg-surface border border-line p-4 hover:border-amber-500/40 transition-colors block">
                 <div class="flex items-center justify-between">
                     <span class="text-xs font-semibold text-fg-muted">Closing Dues</span>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-400">Ageing &rarr;</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-400 screen">Ageing &rarr;</span>
                 </div>
                 <div class="text-xl font-bold text-amber-400 mt-2 tabular-nums">₹{{ number_format($closingDues, 2) }}</div>
                 <div class="text-[11px] text-fg-muted mt-1.5 flex justify-between">
@@ -279,7 +290,7 @@
         </div>
 
         <!-- Secondary Accounting Strip -->
-        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
+        <div class="fr-strip-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
             <div class="rounded-xl bg-surface border border-line px-3 py-2 flex items-center justify-between">
                 <span class="text-fg-muted">Gross Billed</span>
                 <strong class="text-fg dark:text-white tabular-nums">₹{{ number_format($grossSales, 0) }}</strong>
@@ -340,12 +351,12 @@
         @endunless
 
         <!-- Visual Breakdown: Income Sources, Payment Modes, Expense Categories -->
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="fr-breakdown-grid grid grid-cols-1 lg:grid-cols-3 gap-4">
             <!-- Revenue by Service -->
             <div class="rounded-2xl bg-surface border border-line p-4 space-y-3">
                 <div class="flex items-center justify-between">
                     <h3 class="text-sm font-semibold text-fg dark:text-white">Revenue by Source</h3>
-                    <a href="{{ route('app.finance.register',$params+['tab'=>'Package Sales']) }}" class="text-[11px] font-semibold text-accent hover:underline">By Package &rarr;</a>
+                    <a href="{{ route('app.finance.register',$params+['tab'=>'Package Sales']) }}" class="text-[11px] font-semibold text-accent hover:underline screen">By Package &rarr;</a>
                 </div>
                 <div class="space-y-2.5 text-xs">
                     @forelse($serviceRows as $sRow)
@@ -390,7 +401,7 @@
             <div class="rounded-2xl bg-surface border border-line p-4 space-y-3">
                 <div class="flex items-center justify-between">
                     <h3 class="text-sm font-semibold text-fg dark:text-white">Payment Mode Split</h3>
-                    <a href="{{ route('app.finance.register',$params+['tab'=>'Payment modes']) }}" class="text-[11px] font-semibold text-accent hover:underline">Details &rarr;</a>
+                    <a href="{{ route('app.finance.register',$params+['tab'=>'Payment modes']) }}" class="text-[11px] font-semibold text-accent hover:underline screen">Details &rarr;</a>
                 </div>
                 <div class="space-y-2.5 text-xs">
                     @forelse($modeRows as $mRow)
@@ -422,9 +433,9 @@
             <div class="rounded-2xl bg-surface border border-line p-4 space-y-3">
                 <div class="flex items-center justify-between">
                     <h3 class="text-sm font-semibold text-fg dark:text-white">Expenses by Category</h3>
-                    <a href="{{ route('app.finance.register',$params+['tab'=>'Expenses']) }}" class="text-[11px] font-semibold text-accent hover:underline">All Expenses &rarr;</a>
+                    <a href="{{ route('app.finance.register',$params+['tab'=>'Expenses']) }}" class="text-[11px] font-semibold text-accent hover:underline screen">All Expenses &rarr;</a>
                 </div>
-                <div class="space-y-2 text-xs max-h-64 overflow-y-auto pr-1">
+                <div class="fr-exp-scroll space-y-2 text-xs max-h-64 overflow-y-auto pr-1">
                     @forelse($expenseByCat as $expCat)
                         @php
                             $ePct = $expensesVal > 0 ? round(($expCat['total'] / $expensesVal) * 100, 1) : 0;
@@ -475,7 +486,7 @@
                 </span>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <div class="fr-insights-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
                 <div class="rounded-xl bg-amber-500/10 border border-amber-500/25 p-3.5 flex flex-col justify-between gap-2">
                     <div>
                         <span class="text-[10px] font-bold uppercase tracking-wider text-amber-400">Cash Recovery Focus</span>
