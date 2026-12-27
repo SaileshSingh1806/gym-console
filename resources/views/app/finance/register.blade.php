@@ -340,6 +340,102 @@
             </div>
         </div>
 
+        @php
+            $ptRow          = $serviceRows->firstWhere(1, 'PT');
+            $posRow         = $serviceRows->firstWhere(1, 'POS');
+            $ptRec          = (float) ($ptRow[3] ?? 0);
+            $posRec         = (float) ($posRow[3] ?? 0);
+            $ptShare        = $grossReceipts > 0 ? round(($ptRec / $grossReceipts) * 100, 1) : 0;
+            $outstandingCnt = count($sheets['Outstanding'][1] ?? []);
+            $collectionCnt  = count($sheets['Collections'][1] ?? []);
+            $avgReceipt     = $collectionCnt > 0 ? round($grossReceipts / $collectionCnt, 0) : 0;
+            $refundRate     = $grossReceipts > 0 ? round(($refundsVal / $grossReceipts) * 100, 1) : 0;
+            $topExpCat      = $expenseByCat->first();
+            $topExpPct      = ($topExpCat && $expensesVal > 0) ? round(($topExpCat['total'] / $expensesVal) * 100, 1) : 0;
+            $projectedWithHalfDues = $cashSurplus + ($closingDues * 0.5);
+        @endphp
+
+        <!-- Growth & Actionable Focus Insights -->
+        <div class="rounded-2xl bg-surface border border-line p-4 space-y-3">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+                <div>
+                    <h3 class="text-sm font-semibold text-fg dark:text-white">Growth &amp; Focus Insights</h3>
+                    <p class="text-[11px] text-fg-muted">Key levers to boost profit, recover dues, and control costs this period</p>
+                </div>
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-500/15 text-sky-400 border border-sky-500/30">
+                    Avg Ticket: ₹{{ number_format($avgReceipt, 0) }} ({{ $collectionCnt }} receipts)
+                </span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                <!-- 1. Dues Recovery Opportunity -->
+                <div class="rounded-xl bg-amber-500/10 border border-amber-500/25 p-3.5 flex flex-col justify-between gap-2">
+                    <div>
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-amber-400">Cash Recovery Focus</span>
+                        <div class="font-bold text-fg dark:text-white text-sm mt-1">₹{{ number_format($closingDues, 0) }} Pending Dues</div>
+                        <p class="text-[11px] text-fg-muted mt-1 leading-relaxed">
+                            Across <strong>{{ $outstandingCnt }}</strong> member(s). Collecting just 50% boosts Net Profit to <strong class="text-emerald-400">₹{{ number_format($projectedWithHalfDues, 0) }}</strong>.
+                        </p>
+                    </div>
+                    <a href="{{ route('app.finance.register',$params+['tab'=>'Outstanding']) }}" class="text-[11px] font-semibold text-amber-400 hover:underline">Follow up Dues &rarr;</a>
+                </div>
+
+                <!-- 2. PT & Upsell Mix -->
+                <div class="rounded-xl bg-emerald-500/10 border border-emerald-500/25 p-3.5 flex flex-col justify-between gap-2">
+                    <div>
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-400">High-Margin Upsell</span>
+                        <div class="font-bold text-fg dark:text-white text-sm mt-1">PT Share: {{ $ptShare }}% (₹{{ number_format($ptRec, 0) }})</div>
+                        <p class="text-[11px] text-fg-muted mt-1 leading-relaxed">
+                            @if($posRec <= 0)
+                                Supplements / POS sales are ₹0 this period — pitching whey &amp; add-ons to active members can add pure extra margin.
+                            @else
+                                Supplements / POS added <strong>₹{{ number_format($posRec, 0) }}</strong>. Aim for 25–30% PT + POS share for higher ARPU.
+                            @endif
+                        </p>
+                    </div>
+                    <a href="{{ route('app.pt.index') }}" class="text-[11px] font-semibold text-emerald-400 hover:underline">Open Personal Training &rarr;</a>
+                </div>
+
+                <!-- 3. Top Cost Driver -->
+                <div class="rounded-xl bg-rose-500/10 border border-rose-500/25 p-3.5 flex flex-col justify-between gap-2">
+                    <div>
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-rose-400">Cost Control</span>
+                        <div class="font-bold text-fg dark:text-white text-sm mt-1">
+                            @if($topExpCat)
+                                Top Cost: {{ \Illuminate\Support\Str::limit($topExpCat['category'], 22) }}
+                            @else
+                                No Expenses Yet
+                            @endif
+                        </div>
+                        <p class="text-[11px] text-fg-muted mt-1 leading-relaxed">
+                            @if($topExpCat)
+                                Accounts for <strong>{{ $topExpPct }}%</strong> (₹{{ number_format($topExpCat['total'], 0) }}) of total spend. Total expense ratio is <strong>{{ $expenseRatio }}%</strong> of collection.
+                            @else
+                                Record rent, salaries &amp; utilities to track your true operating margin.
+                            @endif
+                        </p>
+                    </div>
+                    <a href="{{ route('app.finance.register',$params+['tab'=>'Expenses']) }}" class="text-[11px] font-semibold text-rose-400 hover:underline">Review Expenses &rarr;</a>
+                </div>
+
+                <!-- 4. Retention & Refund Health -->
+                <div class="rounded-xl bg-indigo-500/10 border border-indigo-500/25 p-3.5 flex flex-col justify-between gap-2">
+                    <div>
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-indigo-400">Refund &amp; Margin Health</span>
+                        <div class="font-bold text-fg dark:text-white text-sm mt-1">Refund Rate: {{ $refundRate }}%</div>
+                        <p class="text-[11px] text-fg-muted mt-1 leading-relaxed">
+                            @if($refundRate <= 2)
+                                Healthy (&le;2% benchmark). Net profit margin is <strong class="text-emerald-400">{{ $profitMargin }}%</strong> — focus on renewals &amp; referrals.
+                            @else
+                                Above 2% (₹{{ number_format($refundsVal, 0) }} refunded). Review cancellation reasons to protect net margin ({{ $profitMargin }}%).
+                            @endif
+                        </p>
+                    </div>
+                    <a href="{{ route('app.finance.register',$params+['tab'=>'Refunds']) }}" class="text-[11px] font-semibold text-indigo-400 hover:underline">View Refunds &rarr;</a>
+                </div>
+            </div>
+        </div>
+
         @if(count($sheets['Review'][1]))
             <div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs flex items-center justify-between gap-3">
                 <span><strong>{{ count($sheets['Review'][1]) }}</strong> older record(s) have a reconciliation note.</span>
