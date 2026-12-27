@@ -14,6 +14,7 @@ class ExpenseCategory extends Model
     protected $fillable = [
         'tenant_id',
         'name',
+        'type',
     ];
 
     public function expenses(): HasMany

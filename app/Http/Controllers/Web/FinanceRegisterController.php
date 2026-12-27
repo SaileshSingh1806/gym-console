@@ -18,6 +18,8 @@ class FinanceRegisterController
             'tab'=>'nullable|string|max:40', 'from'=>'nullable|date_format:Y-m-d', 'to'=>'nullable|date_format:Y-m-d',
             'receipt'=>'nullable|string|max:100','branch'=>['nullable','regex:/^(all|[1-9][0-9]*)$/'], 'format'=>'nullable|in:pdf,xlsx',
             'fy'=>'nullable|integer|min:2000|max:2100',
+            'category'=>'nullable|in:all,Membership,PT,POS,Services,Fuel Bar',
+            'method'=>'nullable|in:all,CASH,UPI,CARD,BANK_TRANSFER,CHEQUE,ONLINE,RAZORPAY',
         ]);
         $today = now($tenant->timezone ?: config('app.timezone'));
         $from = $data['from'] ?? $today->copy()->startOfMonth()->toDateString();
@@ -34,7 +36,12 @@ class FinanceRegisterController
         $branch = $selected === null || $selected === 'all' ? null : (int) $selected;
         abort_if($branch && !$branches->contains('id',$branch),404);
         TenantContext::setBranch($branches->firstWhere('id',$branch));
-        $sheets = app(FinanceRegister::class)->build($tenant->id, $branch, $from, $to);
+        $category = $data['category'] ?? 'all';
+        $method = $data['method'] ?? 'all';
+        $sheets = app(FinanceRegister::class)->build($tenant->id, $branch, $from, $to, [
+            'category' => $category,
+            'method' => $method,
+        ]);
         $label = $branches->firstWhere('id',$branch)?->name ?? 'All branches';
         $format = $data['format'] ?? 'screen';
         if ($format === 'xlsx') {
@@ -55,7 +62,7 @@ class FinanceRegisterController
             }
         }
         TenantContext::setBranch($active);
-        return response()->view('app.finance.register', compact('receipt','tenant','branches','branch','label','from','to','sheets','format','today'))
+        return response()->view('app.finance.register', compact('receipt','tenant','branches','branch','label','from','to','sheets','format','today','category','method'))
             ->header('Cache-Control','private, no-store');
     }
 
