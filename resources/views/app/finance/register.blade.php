@@ -75,9 +75,9 @@
         .a4-page{max-width:277mm;margin:0 auto;background:#fff;padding:10mm;border:1px solid #e5e7eb;border-radius:8px}
         .top-bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;padding-bottom:10px;border-bottom:2px solid #111827}
         .brand{display:flex;align-items:center;gap:12px}
-        .brand img{height:44px;width:44px;object-fit:contain;border:1px solid #e5e7eb;border-radius:8px;padding:3px;background:#fff}
-        .brand h1{font-size:18px;font-weight:700;letter-spacing:-.02em}
-        .brand p{font-size:11px;color:#4b5563;margin-top:2px}
+        .brand img{height:52px;width:52px;object-fit:contain;border:1px solid #e5e7eb;border-radius:8px;padding:3px;background:#fff}
+        .brand h1{font-size:22px;font-weight:800;letter-spacing:-.02em}
+        .brand p{font-size:11.5px;color:#4b5563;margin-top:3px}
         .btn-print{background:#111827;color:#fff;border:none;border-radius:6px;padding:8px 14px;font-size:12px;font-weight:600;cursor:pointer}
         .kpi-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:10px}
         .kpi{border:1px solid #d1d5db;border-radius:6px;padding:8px 10px}
@@ -90,11 +90,11 @@
         .strip span{color:#6b7280}
         .cols-3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
         .card{border:1px solid #d1d5db;border-radius:6px;padding:10px}
-        .card h3{font-size:11.5px;font-weight:700;margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid #e5e7eb}
+        .card h3{font-size:13px;font-weight:700;margin-bottom:7px;padding-bottom:4px;border-bottom:1px solid #e5e7eb}
         .kv{display:flex;justify-content:space-between;font-size:10.5px;padding:2.5px 0;border-bottom:1px dashed #f3f4f6}
         .kv:last-child{border-bottom:none}
-        .sheet{margin-top:14px}
-        .sheet h2{font-size:12.5px;font-weight:700;margin-bottom:6px;display:flex;justify-content:space-between;break-after:avoid}
+        .sheet{margin-top:18px}
+        .sheet h2{font-size:15px;font-weight:700;margin-bottom:7px;padding-bottom:3px;border-bottom:1px solid #e5e7eb;display:flex;justify-content:space-between;break-after:avoid}
         table{width:100%;border-collapse:collapse;font-size:9.5px;table-layout:auto}
         th,td{border:1px solid #e5e7eb;padding:4px 5px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
         th{background:#f9fafb;font-weight:700;white-space:nowrap}
