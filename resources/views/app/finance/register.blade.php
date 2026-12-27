@@ -22,8 +22,8 @@
     $collectorRows = collect($sheets['Breakdown'][1] ?? [])->where(0, 'Collector')->values();
     $modeRows = collect($sheets['Payment modes'][1] ?? []);
     $expenseByCat = collect($sheets['Expenses'][1] ?? [])
-        ->groupBy(fn ($r) => $r[1] ?? 'Uncategorized')
-        ->map(fn ($grp, $cat) => ['category' => $cat, 'total' => (float) $grp->sum(fn ($r) => (float) ($r[3] ?? 0)), 'count' => $grp->count()])
+        ->groupBy(fn ($r) => $r[2] ?: 'Uncategorized')
+        ->map(fn ($grp, $cat) => ['category' => $cat, 'total' => (float) $grp->sum(fn ($r) => (float) ($r[5] ?? 0)), 'count' => $grp->count()])
         ->sortByDesc('total')
         ->values();
 
