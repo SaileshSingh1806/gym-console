@@ -80,9 +80,17 @@
                 scrollbar-width: none !important;
             }
         </style>
-        <div @wheel.prevent="$el.scrollLeft += $event.deltaY * 1.5"
-             class="flex items-center gap-2 overflow-x-auto no-scrollbar flex-nowrap pb-1 border-b border-line dark:border-line text-xs font-semibold"
-             style="scrollbar-width: none !important; -ms-overflow-style: none !important;">
+        <div class="flex items-center gap-2 pb-1 border-b border-line dark:border-line">
+            <button type="button"
+                    @click="$refs.settingsTabs.scrollBy({ left: -240, behavior: 'smooth' })"
+                    title="Scroll tabs left"
+                    class="shrink-0 w-8 h-9 rounded-xl bg-raised border border-line text-fg-muted hover:text-fg flex items-center justify-center cursor-pointer transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+            </button>
+            <div x-ref="settingsTabs"
+                 @wheel.prevent="$el.scrollLeft += $event.deltaY * 1.5"
+                 class="flex-1 min-w-0 flex items-center gap-2 overflow-x-auto no-scrollbar flex-nowrap text-xs font-semibold"
+                 style="scrollbar-width: none !important; -ms-overflow-style: none !important;">
             <!-- 1. Business Info -->
             <button type="button" @click="tab = 'business_info'; $el.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });"
                     :class="tab === 'business_info' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/25' : 'bg-white dark:bg-slate-900/80 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800'"
@@ -158,6 +166,13 @@
                     class="px-4 py-2.5 rounded-xl flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                 <span>Invoice &amp; Print Template</span>
+            </button>
+            </div>
+            <button type="button"
+                    @click="$refs.settingsTabs.scrollBy({ left: 240, behavior: 'smooth' })"
+                    title="Scroll tabs right"
+                    class="shrink-0 w-8 h-9 rounded-xl bg-raised border border-line text-fg-muted hover:text-fg flex items-center justify-center cursor-pointer transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
             </button>
         </div>
 
