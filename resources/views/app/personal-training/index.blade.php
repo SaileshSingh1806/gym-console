@@ -1411,6 +1411,9 @@
                                     <th class="py-2.5 px-3">Package &amp; Balance</th>
                                     <th class="py-2.5 px-3">Status</th>
                                     <th class="py-2.5 px-3">Audit Details</th>
+                                    @if(auth()->user()?->role === 'gym_owner')
+                                        <th class="py-2.5 px-3">Client Feedback</th>
+                                    @endif
                                     <th class="py-2.5 px-3 text-right">Actions</th>
                                 </tr>
                             </thead>
@@ -1529,6 +1532,25 @@
                                                 <div>Logged by {{ $sess->loggedByUser?->name ?? 'Staff' }}</div>
                                             @endif
                                         </td>
+
+                                        @if(auth()->user()?->role === 'gym_owner')
+                                            <!-- OWNER-ONLY CLIENT FEEDBACK -->
+                                            <td class="py-2.5 px-3 text-xs max-w-[220px]">
+                                                @if($sess->rating || $sess->member_feedback)
+                                                    @if($sess->rating)
+                                                        <div class="font-semibold text-amber-500 whitespace-nowrap">
+                                                            {{ str_repeat('★', (int) $sess->rating) }}{{ str_repeat('☆', max(0, 5 - (int) $sess->rating)) }}
+                                                            <span class="text-[11px] text-fg-muted">({{ $sess->rating }}/5)</span>
+                                                        </div>
+                                                    @endif
+                                                    @if($sess->member_feedback)
+                                                        <div class="text-fg dark:text-slate-300 italic line-clamp-2 mt-0.5" title="{{ $sess->member_feedback }}">&ldquo;{{ $sess->member_feedback }}&rdquo;</div>
+                                                    @endif
+                                                @else
+                                                    <span class="text-fg-muted">—</span>
+                                                @endif
+                                            </td>
+                                        @endif
 
                                         <!-- ACTIONS -->
                                         <td class="py-2.5 px-3 text-right">

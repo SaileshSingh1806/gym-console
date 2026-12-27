@@ -2070,20 +2070,22 @@
                                         <span class="font-medium text-neutral-200">{{ $sess->focus_area }}</span>
                                     </div>
                                 @endif
-                                @if($sess->rating)
-                                    <div class="flex items-center justify-between">
-                                        <span>Client Rating:</span>
-                                        <span class="font-semibold text-amber-500 flex items-center gap-1">
-                                            <span>{{ str_repeat('★', $sess->rating) }}{{ str_repeat('☆', 5 - $sess->rating) }}</span>
-                                            <span class="text-xs">({{ $sess->rating }}/5)</span>
-                                        </span>
-                                    </div>
-                                @endif
-                                @if($sess->member_feedback)
-                                    <div class="flex items-center justify-between">
-                                        <span>Client Feedback:</span>
-                                        <span class="px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-500 font-semibold text-xs">{{ $sess->member_feedback }}</span>
-                                    </div>
+                                @if($user->role !== 'trainer')
+                                    @if($sess->rating)
+                                        <div class="flex items-center justify-between">
+                                            <span>Client Rating:</span>
+                                            <span class="font-semibold text-amber-500 flex items-center gap-1">
+                                                <span>{{ str_repeat('★', $sess->rating) }}{{ str_repeat('☆', 5 - $sess->rating) }}</span>
+                                                <span class="text-xs">({{ $sess->rating }}/5)</span>
+                                            </span>
+                                        </div>
+                                    @endif
+                                    @if($sess->member_feedback)
+                                        <div class="flex items-center justify-between">
+                                            <span>Client Feedback:</span>
+                                            <span class="px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-500 font-semibold text-xs">{{ $sess->member_feedback }}</span>
+                                        </div>
+                                    @endif
                                 @endif
                                 @if($sess->issue_notes)
                                     <div class="p-2 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-500 text-xs mt-1">
@@ -2159,6 +2161,7 @@
                         @endforeach
                     </div>
                 </section>
+                @if($user->role !== 'trainer')
                 <!-- Client feedback & Ratings (#4) -->
                 <div class="p-4 rounded-xl bg-[#141518] border border-[#26282D]  space-y-3">
                     <div class="flex items-center justify-between">
@@ -2199,6 +2202,7 @@
                         </div>
                     @endif
                 </div>
+                @endif
 
                 </details>
                 <h2 class="text-base font-semibold text-white">Account</h2>
