@@ -93,9 +93,8 @@
         .card h3{font-size:11.5px;font-weight:700;margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid #e5e7eb}
         .kv{display:flex;justify-content:space-between;font-size:10.5px;padding:2.5px 0;border-bottom:1px dashed #f3f4f6}
         .kv:last-child{border-bottom:none}
-        .sheet{margin-top:14px;break-before:page}
-        .sheet:first-of-type{break-before:auto}
-        .sheet h2{font-size:12.5px;font-weight:700;margin-bottom:6px;display:flex;justify-content:space-between}
+        .sheet{margin-top:14px}
+        .sheet h2{font-size:12.5px;font-weight:700;margin-bottom:6px;display:flex;justify-content:space-between;break-after:avoid}
         table{width:100%;border-collapse:collapse;font-size:9.5px;table-layout:auto}
         th,td{border:1px solid #e5e7eb;padding:4px 5px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
         th{background:#f9fafb;font-weight:700;white-space:nowrap}
