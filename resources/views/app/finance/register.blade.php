@@ -63,6 +63,162 @@
     $qtrFrom       = $today->copy()->firstOfQuarter()->toDateString();
     $yearFrom      = $today->copy()->startOfYear()->toDateString();
 @endphp
+@if($print)
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Financial Report - {{ $tenant->name }} ({{ $from }} to {{ $to }})</title>
+    <style>
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:#f3f4f6;color:#111827;font-size:12px;line-height:1.45;padding:18px}
+        .a4-page{max-width:210mm;margin:0 auto;background:#fff;padding:14mm;border:1px solid #e5e7eb;border-radius:8px}
+        .top-bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;padding-bottom:10px;border-bottom:2px solid #111827}
+        .brand{display:flex;align-items:center;gap:12px}
+        .brand img{height:44px;width:44px;object-fit:contain;border:1px solid #e5e7eb;border-radius:8px;padding:3px;background:#fff}
+        .brand h1{font-size:18px;font-weight:700;letter-spacing:-.02em}
+        .brand p{font-size:11px;color:#4b5563;margin-top:2px}
+        .btn-print{background:#111827;color:#fff;border:none;border-radius:6px;padding:8px 14px;font-size:12px;font-weight:600;cursor:pointer}
+        .kpi-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:10px}
+        .kpi{border:1px solid #d1d5db;border-radius:6px;padding:8px 10px}
+        .kpi .lbl{font-size:10px;color:#6b7280;font-weight:600;text-transform:uppercase}
+        .kpi .val{font-size:14px;font-weight:700;margin-top:3px;font-variant-numeric:tabular-nums}
+        .kpi .sub{font-size:9.5px;color:#6b7280;margin-top:2px}
+        .kpi.profit{background:#f0fdf4;border-color:#86efac}
+        .strip{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:14px}
+        .strip div{border:1px solid #e5e7eb;border-radius:5px;padding:5px 8px;font-size:10px;display:flex;justify-content:space-between;gap:4px}
+        .strip span{color:#6b7280}
+        .cols-3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+        .card{border:1px solid #d1d5db;border-radius:6px;padding:10px}
+        .card h3{font-size:11.5px;font-weight:700;margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid #e5e7eb}
+        .kv{display:flex;justify-content:space-between;font-size:10.5px;padding:2.5px 0;border-bottom:1px dashed #f3f4f6}
+        .kv:last-child{border-bottom:none}
+        .sheet{margin-top:14px;break-before:page}
+        .sheet:first-of-type{break-before:auto}
+        .sheet h2{font-size:12.5px;font-weight:700;margin-bottom:6px;display:flex;justify-content:space-between}
+        table{width:100%;border-collapse:collapse;font-size:10px}
+        th,td{border:1px solid #e5e7eb;padding:4px 6px;text-align:left;vertical-align:top}
+        th{background:#f9fafb;font-weight:700}
+        .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+        .notes{margin-top:14px;border-top:1px solid #d1d5db;padding-top:8px;font-size:9.5px;color:#4b5563}
+        .sig{margin-top:26px;display:flex;justify-content:space-between;font-size:10.5px;font-weight:600}
+        @page{size:A4 portrait;margin:10mm}
+        @media print{
+            body{background:#fff;padding:0}
+            .a4-page{border:none;border-radius:0;padding:0;max-width:100%}
+            .no-print{display:none!important}
+            tr{break-inside:avoid}
+            thead{display:table-header-group}
+        }
+    </style>
+</head>
+<body>
+<div class="a4-page">
+    <div class="top-bar">
+        <div class="brand">
+            @if(!empty($tenant?->logo_url))
+                <img src="{{ $tenant->logo_url }}" alt="{{ $tenant->name }}">
+            @endif
+            <div>
+                <h1>{{ $tenant->name }} — Financial &amp; Business Report</h1>
+                <p>Branch: <strong>{{ $label }}</strong> &bull; Period: <strong>{{ \Carbon\Carbon::parse($from)->format('d M Y') }} – {{ \Carbon\Carbon::parse($to)->format('d M Y') }}</strong> &bull; Currency: INR @if($tenant->gstin) &bull; GSTIN: {{ $tenant->gstin }} @endif &bull; Generated {{ $today->format('d M Y, g:i A') }}</p>
+            </div>
+        </div>
+        <button type="button" class="btn-print no-print" onclick="window.print()">Print / Save A4 PDF</button>
+    </div>
+
+    <div class="kpi-grid">
+        <div class="kpi"><div class="lbl">Cash Collected</div><div class="val">₹{{ number_format($netCollection,2) }}</div><div class="sub">Gross ₹{{ number_format($grossReceipts,0) }} · Ref ₹{{ number_format($refundsVal,0) }}</div></div>
+        <div class="kpi"><div class="lbl">Operating Exp (OpEx)</div><div class="val">₹{{ number_format($opexVal,2) }}</div><div class="sub">{{ $expenseRatio }}% of cash collected</div></div>
+        <div class="kpi profit"><div class="lbl">Operating Profit</div><div class="val">₹{{ number_format($opProfit,2) }}</div><div class="sub">{{ $opMargin }}% Operating Margin</div></div>
+        <div class="kpi"><div class="lbl">Net Cash Surplus</div><div class="val">₹{{ number_format($cashSurplus,2) }}</div><div class="sub">After CapEx ₹{{ number_format($capexVal,0) }}</div></div>
+        <div class="kpi"><div class="lbl">Closing Dues</div><div class="val">₹{{ number_format($closingDues,2) }}</div><div class="sub">Opening ₹{{ number_format($openingDues,0) }}</div></div>
+    </div>
+
+    <div class="strip">
+        <div><span>Gross Billed</span><strong>₹{{ number_format($grossSales,0) }}</strong></div>
+        <div><span>Discounts</span><strong>₹{{ number_format($discountsVal,0) }}</strong></div>
+        <div><span>Net Billed</span><strong>₹{{ number_format($netBilling,0) }}</strong></div>
+        <div><span>GST / Tax</span><strong>₹{{ number_format($taxVal,0) }}</strong></div>
+        <div><span>PT Comm.</span><strong>₹{{ number_format($ptCommVal,0) }}</strong></div>
+        <div><span>Active (Ret.)</span><strong>{{ $kpiRows['Total Active Members'] ?? 0 }} ({{ $kpiRows['Retention Rate (%)'] ?? '0%' }})</strong></div>
+    </div>
+
+    <div class="cols-3">
+        <div class="card">
+            <h3>Revenue by Source</h3>
+            @forelse($serviceRows as $sRow)
+                <div class="kv"><span>{{ $sRow[1] }}</span><strong>₹{{ number_format((float)($sRow[3] ?? 0), 0) }}</strong></div>
+            @empty
+                <p style="font-size:10px;color:#6b7280">No revenue</p>
+            @endforelse
+            @if($collectorRows->isNotEmpty())
+                <h3 style="margin-top:8px">Collected By Staff</h3>
+                @foreach($collectorRows as $cRow)
+                    <div class="kv"><span>{{ $cRow[1] }}</span><strong>₹{{ number_format((float)($cRow[3] ?? 0), 0) }}</strong></div>
+                @endforeach
+            @endif
+        </div>
+        <div class="card">
+            <h3>Payment Mode Split</h3>
+            @forelse($modeRows as $mRow)
+                <div class="kv"><span>{{ $mRow[0] }}</span><strong>₹{{ number_format((float)($mRow[3] ?? 0), 0) }}</strong></div>
+            @empty
+                <p style="font-size:10px;color:#6b7280">No payments</p>
+            @endforelse
+            <h3 style="margin-top:8px">Outstanding Ageing</h3>
+            @foreach($ageingBuckets as $bLbl => $bAmt)
+                <div class="kv"><span>{{ $bLbl }}</span><strong>₹{{ number_format($bAmt, 0) }}</strong></div>
+            @endforeach
+        </div>
+        <div class="card">
+            <h3>Expenses by Category</h3>
+            @forelse($expenseByCat as $expCat)
+                <div class="kv"><span>{{ $expCat['category'] }} ({{ $expCat['type'] }})</span><strong>₹{{ number_format($expCat['total'], 0) }}</strong></div>
+            @empty
+                <p style="font-size:10px;color:#6b7280">No expenses</p>
+            @endforelse
+        </div>
+    </div>
+
+    @foreach($sheets as $name => [$columns, $rows])
+        <div class="sheet">
+            <h2><span>{{ $name }}</span><span style="font-weight:400;color:#6b7280">{{ count($rows) }} row(s)</span></h2>
+            <table>
+                <thead><tr>@foreach($columns as $col)<th class="{{ in_array($col,$money) ? 'num' : '' }}">{{ $col }}</th>@endforeach</tr></thead>
+                <tbody>
+                @forelse($rows as $row)
+                    <tr>@foreach($row as $i => $cell)
+                        @if(in_array($columns[$i],$money) && $name !== 'Membership KPIs' && ($cell === null || is_int($cell) || is_float($cell) || is_numeric($cell)))
+                            <td class="num">{{ $cell === null ? '—' : '₹'.number_format((float)$cell,2) }}</td>
+                        @elseif(in_array($columns[$i],$money))
+                            <td class="num">{{ is_numeric($cell) && in_array($row[0] ?? '', ['Avg Membership Sale Value', 'Revenue per Active Member'], true) ? '₹'.number_format((float)$cell, 2) : ($cell ?? '—') }}</td>
+                        @else
+                            <td>{{ $cell ?? '—' }}</td>
+                        @endif
+                    @endforeach</tr>
+                @empty
+                    <tr><td colspan="{{ count($columns) }}" style="text-align:center;color:#6b7280">No records for this period.</td></tr>
+                @endforelse
+                </tbody>
+            </table>
+        </div>
+    @endforeach
+
+    <div class="notes">
+        <strong>Basis of Preparation:</strong>
+        @foreach(\App\Services\FinanceRegister::NOTES as $note)
+            <div>&bull; {{ $note }}</div>
+        @endforeach
+    </div>
+    <div class="sig">
+        <span>Prepared by: ________________________</span>
+        <span>Authorised Signatory / CA Review: ________________________</span>
+    </div>
+</div>
+</body>
+</html>
+@else
 <x-app-layout header="Financial &amp; Business Performance Report">
 <style>
 .fr{max-width:1420px;margin:auto}
@@ -733,3 +889,4 @@ document.addEventListener('DOMContentLoaded', () => {
 </script>
 @endif
 </x-app-layout>
+@endif
