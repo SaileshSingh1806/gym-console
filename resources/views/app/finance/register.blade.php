@@ -620,8 +620,10 @@
                     @forelse($rows as $row)
                         <tr class="hover:bg-raised/40 transition-colors">
                             @foreach($row as $i=>$cell)
-                                @if(in_array($columns[$i],$money))
-                                    <td class="py-2.5 px-3 text-right tabular-nums font-medium text-fg dark:text-white whitespace-nowrap">{{ $cell === null ? '—' : '₹'.number_format($cell,2) }}</td>
+                                @if(in_array($columns[$i],$money) && $name !== 'Membership KPIs' && ($cell === null || is_int($cell) || is_float($cell) || is_numeric($cell)))
+                                    <td class="py-2.5 px-3 text-right tabular-nums font-medium text-fg dark:text-white whitespace-nowrap">{{ $cell === null ? '—' : '₹'.number_format((float) $cell,2) }}</td>
+                                @elseif(in_array($columns[$i],$money))
+                                    <td class="py-2.5 px-3 text-right tabular-nums font-medium text-fg dark:text-white whitespace-nowrap">{{ is_numeric($cell) && in_array($row[0] ?? '', ['Avg Membership Sale Value', 'Revenue per Active Member'], true) ? '₹'.number_format((float) $cell, 2) : ($cell ?? '—') }}</td>
                                 @else
                                     <td class="py-2.5 px-3 text-fg-muted whitespace-nowrap">
                                         @if(!$print && $name==='Collections' && $i===1 && $row[9] && auth()->user()->hasPermission('payments.refund'))
