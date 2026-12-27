@@ -102,10 +102,10 @@
         .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
         .notes{margin-top:14px;border-top:1px solid #d1d5db;padding-top:8px;font-size:9.5px;color:#4b5563}
         .sig{margin-top:26px;display:flex;justify-content:space-between;font-size:10.5px;font-weight:600}
-        @page{size:A4 landscape;margin:8mm}
+        @page{size:A4 landscape;margin:12mm}
         @media print{
             body{background:#fff;padding:0}
-            .a4-page{border:none;border-radius:0;padding:0;max-width:100%}
+            .a4-page{border:none;border-radius:0;padding:6mm 8mm;max-width:100%}
             .no-print{display:none!important}
             tr{break-inside:avoid}
             thead{display:table-header-group}
