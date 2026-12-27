@@ -72,7 +72,7 @@
     <style>
         *{box-sizing:border-box;margin:0;padding:0}
         body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:#f3f4f6;color:#111827;font-size:12px;line-height:1.45;padding:18px}
-        .a4-page{max-width:210mm;margin:0 auto;background:#fff;padding:14mm;border:1px solid #e5e7eb;border-radius:8px}
+        .a4-page{max-width:277mm;margin:0 auto;background:#fff;padding:10mm;border:1px solid #e5e7eb;border-radius:8px}
         .top-bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;padding-bottom:10px;border-bottom:2px solid #111827}
         .brand{display:flex;align-items:center;gap:12px}
         .brand img{height:44px;width:44px;object-fit:contain;border:1px solid #e5e7eb;border-radius:8px;padding:3px;background:#fff}
@@ -96,13 +96,13 @@
         .sheet{margin-top:14px;break-before:page}
         .sheet:first-of-type{break-before:auto}
         .sheet h2{font-size:12.5px;font-weight:700;margin-bottom:6px;display:flex;justify-content:space-between}
-        table{width:100%;border-collapse:collapse;font-size:10px}
-        th,td{border:1px solid #e5e7eb;padding:4px 6px;text-align:left;vertical-align:top}
-        th{background:#f9fafb;font-weight:700}
+        table{width:100%;border-collapse:collapse;font-size:9.5px;table-layout:auto}
+        th,td{border:1px solid #e5e7eb;padding:4px 5px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+        th{background:#f9fafb;font-weight:700;white-space:nowrap}
         .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
         .notes{margin-top:14px;border-top:1px solid #d1d5db;padding-top:8px;font-size:9.5px;color:#4b5563}
         .sig{margin-top:26px;display:flex;justify-content:space-between;font-size:10.5px;font-weight:600}
-        @page{size:A4 portrait;margin:10mm}
+        @page{size:A4 landscape;margin:8mm}
         @media print{
             body{background:#fff;padding:0}
             .a4-page{border:none;border-radius:0;padding:0;max-width:100%}
@@ -224,10 +224,10 @@
 .fr{max-width:1420px;margin:auto}
 .fr-print-only{display:none}
 @media print{
-    @page{size:A4 portrait;margin:10mm}
+    @page{size:A4 landscape;margin:8mm}
     html,body{margin:0!important;padding:0!important;background:white!important;width:100%!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
     body *:not(:has(.fr),.fr,.fr *){display:none!important}
-    .fr-shell,body:has(.fr),main.fr{margin:0!important;padding:0!important;width:100%!important;max-width:100%!important;overflow:visible!important}
+    body:has(.fr),body *:has(.fr):not(.fr-kpi-grid):not(.fr-strip-grid):not(.fr-breakdown-grid):not(.fr-insights-grid){display:block!important;margin:0!important;padding:0!important;width:100%!important;max-width:100%!important;height:auto!important;overflow:visible!important;background:white!important}
     .fr *{color:#111827!important;background:white!important;border-color:#d1d5db!important;box-shadow:none!important}
     .fr .screen{display:none!important}
     .fr-print-only{display:block!important}
