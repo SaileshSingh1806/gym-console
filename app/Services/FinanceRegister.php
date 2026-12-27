@@ -354,6 +354,15 @@ class FinanceRegister
             ->whereDate('end_date', '>=', $from)
             ->get()
             ->keyBy('user_id');
+        $staffAdmissions = $scope(MemberPayment::query())
+            ->collected()
+            ->whereBetween('payment_date', [$from, $to])
+            ->whereNotNull('received_by_user_id')
+            ->selectRaw('received_by_user_id, COUNT(DISTINCT member_id) as cnt')
+            ->groupBy('received_by_user_id')
+            ->pluck('cnt', 'received_by_user_id')
+            ->all();
+
         $staffRows = [];
         $allStaffIds = collect(array_keys($staffReceipts))->merge($targets->keys())->unique();
         foreach ($allStaffIds as $sid) {
@@ -361,12 +370,7 @@ class FinanceRegister
             $targetObj = $targets->get($sid);
             $targetRev = (float) ($targetObj?->target_revenue ?? 0);
             $targetAdm = (int) ($targetObj?->target_admissions ?? 0);
-            $admCount = (int) Member::withoutGlobalScope(\App\Models\Scopes\BranchScope::class)
-                ->where('tenant_id', $tenant)
-                ->when($branch, fn ($q) => $q->where('branch_id', $branch))
-                ->whereBetween('created_at', [$from.' 00:00:00', $to.' 23:59:59'])
-                ->where('assigned_to_user_id', $sid)
-                ->count();
+            $admCount = (int) ($staffAdmissions[$sid] ?? 0);
             $ach = $targetRev > 0 ? round(($colAmt / $targetRev) * 100, 1) : ($colAmt > 0 ? 100.0 : 0.0);
             $staffRows[] = [$users[$sid] ?? 'Staff #'.$sid, $admCount, $targetAdm, $colAmt, $targetRev, $ach];
         }
