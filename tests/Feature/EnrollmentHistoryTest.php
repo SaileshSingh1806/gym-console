@@ -57,6 +57,26 @@ class EnrollmentHistoryTest extends TestCase
         $history = new EnrollmentHistory();
         $this->assertSame([$second->id], $history->joinedWith($first)[$first->memberships->sole()->id]->modelKeys());
         $this->assertSame([$first->id], $history->joinedWith($second)[$second->memberships->sole()->id]->modelKeys());
+
+        $original = $first->memberships->sole();
+        $third = $second->replicate(['member_code','phone','user_id','qr_code_token','email']);
+        $third->first_name = 'Third';
+        $third->phone = '9876543212';
+        $third->member_code = 'TEST003';
+        $third->save();
+        $linked = $second->memberships->sole()->replicate();
+        $linked->member_id = $third->id;
+        $linked->save();
+        $third->update(['metadata'=>array_replace($third->metadata, ['linked_membership_id'=>$linked->id])]);
+        $this->get(route('app.members.index',['search'=>'Third']), ['X-Member-Results'=>'1'])
+            ->assertOk()->assertSee('Included in package · 3 members')->assertSee('Billed to First Member')
+            ->assertDontSee('Paid in full');
+        $payment = \App\Models\MemberPayment::create(['tenant_id'=>$tenant->id,'branch_id'=>$branch->id,
+            'member_id'=>$first->id,'membership_id'=>$original->id,'amount'=>15000,'payment_method'=>'cash','payment_date'=>today()]);
+        $this->get(route('app.invoices.show',$payment->id))->assertOk()->assertSee('Package covers 3 members')
+            ->assertSee('Second Member')->assertSee('Third Member')->assertSee('1 Year')->assertDontSee('1 Years');
+        $this->get($payment->public_invoice_url)->assertOk()->assertSee('Package covers 3 members')
+            ->assertDontSee('Third Member')->assertDontSee('Second Member');
     }
 
     private function person(int $id, array $subscriptions, array $meta = []): Member

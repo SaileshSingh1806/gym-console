@@ -1,5 +1,6 @@
 @php
     $currency = auth()->user()->tenant?->currency_symbol ?? '₹';
+    $billing = app(\App\Services\EnrollmentHistory::class)->billingForPage($members->getCollection());
         $membersMap = $members->getCollection()->mapWithKeys(function ($m) {
             $meta = is_array($m->metadata) ? $m->metadata : [];
             $membership = $m->activeMembership ?? $m->latestMembership;
@@ -140,7 +141,13 @@
                                 <span class="text-xs text-fg-muted font-medium">Fee balance</span>
                                 @if($membership && $membership->status === 'CANCELLED')
                                     <div class="text-xs text-fg-muted">Cancelled / Transferred</div>
+                                @elseif($membership && isset($billing[$membership->id]) && $billing[$membership->id]['primary']->id != $member->id && $finalAmt == 0 && $paidAmt == 0)
+                                    <div class="text-xs font-semibold text-fg">Included in package · {{ $billing[$membership->id]['count'] }} members</div>
+                                    <div class="text-xs text-fg-muted mt-1">Billed to {{ $billing[$membership->id]['primary']->full_name }} · {{ $billing[$membership->id]['primary']->member_code }}</div>
                                 @elseif($membership)
+                                    @if(isset($billing[$membership->id]) && $billing[$membership->id]['primary']->id == $member->id)
+                                        <div class="text-xs font-semibold text-fg">Package bill · {{ $billing[$membership->id]['count'] }} members</div>
+                                    @endif
                                     <div class="grid grid-cols-2 gap-2 text-xs">
                                         <div class="min-w-0">
                                             <div class="text-fg-muted">Total fee</div>
@@ -153,7 +160,7 @@
                                     </div>
                                     <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border {{ $remainingAmt > 0 ? 'bg-rose-50 border-rose-200 text-rose-700 dark:bg-rose-500/10 dark:border-rose-500/30 dark:text-rose-400' : 'bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-emerald-500/10 dark:border-emerald-500/20 dark:text-emerald-400' }}">
                                         <span class="font-semibold">{{ $remainingAmt > 0 ? 'Payment due' : 'Paid in full' }}</span>
-                                        <span class="text-base font-bold tabular-nums text-right break-words">{{ $currency }}{{ number_format($remainingAmt, 2) }}</span>
+                                        <span class="text-base font-bold tabular-nums text-right break-words">@if($remainingAmt > 0){{ $currency }}{{ number_format($remainingAmt, 2) }}@endif</span>
                                     </div>
                                 @else
                                     <span class="text-fg-muted text-xs block">No membership</span>
@@ -304,11 +311,17 @@
                                 <td class="py-3 px-3.5">
                                     @if($membership && $membership->status === 'CANCELLED')
                                         <div class="text-xs text-fg-muted">Cancelled / Transferred</div>
+                                @elseif($membership && isset($billing[$membership->id]) && $billing[$membership->id]['primary']->id != $member->id && $finalAmt == 0 && $paidAmt == 0)
+                                    <div class="text-xs font-semibold text-fg">Included in package · {{ $billing[$membership->id]['count'] }} members</div>
+                                    <div class="text-xs text-fg-muted mt-1">Billed to {{ $billing[$membership->id]['primary']->full_name }} · {{ $billing[$membership->id]['primary']->member_code }}</div>
                                     @elseif($membership)
+                                    @if(isset($billing[$membership->id]) && $billing[$membership->id]['primary']->id == $member->id)
+                                        <div class="text-xs font-semibold text-fg">Package bill · {{ $billing[$membership->id]['count'] }} members</div>
+                                    @endif
                                         <div class="text-xs text-fg-muted tabular-nums whitespace-nowrap">Total: <span class="text-fg font-medium">{{ $currency }}{{ number_format($finalAmt, 2) }}</span></div>
                                         <div class="text-xs text-fg-muted tabular-nums whitespace-nowrap mt-1">Paid: <span class="font-semibold text-emerald-700 dark:text-emerald-400">{{ $currency }}{{ number_format($paidAmt, 2) }}</span></div>
                                         <div class="inline-flex items-center gap-1.5 rounded-md border px-2 py-1 mt-1.5 text-xs font-semibold tabular-nums whitespace-nowrap {{ $remainingAmt > 0 ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/10 dark:text-rose-400 dark:border-rose-500/30' : 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20' }}">
-                                            {{ $remainingAmt > 0 ? 'Due: ' : 'Paid in full · ' }}{{ $currency }}{{ number_format($remainingAmt, 2) }}
+                                            {{ $remainingAmt > 0 ? 'Due: '.$currency.number_format($remainingAmt, 2) : 'Paid in full' }}
                                         </div>
                                     @else
                                         <span class="text-fg-muted text-xs">No membership</span>

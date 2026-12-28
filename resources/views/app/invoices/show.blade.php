@@ -139,7 +139,7 @@
             // Plan Duration calculation
             $durationFormatted = '12 Months';
             if ($plan) {
-                $durationFormatted = $plan->duration_value . ' ' . ucfirst($plan->duration_type ?? 'Months');
+                $durationFormatted = $plan->duration_value.' '.ucfirst(\Illuminate\Support\Str::plural(\Illuminate\Support\Str::singular(strtolower($plan->duration_type ?: 'months')), (int) $plan->duration_value));
             } elseif ($membership && $membership->start_date && $membership->end_date) {
                 $diffMonths = $membership->start_date->diffInMonths($membership->end_date);
                 $durationFormatted = $diffMonths > 0 ? ($diffMonths . ' Months') : '1 Month';
@@ -211,6 +211,12 @@
 
     @php
         $isCustomerView = request()->routeIs('app.invoices.public') || !auth()->check();
+        $covered = null;
+        if ($member && $membership && $payment->membership_id == $membership->id
+            && $membership->member_id == $member->id && $membership->tenant_id == $member->tenant_id
+            && ($plan?->max_members > 1 || in_array(strtolower((string) $plan?->plan_type), ['duo','family','group']))) {
+            $covered = app(\App\Services\EnrollmentHistory::class)->joinedWith($member)[$membership->id] ?? null;
+        }
     @endphp
 
     <!-- Top Action Toolbar -->
@@ -592,6 +598,14 @@
                                 <span class="font-black text-xs text-white truncate block">{{ $displayTitle }}</span>
                             @else
                                 <span class="font-black text-xs text-white truncate block">{{ $plan->name ?? 'Gym Membership' }}</span>
+                                    @if($covered)
+                                        <span class="block text-xs mt-1">Package covers {{ 1 + $covered->count() }} members</span>
+                                        @if(!$isCustomerView && !auth()->user()->isMember())
+                                            @foreach($covered as $participant)
+                                                <span class="block text-xs break-words">{{ $participant->full_name }} · {{ $participant->member_code }}</span>
+                                            @endforeach
+                                        @endif
+                                    @endif
                             @endif
                         </div>
                         @if($isSupplement)
@@ -672,6 +686,14 @@
                                     <span class="text-[11px] text-slate-500 block mt-0.5">Assigned Coach: {{ $ptPackage->trainer?->full_name ?? 'Personal Trainer' }}</span>
                                 @else
                                     <span class="font-bold text-slate-950 text-xs sm:text-sm block">{{ $plan->name ?? 'Gym Membership' }}</span>
+                                    @if($covered)
+                                        <span class="block text-xs mt-1">Package covers {{ 1 + $covered->count() }} members</span>
+                                        @if(!$isCustomerView && !auth()->user()->isMember())
+                                            @foreach($covered as $participant)
+                                                <span class="block text-xs break-words">{{ $participant->full_name }} · {{ $participant->member_code }}</span>
+                                            @endforeach
+                                        @endif
+                                    @endif
                                     @if(!empty($cleanNote))
                                         <span class="text-[11px] text-slate-500 block mt-0.5">{{ $cleanNote }}</span>
                                     @endif
