@@ -21,6 +21,10 @@ on:
       - 'resources/views/app/crm/**'
       - 'tests/Feature/CrmJourneyTest.php'
       - 'routes/web.php'
+      - 'app/Http/Controllers/Web/DeskController.php'
+      - 'app/Services/MembershipService.php'
+      - 'tests/Feature/DeskWorkflowTest.php'
+      - 'database/migrations/*desk_cash_closings*'
       - 'app/Services/*Workout*'
       - 'app/Services/PackageConversionService.php'
       - 'app/Services/MemberCreditService.php'
@@ -120,4 +124,4 @@ jobs:
           php artisan migrate --force
           npm install --prefix "$RUNNER_TEMP/picker" --ignore-scripts --no-audit --no-fund alpinejs@3.14.9
           export PICKER_ALPINE="$RUNNER_TEMP/picker/node_modules/alpinejs/dist/cdn.min.js"
-          php artisan test tests/Feature/PlanPickerTest.php tests/Feature/CrmJourneyTest.php tests/Feature/EnrollmentHistoryTest.php tests/Feature/GeneralWorkoutPortalTest.php tests/Feature/MemberSessionPageTest.php tests/Feature/GeneralDietPortalTest.php tests/Feature/PtAndTrainerSecurityRegressionTest.php tests/Feature/PackageConversionTest.php tests/Feature/InstantBroadcastTest.php tests/Feature/AnnouncementCardTest.php tests/Feature/FinanceRegisterTest.php tests/Feature/FinanceReportFixesTest.php
+          php artisan test tests/Feature/DeskWorkflowTest.php tests/Feature/PlanPickerTest.php tests/Feature/CrmJourneyTest.php tests/Feature/EnrollmentHistoryTest.php tests/Feature/GeneralWorkoutPortalTest.php tests/Feature/MemberSessionPageTest.php tests/Feature/GeneralDietPortalTest.php tests/Feature/PtAndTrainerSecurityRegressionTest.php tests/Feature/PackageConversionTest.php tests/Feature/InstantBroadcastTest.php tests/Feature/AnnouncementCardTest.php tests/Feature/FinanceRegisterTest.php tests/Feature/FinanceReportFixesTest.php
