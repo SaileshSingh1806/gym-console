@@ -782,6 +782,73 @@ class AppController extends Controller
         }
     }
 
+    private function registrationPayload(Tenant $tenant, array $validated): array
+    {
+        // Handle Photo Upload / Base64 Snapshot with Automatic High-Efficiency Compression
+        $photoPath = null;
+        if (isset($validated['photo'])) {
+            $photoPath = $this->imageOptimizerService->optimizeAndStore($validated['photo'], 'members/photos', 1200, 82);
+        } elseif (! empty($validated['photo_data']) && str_starts_with($validated['photo_data'], 'data:image')) {
+            $photoPath = $this->imageOptimizerService->optimizeAndStore($validated['photo_data'], 'members/photos', 1200, 82);
+        }
+
+        // Handle ID Documents with Automatic Compression
+        $savedDocuments = [];
+        if (! empty($validated['id_documents'])) {
+            foreach ($validated['id_documents'] as $idx => $doc) {
+                if (! empty($doc['number']) || ! empty($doc['type'])) {
+                    $frontPath = null;
+                    $backPath = null;
+                    if (isset($doc['front'])) {
+                        $frontPath = $this->imageOptimizerService->optimizeAndStore($doc['front'], 'members/documents', 1600, 85);
+                    }
+                    if (isset($doc['back'])) {
+                        $backPath = $this->imageOptimizerService->optimizeAndStore($doc['back'], 'members/documents', 1600, 85);
+                    }
+                    $savedDocuments[] = [
+                        'type' => $doc['type'] ?? 'Aadhaar Card',
+                        'number' => $doc['number'] ?? '',
+                        'front_path' => $frontPath,
+                        'back_path' => $backPath,
+                    ];
+                }
+            }
+        }
+
+        $validSalesRepId = ! empty($validated['sales_rep_id'])
+            && User::activeStaffForTenant($tenant->id)->whereKey($validated['sales_rep_id'])->exists()
+            ? $validated['sales_rep_id']
+            : null;
+
+        $metadata = [
+            'alternate_phone' => $validated['alternate_phone'] ?? null,
+            'blood_group' => $validated['blood_group'] ?? null,
+            'city' => $validated['city'] ?? null,
+            'whatsapp_disabled' => (bool) ($validated['whatsapp_disabled'] ?? false),
+            'lead_source' => $validated['lead_source'] ?? null,
+            'trainer_id' => $validated['trainer_id'] ?? null,
+            'sales_rep_id' => $validSalesRepId,
+            'locker_number' => $validated['locker_number'] ?? null,
+            'max_daily_entries' => $validated['max_daily_entries'] ?? null,
+            'weight' => $validated['weight'] ?? null,
+            'target_weight' => $validated['target_weight'] ?? null,
+            'height' => $validated['height'] ?? null,
+            'height_unit' => $validated['height_unit'] ?? 'cm',
+            'fitness_goal' => $validated['fitness_goal'] ?? null,
+            'medical_history' => $validated['medical_history'] ?? null,
+            'emergency_relation' => $validated['emergency_relation'] ?? null,
+            'id_documents' => $savedDocuments,
+        ];
+
+        return array_merge($validated, [
+            'trainer_id' => $validated['trainer_id'] ?? null,
+            'gender' => strtolower($validated['gender'] ?? 'male'),
+            'photo_path' => $photoPath,
+            'join_date' => $validated['join_date'] ?? $validated['start_date'] ?? now()->toDateString(),
+            'metadata' => $metadata,
+        ]);
+    }
+
     public function storeMember(Request $request): RedirectResponse
     {
         $mode = $request->input('mode', 'new');
@@ -882,6 +949,7 @@ class AppController extends Controller
             }
         }
 
+        $existingLeadMember = null;
         $existingLeadMemberId = null;
         if ($request->filled('lead_id')) {
             $existingLeadMember = Member::where('tenant_id', $tenant?->id)->where('phone', $request->input('phone'))->first();
@@ -895,8 +963,7 @@ class AppController extends Controller
             $phoneRule->ignore($existingLeadMemberId);
         }
 
-        $validated = $request->validate([
-            'lead_id' => 'nullable|integer',
+        $profileRules = [
             'member_code' => ['nullable', 'string', 'max:50', Rule::unique('members', 'member_code')->where('tenant_id', $tenant?->id)->ignore($existingLeadMemberId)],
             'first_name' => 'required|string|max:100',
             'last_name' => 'required|string|max:100',
@@ -912,10 +979,6 @@ class AppController extends Controller
             'emergency_contact_name' => 'nullable|string|max:100',
             'emergency_contact_phone' => 'nullable|string|max:30',
             'emergency_relation' => 'nullable|string|max:50',
-            'branch_id' => 'nullable|exists:branches,id',
-            'membership_plan_id' => 'nullable|exists:membership_plans,id',
-            'join_date' => 'nullable|date',
-            'start_date' => 'nullable|date',
             'lead_source' => 'nullable|string|max:100',
             'trainer_id' => 'nullable|string|max:50',
             'sales_rep_id' => 'nullable|string|max:50',
@@ -927,6 +990,21 @@ class AppController extends Controller
             'height_unit' => 'nullable|string|in:cm,ft',
             'fitness_goal' => 'nullable|string|max:100',
             'medical_history' => 'nullable|string|max:1000',
+            'notes' => 'nullable|string|max:1000',
+            'photo' => 'nullable|image|max:10240',
+            'photo_data' => 'nullable|string',
+            'id_documents' => 'nullable|array|max:10',
+            'id_documents.*.type' => 'nullable|string|max:100',
+            'id_documents.*.number' => 'nullable|string|max:150',
+            'id_documents.*.front' => 'nullable|mimes:jpg,jpeg,png,webp,pdf|max:10240',
+            'id_documents.*.back' => 'nullable|mimes:jpg,jpeg,png,webp,pdf|max:10240',
+        ];
+        $validated = $request->validate($profileRules + [
+            'lead_id' => 'nullable|integer',
+            'branch_id' => 'nullable|exists:branches,id',
+            'membership_plan_id' => 'nullable|exists:membership_plans,id',
+            'join_date' => 'nullable|date',
+            'start_date' => 'nullable|date',
             'discount' => 'nullable|numeric|min:0',
             'initial_payment_amount' => 'nullable|numeric|min:0',
             'payment_method' => 'nullable|string|in:cash,upi,card,netbanking,cheque,bank_transfer',
@@ -942,10 +1020,38 @@ class AppController extends Controller
             'split_online_amount' => 'nullable|numeric|min:0',
             'split_online_method' => 'nullable|string|in:upi,card,netbanking,cheque,cash,bank_transfer',
             'split_online_reference' => 'nullable|string|max:100',
-            'notes' => 'nullable|string|max:1000',
-            'photo' => 'nullable|image|max:10240',
-            'photo_data' => 'nullable|string',
         ]);
+
+        $plan = empty($validated['membership_plan_id']) ? null : MembershipPlan::where('tenant_id', $tenant->id)
+            ->findOrFail($validated['membership_plan_id']);
+        $groupInputs = [];
+        if ($plan && (in_array($plan->plan_type, ['duo', 'family', 'group'], true) || $plan->max_members > 1)) {
+            $limit = $plan->plan_type === 'duo' ? 1 : ($plan->max_members > 1 ? $plan->max_members - 1 : 3);
+            $groupRules = ['group_members' => "required|array|list|min:1|max:$limit", 'group_members.*' => 'required|array'];
+            $profileRules['phone'] = ['required', 'string', 'max:30', 'distinct', 'different:phone',
+                Rule::unique('members', 'phone')->where('tenant_id', $tenant->id)];
+            $profileRules['member_code'] = ['nullable', 'string', 'max:50', 'distinct', 'different:member_code',
+                Rule::unique('members', 'member_code')->where('tenant_id', $tenant->id)];
+            $profileRules['trainer_id'] = ['nullable', 'integer', Rule::exists('trainers', 'id')->where('tenant_id', $tenant->id)];
+            $profileRules['relation'] = 'nullable|string|max:50';
+            foreach ($profileRules as $field => $rule) {
+                $groupRules["group_members.*.$field"] = $rule;
+            }
+            $groupInputs = $request->validate($groupRules)['group_members'];
+            $phones = [];
+            foreach (array_merge([$validated], array_values($groupInputs)) as $person) {
+                $number = preg_replace('/\D/', '', $person['phone']);
+                if (strlen($number) === 12 && str_starts_with($number, '91')) {
+                    $number = substr($number, 2);
+                }
+                if (strlen($number) !== 10 || isset($phones[$number])) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'group_members' => 'Enter a separate 10-digit mobile number for each member.',
+                    ]);
+                }
+                $phones[$number] = true;
+            }
+        }
 
         try {
             // Prevent concurrent double submission
@@ -960,180 +1066,93 @@ class AppController extends Controller
                 return redirect()->route('app.members.index')->with('success', "Member '{$validated['first_name']} {$validated['last_name']}' created successfully!");
             }
 
-            // Handle Photo Upload / Base64 Snapshot with Automatic High-Efficiency Compression
-            $photoPath = null;
-            if ($request->hasFile('photo')) {
-                $photoPath = $this->imageOptimizerService->optimizeAndStore($request->file('photo'), 'members/photos', 1200, 82);
-            } elseif (! empty($validated['photo_data']) && str_starts_with($validated['photo_data'], 'data:image')) {
-                $photoPath = $this->imageOptimizerService->optimizeAndStore($validated['photo_data'], 'members/photos', 1200, 82);
+            $createPayload = $this->registrationPayload($tenant, $validated);
+            $partners = [];
+            foreach ($groupInputs as $input) {
+                $partners[] = $this->registrationPayload($tenant, $input);
             }
 
-            // Handle ID Documents with Automatic Compression
-            $savedDocuments = [];
-            if ($request->has('id_documents') && is_array($request->id_documents)) {
-                foreach ($request->id_documents as $idx => $doc) {
-                    if (! empty($doc['number']) || ! empty($doc['type'])) {
-                        $frontPath = null;
-                        $backPath = null;
-                        if ($request->hasFile("id_documents.{$idx}.front")) {
-                            $frontPath = $this->imageOptimizerService->optimizeAndStore($request->file("id_documents.{$idx}.front"), 'members/documents', 1600, 85);
-                        }
-                        if ($request->hasFile("id_documents.{$idx}.back")) {
-                            $backPath = $this->imageOptimizerService->optimizeAndStore($request->file("id_documents.{$idx}.back"), 'members/documents', 1600, 85);
-                        }
-                        $savedDocuments[] = [
-                            'type' => $doc['type'] ?? 'Aadhaar Card',
-                            'number' => $doc['number'] ?? '',
-                            'front_path' => $frontPath,
-                            'back_path' => $backPath,
-                        ];
-                    }
-                }
-            }
-
-            $validSalesRepId = ! empty($validated['sales_rep_id'])
-                && User::activeStaffForTenant($tenant->id)->whereKey($validated['sales_rep_id'])->exists()
-                ? $validated['sales_rep_id']
-                : null;
-
-            $metadata = [
-                'alternate_phone' => $validated['alternate_phone'] ?? null,
-                'blood_group' => $validated['blood_group'] ?? null,
-                'city' => $validated['city'] ?? null,
-                'whatsapp_disabled' => $request->boolean('whatsapp_disabled'),
-                'lead_source' => $validated['lead_source'] ?? null,
-                'trainer_id' => $validated['trainer_id'] ?? null,
-                'sales_rep_id' => $validSalesRepId,
-                'locker_number' => $validated['locker_number'] ?? null,
-                'max_daily_entries' => $validated['max_daily_entries'] ?? null,
-                'weight' => $validated['weight'] ?? null,
-                'target_weight' => $validated['target_weight'] ?? null,
-                'height' => $validated['height'] ?? null,
-                'height_unit' => $validated['height_unit'] ?? 'cm',
-                'fitness_goal' => $validated['fitness_goal'] ?? null,
-                'medical_history' => $validated['medical_history'] ?? null,
-                'emergency_relation' => $validated['emergency_relation'] ?? null,
-                'id_documents' => $savedDocuments,
-            ];
-
-            $createPayload = array_merge($validated, [
-                'trainer_id' => $validated['trainer_id'] ?? null,
-                'gender' => strtolower($validated['gender'] ?? 'male'),
-                'photo_path' => $photoPath,
-                'join_date' => $validated['join_date'] ?? $validated['start_date'] ?? now()->toDateString(),
-                'metadata' => $metadata,
-            ]);
-
-            if ($existingLeadMemberId && isset($existingLeadMember)) {
-                $existingLeadMember->update($createPayload);
-                $member = $existingLeadMember;
-            } else {
-                $member = $this->membershipService->createMember($tenant, $createPayload);
-            }
-            $enrolledGroupCount = 0;
-
-            if (! empty($validated['membership_plan_id'])) {
-                $plan = MembershipPlan::findOrFail($validated['membership_plan_id']);
-                $membershipOptions = [
-                    'start_date' => $validated['start_date'] ?? $validated['join_date'] ?? now()->toDateString(),
-                    'discount' => (float) ($validated['discount'] ?? 0),
-                    'notes' => $validated['notes'] ?? null,
-                ];
-                $membership = $this->membershipService->assignMembership($member, $plan, $membershipOptions);
-
-                $isSplit = $request->boolean('is_split_payment');
-                $method1 = $request->input('split_method_1', 'cash');
-                $amt1 = (float) $request->input('split_amount_1', $request->input('split_cash_amount', 0));
-                $ref1 = $request->input('split_ref_1');
-
-                $method2 = $request->input('split_method_2', $request->input('split_online_method', 'upi'));
-                $amt2 = (float) $request->input('split_amount_2', $request->input('split_online_amount', 0));
-                $ref2 = $request->input('split_ref_2', $request->input('split_online_reference'));
-
-                if ($isSplit && ($amt1 > 0 || $amt2 > 0)) {
-                    $totalPaid = $amt1 + $amt2;
-                    if ($membership && $membership->final_amount !== null) {
-                        $totalPaid = min((float) $membership->final_amount, $totalPaid);
-                    }
-                    $currency = $tenant?->currency_symbol ?? '₹';
-                    $part1 = strtoupper($method1) . " {$currency}" . number_format($amt1, 2) . (!empty($ref1) ? " (Ref: {$ref1})" : '');
-                    $part2 = strtoupper($method2) . " {$currency}" . number_format($amt2, 2) . (!empty($ref2) ? " (Ref: {$ref2})" : '');
-                    $breakdown = "Split Payment: {$part1} + {$part2}";
-                    $primaryRef = !empty($ref1) ? $ref1 : (!empty($ref2) ? $ref2 : null);
-
-                    $notes = ! empty($validated['notes'])
-                        ? trim($validated['notes']) . " | {$breakdown}"
-                        : $breakdown;
-
-                    $this->paymentService->recordPayment(
-                        $member,
-                        $totalPaid,
-                        'split',
-                        $membership,
-                        $primaryRef,
-                        $notes
-                    );
+            [$member, $membership, $enrolled] = DB::transaction(function () use (
+                $tenant, $request, $validated, $createPayload, $existingLeadMemberId, $existingLeadMember, $plan, $partners
+            ) {
+                $membership = null;
+                $enrolled = [];
+                if ($existingLeadMemberId && isset($existingLeadMember)) {
+                    $existingLeadMember->update($createPayload);
+                    $member = $existingLeadMember;
                 } else {
-                    $initialPay = (float) ($validated['initial_payment_amount'] ?? 0);
-                    if ($membership && $membership->final_amount !== null) {
-                        $initialPay = min((float) $membership->final_amount, $initialPay);
-                    }
-                    if ($initialPay > 0) {
+                    $member = $this->membershipService->createMember($tenant, $createPayload);
+                }
+
+                if (! empty($validated['membership_plan_id'])) {
+                    $membershipOptions = [
+                        'start_date' => $validated['start_date'] ?? $validated['join_date'] ?? now()->toDateString(),
+                        'discount' => (float) ($validated['discount'] ?? 0),
+                        'notes' => $validated['notes'] ?? null,
+                    ];
+                    $membership = $this->membershipService->assignMembership($member, $plan, $membershipOptions);
+
+                    $isSplit = $request->boolean('is_split_payment');
+                    $method1 = $request->input('split_method_1', 'cash');
+                    $amt1 = (float) $request->input('split_amount_1', $request->input('split_cash_amount', 0));
+                    $ref1 = $request->input('split_ref_1');
+
+                    $method2 = $request->input('split_method_2', $request->input('split_online_method', 'upi'));
+                    $amt2 = (float) $request->input('split_amount_2', $request->input('split_online_amount', 0));
+                    $ref2 = $request->input('split_ref_2', $request->input('split_online_reference'));
+
+                    if ($isSplit && ($amt1 > 0 || $amt2 > 0)) {
+                        $totalPaid = $amt1 + $amt2;
+                        if ($membership && $membership->final_amount !== null) {
+                            $totalPaid = min((float) $membership->final_amount, $totalPaid);
+                        }
+                        $currency = $tenant?->currency_symbol ?? '₹';
+                        $part1 = strtoupper($method1) . " {$currency}" . number_format($amt1, 2) . (!empty($ref1) ? " (Ref: {$ref1})" : '');
+                        $part2 = strtoupper($method2) . " {$currency}" . number_format($amt2, 2) . (!empty($ref2) ? " (Ref: {$ref2})" : '');
+                        $breakdown = "Split Payment: {$part1} + {$part2}";
+                        $primaryRef = !empty($ref1) ? $ref1 : (!empty($ref2) ? $ref2 : null);
+
+                        $notes = ! empty($validated['notes'])
+                            ? trim($validated['notes']) . " | {$breakdown}"
+                            : $breakdown;
+
                         $this->paymentService->recordPayment(
                             $member,
-                            $initialPay,
-                            $validated['payment_method'] ?? 'cash',
+                            $totalPaid,
+                            'split',
                             $membership,
-                            $validated['transaction_reference'] ?? null,
-                            ! empty($validated['notes']) ? trim($validated['notes']) : null
+                            $primaryRef,
+                            $notes
                         );
-                    }
-                }
-
-                // Handle Duo / Family / Group members enrollment
-                if (in_array($plan->plan_type, ['duo', 'family', 'group']) && is_array($request->input('group_members'))) {
-                    $maxAdditional = ($plan->plan_type === 'duo') ? 1 : ($plan->max_members > 1 ? $plan->max_members - 1 : 4);
-                    $groupInputs = array_slice($request->input('group_members'), 0, $maxAdditional);
-
-                    foreach ($groupInputs as $gIdx => $gData) {
-                        $gFirstName = trim($gData['first_name'] ?? '');
-                        if (empty($gFirstName)) {
-                            continue;
+                    } else {
+                        $initialPay = (float) ($validated['initial_payment_amount'] ?? 0);
+                        if ($membership && $membership->final_amount !== null) {
+                            $initialPay = min((float) $membership->final_amount, $initialPay);
                         }
+                        if ($initialPay > 0) {
+                            $this->paymentService->recordPayment(
+                                $member,
+                                $initialPay,
+                                $validated['payment_method'] ?? 'cash',
+                                $membership,
+                                $validated['transaction_reference'] ?? null,
+                                ! empty($validated['notes']) ? trim($validated['notes']) : null
+                            );
+                        }
+                    }
 
-                        $gLastName = trim($gData['last_name'] ?? '');
-                        $gPhone = trim($gData['phone'] ?? '') ?: $member->phone;
-                        $gEmail = trim($gData['email'] ?? '') ?: null;
-                        $gGender = strtolower(trim($gData['gender'] ?? 'male'));
-                        $gDob = ! empty($gData['dob']) ? $gData['dob'] : null;
-                        $gRelation = trim($gData['relation'] ?? ($plan->plan_type === 'duo' ? 'Duo Partner' : ($plan->plan_type === 'group' ? 'Group Member' : 'Family Member')));
-
-                        $gMetadata = [
-                            'relation' => $gRelation,
+                    foreach ($partners as $payload) {
+                        $payload['branch_id'] = $member->branch_id;
+                        $payload['join_date'] = $member->join_date;
+                        $payload['metadata'] += [
+                            'relation' => $payload['relation'] ?? 'Member',
                             'group_primary_member_id' => $member->id,
                             'plan_type' => $plan->plan_type,
                             'linked_to' => $member->full_name,
+                            'primary_membership_id' => $membership->id,
                         ];
-
-                        $gMemberPayload = [
-                            'branch_id' => $member->branch_id,
-                            'first_name' => $gFirstName,
-                            'last_name' => $gLastName,
-                            'phone' => $gPhone,
-                            'email' => $gEmail,
-                            'gender' => $gGender,
-                            'dob' => $gDob,
-                            'emergency_contact_name' => $member->full_name,
-                            'emergency_contact_phone' => $member->phone,
-                            'join_date' => $member->join_date,
-                            'status' => 'ACTIVE',
-                            'notes' => "Enrolled under {$plan->name} ({$plan->plan_type}) with primary member {$member->full_name} ({$member->member_code})",
-                            'metadata' => $gMetadata,
-                        ];
-
-                        $gMember = $this->membershipService->createMember($tenant, $gMemberPayload);
-
-                        Membership::create([
+                        $gMember = $this->membershipService->createMember($tenant, $payload);
+                        $linked = Membership::create([
                             'tenant_id' => $tenant->id,
                             'branch_id' => $member->branch_id,
                             'member_id' => $gMember->id,
@@ -1148,9 +1167,19 @@ class AppController extends Controller
                             'status' => 'ACTIVE',
                             'notes' => "Linked to {$plan->name} (Primary: {$member->full_name})",
                         ]);
-
-                        $enrolledGroupCount++;
+                        $gMember->update(['metadata' => $gMember->metadata + ['linked_membership_id' => $linked->id]]);
+                        $enrolled[] = $gMember;
                     }
+                }
+
+                return [$member, $membership, $enrolled];
+            });
+            $enrolledGroupCount = count($enrolled);
+            foreach ($enrolled as $partner) {
+                try {
+                    app(\App\Services\MemberAgreementService::class)->getOrCreateAgreementForMember($partner, true, 'whatsapp');
+                } catch (\Throwable $e) {
+                    report($e);
                 }
             }
 
@@ -1714,7 +1743,14 @@ class AppController extends Controller
                 ->count()
             : 0;
 
+        $joinedWith = [];
+        if (!$user->isMember() && ($user->isGymOwner() || $user->isSuperAdmin()
+            || (!$user->isTrainer() && $user->hasPermission('members.view')))) {
+            $joinedWith = app(\App\Services\EnrollmentHistory::class)->joinedWith($member);
+        }
+
         return view('app.members.show', compact(
+            'joinedWith',
             'member',
             'latestAgreement',
             'activeMembership',
