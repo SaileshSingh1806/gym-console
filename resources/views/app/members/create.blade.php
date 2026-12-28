@@ -127,6 +127,7 @@
         },
         onPlanChange() {
             this.paidNowAmount = this.finalFee;
+            if (this.isSplitPayment) this.updateSplitFromFirst();
         },
         onDiscountChange() {
             this.paidNowAmount = this.finalFee;
@@ -338,6 +339,7 @@
         },
         onExistingPlanChange() {
             this.existingPaidNowAmount = this.existingFinalFee;
+            if (this.existingIsSplitPayment) this.updateExistingSplitFromFirst();
         },
         onExistingDiscountChange() {
             this.existingPaidNowAmount = this.existingFinalFee;
@@ -484,7 +486,7 @@
         <!-- ========================================================================= -->
         <!-- MODE 1: REGISTER NEW MEMBER FORM -->
         <!-- ========================================================================= -->
-        <form x-show="mode === 'new'" 
+        <form x-init="$nextTick(() => window.bindRegistrationReview($el, {{ Js::from($currency) }}))" x-show="mode === 'new'" 
               action="{{ route('app.members.store') }}" 
               method="POST" 
               enctype="multipart/form-data" 
@@ -621,6 +623,7 @@
                                    placeholder="9876543210" 
                                    class="w-full pl-12 pr-3.5 py-2.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white placeholder-fg-subtle dark:placeholder-fg-subtle text-xs focus:border-accent focus:ring-1 focus:ring-indigo-500 focus:outline-none">
                         </div>
+                        <div data-lead class="mt-1 text-xs text-fg-muted" aria-live="polite"></div>
                     </div>
 
                     <!-- Alternate Phone -->
@@ -747,6 +750,7 @@
                                onclick="this.showPicker && this.showPicker()"
                                required 
                                class="w-full px-3.5 py-2.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs focus:border-amber-500 focus:ring-1 focus:ring-amber-500 focus:outline-none cursor-pointer">
+                        <div data-expiry aria-live="polite" class="text-xs text-fg-muted mt-1"></div>
                     </div>
 
                     <!-- Lead Source -->
@@ -843,7 +847,7 @@
                             Payment Breakdown
                         </label>
                         <button type="button" 
-                                @click="toggleSplitPayment()" 
+                                data-split-toggle @click="toggleSplitPayment()" 
                                 class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition-colors cursor-pointer border"
                                 :class="isSplitPayment ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white dark:bg-slate-900 hover:bg-slate-100 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700'">
                             <span x-text="isSplitPayment ? '✓ Split Payment Active' : 'Split Payment (2 Methods)'"></span>
@@ -1223,6 +1227,7 @@
 
             @include('app.members.partials.group-registration')
 
+                @include('app.members.partials.registration-review')
             <!-- Bottom Actions Bar -->
             <div class="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-surface dark:bg-surface border border-line dark:border-line">
                 <a href="{{ route('app.members.index') }}" 
@@ -1233,7 +1238,7 @@
                 <button type="submit" 
                         class="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/></svg>
-                    <span>Add Member</span>
+                    <span>Review registration</span>
                 </button>
             </div>
         </form>
@@ -1281,10 +1286,11 @@
 
             <!-- When Member Found -->
             <template x-if="lookupCompleted && existingMember">
-                <form action="{{ route('app.members.store') }}" method="POST" class="space-y-4 sm:space-y-6">
+                <form x-init="$nextTick(() => window.bindRegistrationReview($el, {{ Js::from($currency) }}))" action="{{ route('app.members.store') }}" method="POST" class="space-y-4 sm:space-y-6">
                     @csrf
                     <input type="hidden" name="mode" value="existing">
                     <input type="hidden" name="existing_member_id" :value="existingMember.id">
+                    <div data-lead hidden></div>
 
                     <!-- Member Profile Summary Card -->
                     <div class="p-4 sm:p-6 rounded-xl border border-emerald-200 dark:border-emerald-500/40 space-y-4">
@@ -1300,7 +1306,7 @@
                                 </div>
                                 <div class="min-w-0">
                                     <div class="flex items-center gap-2">
-                                        <h3 class="text-sm sm:text-base font-semibold text-fg dark:text-white truncate" x-text="existingMember.full_name"></h3>
+                                        <h3 data-existing-name class="text-sm sm:text-base font-semibold text-fg dark:text-white truncate" x-text="existingMember.full_name"></h3>
                                         <span class="px-2 py-0.5 rounded-full text-xs font-semibold shrink-0"
                                               :class="existingMember.status === 'ACTIVE' ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'"
                                               x-text="existingMember.status"></span>
@@ -1350,6 +1356,7 @@
                                        value="{{ now()->toDateString() }}" 
                                        onclick="this.showPicker && this.showPicker()"
                                        class="w-full px-3.5 py-2.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs focus:border-amber-500 focus:outline-none cursor-pointer">
+                                <div data-expiry aria-live="polite" class="text-xs text-fg-muted mt-1"></div>
                             </div>
                         </div>
 
@@ -1379,7 +1386,7 @@
                             <div class="flex items-center justify-between border-t border-line dark:border-line pt-2">
                                 <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted">Payment Breakdown</label>
                                 <button type="button" 
-                                        @click="toggleExistingSplitPayment()" 
+                                        data-split-toggle @click="toggleExistingSplitPayment()" 
                                         class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition-colors cursor-pointer border"
                                         :class="existingIsSplitPayment ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-50 dark:bg-slate-950 hover:bg-slate-100 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700'">
                                     <span x-text="existingIsSplitPayment ? '✓ Split Payment Active' : 'Split Payment (2 Methods)'"></span>
@@ -1515,6 +1522,7 @@
                         </div>
                     </div>
 
+                @include('app.members.partials.registration-review')
                     <!-- Submit Assign Member -->
                     <div class="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-surface dark:bg-surface border border-line dark:border-line">
                         <button type="button" @click="existingMember = null; lookupCompleted = false;" class="w-full sm:w-auto text-xs text-fg-muted hover:text-fg dark:text-fg-muted dark:hover:text-white font-semibold transition-colors py-2 text-center">
@@ -1522,7 +1530,7 @@
                         </button>
                         <button type="submit" class="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
-                            <span>Assign Member to Gym</span>
+                    <span>Review assignment</span>
                         </button>
                     </div>
                 </form>

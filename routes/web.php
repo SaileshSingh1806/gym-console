@@ -178,6 +178,8 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
         Route::post('/members/import/confirm', [AppController::class, 'confirmImportMembers'])->name('app.members.import.confirm')->middleware(['role:gym_owner', 'permission:members.create']);
         Route::get('/members/create', [AppController::class, 'createMember'])->name('app.members.create')->middleware('permission:members.create');
         Route::get('/members/lookup-phone', [AppController::class, 'lookupMemberPhone'])->name('app.members.lookup-phone')->middleware('permission:members.create,members.view');
+        Route::post('/members/registration-preview', [\App\Http\Controllers\Web\DeskController::class,'preview'])->name('app.members.preview')->middleware(['permission:members.create','throttle:120,1']);
+        Route::get('/members/inactive-visits', [\App\Http\Controllers\Web\DeskController::class,'inactive'])->name('app.members.inactive')->middleware('permission:members.view');
         Route::get('/members/{id}', [AppController::class, 'showMember'])->name('app.members.show')->whereNumber('id')->middleware('permission:members.view');
         Route::get('/members/{id}/edit', [AppController::class, 'editMember'])->name('app.members.edit')->whereNumber('id')->middleware('permission:members.edit');
         Route::post('/members', [AppController::class, 'storeMember'])->name('app.members.store')->middleware('permission:members.create');
@@ -439,6 +441,7 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
         Route::post('/expenses/categories', [AppController::class, 'storeExpenseCategory'])->name('app.expenses.categories.store')->middleware('permission:expenses.categories,expenses.create');
 
         Route::middleware('permission:reports.balance_sheet')->group(function () {
+            Route::match(['get','post'],'/finance/cash-closing', [\App\Http\Controllers\Web\DeskController::class,'closing'])->name('app.finance.closing')->middleware('role:gym_owner');
             Route::get('/finance/report', [\App\Http\Controllers\Web\FinanceRegisterController::class, 'index'])->name('app.finance.register');
             Route::post('/finance/record-refund', [\App\Http\Controllers\Web\FinanceRegisterController::class, 'record'])
                 ->middleware(['permission:payments.refund','throttle:20,1'])->name('app.finance.record-refund');

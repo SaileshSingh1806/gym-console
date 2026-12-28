@@ -58,24 +58,31 @@ class MembershipService
         });
     }
 
+    public static function quote(MembershipPlan $plan, array $options = []): array
+    {
+        $startDate = isset($options['start_date']) ? Carbon::parse($options['start_date']) : Carbon::today();
+
+        $endDate = match ($plan->duration_type) {
+            'days' => $startDate->copy()->addDays($plan->duration_value),
+            'months' => $startDate->copy()->addMonths($plan->duration_value),
+            'years' => $startDate->copy()->addYears($plan->duration_value),
+            default => $startDate->copy()->addMonth(),
+        };
+
+        $price = (float) $plan->price;
+        $discount = (float) ($options['discount'] ?? 0.00);
+        $taxRate = (float) $plan->tax_rate;
+        $taxableAmount = max(0, $price - $discount);
+        $tax = ($taxableAmount * $taxRate) / 100;
+        $finalAmount = $taxableAmount + $tax;
+
+        return compact('startDate','endDate','price','discount','tax','finalAmount');
+    }
+
     public function assignMembership(Member $member, MembershipPlan $plan, array $options = []): Membership
     {
         return DB::transaction(function () use ($member, $plan, $options) {
-            $startDate = isset($options['start_date']) ? Carbon::parse($options['start_date']) : Carbon::today();
-
-            $endDate = match ($plan->duration_type) {
-                'days' => $startDate->copy()->addDays($plan->duration_value),
-                'months' => $startDate->copy()->addMonths($plan->duration_value),
-                'years' => $startDate->copy()->addYears($plan->duration_value),
-                default => $startDate->copy()->addMonth(),
-            };
-
-            $price = (float) $plan->price;
-            $discount = (float) ($options['discount'] ?? 0.00);
-            $taxRate = (float) $plan->tax_rate;
-            $taxableAmount = max(0, $price - $discount);
-            $tax = ($taxableAmount * $taxRate) / 100;
-            $finalAmount = $taxableAmount + $tax;
+            ['startDate'=>$startDate,'endDate'=>$endDate,'price'=>$price,'discount'=>$discount,'tax'=>$tax,'finalAmount'=>$finalAmount] = self::quote($plan,$options);
 
             $membership = Membership::create([
                 'tenant_id' => $member->tenant_id,

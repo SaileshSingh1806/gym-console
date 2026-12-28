@@ -254,6 +254,12 @@
                 </a>
             @endif
 
+                @if(auth()->user()->isGymOwner() && auth()->user()->hasFeature('reports_finance') && auth()->user()->hasPermission('reports.balance_sheet'))
+                    <a class="ds-btn ds-btn-secondary" href="{{ route('app.finance.closing') }}">Cash closing</a>
+                @endif
+                @if(auth()->user()->hasPermission('members.view') && !auth()->user()->isTrainer())
+                    <a class="ds-btn ds-btn-secondary" href="{{ route('app.members.inactive') }}">Inactive members</a>
+                @endif
             @if(auth()->user()->hasPermission('payments.record') || auth()->user()->isGymOwner())
                 <a href="{{ route('app.payments.index') }}" class="ds-btn ds-btn-secondary shrink-0 whitespace-nowrap">
                     <x-icon name="currency" :size="16" /><span>Record payment</span>

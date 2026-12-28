@@ -545,7 +545,9 @@ class GeneralWorkoutPortalTest extends TestCase
     {
         $this->actingAs($this->memberUserA);
         $plan = GeneralWorkoutLibrary::plans($this->tenantA->id, $this->memberA->id)->firstWhere('goal', 'general_fitness');
-        $exercise = $plan->exercises->first();
+        // The opening exercise may be a timed warm-up. This case edits reps and weight.
+        $exercise = $plan->exercises->first(fn ($item) => $item->tracking_type !== 'time');
+        $this->assertNotNull($exercise);
         $date = now('Asia/Kolkata')->toDateString();
         $payload = ['plan_id' => $plan->id, 'exercise_id' => $exercise->id, 'set_number' => 1,
             'logged_on' => $date, 'reps' => 10, 'weight_kg' => 12.5];
