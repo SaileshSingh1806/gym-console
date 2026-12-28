@@ -98,9 +98,11 @@ class Setting extends Model
         );
     }
 
-    public static function getAllGlobal(): array
+    public static function getAllGlobal(?array $keys = null): array
     {
-        $rows = static::whereNull('tenant_id')->get();
+        $rows = static::whereNull('tenant_id')
+            ->when($keys !== null, fn ($query) => $query->whereIn('key', $keys))
+            ->get();
         $results = [];
 
         foreach ($rows as $row) {

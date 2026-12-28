@@ -62,4 +62,30 @@ class DeskWorkflowTest extends TestCase
         $this->get($url)->assertOk()->assertSee('Short by 50');
         $this->assertDatabaseCount('desk_cash_closings',1);
     }
+
+    public function test_nested_views_do_not_repeat_settings_queries(): void
+    {
+        \App\Models\Setting::setGlobal('app_name', 'Performance Gym');
+        $factory = app('view');
+        $first = $factory->make('layouts.app');
+        $factory->callComposer($first);
+        $this->assertSame('Performance Gym', $first->getData()['platformSettings']['app_name']);
+
+        $db = \Illuminate\Support\Facades\DB::connection();
+        $db->flushQueryLog();
+        $db->enableQueryLog();
+        try {
+            for ($i = 0; $i < 20; $i++) {
+                $nested = $factory->make('layouts.app');
+                $factory->callComposer($nested);
+                $this->assertSame('Performance Gym', $nested->getData()['platformSettings']['app_name']);
+            }
+            $this->assertCount(0, $db->getQueryLog());
+        } finally {
+            $db->disableQueryLog();
+        }
+
+        $this->assertSame([], \App\Models\Setting::getAllGlobal(['mail_host_missing']));
+        $this->assertSame(['app_name'=>'Performance Gym'], \App\Models\Setting::getAllGlobal(['app_name']));
+    }
 }
