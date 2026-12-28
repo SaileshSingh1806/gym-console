@@ -263,23 +263,7 @@
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                     <!-- Lead Source -->
-                    <div>
-                        <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-1.5">
-                            Lead Source <span class="text-rose-500">*</span>
-                        </label>
-                        <select name="source" class="w-full px-3.5 py-2.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs font-medium focus:border-accent focus:outline-none cursor-pointer transition-all">
-                            <option value="walk_in" {{ old('source', $lead->source) == 'walk_in' ? 'selected' : '' }}>🚶 Walk-in Front Desk</option>
-                            <option value="instagram" {{ old('source', $lead->source) == 'instagram' ? 'selected' : '' }}>📸 Instagram DM / Ad</option>
-                            <option value="facebook" {{ old('source', $lead->source) == 'facebook' ? 'selected' : '' }}>👥 Facebook Campaign</option>
-                            <option value="google" {{ old('source', $lead->source) == 'google' ? 'selected' : '' }}>📍 Google Maps / Search</option>
-                            <option value="whatsapp" {{ old('source', $lead->source) == 'whatsapp' ? 'selected' : '' }}>💬 WhatsApp Inquiry</option>
-                            <option value="phone" {{ old('source', $lead->source) == 'phone' ? 'selected' : '' }}>📞 Direct Phone Call</option>
-                            <option value="referral" {{ old('source', $lead->source) == 'referral' ? 'selected' : '' }}>🤝 Member Referral</option>
-                            <option value="website" {{ old('source', $lead->source) == 'website' ? 'selected' : '' }}>🌐 Website Inquiry</option>
-                            <option value="advertising" {{ old('source', $lead->source) == 'advertising' ? 'selected' : '' }}>📢 Outdoor / Banner Ad</option>
-                            <option value="other" {{ old('source', $lead->source) == 'other' ? 'selected' : '' }}>✨ Other Source</option>
-                        </select>
-                    </div>
+@include('app.crm.acquisition',['filter'=>false,'record'=>$lead,'quick'=>false])
 
                     <!-- Pipeline Stage -->
                     <div>
@@ -295,7 +279,7 @@
                             <option value="PROPOSAL_SENT">📄 Quotation / Proposal Sent</option>
                             <option value="NEGOTIATION">🤝 In Negotiation / Follow-up</option>
                             <option value="TRIAL">⚡ On Trial Session</option>
-                            <option value="PAID">🟢 Converted / Won (Paid)</option>
+<option value="PAID">Join member</option>
                             <option value="LOST">🔴 Closed / Lost</option>
                         </select>
                     </div>

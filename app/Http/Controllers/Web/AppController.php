@@ -57,6 +57,7 @@ use App\Services\ReportService;
 use App\Services\SubscriptionService;
 use App\Services\SupportTicketService;
 use App\Services\TenantContext;
+use App\Services\CrmJourney;
 use App\Services\TenantMailService;
 use App\Services\TenantService;
 use Carbon\Carbon;
@@ -952,10 +953,8 @@ class AppController extends Controller
         $existingLeadMember = null;
         $existingLeadMemberId = null;
         if ($request->filled('lead_id')) {
-            $existingLeadMember = Member::where('tenant_id', $tenant?->id)->where('phone', $request->input('phone'))->first();
-            if ($existingLeadMember) {
-                $existingLeadMemberId = $existingLeadMember->id;
-            }
+            $request->validate(['lead_id'=>'integer']);
+            Lead::whereTenantId($tenant->id)->whereNull('converted_member_id')->findOrFail($request->lead_id);
         }
 
         $phoneRule = Rule::unique('members', 'phone')->where('tenant_id', $tenant?->id);
@@ -1168,10 +1167,11 @@ class AppController extends Controller
                             'notes' => "Linked to {$plan->name} (Primary: {$member->full_name})",
                         ]);
                         $gMember->update(['metadata' => $gMember->metadata + ['linked_membership_id' => $linked->id]]);
+                        CrmJourney::link($gMember,$linked);
                         $enrolled[] = $gMember;
                     }
                 }
-
+                CrmJourney::link($member,$membership,$validated['lead_id'] ?? null);
                 return [$member, $membership, $enrolled];
             });
             $enrolledGroupCount = count($enrolled);
@@ -1198,13 +1198,7 @@ class AppController extends Controller
             if ($request->filled('lead_id')) {
                 $lead = Lead::where('tenant_id', $tenant->id)->find($request->input('lead_id'));
                 if ($lead) {
-                    $lead->update([
-                        'status' => 'CONVERTED',
-                        'stage' => 'PAID',
-                        'converted_member_id' => $member->id,
-                        'notes' => trim(($lead->notes ? $lead->notes . ' | ' : '') . "Converted to Member: {$member->full_name} ({$member->member_code})"),
-                    ]);
-                    $member->update(['lead_id' => $lead->id]);
+
                     ActivityLog::log('lead_converted', "Lead '{$lead->name}' successfully converted to Member '{$member->full_name}' ({$member->member_code})", $member);
 
                     $redir = redirect()->route('app.members.show', $member->id)->with('success', "Lead '{$lead->name}' converted to Member successfully! (Member ID: {$member->member_code})");
@@ -1215,8 +1209,6 @@ class AppController extends Controller
                     }
                     return $redir;
                 }
-            } else {
-                $this->syncMatchingLeadsToPaidForMember($member, (float) ($membership->paid_amount ?? $membership->final_amount ?? 0));
             }
 
             $successMsg = $enrolledGroupCount > 0
@@ -2075,7 +2067,7 @@ class AppController extends Controller
                 );
             }
 
-            $this->syncMatchingLeadsToPaidForMember($member, $initialPay > 0 ? $initialPay : (float) ($membership->final_amount ?? 0));
+            CrmJourney::link($member,$membership);
 
             return back()->with('success', "New subscription '{$plan->name}' assigned to '{$member->full_name}' successfully!");
         } catch (\Illuminate\Validation\ValidationException | \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
@@ -6113,9 +6105,10 @@ class AppController extends Controller
         $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
 
         $allLeads = Lead::with('assignedTo')->get();
+        CrmJourney::enrich($allLeads);
         $totalLeads = $allLeads->count();
         $newThisMonth = $allLeads->filter(function ($l) {
-            return $l->created_at && $l->created_at->isCurrentMonth();
+            return $l->enquired_at && $l->enquired_at->isCurrentMonth();
         })->count();
 
         $activeConversions = $allLeads->filter(function ($l) {
@@ -6123,12 +6116,10 @@ class AppController extends Controller
         })->count();
 
         $paidLeads = $allLeads->filter(function ($l) {
-            return in_array(strtoupper($l->effective_stage), ['PAID', 'CONVERTED']);
+            return (bool)$l->converted_member_id;
         });
 
-        $monthlyMrr = $paidLeads->sum(function ($l) {
-            return $l->estimated_value > 0 ? (float) $l->estimated_value : 0;
-        });
+        $monthlyMrr = $paidLeads->filter(fn ($l)=>$l->journey->joined?->isCurrentMonth())->sum('net_collection');
 
         $conversionRate = $totalLeads > 0 ? round(($paidLeads->count() / $totalLeads) * 100, 1) : 0.0;
 
@@ -6151,7 +6142,7 @@ class AppController extends Controller
             $date = Carbon::today()->subDays($i);
             $trendDates[] = $date->format('d M');
             $trendCounts[] = $allLeads->filter(function ($l) use ($date) {
-                return $l->created_at && $l->created_at->toDateString() === $date->toDateString();
+                return $l->enquired_at && $l->enquired_at->toDateString() === $date->toDateString();
             })->count();
         }
 
@@ -6219,9 +6210,9 @@ class AppController extends Controller
                     'has_target' => true,
                 ]);
             } else {
-                $leadRev = (float) \App\Models\Lead::where('tenant_id', $tenant->id)->where('assigned_to_user_id', $stf->id)->whereBetween('updated_at', [$thisMonthStart, $thisMonthEnd])->whereIn('stage', ['PAID', 'CONVERTED'])->sum('estimated_value');
+
                 $payRev = (float) \App\Models\MemberPayment::where('tenant_id', $tenant->id)->where('received_by_user_id', $stf->id)->collected()->whereBetween('payment_date', [$thisMonthStart, $thisMonthEnd])->sum('amount');
-                $leadAdm = (int) \App\Models\Lead::where('tenant_id', $tenant->id)->where('assigned_to_user_id', $stf->id)->whereBetween('updated_at', [$thisMonthStart, $thisMonthEnd])->whereIn('stage', ['PAID', 'CONVERTED'])->count();
+                $leadAdm = (int) \App\Models\Lead::where('tenant_id', $tenant->id)->where('assigned_to_user_id', $stf->id)->whereBetween('crm_joined_on', [$thisMonthStart, $thisMonthEnd])->whereIn('stage', ['PAID', 'CONVERTED'])->count();
 
                 $teamTargetLeaderboard[] = [
                     'user_id' => $stf->id,
@@ -6268,7 +6259,7 @@ class AppController extends Controller
     {
         $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
 
-        $query = Lead::with('assignedTo');
+        $query = Lead::with('assignedTo','referrer')->whereTenantId($tenant->id);
 
         // Search Filter
         if ($request->filled('search')) {
@@ -6286,9 +6277,11 @@ class AppController extends Controller
         if ($request->filled('stage') && $request->stage !== 'all') {
             $st = strtoupper($request->stage);
             if ($st === 'NEW_LEAD' || $st === 'NEW') {
-                $query->whereIn('stage', ['NEW_LEAD', 'NEW', 'new_lead', 'new'])->orWhereIn('status', ['NEW', 'new']);
+                $query->whereIn('stage',['NEW_LEAD','NEW']);
+            } elseif ($st === 'PAID') {
+                $query->whereNotNull('converted_member_id');
             } else {
-                $query->where('stage', $request->stage)->orWhere('status', $request->stage);
+                $query->where('stage', $st);
             }
         }
 
@@ -6339,7 +6332,7 @@ class AppController extends Controller
                         $lead->remarks ?? '',
                         $lead->next_action ?? '',
                         $lead->estimated_value ?? 0,
-                        $lead->created_at ? $lead->created_at->format('d M Y') : '',
+                        $lead->enquired_at ? $lead->enquired_at->format('d M Y') : '',
                     ]);
                 }
                 fclose($handle);
@@ -6348,7 +6341,8 @@ class AppController extends Controller
             return response()->stream($callback, 200, $headers);
         }
 
-        $leads = $query->with(['assignedTo', 'membershipPlan', 'convertedMember'])->latest()->paginate(20)->withQueryString();
+        $leads = $query->with(['assignedTo', 'membershipPlan', 'convertedMember'])->latest('enquired_at')->paginate(20)->withQueryString();
+        CrmJourney::enrich($leads);
         $totalLeadsCount = Lead::where('tenant_id', $tenant->id)->count();
         $staffMembers = $tenant ? User::where('tenant_id', $tenant->id)->whereNotIn('role', ['member', 'trainer', 'super_admin', 'gym_owner'])->where('status', 'ACTIVE')->orderBy('name')->get() : collect();
         $branches = Branch::where('tenant_id', $tenant->id)->get();
@@ -6439,7 +6433,7 @@ class AppController extends Controller
             $assignedToUserId = $currentUser->id;
         }
 
-        $lead = Lead::create([
+        $lead = Lead::create(CrmJourney::fields($request,$tenant,$branchId) + [
             'tenant_id' => $tenant?->id,
             'branch_id' => $branchId,
             'membership_plan_id' => $validated['membership_plan_id'] ?? null,
@@ -6526,7 +6520,12 @@ class AppController extends Controller
             $branchId = $branches->first()->id;
         }
 
-        $lead->update([
+        $branchId ??= $lead->branch_id;
+        if ($lead->converted_member_id) {
+            $stage = $status = 'CONVERTED';
+            $branchId = $lead->branch_id;
+        }
+        $lead->update(CrmJourney::fields($request,$tenant,$branchId,$lead) + [
             'name' => $fullName,
             'phone' => $validated['phone'] ?? '',
             'alternate_phone' => $validated['alternate_phone'] ?? null,
@@ -6551,9 +6550,7 @@ class AppController extends Controller
             'notes' => $validated['notes'] ?? null,
         ]);
 
-        if (in_array(strtoupper(str_replace(' ', '_', $stage)), ['PAID', 'CONVERTED'])) {
-            $this->convertLeadToMember($lead, (float) ($validated['estimated_value'] ?? $lead->estimated_value ?? 0));
-        }
+
 
         ActivityLog::log('lead_updated', "Updated CRM lead {$lead->name}");
 
@@ -6564,7 +6561,7 @@ class AppController extends Controller
     {
         $tenant = TenantContext::getTenant() ?? Auth::user()?->tenant ?? (session('active_tenant_id') ? Tenant::find(session('active_tenant_id')) : null) ?? Tenant::first();
         $lead = Lead::when($tenant, fn ($q) => $q->where('tenant_id', $tenant->id))->findOrFail($id);
-        $stage = $request->input('stage', 'NEW_LEAD');
+        $stage = $request->validate(['stage'=>'required|string|max:50'])['stage'];
 
         $status = match (strtoupper(str_replace(' ', '_', $stage))) {
             'PAID', 'CONVERTED' => 'CONVERTED',
@@ -6582,25 +6579,11 @@ class AppController extends Controller
             'status' => $status,
         ];
 
-        if (in_array(strtoupper(str_replace(' ', '_', $stage)), ['PAID', 'CONVERTED']) && $lead->trial_status === 'upcoming') {
-            $updateData['trial_status'] = 'completed';
+        if ($lead->converted_member_id || in_array(strtoupper($stage), ['PAID','CONVERTED','JOINED','LOST'])) {
+            return redirect()->route('crm.history',$lead->id);
         }
-
-        if ($request->has('paid_amount') || $request->has('estimated_value')) {
-            $paidAmount = $request->input('paid_amount', $request->input('estimated_value'));
-            if ($paidAmount !== null && is_numeric($paidAmount)) {
-                $updateData['estimated_value'] = (float) $paidAmount;
-            }
-        }
-
         $lead->update($updateData);
-
-        if (in_array(strtoupper(str_replace(' ', '_', $stage)), ['PAID', 'CONVERTED'])) {
-            $conversionAmount = isset($updateData['estimated_value']) ? (float) $updateData['estimated_value'] : (float) ($lead->estimated_value ?? 0);
-            $this->convertLeadToMember($lead, $conversionAmount);
-        }
-
-        ActivityLog::log('lead_stage_changed', "Moved lead {$lead->name} to {$stage}".(isset($updateData['estimated_value']) ? " with conversion value {$updateData['estimated_value']}" : ''));
+        ActivityLog::log('lead_stage_changed', "Moved lead {$lead->name} to {$stage}");
 
         if ($request->wantsJson()) {
             return response()->json([
@@ -6614,231 +6597,7 @@ class AppController extends Controller
         return back()->with('success', "Lead stage updated to {$lead->formatted_stage}".(isset($updateData['estimated_value']) && $updateData['estimated_value'] > 0 ? " (Paid: {$updateData['estimated_value']})" : '').'.');
     }
 
-    protected function syncMatchingLeadsToPaidForMember(Member $member, ?float $paidAmount = null): ?Lead
-    {
-        $rawPhone = trim((string) ($member->phone ?? ''));
-        $digits = preg_replace('/\D+/', '', $rawPhone);
-        $last10 = strlen($digits) >= 10 ? substr($digits, -10) : $digits;
-        $email = trim((string) ($member->email ?? ''));
 
-        if ($last10 === '' && $email === '') {
-            return null;
-        }
-
-        $matchingLeads = Lead::where('tenant_id', $member->tenant_id)
-            ->where(function ($q) {
-                $q->whereNull('status')
-                    ->orWhereNotIn('status', ['CONVERTED']);
-            })
-            ->whereRaw("UPPER(COALESCE(stage, '')) NOT IN ('PAID', 'CONVERTED')")
-            ->where(function ($q) use ($rawPhone, $last10, $email) {
-                $hasCondition = false;
-                if ($rawPhone !== '') {
-                    $q->where('phone', $rawPhone);
-                    $hasCondition = true;
-                }
-                if ($last10 !== '') {
-                    $method = $hasCondition ? 'orWhere' : 'where';
-                    $q->{$method}('phone', 'like', '%' . $last10);
-                    $hasCondition = true;
-                }
-                if ($email !== '') {
-                    $method = $hasCondition ? 'orWhere' : 'where';
-                    $q->{$method}('email', $email);
-                }
-            })
-            ->get();
-
-        if ($matchingLeads->isEmpty()) {
-            return null;
-        }
-
-        $firstMatched = null;
-        foreach ($matchingLeads as $lead) {
-            if (! $firstMatched) {
-                $firstMatched = $lead;
-            }
-            $update = [
-                'status' => 'CONVERTED',
-                'stage' => 'PAID',
-                'converted_member_id' => $member->id,
-                'notes' => trim(($lead->notes ? $lead->notes . ' | ' : '') . "Auto-marked Paid from Member: {$member->full_name} ({$member->member_code})"),
-            ];
-            if ($lead->trial_status === 'upcoming') {
-                $update['trial_status'] = 'completed';
-            }
-            if ($paidAmount !== null && $paidAmount > 0 && (float) ($lead->estimated_value ?? 0) <= 0) {
-                $update['estimated_value'] = $paidAmount;
-            }
-            $lead->update($update);
-        }
-
-        if (! $member->lead_id && $firstMatched) {
-            $member->update(['lead_id' => $firstMatched->id]);
-        }
-
-        return $firstMatched;
-    }
-
-    protected function convertLeadToMember(Lead $lead, ?float $paidAmount = null): ?Member
-    {
-        $tenant = $lead->tenant ?? TenantContext::getTenant() ?? auth()->user()?->tenant;
-        if (! $tenant) {
-            return null;
-        }
-
-        $branchId = $lead->branch_id ?? session('active_branch_id') ?? TenantContext::getBranchId() ?? $tenant->branches()->first()?->id;
-
-        $leadPhone = trim((string) ($lead->phone ?? ''));
-        $leadDigits = preg_replace('/\D+/', '', $leadPhone);
-        $leadLast10 = strlen($leadDigits) >= 10 ? substr($leadDigits, -10) : $leadDigits;
-        $leadEmail = trim((string) ($lead->email ?? ''));
-
-        $member = null;
-        if ($leadPhone !== '' || $leadLast10 !== '' || $leadEmail !== '') {
-            $member = Member::withoutGlobalScope(BranchScope::class)
-                ->where('tenant_id', $tenant->id)
-                ->where(function ($q) use ($leadPhone, $leadLast10, $leadEmail) {
-                    $hasCondition = false;
-                    if ($leadPhone !== '') {
-                        $q->where('phone', $leadPhone);
-                        $hasCondition = true;
-                    }
-                    if ($leadLast10 !== '') {
-                        $method = $hasCondition ? 'orWhere' : 'where';
-                        $q->{$method}('phone', 'like', '%' . $leadLast10);
-                        $hasCondition = true;
-                    }
-                    if ($leadEmail !== '') {
-                        $method = $hasCondition ? 'orWhere' : 'where';
-                        $q->{$method}('email', $leadEmail);
-                    }
-                })
-                ->first();
-        }
-
-        $wasExistingMember = $member !== null;
-        $nameParts = explode(' ', trim($lead->name), 2);
-        $firstName = ! empty($nameParts[0]) ? $nameParts[0] : 'Lead';
-        $lastName = ! empty($nameParts[1]) ? $nameParts[1] : $firstName;
-
-        if (! $member) {
-            $member = Member::create([
-                'tenant_id' => $tenant->id,
-                'branch_id' => $branchId,
-                'member_code' => $tenant->generateNextMemberCode(),
-                'first_name' => $firstName,
-                'last_name' => $lastName,
-                'phone' => $lead->phone ?: '0000000000',
-                'email' => $lead->email,
-                'join_date' => now()->toDateString(),
-                'status' => 'ACTIVE',
-                'notes' => null,
-                'lead_id' => $lead->id,
-                'qr_code_token' => Str::random(32),
-            ]);
-        } else {
-            $member->update([
-                'status' => 'ACTIVE',
-                'lead_id' => $member->lead_id ?: $lead->id,
-            ]);
-        }
-
-        if (! $lead->converted_member_id) {
-            $lead->update(['converted_member_id' => $member->id]);
-        }
-
-        $amount = $paidAmount ?? (float) ($lead->estimated_value ?? 0);
-        if ($amount > 0) {
-            $activeMembership = $member->activeMembership;
-
-            // If the member already has an active membership with payment(s) recorded,
-            // do NOT double-charge or create a duplicate payment when marking the CRM lead Paid.
-            $alreadyPaidInMembers = $wasExistingMember
-                && $activeMembership
-                && (
-                    (float) $activeMembership->paid_amount > 0
-                    || MemberPayment::withoutGlobalScope(BranchScope::class)
-                        ->where('tenant_id', $tenant->id)
-                        ->where('membership_id', $activeMembership->id)
-                        ->exists()
-                );
-
-            if ($alreadyPaidInMembers) {
-                if ((float) ($lead->estimated_value ?? 0) <= 0) {
-                    $lead->update(['estimated_value' => (float) $activeMembership->paid_amount]);
-                }
-
-                return $member;
-            }
-
-            $leadPlan = $lead->membership_plan_id ? MembershipPlan::where('tenant_id', $tenant->id)->find($lead->membership_plan_id) : null;
-            $defaultPlan = $leadPlan ?? MembershipPlan::where('tenant_id', $tenant->id)->first() ?? MembershipPlan::create([
-                'tenant_id' => $tenant->id,
-                'branch_id' => $branchId,
-                'name' => 'General Membership',
-                'price' => $amount > 0 ? $amount : 1000,
-                'duration_type' => 'months',
-                'duration_value' => 1,
-                'is_active' => true,
-            ]);
-            $durationDays = match ($defaultPlan?->duration_type) {
-                'days' => (int) ($defaultPlan->duration_value ?: 30),
-                'months' => (int) ($defaultPlan->duration_value ?: 1) * 30,
-                'years' => (int) ($defaultPlan->duration_value ?: 1) * 365,
-                default => 30,
-            };
-
-            if (! $activeMembership) {
-                $activeMembership = Membership::create([
-                    'tenant_id' => $tenant->id,
-                    'branch_id' => $branchId,
-                    'member_id' => $member->id,
-                    'membership_plan_id' => $defaultPlan?->id,
-                    'start_date' => now()->toDateString(),
-                    'end_date' => now()->addDays($durationDays)->toDateString(),
-                    'price' => $amount,
-                    'discount' => 0,
-                    'tax' => 0,
-                    'final_amount' => $amount,
-                    'paid_amount' => $amount,
-                    'status' => 'ACTIVE',
-                    'notes' => null,
-                ]);
-            } else {
-                $activeMembership->increment('paid_amount', $amount);
-                if ($activeMembership->paid_amount > $activeMembership->final_amount) {
-                    $activeMembership->update(['final_amount' => $activeMembership->paid_amount]);
-                }
-            }
-
-            $recentPayment = MemberPayment::withoutGlobalScope(BranchScope::class)
-                ->where('tenant_id', $tenant->id)
-                ->where('member_id', $member->id)
-                ->where('amount', $amount)
-                ->where('created_at', '>=', now()->subMinutes(5))
-                ->first();
-
-            if (! $recentPayment) {
-                $invoiceNumber = MemberPayment::generateInvoiceNumber((int) $tenant->id);
-
-                MemberPayment::create([
-                    'tenant_id' => $tenant->id,
-                    'branch_id' => $branchId,
-                    'member_id' => $member->id,
-                    'membership_id' => $activeMembership?->id,
-                    'invoice_number' => $invoiceNumber,
-                    'amount' => $amount,
-                    'payment_method' => 'cash',
-                    'payment_date' => now()->toDateString(),
-                    'received_by_user_id' => auth()->id(),
-                    'notes' => null,
-                ]);
-            }
-        }
-
-        return $member;
-    }
 
     public function deleteLead($id): RedirectResponse
     {
@@ -6945,12 +6704,9 @@ class AppController extends Controller
 
         if ($trial->lead) {
             $leadUpdates = ['trial_status' => $status];
-            if ($status === 'completed') {
-                $leadUpdates['stage'] = 'PAID';
-                $leadUpdates['status'] = 'CONVERTED';
-            } elseif ($status === 'cancelled') {
-                $leadUpdates['stage'] = 'LOST';
-                $leadUpdates['status'] = 'LOST';
+            if (!$trial->lead->converted_member_id && $status === 'completed') {
+                $leadUpdates['stage'] = 'TRIAL_COMPLETED';
+                $leadUpdates['status'] = 'CONTACTED';
             }
             $trial->lead->update($leadUpdates);
         }
@@ -6973,7 +6729,7 @@ class AppController extends Controller
         $tenant = TenantContext::getTenant() ?? Auth::user()->tenant;
         $query = Lead::where('tenant_id', $tenant->id)
             ->with(['assignedTo', 'membershipPlan'])
-            ->whereIn('source', ['website', 'walk_in', 'facebook', 'instagram', 'google', 'whatsapp', 'phone', 'referral', 'other']);
+            ->with('referrer');
 
         if ($request->filled('search')) {
             $s = trim($request->search);
@@ -6998,25 +6754,25 @@ class AppController extends Controller
                         ->orWhereNull('stage');
                 });
             } elseif ($stageFilter === 'PAID') {
-                $query->whereIn('stage', ['PAID', 'CONVERTED', 'paid', 'converted']);
+                $query->whereNotNull('converted_member_id');
             } else {
                 $query->where('stage', $stageFilter);
             }
         }
 
-        $statsBase = Lead::where('tenant_id', $tenant->id)
-            ->whereIn('source', ['website', 'walk_in', 'facebook', 'instagram', 'google', 'whatsapp', 'phone', 'referral', 'other']);
+        $statsBase = Lead::whereTenantId($tenant->id);
 
         $enquiryStats = [
             'total' => (clone $statsBase)->count(),
             'new' => (clone $statsBase)->where(function ($q) {
                 $q->whereIn('stage', ['NEW_LEAD', 'NEW', 'new_lead', 'new'])->orWhereNull('stage');
             })->count(),
-            'today' => (clone $statsBase)->whereDate('created_at', now()->toDateString())->count(),
-            'converted' => (clone $statsBase)->whereIn('stage', ['PAID', 'CONVERTED', 'paid', 'converted'])->count(),
+            'today' => (clone $statsBase)->whereBetween('enquired_at', CrmJourney::today($tenant))->count(),
+            'converted' => (clone $statsBase)->whereNotNull('converted_member_id')->count(),
         ];
 
-        $enquiries = $query->latest()->paginate(15)->withQueryString();
+        $enquiries = $query->latest('enquired_at')->paginate(15)->withQueryString();
+        CrmJourney::enrich($enquiries);
         $staffMembers = $tenant ? User::where('tenant_id', $tenant->id)->whereNotIn('role', ['member', 'trainer', 'super_admin', 'gym_owner'])->where('status', 'ACTIVE')->orderBy('name')->get() : collect();
         $branches = Branch::where('tenant_id', $tenant->id)->get();
         $membershipPlans = $tenant ? MembershipPlan::where('tenant_id', $tenant->id)->where('is_active', true)->orderBy('price', 'desc')->get() : collect();
@@ -7039,6 +6795,7 @@ class AppController extends Controller
         $tenant = TenantContext::getTenant() ?? Auth::user()?->tenant ?? (session('active_tenant_id') ? Tenant::find(session('active_tenant_id')) : null) ?? Tenant::first();
 
         $validated = $request->validate([
+            'city'=>'nullable|string|max:100','gender'=>'nullable|in:male,female,other',
             'name' => 'required|string|max:255',
             'phone' => 'nullable|string|max:50',
             'email' => 'nullable|email|max:255',
@@ -7075,7 +6832,7 @@ class AppController extends Controller
 
         $planId = $validated['membership_plan_id'] ?? null;
         $estValue = $validated['estimated_value'] ?? null;
-        if ((empty($estValue) || (float) $estValue == 0) && $planId) {
+        if ($estValue === null && $planId) {
             $plan = MembershipPlan::find($planId);
             $estValue = $plan?->price ?? 0;
         }
@@ -7086,7 +6843,9 @@ class AppController extends Controller
             $branchId = $currentUser?->branch_id ?? $branches->first()?->id;
         }
 
-        $lead = Lead::create([
+        $lead = Lead::create(CrmJourney::fields($request,$tenant,$branchId) + [
+            'city'=>$validated['city'] ?? null, 'gender'=>$validated['gender'] ?? null,
+            'member_count'=>$request->input('acq.people') ?: 1,
             'tenant_id' => $tenant->id,
             'branch_id' => $branchId,
             'membership_plan_id' => $planId,
@@ -7110,17 +6869,20 @@ class AppController extends Controller
 
     public function crmConversions(Request $request): View
     {
-        $paidLeads = Lead::whereIn('stage', ['PAID', 'CONVERTED', 'paid', 'converted'])
-            ->orWhereIn('status', ['CONVERTED', 'PAID', 'converted', 'paid'])
-            ->latest()
-            ->paginate(15);
-
-        $totalRevenue = $paidLeads->sum('estimated_value');
+        $tenant = TenantContext::getTenant() ?? auth()->user()->tenant;
+        $won = Lead::whereTenantId($tenant->id)->whereNotNull('converted_member_id')->latest('crm_joined_on');
+        $totalRevenue = 0;
+        (clone $won)->chunk(300, function ($batch) use (&$totalRevenue) {
+            CrmJourney::enrich($batch);
+            $totalRevenue += $batch->sum('net_collection');
+        });
+        $paidLeads = $won->paginate(15);
+        CrmJourney::enrich($paidLeads);
 
         return view('app.crm.subpages', [
             'section' => 'conversions',
             'title' => 'Conversions & Won Leads',
-            'subtitle' => 'Track successful member acquisitions and monthly recurring revenue generated',
+            'subtitle' => 'Joined members and net receipts on their first membership',
             'paidLeads' => $paidLeads,
             'totalRevenue' => $totalRevenue,
         ]);
@@ -7159,7 +6921,7 @@ class AppController extends Controller
         $query = Lead::where('tenant_id', $tenant->id);
 
         if ($request->filled('start_date') || $request->filled('end_date')) {
-            $query->whereBetween('created_at', [$startDate, $endDate]);
+            $query->whereBetween('enquired_at', [$startDate, $endDate]);
         }
 
         if ($employeeId && $employeeId !== 'all') {
@@ -7195,7 +6957,7 @@ class AppController extends Controller
                         ucwords(str_replace('_', ' ', $lead->source ?? 'walk_in')),
                         $lead->assignedTo?->name ?? 'Unassigned',
                         $lead->branch?->name ?? 'Main Branch',
-                        $lead->created_at ? $lead->created_at->format('d M Y') : '',
+                        $lead->enquired_at ? $lead->enquired_at->format('d M Y') : '',
                     ]);
                 }
                 fclose($handle);
@@ -7205,14 +6967,15 @@ class AppController extends Controller
         }
 
         $allLeads = $query->with(['assignedTo', 'branch'])->get();
+        CrmJourney::enrich($allLeads);
 
         // 1. KPI Cards
         $totalLeads = $allLeads->count();
-        $convertedLeads = $allLeads->filter(fn ($l) => in_array(strtoupper($l->effective_stage), ['PAID', 'CONVERTED']));
+        $convertedLeads = $allLeads->filter(fn ($l) => (bool) $l->converted_member_id);
         $convertedCount = $convertedLeads->count();
         $lostCount = $allLeads->filter(fn ($l) => strtoupper($l->effective_stage) === 'LOST')->count();
         $conversionRate = $totalLeads > 0 ? round(($convertedCount / $totalLeads) * 100, 1) : 0;
-        $totalConversionValue = $convertedLeads->sum('estimated_value');
+        $totalConversionValue = $convertedLeads->sum('net_collection');
 
         // 2. Leads by Source
         $sourcesList = [
@@ -7294,8 +7057,8 @@ class AppController extends Controller
             $dayStart = $curr->copy()->startOfDay();
             $dayEnd = $curr->copy()->endOfDay();
 
-            $newOnDay = $allLeads->filter(fn ($l) => $l->created_at >= $dayStart && $l->created_at <= $dayEnd)->count();
-            $convOnDay = $allLeads->filter(fn ($l) => in_array(strtoupper($l->effective_stage), ['PAID', 'CONVERTED']) && $l->updated_at >= $dayStart && $l->updated_at <= $dayEnd)->count();
+            $newOnDay = $allLeads->filter(fn ($l) => $l->enquired_at >= $dayStart && $l->enquired_at <= $dayEnd)->count();
+            $convOnDay = $allLeads->filter(fn ($l) => $l->journey->joined?->isSameDay($dayStart))->count();
 
             $trendDates[] = $dayStr;
             $trendNewLeads[] = $newOnDay;
@@ -7310,9 +7073,9 @@ class AppController extends Controller
         foreach ($branches as $br) {
             $brLeads = $allLeads->filter(fn ($l) => $l->branch_id == $br->id);
             $brTotal = $brLeads->count();
-            $brConverted = $brLeads->filter(fn ($l) => in_array(strtoupper($l->effective_stage), ['PAID', 'CONVERTED']))->count();
+            $brConverted = $brLeads->filter(fn ($l) => (bool) $l->converted_member_id)->count();
             $brPct = $brTotal > 0 ? round(($brConverted / $brTotal) * 100, 1) : 0;
-            $brMrr = $brLeads->filter(fn ($l) => in_array(strtoupper($l->effective_stage), ['PAID', 'CONVERTED']))->sum('estimated_value');
+            $brMrr = $brLeads->filter(fn ($l) => (bool) $l->converted_member_id)->sum('net_collection');
 
             $branchReports[] = [
                 'id' => $br->id,
@@ -7328,9 +7091,9 @@ class AppController extends Controller
         $unassignedBrLeads = $allLeads->filter(fn ($l) => is_null($l->branch_id));
         if ($unassignedBrLeads->isNotEmpty() || empty($branchReports)) {
             $uTotal = $unassignedBrLeads->count();
-            $uConverted = $unassignedBrLeads->filter(fn ($l) => in_array(strtoupper($l->effective_stage), ['PAID', 'CONVERTED']))->count();
+            $uConverted = $unassignedBrLeads->filter(fn ($l) => (bool) $l->converted_member_id)->count();
             $uPct = $uTotal > 0 ? round(($uConverted / $uTotal) * 100, 1) : 0;
-            $uMrr = $unassignedBrLeads->filter(fn ($l) => in_array(strtoupper($l->effective_stage), ['PAID', 'CONVERTED']))->sum('estimated_value');
+            $uMrr = $unassignedBrLeads->filter(fn ($l) => (bool) $l->converted_member_id)->sum('net_collection');
 
             $branchReports[] = [
                 'id' => null,
@@ -7361,8 +7124,8 @@ class AppController extends Controller
             $sTotal = $staffLeads->count();
             $sContacted = $staffLeads->filter(fn ($l) => ! in_array(strtoupper($l->effective_stage), ['NEW_LEAD', 'NEW']))->count();
             $sDemos = $staffLeads->filter(fn ($l) => in_array(strtoupper($l->effective_stage), ['DEMO_BOOKED', 'TRIAL', 'TRIAL_SCHEDULED', 'PAID', 'CONVERTED']))->count();
-            $sConverted = $staffLeads->filter(fn ($l) => in_array(strtoupper($l->effective_stage), ['PAID', 'CONVERTED']))->count();
-            $sValue = (float) $staffLeads->filter(fn ($l) => in_array(strtoupper($l->effective_stage), ['PAID', 'CONVERTED']))->sum('estimated_value');
+            $sConverted = $staffLeads->filter(fn ($l) => (bool) $l->converted_member_id)->count();
+            $sValue = (float) $staffLeads->filter(fn ($l) => (bool) $l->converted_member_id)->sum('net_collection');
             $sPct = $sTotal > 0 ? round(($sConverted / $sTotal) * 100, 1) : 0;
 
             // Target resolution: specific period target or metadata fallback
