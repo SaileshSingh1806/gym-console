@@ -28,7 +28,7 @@ class PlanPickerTest extends TestCase
         try {
             copy(getenv('PICKER_ALPINE'),$dir.'/alpine.js');
             $html = <<<'HTML'
-<!doctype html><meta charset="utf-8"><style>*{box-sizing:border-box}body{margin:10px}button{border:0;background:none}form{max-width:300px}</style>
+<!doctype html><meta charset="utf-8"><style>*{box-sizing:border-box}body{margin:10px}button{border:0;background:none}form{max-width:480px}input:focus{outline:2px solid orange!important;box-shadow:0 0 0 3px orange!important}</style>
 <script defer src="alpine.js"></script>
 <script>window.testPlans = PLANS;</script>
 <form x-data="{plans:window.testPlans,selectedPlanId:'2',onPlanChange(){window.fee=this.plans[this.selectedPlanId]?.price || 0}}">
@@ -45,6 +45,11 @@ window.onload=()=>setTimeout(()=>{
     if(innerWidth>500) find('form').style.marginTop=(innerHeight-130)+'px';
     trigger.click();
     const box=panel.getBoundingClientRect();
+    const field=trigger.getBoundingClientRect();
+    check(Math.abs(field.width-box.width)<1 && Math.abs(field.left-box.left)<1,'aligned edges');
+    check(box.height<=300,'compact panel');
+    check(document.activeElement===search && getComputedStyle(search).outlineStyle==='none' && getComputedStyle(search).boxShadow==='none','single focus indicator');
+    check(find('.gp-price').getBoundingClientRect().left-find('.gp-caption').getBoundingClientRect().right>=10,'price spacing');
     check(box.width>0 && box.height>100 && box.bottom<=innerHeight && box.top>=0 && box.left>=0 && box.right<=innerWidth,'placement');
     check(find('.gp-list').scrollHeight>find('.gp-list').clientHeight,'bounded list');
     search.value='25,000';search.dispatchEvent(new Event('input'));

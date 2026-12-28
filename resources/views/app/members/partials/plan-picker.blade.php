@@ -2,18 +2,21 @@
 <style>
 .gym-plan{display:block;min-width:0}
 .gym-plan button{font:inherit;color:inherit}
-.gym-plan .gp-trigger,.gym-plan .gp-row,.gym-plan .gp-search,.gym-plan .gp-foot{display:flex;align-items:center;gap:9px;width:100%;text-align:left}
-.gym-plan .gp-trigger{height:40px;padding:0 12px;border-radius:10px;font-size:12px}
+.gym-plan .gp-trigger,.gym-plan .gp-row,.gym-plan .gp-search,.gym-plan .gp-foot{display:flex;align-items:center;gap:9px;width:100%;box-sizing:border-box;text-align:left}
+.gym-plan .gp-trigger{height:40px;padding:0 12px;gap:12px;border-radius:10px;font-size:12px}
 .gym-plan .gp-trigger[aria-expanded=true]{border-color:#cf942f;box-shadow:0 0 0 2px #cf942f20}
+.gym-plan .gp-price{flex:none;white-space:nowrap;font-variant-numeric:tabular-nums}
 .gym-plan .gp-caption{min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gym-plan .gp-panel{position:fixed;inset:auto;margin:0;padding:0;border-radius:12px;box-shadow:0 12px 34px #0003;z-index:9999;overflow:hidden;font-size:12px;flex-direction:column;box-sizing:border-box}
 .gym-plan .gp-panel[hidden],.gym-plan [hidden]{display:none!important}
 .gym-plan .gp-panel:not([hidden]){display:flex}
-.gym-plan .gp-search{padding:0 12px;min-height:41px}
-.gym-plan .gp-search input{min-width:0;width:100%;background:transparent;padding:0;border:0;box-shadow:none;outline:none;color:inherit;font-size:13px}
-.gym-plan .gp-list{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;min-height:0;padding:4px;max-height:264px}
-.gym-plan .gp-heading{font-size:10px;text-transform:uppercase;letter-spacing:.08em;font-weight:600;padding:6px 9px 3px}
-.gym-plan .gp-row{border-radius:7px;padding:8px;min-height:55px;font-size:13px;line-height:1.35;border:1px solid transparent}
+.gym-plan .gp-search{padding:0 12px;height:39px;flex:none}
+.gym-plan .gp-search input{min-width:0;width:100%;background:transparent!important;padding:0!important;height:100%!important;min-height:0!important;border:0!important;border-radius:0!important;color:inherit;font-size:13px}
+.gym-plan .gp-panel .gp-search input[type=search]:focus{outline:none!important;box-shadow:none!important}
+.gym-plan .gp-search:focus-within{box-shadow:inset 0 -2px rgb(128 128 128 / .5)}
+.gym-plan .gp-list{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;min-height:0;padding:4px;max-height:222px}
+.gym-plan .gp-heading{font-size:10px;text-transform:uppercase;letter-spacing:.08em;font-weight:600;padding:4px 9px 2px}
+.gym-plan .gp-row{border-radius:7px;padding:6px 8px;min-height:49px;font-size:13px;line-height:1.35;border:1px solid transparent}
 .gym-plan .gp-row:hover,.gym-plan .gp-focus{background-color:rgb(128 128 128 / .12)}
 .gym-plan .gp-row[aria-selected=true]{background-color:#e5aa401a;border-color:#dca44180}
 .gym-plan .gp-focus{outline:1px solid #c18b33;outline-offset:-2px}
@@ -22,8 +25,8 @@
 .gym-plan .gp-cost{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;font-weight:600}
 .gym-plan svg{flex-shrink:0}
 .gym-plan .gp-mark{width:12px;color:#ca8f31;font-size:15px}
-.gym-plan .gp-foot{justify-content:space-between;font-size:11px;padding:0 12px;min-height:33px}
-@media(max-width:480px){.gym-plan .gp-search input{font-size:16px}.gym-plan .gp-row{gap:6px;font-size:12px}.gym-plan .gp-list{max-height:219px}}
+.gym-plan .gp-foot{justify-content:space-between;font-size:11px;padding:0 12px;min-height:32px}
+@media(max-width:480px){.gym-plan .gp-search input{font-size:16px}.gym-plan .gp-row{gap:6px;font-size:12px}.gym-plan .gp-list{max-height:204px}}
 @media(max-width:350px){.gym-plan .gp-row svg{display:none}}
 </style>
 <script>
@@ -53,14 +56,14 @@ window.setupGymPlanPicker = function(root, plans, currency) {
         const rect = trigger.getBoundingClientRect();
         const x = viewport?.offsetLeft || 0, y = viewport?.offsetTop || 0;
         const w = viewport?.width || innerWidth, h = viewport?.height || innerHeight;
-        const width = Math.min(Math.max(rect.width,365),440,w-16);
+        const width = Math.min(rect.width,w-16);
         const below = y+h-rect.bottom-14, above = rect.top-y-14;
-        const up = below < 290 && above > below;
+        const up = below < 295 && above > below;
         const room = Math.min(h-16,Math.max(160,up?above:below));
         panel.style.width = width+'px';
         panel.style.maxHeight = room+'px';
         panel.style.left = Math.max(x+8,Math.min(rect.left,x+w-width-8))+'px';
-        const top = up ? rect.top-6-panel.offsetHeight : rect.bottom+6;
+        const top = up ? rect.top-4-panel.offsetHeight : rect.bottom+4;
         panel.style.top = Math.max(y+8,Math.min(top,y+h-panel.offsetHeight-8))+'px';
     }
     function highlight(i) {
@@ -157,6 +160,7 @@ window.setupGymPlanPicker = function(root, plans, currency) {
     input.oninput = render;
     document.addEventListener('pointerdown',e=>{if(!root.contains(e.target)) close()});
     document.addEventListener('focusin',e=>{if(!root.contains(e.target)) close()});
+    new ResizeObserver(place).observe(trigger);
     window.addEventListener('resize',place);
     window.addEventListener('scroll',e=>{if(e.target!==list) place()},true);
     viewport?.addEventListener('resize',place);
