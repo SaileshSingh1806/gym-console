@@ -140,13 +140,6 @@
         })->values();
     @endphp
 
-    <nav class="grid {{ ($canTrackWorkouts ?? false) ? 'grid-cols-3' : 'grid-cols-2' }} border-b member-border-line" aria-label="Workout sections">
-        <button type="button" @click="workoutView = 'plans'" :aria-pressed="workoutView === 'plans'" :class="workoutView === 'plans' ? 'member-border-brand member-text-accent' : 'border-transparent member-text-muted'" class="min-h-12 border-b-2 px-1 text-sm font-semibold">My Plan</button>
-        <button type="button" @click="workoutView = 'library'" :aria-pressed="workoutView === 'library'" :class="workoutView === 'library' ? 'member-border-brand member-text-accent' : 'border-transparent member-text-muted'" class="min-h-12 border-b-2 px-1 text-sm font-semibold">Exercise Library</button>
-        @if($canTrackWorkouts ?? false)
-            <button type="button" @click="workoutView = 'history'; loadWorkoutHistory(true)" :aria-pressed="workoutView === 'history'" :class="workoutView === 'history' ? 'member-border-brand member-text-accent' : 'border-transparent member-text-muted'" class="min-h-12 border-b-2 px-1 text-sm font-semibold">History</button>
-        @endif
-    </nav>
     @if($canTrackWorkouts ?? false)
         <div x-show="workoutView === 'plans' && (trackerLoading || trackerError)" x-cloak class="rounded-lg border member-border-line member-bg-surface p-3 text-sm member-text-muted space-y-2">
             <p x-show="trackerLoading" role="status">Loading workout records…</p>
@@ -154,7 +147,10 @@
             <button type="button" x-show="trackerError && !trackerLoading" @click="loadWorkoutLogs()" class="min-h-11 font-semibold member-text-accent">Refresh records</button>
         </div>
         <section x-show="workoutView === 'history'" x-cloak class="space-y-3">
-            <div><h2 class="text-lg font-semibold member-text-fg">Workout History</h2><p class="text-sm member-text-muted">Your saved sets, repetitions, duration and load.</p></div>
+            <div class="flex items-start justify-between gap-3">
+                <div><h2 class="text-lg font-semibold member-text-fg">Workout History</h2><p class="text-sm member-text-muted">Your saved sets, repetitions, duration and load.</p></div>
+                <button type="button" @click="workoutView = 'plans'" class="min-h-10 shrink-0 rounded-lg border member-border-line member-bg-surface px-3 text-xs font-semibold member-text-accent">Back to plan</button>
+            </div>
             <p x-show="historyLoading" role="status" class="text-sm member-text-muted">Loading history…</p>
             <div x-show="historyError" role="alert" class="rounded-lg member-bg-surface border member-border-line p-3 text-sm member-text-muted"><p x-text="historyError"></p><button type="button" @click="loadWorkoutHistory(true)" class="min-h-11 member-text-accent font-semibold">Try again</button></div>
             <p x-show="!historyLoading && !historyError && !historyRows.length" class="rounded-xl border member-border-line member-bg-surface p-4 text-sm member-text-muted">No sets logged yet. Save your first workout set to see it here.</p>
@@ -279,6 +275,11 @@
             if (closedId != null) this.$dispatch('workout-video-closed', { id: closedId });
         }
     }" x-effect="if (tab !== 'workouts' && activeVideo) closeVideo()" class="space-y-4">
+
+        <button type="button" @click="workoutView = 'plans'; closeVideo()" class="min-h-10 inline-flex items-center gap-1.5 rounded-lg border member-border-line member-bg-surface px-3 text-xs font-semibold member-text-accent">
+            <svg aria-hidden="true" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+            <span>Back to plan</span>
+        </button>
 
         <!-- Header & Search -->
         <div class="flex flex-col gap-3">
