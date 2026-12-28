@@ -736,29 +736,7 @@
                     </div>
 
                     <!-- Membership Plan -->
-                    <div>
-                        <div class="flex items-center justify-between mb-1.5">
-                            <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted">Membership Plan</label>
-                            <template x-if="selectedPlan">
-                                <span class="px-2 py-0.5 rounded text-xs font-semibold"
-                                      :class="isDuo ? 'bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/30' : (maxMembers > 2 ? 'bg-purple-50 dark:bg-purple-500/20 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-500/30' : 'bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30')"
-                                      x-text="isDuo ? '👥 Duo (2 People)' : (maxMembers > 2 ? ('👥 ' + (planType === 'group' ? 'Group' : 'Family') + ' (' + maxMembers + ' People)') : '👤 Single (1 Person)')"></span>
-                            </template>
-                        </div>
-                        <select name="membership_plan_id" 
-                                x-model="selectedPlanId" 
-                                @change="onPlanChange()" 
-                                class="w-full px-3.5 py-2.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs focus:border-amber-500 focus:ring-1 focus:ring-amber-500 focus:outline-none">
-                            <option value="">Select Plan</option>
-                            @foreach($membershipPlans as $p)
-                                <option value="{{ $p->id }}">
-                                    {{ $p->name }} 
-                                    ({{ strtoupper($p->plan_type ?? 'SINGLE') }} - {{ $p->max_members ?? 1 }} {{ ($p->max_members ?? 1) > 1 ? 'Persons' : 'Person' }}) - 
-                                    {{ $currency }}{{ number_format($p->price, 0) }} / {{ $p->duration_value }} {{ $p->duration_type }}
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
+                    @include('app.members.partials.plan-picker', ['key'=>'selectedPlanId', 'existing'=>false])
 
                     <!-- Join Date -->
                     <div>
@@ -1362,20 +1340,7 @@
                             </div>
 
                             <!-- Membership Plan -->
-                            <div>
-                                <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-1.5">New Membership Plan</label>
-                                <select name="membership_plan_id" 
-                                        x-model="existingSelectedPlanId" 
-                                        @change="onExistingPlanChange()" 
-                                        class="w-full px-3.5 py-2.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs focus:border-amber-500 focus:outline-none">
-                                    <option value="">Select Plan (Optional)</option>
-                                    @foreach($membershipPlans as $p)
-                                        <option value="{{ $p->id }}">
-                                            {{ $p->name }} ({{ strtoupper($p->plan_type ?? 'SINGLE') }} - {{ $p->max_members ?? 1 }} {{ ($p->max_members ?? 1) > 1 ? 'Persons' : 'Person' }}) - {{ $currency }}{{ number_format($p->price, 0) }} / {{ $p->duration_value }} {{ $p->duration_type }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
+                    @include('app.members.partials.plan-picker', ['key'=>'existingSelectedPlanId', 'existing'=>true])
 
                             <!-- Start Date -->
                             <div>
