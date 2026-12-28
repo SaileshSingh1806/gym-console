@@ -57,13 +57,15 @@ class CrmJourneyTest extends TestCase
         $this->assertDatabaseCount('member_payments',0);
         $this->post(route('crm.contact',$lead->id),['kind'=>'Lost','reason'=>'Timing','details'=>'Late shift'])->assertSessionHasNoErrors();
         $this->post(route('crm.contact',$lead->id),['kind'=>'Reopen','details'=>'Changed shift'])->assertSessionHasNoErrors();
-        $this->get(route('crm.history',$lead->id))->assertOk()->assertSee('Late shift');
+        $history = $this->get(route('crm.history',$lead->id))->assertOk()->assertSee('Late shift')
+            ->assertSee('Quoted price')->assertSee('Enquiry details')->assertSee('Log activity')->assertSee('Activity timeline');
+        if (getenv('PICKER_ALPINE')) $this->checkHistoryLayout($history->getContent());
         $this->post(route('app.members.store'),['mode'=>'new','branch_id'=>$branch->id,'lead_id'=>$lead->id,
             'membership_plan_id'=>$plan->id,'first_name'=>'New','last_name'=>'Person','phone'=>$lead->phone,
             'join_date'=>now('Asia/Kolkata')->toDateString()])->assertSessionHasNoErrors()->assertSessionMissing('error');
         $lead->refresh();
         $this->assertNotNull($lead->crm_membership_id);
-        $this->get(route('crm.history',$lead->id))->assertOk()->assertSee('Payment pending')->assertSee('10 days');
+        $this->get(route('crm.history',$lead->id))->assertOk()->assertSee('Payment pending')->assertSee('10 days')->assertDontSee('Log activity');
         foreach ([4000,6000] as $amount) {
             \App\Models\MemberPayment::create(['tenant_id'=>$tenant->id,'branch_id'=>$branch->id,'member_id'=>$lead->converted_member_id,
                 'membership_id'=>$lead->crm_membership_id,'amount'=>$amount,'payment_method'=>'cash','payment_date'=>today()]);
@@ -77,5 +79,50 @@ class CrmJourneyTest extends TestCase
         }
         $this->get(route('app.leads.edit',$lead->id))->assertOk();
         $this->get(route('app.members.show',$ref->id))->assertOk()->assertSee('New Person');
+    }
+
+    private function checkHistoryLayout(string $page): void
+    {
+        $dir = sys_get_temp_dir().'/history-'.bin2hex(random_bytes(6));
+        mkdir($dir,0700);
+        try {
+            copy(getenv('PICKER_ALPINE'),$dir.'/alpine.js');
+            $start = strpos($page,'.enq-page{');
+            $section = substr($page,$start,strpos($page,'</main>',$start)-$start);
+            $html = '<!doctype html><meta charset="utf-8"><script defer src="alpine.js"></script><style>body{margin:12px}input,textarea,select{display:block;width:100%}'.$section.'</main>';
+            $html .= <<<'HTML'
+<script>
+window.onload=()=>setTimeout(async()=>{
+    const form=document.querySelector('.log');
+    const pick=async kind=>{
+        form.elements.kind.value=kind;
+        form.elements.kind.dispatchEvent(new Event('change'));
+        await new Promise(resolve=>setTimeout(resolve,30));
+    };
+    const {offer,reason,time,follow_up_date:date}=form.elements;
+    const width= document.documentElement.clientWidth;
+    if(document.documentElement.scrollWidth>width || !offer.disabled || !reason.disabled) return;
+    await pick('Offer');
+    if(offer.disabled || !offer.required || !reason.disabled) return;
+    await pick('Lost');
+    if(!offer.disabled || reason.disabled || !date.disabled || !time.disabled) return;
+    await pick('Call');
+    if(!reason.disabled || !offer.disabled || date.disabled) return;
+    parent.postMessage('pass','*');
+},80);
+</script>
+HTML;
+            file_put_contents($dir.'/test.html',$html);
+            foreach ([320,390,768,1024,1440] as $width) {
+                file_put_contents($dir.'/frame.html','<!doctype html><body><iframe width="'.$width.'" height="780" src="test.html"></iframe><script>window.onmessage=e=>document.body.dataset.result=e.data</script>');
+                $chrome = new \Symfony\Component\Process\Process(['google-chrome','--headless','--disable-gpu','--no-first-run',
+                    '--user-data-dir='.$dir.'/profile','--window-size=1500,1100','--virtual-time-budget=2000',
+                    '--dump-dom','file://'.$dir.'/frame.html']);
+                $chrome->mustRun();
+                $this->assertStringContainsString('data-result="pass"',$chrome->getOutput(),'History width '.$width);
+            }
+        } finally {
+            \Illuminate\Support\Facades\File::deleteDirectory($dir);
+        }
     }
 }
