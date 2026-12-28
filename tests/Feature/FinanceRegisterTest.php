@@ -71,7 +71,7 @@ class FinanceRegisterTest extends TestCase
         $this->assertEquals(-750.50,$feb['Net collection']);
         $legacy = app(\App\Services\BalanceSheetService::class)->report($this->tenant->id,$this->branch->id,'month',2026,2,1,false);
         $this->assertEquals($legacy['totalIncome'],$feb['Net collection']);
-        $this->get(route('app.finance.register',['tab'=>'Refunds','receipt'=>$p->invoice_number]))->assertOk()->assertSee('Record past refund');
+        $this->get(route('app.finance.register',['tab'=>'Refunds','receipt'=>$p->invoice_number]))->assertOk()->assertSee('action="'.route('app.finance.record-refund').'"', false);
         $this->get(route('app.finance.register',['format'=>'pdf']))->assertOk()->assertSee('Sales');
         $response = $this->get(route('app.finance.register',['format'=>'xlsx']))->assertOk();
         $zip = new \ZipArchive();
