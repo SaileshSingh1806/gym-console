@@ -61,6 +61,15 @@
     @endpush
 
     <div class="crm-enquiries-scope {{ ($section ?? '') === 'enquiries' ? 'enquiry-workspace' : '' }} space-y-6" x-data="{
+        previousUrl: null,
+        async findPrevious(value) {
+            this.previousUrl = null;
+            if(value.replace(/\D/g,'').length < 10) return;
+            try {
+                const result = await fetch('{{ route('crm.duplicate') }}?phone='+encodeURIComponent(value),{headers:{Accept:'application/json'}});
+                if (result.ok && this.$refs.enquiryPhone.value === value) this.previousUrl = (await result.json()).url;
+            } catch {}
+        },
         showAddModal: {{ $errors->any() ? 'true' : 'false' }},
         followUpDate: '{{ old('follow_up_date', '') }}',
         selectedPlanId: '{{ old('membership_plan_id', '') }}',
@@ -91,15 +100,8 @@
         handleStageChange(event, leadId, leadName, currentStage, currentAmount) {
             const newStage = event.target.value;
             if (newStage === 'PAID') {
-                this.paidModalData = {
-                    leadId: leadId,
-                    leadName: leadName,
-                    previousStage: currentStage,
-                    paidAmount: (currentAmount && currentAmount > 0) ? currentAmount : '',
-                    formElement: event.target.form,
-                    selectElement: event.target
-                };
-                this.showPaidModal = true;
+                        event.target.value = currentStage;
+                        window.location.href = '{{ route('app.members.create') }}?lead_id=' + leadId;
             } else {
                 event.target.form.submit();
             }
@@ -178,7 +180,7 @@
                 </div>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2.5">
+            <div class="flex flex-wrap items-center gap-2.5"><a class="text-xs font-semibold underline" href="{{ route('crm.insights') }}">Follow-ups &amp; marketing</a>
                 @if(($section ?? '') === 'enquiries')
                     <button type="button" @click="showAddModal = true" class="px-4 py-2 rounded-xl bg-accent hover:bg-accent text-accent-on text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ops-primary">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
@@ -215,18 +217,7 @@
                     <svg class="w-4 h-4 text-fg-muted dark:text-fg-muted absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
                 </div>
 
-                <select name="source" aria-label="Filter by source" onchange="this.form.submit()" class="px-3 py-2 rounded-lg bg-raised dark:bg-surface border border-line dark:border-line text-fg-muted dark:text-fg-muted text-xs focus:border-accent focus:outline-none">
-                    <option value="all" {{ request('source') === 'all' || !request('source') ? 'selected' : '' }}>All Sources</option>
-                    <option value="walk_in" {{ request('source') === 'walk_in' ? 'selected' : '' }}>Walk-In</option>
-                    <option value="phone" {{ request('source') === 'phone' ? 'selected' : '' }}>Phone Call</option>
-                    <option value="whatsapp" {{ request('source') === 'whatsapp' ? 'selected' : '' }}>WhatsApp</option>
-                    <option value="website" {{ request('source') === 'website' ? 'selected' : '' }}>Website</option>
-                    <option value="instagram" {{ request('source') === 'instagram' ? 'selected' : '' }}>Instagram</option>
-                    <option value="facebook" {{ request('source') === 'facebook' ? 'selected' : '' }}>Facebook</option>
-                    <option value="google" {{ request('source') === 'google' ? 'selected' : '' }}>Google</option>
-                    <option value="referral" {{ request('source') === 'referral' ? 'selected' : '' }}>Referral</option>
-                    <option value="other" {{ request('source') === 'other' ? 'selected' : '' }}>Other</option>
-                </select>
+@include('app.crm.acquisition',['filter'=>true,'record'=>null,'quick'=>false])
 
                 <select name="stage" aria-label="Filter by stage" onchange="this.form.submit()" class="px-3 py-2 rounded-lg bg-raised dark:bg-surface border border-line dark:border-line text-fg-muted dark:text-fg-muted text-xs focus:border-accent focus:outline-none">
                     <option value="all" {{ request('stage') === 'all' || !request('stage') ? 'selected' : '' }}>All Stages</option>
@@ -236,7 +227,9 @@
                     <option value="PROPOSAL_SENT" {{ request('stage') === 'PROPOSAL_SENT' ? 'selected' : '' }}>Proposal Sent</option>
                     <option value="NEGOTIATION" {{ request('stage') === 'NEGOTIATION' ? 'selected' : '' }}>Negotiation</option>
                     <option value="TRIAL" {{ request('stage') === 'TRIAL' ? 'selected' : '' }}>Trial</option>
-                    <option value="PAID" {{ request('stage') === 'PAID' ? 'selected' : '' }}>Paid / Converted</option>
+<option value="TRIAL_COMPLETED" @selected(request('stage')==='TRIAL_COMPLETED')>Trial completed</option>
+<option value="FOLLOW_UP" @selected(request('stage')==='FOLLOW_UP')>Follow-up</option>
+                    <option value="PAID" {{ request('stage') === 'PAID' ? 'selected' : '' }}>Joined</option>
                     <option value="LOST" {{ request('stage') === 'LOST' ? 'selected' : '' }}>Lost</option>
                 </select>
 
@@ -262,7 +255,7 @@
                                 <th class="py-3.5 px-4">Stage</th>
                                 <th class="py-3.5 px-4">Follow-Up &amp; Value</th>
                                 <th class="py-3.5 px-4">Notes</th>
-                                <th class="py-3.5 px-4">Received</th>
+                                <th class="py-3.5 px-4">Enquiry history</th>
                                 <th class="py-3.5 px-4 text-right">Actions</th>
                             </tr>
                         </thead>
@@ -278,17 +271,6 @@
                                         'CONTACTED' => 'bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-500/20',
                                         'LOST' => 'bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-500/20',
                                         default => 'bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border-indigo-200 dark:border-indigo-500/20',
-                                    };
-                                    $sourceLabel = match(strtolower((string) ($enq->source ?: 'walk_in'))) {
-                                        'walk_in' => 'Walk-In',
-                                        'phone' => 'Phone Call',
-                                        'whatsapp' => 'WhatsApp',
-                                        'website' => 'Website',
-                                        'instagram' => 'Instagram',
-                                        'facebook' => 'Facebook',
-                                        'google' => 'Google',
-                                        'referral' => 'Referral',
-                                        default => ucwords(str_replace('_', ' ', (string) ($enq->source ?: 'Other'))),
                                     };
                                     $noteText = trim((string) ($enq->remarks ?: ($enq->notes ?: '')));
                                     $followUp = $enq->follow_up_date ?? $enq->next_follow_up_at;
@@ -312,10 +294,11 @@
                                     </td>
                                     <td class="py-3.5 px-4">
                                         <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium bg-raised dark:bg-raised text-fg-muted dark:text-fg-muted border border-line dark:border-line">
-                                            {{ $sourceLabel }}
+                                            {{ $enq->discovery_label }} {{ $enq->acquisition['detail'] ?? '' }}
                                         </span>
                                     </td>
                                     <td class="py-3.5 px-4">
+@if($enq->converted_member_id) {{ $enq->journey->state }} @else
                                         <form action="{{ route('app.leads.stage', $enq->id) }}" method="POST" class="inline-block">
                                             @csrf
                                             <select name="stage" @change="handleStageChange($event, {{ $enq->id }}, '{{ addslashes($enq->name) }}', '{{ $st }}', {{ (float) ($enq->estimated_value ?? 0) }})" class="px-2.5 py-1 rounded-md text-[11px] font-semibold border cursor-pointer focus:outline-none {{ $stageStyle }}">
@@ -325,10 +308,12 @@
                                                 <option value="PROPOSAL_SENT" {{ $st === 'PROPOSAL_SENT' ? 'selected' : '' }}>Proposal Sent</option>
                                                 <option value="NEGOTIATION" {{ $st === 'NEGOTIATION' ? 'selected' : '' }}>Negotiation</option>
                                                 <option value="TRIAL" {{ in_array($st, ['TRIAL', 'TRIAL_SCHEDULED']) ? 'selected' : '' }}>Trial</option>
-                                                <option value="PAID" {{ in_array($st, ['PAID', 'CONVERTED']) ? 'selected' : '' }}>Paid</option>
+<option value="TRIAL_COMPLETED" @selected($st==='TRIAL_COMPLETED')>Trial completed</option>
+<option value="FOLLOW_UP" @selected($st==='FOLLOW_UP')>Follow-up</option>
+<option value="PAID">Join member…</option>
                                                 <option value="LOST" {{ $st === 'LOST' ? 'selected' : '' }}>Lost</option>
                                             </select>
-                                        </form>
+</form>@endif
                                     </td>
                                     <td class="py-3.5 px-4 tabular-nums">
                                         @if($followUp)
@@ -339,7 +324,7 @@
                                         @if($enq->membershipPlan)
                                             <div class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 mt-0.5 truncate max-w-[170px]" title="{{ $enq->membershipPlan->name }}">
                                                 {{ $enq->membershipPlan->name }}
-                                            </div>
+                                    </div>
                                         @endif
                                         @if((float) ($enq->estimated_value ?? 0) > 0)
                                             <div class="text-xs text-emerald-600 dark:text-emerald-400 font-semibold mt-0.5">{{ $currency }}{{ number_format((float) $enq->estimated_value, 0) }}</div>
@@ -348,7 +333,7 @@
                                     <td class="py-3.5 px-4 text-fg-muted dark:text-fg-muted max-w-[220px]">
                                         <span class="line-clamp-2">{{ $noteText !== '' ? $noteText : '—' }}</span>
                                     </td>
-                                    <td class="py-3.5 px-4 text-fg-muted dark:text-fg-muted tabular-nums whitespace-nowrap">{{ $enq->created_at ? $enq->created_at->format('d M Y') : '—' }}</td>
+<td class="py-3 px-4">@include('app.crm.journey-row',['prospect'=>$enq])</td>
                                     <td class="py-3.5 px-4 text-right">
                                         <div class="flex items-center justify-end gap-1.5">
                                             @if($enq->phone)
@@ -402,7 +387,8 @@
                                     </div>
                                     <div>
                                         <label for="enquiry-phone" class="block text-xs font-medium text-fg-muted dark:text-fg-muted mb-1">Phone Number <span class="text-rose-500">*</span></label>
-                                        <input type="tel" inputmode="tel" autocomplete="tel" id="enquiry-phone" name="phone" value="{{ old('phone') }}" required placeholder="+91 9876543210" class="w-full px-3 py-2 rounded-lg bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs tabular-nums placeholder-fg-subtle dark:placeholder-fg-subtle focus:border-accent focus:outline-none">
+                                        <input type="tel" inputmode="tel" autocomplete="tel" id="enquiry-phone" x-ref="enquiryPhone" @input.debounce.350ms="findPrevious($event.target.value)" name="phone" value="{{ old('phone') }}" required placeholder="+91 9876543210" class="w-full px-3 py-2 rounded-lg bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs tabular-nums placeholder-fg-subtle dark:placeholder-fg-subtle focus:border-accent focus:outline-none">
+                                                <a x-cloak x-show="previousUrl" :href="previousUrl" class="text-xs font-semibold underline">Existing enquiry · View history or reopen</a>
                                     </div>
                                     <div>
                                         <label for="enquiry-email" class="block text-xs font-medium text-fg-muted dark:text-fg-muted mb-1">Email Address</label>
@@ -415,21 +401,7 @@
                             <div class="enquiry-form-section">
                                 <div class="enquiry-section-heading"><h3>Enquiry details</h3><p>Choose the source, current stage and person responsible.</p></div>
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                    <div>
-                                        <label for="enquiry-source" class="block text-xs font-medium text-fg-muted dark:text-fg-muted mb-1">Source</label>
-                                        <select id="enquiry-source" name="source" class="w-full px-3 py-2 rounded-lg bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs focus:border-accent focus:outline-none">
-                                            @php $oldSource = old('source', 'walk_in'); @endphp
-                                            <option value="walk_in" {{ $oldSource === 'walk_in' ? 'selected' : '' }}>Walk-In</option>
-                                            <option value="phone" {{ $oldSource === 'phone' ? 'selected' : '' }}>Phone Call</option>
-                                            <option value="whatsapp" {{ $oldSource === 'whatsapp' ? 'selected' : '' }}>WhatsApp</option>
-                                            <option value="website" {{ $oldSource === 'website' ? 'selected' : '' }}>Website</option>
-                                            <option value="instagram" {{ $oldSource === 'instagram' ? 'selected' : '' }}>Instagram</option>
-                                            <option value="facebook" {{ $oldSource === 'facebook' ? 'selected' : '' }}>Facebook</option>
-                                            <option value="google" {{ $oldSource === 'google' ? 'selected' : '' }}>Google</option>
-                                            <option value="referral" {{ $oldSource === 'referral' ? 'selected' : '' }}>Referral</option>
-                                            <option value="other" {{ $oldSource === 'other' ? 'selected' : '' }}>Other</option>
-                                        </select>
-                                    </div>
+@include('app.crm.acquisition',['filter'=>false,'record'=>null,'quick'=>true])
 
                                     <div>
                                         <label for="enquiry-stage" class="block text-xs font-medium text-fg-muted dark:text-fg-muted mb-1">Stage</label>
@@ -441,7 +413,7 @@
                                             <option value="PROPOSAL_SENT" {{ $oldStage === 'PROPOSAL_SENT' ? 'selected' : '' }}>Proposal Sent</option>
                                             <option value="NEGOTIATION" {{ $oldStage === 'NEGOTIATION' ? 'selected' : '' }}>Negotiation</option>
                                             <option value="TRIAL" {{ $oldStage === 'TRIAL' ? 'selected' : '' }}>Trial</option>
-                                            <option value="PAID" {{ $oldStage === 'PAID' ? 'selected' : '' }}>Paid / Converted</option>
+
                                         </select>
                                     </div>
 
@@ -511,7 +483,7 @@
                                                 </option>
                                             @endforeach
                                         </select>
-                                        <input type="hidden" name="estimated_value" :value="estimatedValue">
+<label class="text-xs">Offered price<input name="estimated_value" type="number" min="0" step="0.01" x-model="estimatedValue" class="rounded-lg border-line bg-raised text-xs w-full"></label>
                                     </div>
                                 </div>
                             </div>
@@ -590,7 +562,7 @@
                 </div>
                 <div class="p-4 rounded-xl bg-surface dark:bg-surface border border-line dark:border-line flex items-center justify-between">
                     <div>
-                        <span class="text-xs font-semibold text-fg-muted dark:text-fg-muted">Total Value Won</span>
+                        <span class="text-xs font-semibold text-fg-muted dark:text-fg-muted">Net first membership receipts</span>
                         <div class="text-2xl font-semibold text-amber-600 dark:text-amber-400 mt-1">{{ $currency }}{{ number_format($totalRevenue ?? 0) }}</div>
                     </div>
                     <div class="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-500/20 flex items-center justify-center font-semibold">{{ $currency }}</div>
@@ -605,8 +577,8 @@
                                 <th class="py-3 px-4">Member Name</th>
                                 <th class="py-3 px-4">Phone</th>
                                 <th class="py-3 px-4">Acquisition Source</th>
-                                <th class="py-3 px-4">Conversion Value</th>
-                                <th class="py-3 px-4">Date Won</th>
+                                <th class="py-3 px-4">Net collection</th>
+                                <th class="py-3 px-4">Joined</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-line dark:divide-line text-fg-muted dark:text-fg-muted">
@@ -615,8 +587,8 @@
                                     <td class="py-3 px-4 font-semibold text-fg dark:text-white">{{ $lead->name }}</td>
                                     <td class="py-3 px-4 text-fg-muted dark:text-fg-muted font-mono">{{ $lead->phone }}</td>
                                     <td class="py-3 px-4 capitalize">{{ str_replace('_', ' ', $lead->source ?? 'Direct') }}</td>
-                                    <td class="py-3 px-4 font-semibold text-amber-600 dark:text-amber-400">{{ $currency }}{{ number_format($lead->estimated_value ?? 0) }}</td>
-                                    <td class="py-3 px-4 font-mono text-fg-muted dark:text-fg-muted">{{ $lead->created_at ? $lead->created_at->format('d M Y') : '' }}</td>
+                                    <td class="py-3 px-4 font-semibold text-amber-600 dark:text-amber-400">{{ $currency }}{{ number_format($lead->net_collection ?? 0,2) }}</td>
+<td class="py-3 px-4">{{ $lead->journey->joined?->format('d M Y') ?? 'Unknown' }}</td>
                                 </tr>
                             @empty
                                 <tr>

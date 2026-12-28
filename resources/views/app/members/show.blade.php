@@ -1429,6 +1429,7 @@
 
                 <!-- TAB 1: SUBSCRIPTIONS HISTORY -->
                 <div x-show="activeTab === 'subscriptions'" class="rounded-xl bg-surface dark:bg-surface border border-line dark:border-line overflow-hidden space-y-4 p-4 sm:p-5">
+                    @include('app.crm.referrals')
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-line dark:border-line pb-4">
                         <div>
                             <h2 class="text-base font-semibold text-fg dark:text-white">Subscription History</h2>

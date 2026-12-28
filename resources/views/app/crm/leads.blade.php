@@ -145,6 +145,7 @@
         </div>
 
         <!-- ==================== SEARCH & MULTI-FILTER TOOLBAR ==================== -->
+<a class="text-xs font-semibold underline" href="{{ route('crm.insights') }}">Follow-ups &amp; marketing</a>
         <form method="GET" action="{{ route('app.leads.index') }}" class="p-3.5 rounded-xl bg-surface dark:bg-surface border border-line dark:border-line flex flex-wrap items-center gap-2.5">
             <!-- Search -->
             <div class="relative flex-1 min-w-[220px]">
@@ -161,24 +162,14 @@
                 <option value="PROPOSAL_SENT" {{ request('stage') === 'PROPOSAL_SENT' ? 'selected' : '' }}>Proposal Sent</option>
                 <option value="NEGOTIATION" {{ request('stage') === 'NEGOTIATION' ? 'selected' : '' }}>Negotiation</option>
                 <option value="TRIAL" {{ request('stage') === 'TRIAL' ? 'selected' : '' }}>Trial</option>
-                <option value="PAID" {{ request('stage') === 'PAID' ? 'selected' : '' }}>Paid / Converted</option>
+<option value="TRIAL_COMPLETED" @selected(request('stage')==='TRIAL_COMPLETED')>Trial completed</option>
+<option value="FOLLOW_UP" @selected(request('stage')==='FOLLOW_UP')>Follow-up</option>
+                <option value="PAID" {{ request('stage') === 'PAID' ? 'selected' : '' }}>Joined</option>
                 <option value="LOST" {{ request('stage') === 'LOST' ? 'selected' : '' }}>Lost</option>
             </select>
 
             <!-- Sources Filter -->
-            <select name="source" onchange="this.form.submit()" class="px-3 py-1.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg-muted dark:text-fg-muted text-xs focus:border-accent focus:outline-none">
-                <option value="all" {{ request('source') === 'all' || !request('source') ? 'selected' : '' }}>All Sources</option>
-                <option value="website" {{ request('source') === 'website' ? 'selected' : '' }}>Website</option>
-                <option value="walk_in" {{ request('source') === 'walk_in' ? 'selected' : '' }}>Walk In</option>
-                <option value="facebook" {{ request('source') === 'facebook' ? 'selected' : '' }}>Facebook</option>
-                <option value="instagram" {{ request('source') === 'instagram' ? 'selected' : '' }}>Instagram</option>
-                <option value="google" {{ request('source') === 'google' ? 'selected' : '' }}>Google</option>
-                <option value="referral" {{ request('source') === 'referral' ? 'selected' : '' }}>Referral</option>
-                <option value="expired_list" {{ request('source') === 'expired_list' ? 'selected' : '' }}>Expired List</option>
-                <option value="whatsapp" {{ request('source') === 'whatsapp' ? 'selected' : '' }}>WhatsApp</option>
-                <option value="phone" {{ request('source') === 'phone' ? 'selected' : '' }}>Phone</option>
-                <option value="other" {{ request('source') === 'other' ? 'selected' : '' }}>Other</option>
-            </select>
+@include('app.crm.acquisition',['filter'=>true,'record'=>null,'quick'=>false])
 
             <!-- Staff Filter -->
             <select name="staff_id" onchange="this.form.submit()" class="px-3 py-1.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg-muted dark:text-fg-muted text-xs focus:border-accent focus:outline-none">
@@ -225,7 +216,7 @@
                             <th class="py-3 px-3.5">Source</th>
                             <th class="py-3 px-3.5">Assigned To</th>
                             <th class="py-3 px-3.5">Next Action</th>
-                            <th class="py-3 px-3.5">Created</th>
+                            <th class="py-3 px-3.5">Enquiry history</th>
                             <th class="py-3 px-3.5 text-right">Actions</th>
                         </tr>
                     </thead>
@@ -262,6 +253,7 @@
 
                                 <!-- Stage Badge -->
                                 <td class="py-3 px-3.5">
+@if($lead->converted_member_id) {{ $lead->journey->state }} @else
                                     <form action="{{ route('app.leads.stage', $lead->id) }}" method="POST" class="inline-block">
                                         @csrf
                                         <select name="stage" @change="handleStageChange($event, {{ $lead->id }}, '{{ addslashes($lead->name) }}', '{{ $st }}', {{ (float) ($lead->estimated_value ?? 0) }}, {{ $lead->converted_member_id ? $lead->converted_member_id : 'null' }})" class="px-2 py-0.5 rounded-lg text-[10px] font-extrabold border cursor-pointer focus:outline-none {{ $stageStyle }}">
@@ -271,10 +263,12 @@
                                             <option value="PROPOSAL_SENT" {{ $st === 'PROPOSAL_SENT' ? 'selected' : '' }}>Proposal Sent</option>
                                             <option value="NEGOTIATION" {{ $st === 'NEGOTIATION' ? 'selected' : '' }}>Negotiation</option>
                                             <option value="TRIAL" {{ in_array($st, ['TRIAL', 'TRIAL_SCHEDULED']) ? 'selected' : '' }}>Trial</option>
-                                            <option value="PAID" {{ in_array($st, ['PAID', 'CONVERTED']) ? 'selected' : '' }}>Paid</option>
+<option value="TRIAL_COMPLETED" @selected($st==='TRIAL_COMPLETED')>Trial completed</option>
+<option value="FOLLOW_UP" @selected($st==='FOLLOW_UP')>Follow-up</option>
+<option value="PAID">Join member…</option>
                                             <option value="LOST" {{ $st === 'LOST' ? 'selected' : '' }}>Lost</option>
                                         </select>
-                                    </form>
+</form>@endif
                                 </td>
 
                                  <!-- Conversion Amount / Plan -->
@@ -295,7 +289,7 @@
 
                                 <!-- Source -->
                                 <td class="py-3 px-3.5">
-                                    <span class="text-fg-muted dark:text-fg-muted font-medium capitalize">{{ str_replace('_', ' ', $lead->source ?? 'walk in') }}</span>
+                                    <span class="text-fg-muted dark:text-fg-muted font-medium capitalize">{{ $lead->discovery_label }}</span>
                                 </td>
 
                                 <!-- Assigned To -->
@@ -318,7 +312,7 @@
 
                                 <!-- Created -->
                                 <td class="py-3 px-3.5 text-fg-muted dark:text-fg-muted font-mono text-xs">
-                                    {{ $lead->created_at ? $lead->created_at->format('d M y') : '--' }}
+@include('app.crm.journey-row',['prospect'=>$lead])
                                 </td>
 
                                  <!-- Actions -->
@@ -426,25 +420,12 @@
                                 <option value="PROPOSAL_SENT">Proposal Sent</option>
                                 <option value="NEGOTIATION">Negotiation</option>
                                 <option value="TRIAL">Trial</option>
-                                <option value="PAID">Paid / Converted</option>
+
                                 <option value="LOST">Lost</option>
                             </select>
                         </div>
                         <div>
-                            <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-1">Lead Source</label>
-                            <select name="source" class="w-full px-3.5 py-2 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs focus:border-accent focus:outline-none">
-                                <option value="website">Website</option>
-                                <option value="walk_in">Walk In</option>
-                                <option value="facebook">Facebook</option>
-                                <option value="instagram">Instagram</option>
-                                <option value="google">Google</option>
-                                <option value="referral">Referral</option>
-                                <option value="expired_list">Expired List</option>
-                                <option value="whatsapp">WhatsApp</option>
-                                <option value="phone">Phone Call</option>
-                                <option value="advertising">Advertising</option>
-                                <option value="other">Other</option>
-                            </select>
+@include('app.crm.acquisition',['filter'=>false,'record'=>null,'quick'=>false])
                         </div>
                     </div>
 
@@ -537,7 +518,7 @@
                                 <option value="PROPOSAL_SENT">Proposal Sent</option>
                                 <option value="NEGOTIATION">Negotiation</option>
                                 <option value="TRIAL">Trial</option>
-                                <option value="PAID">Paid / Converted</option>
+
                                 <option value="LOST">Lost</option>
                             </select>
                         </div>

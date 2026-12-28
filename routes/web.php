@@ -336,6 +336,14 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
 
     // 11. CRM & Leads Suite
     Route::middleware(['feature:crm_leads'])->group(function () {
+        Route::controller(\App\Http\Controllers\Web\JourneyController::class)->prefix('crm/journey')->group(function () {
+            Route::get('/', 'index')->name('crm.insights')->middleware('permission:crm.leads.view,crm.view');
+            Route::get('/duplicate', 'duplicate')->name('crm.duplicate')->middleware('permission:crm.leads.view,crm.view');
+            Route::get('/members', 'members')->name('crm.referrers')->middleware('permission:crm.leads.create,crm.leads.edit');
+            Route::post('/settings', 'settings')->name('crm.settings')->middleware('role:gym_owner');
+            Route::get('/{id}', 'history')->name('crm.history')->whereNumber('id')->middleware('permission:crm.leads.view,crm.view');
+            Route::post('/{id}', 'contact')->name('crm.contact')->whereNumber('id')->middleware('permission:crm.leads.edit');
+        });
         Route::get('/crm', [AppController::class, 'crmDashboard'])->name('app.crm.index')->middleware('permission:crm.view');
         Route::get('/crm/dashboard', [AppController::class, 'crmDashboard'])->name('app.crm.dashboard')->middleware('permission:crm.view');
         Route::get('/crm/leads', [AppController::class, 'leads'])->name('app.crm.leads')->middleware('permission:crm.leads.view,crm.view');

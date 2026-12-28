@@ -15,6 +15,10 @@ on:
       - 'app/Services/EnrollmentHistory.php'
       - 'resources/views/app/members/**'
       - 'tests/Feature/EnrollmentHistoryTest.php'
+      - 'app/Services/CrmJourney.php'
+      - 'app/Http/Controllers/Web/JourneyController.php'
+      - 'resources/views/app/crm/**'
+      - 'tests/Feature/CrmJourneyTest.php'
       - 'routes/web.php'
       - 'app/Services/*Workout*'
       - 'app/Services/PackageConversionService.php'
@@ -113,4 +117,4 @@ jobs:
       - name: Run member portal regression tests against isolated MySQL
         run: |
           php artisan migrate --force
-          php artisan test tests/Feature/EnrollmentHistoryTest.php tests/Feature/GeneralWorkoutPortalTest.php tests/Feature/MemberSessionPageTest.php tests/Feature/GeneralDietPortalTest.php tests/Feature/PtAndTrainerSecurityRegressionTest.php tests/Feature/PackageConversionTest.php tests/Feature/InstantBroadcastTest.php tests/Feature/AnnouncementCardTest.php tests/Feature/FinanceRegisterTest.php tests/Feature/FinanceReportFixesTest.php
+          php artisan test tests/Feature/CrmJourneyTest.php tests/Feature/EnrollmentHistoryTest.php tests/Feature/GeneralWorkoutPortalTest.php tests/Feature/MemberSessionPageTest.php tests/Feature/GeneralDietPortalTest.php tests/Feature/PtAndTrainerSecurityRegressionTest.php tests/Feature/PackageConversionTest.php tests/Feature/InstantBroadcastTest.php tests/Feature/AnnouncementCardTest.php tests/Feature/FinanceRegisterTest.php tests/Feature/FinanceReportFixesTest.php
