@@ -52,6 +52,9 @@ Route::get('/pt-session/confirm/{token}', [AppController::class, 'showPtSessionC
 Route::post('/pt-session/confirm/{token}', [AppController::class, 'submitPtSessionConfirm'])->name('pt-session.confirm.submit')->middleware('throttle:5,1');
 Route::post('/pt-session/confirm/{token}/issue', [AppController::class, 'submitPtSessionIssue'])->name('pt-session.confirm.issue');
 
+Route::get('/welcome/{token}', [\App\Http\Controllers\Web\WelcomeKitController::class, 'show'])
+    ->where('token', '[a-f0-9]{64}')->middleware('throttle:60,1')->name('welcome.kit');
+
 // Digital Member Agreement & Health Declaration (Mobile-First Signing)
 Route::prefix('agreements/{token}')->group(function () {
     Route::get('/', [PublicAgreementController::class, 'show'])->name('public.agreement.show');
@@ -180,6 +183,10 @@ Route::prefix('app')->middleware(['auth', 'tenant', 'subscription.active'])->gro
         Route::get('/members/lookup-phone', [AppController::class, 'lookupMemberPhone'])->name('app.members.lookup-phone')->middleware('permission:members.create,members.view');
         Route::post('/members/registration-preview', [\App\Http\Controllers\Web\DeskController::class,'preview'])->name('app.members.preview')->middleware(['permission:members.create','throttle:120,1']);
         Route::get('/members/inactive-visits', [\App\Http\Controllers\Web\DeskController::class,'inactive'])->name('app.members.inactive')->middleware('permission:members.view');
+        Route::post('/members/{id}/welcome-kit', [\App\Http\Controllers\Web\WelcomeKitController::class, 'share'])
+            ->whereNumber('id')->middleware(['permission:members.view','permission:agreements.send,members.edit','permission:payments.view','throttle:30,1'])->name('welcome.share');
+        Route::post('/settings/welcome-kit', [\App\Http\Controllers\Web\WelcomeKitController::class, 'save'])
+            ->middleware('role:gym_owner')->name('welcome.save');
         Route::get('/members/{id}', [AppController::class, 'showMember'])->name('app.members.show')->whereNumber('id')->middleware('permission:members.view');
         Route::get('/members/{id}/edit', [AppController::class, 'editMember'])->name('app.members.edit')->whereNumber('id')->middleware('permission:members.edit');
         Route::post('/members', [AppController::class, 'storeMember'])->name('app.members.store')->middleware('permission:members.create');
