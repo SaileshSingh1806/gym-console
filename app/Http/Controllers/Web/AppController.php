@@ -1194,7 +1194,7 @@ class AppController extends Controller
                                 $paymentMethodToRecord,
                                 $linked,
                                 $paymentRefToRecord,
-                                trim(($paymentNotesToRecord ? $paymentNotesToRecord . ' | ' : '') . "Group share ({$member->member_code})")
+                                $paymentNotesToRecord
                             );
                         }
                         $gMember->update(['metadata' => $gMember->metadata + ['linked_membership_id' => $linked->id]]);
