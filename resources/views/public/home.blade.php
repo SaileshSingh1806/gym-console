@@ -1,15 +1,15 @@
 <x-guest-layout title="GymDeskHub | Gym management software for Indian gyms" meta-description="Manage memberships, payments, attendance and trainers in one connected workspace. Book a GymDeskHub demo.">
     <section class="mh-hero mh-hero-editorial">
-        <div class="mh-wrap mh-hero-copy">
-            <h1>Run your gym.<span>Build your business.</span></h1>
-            <p class="mh-lead">One intelligent platform for memberships, payments,<br class="mh-desktop-break"> attendance and everyday gym operations.</p>
-            <div class="mh-actions">
-                <a class="mh-button" href="{{ route('register') }}">Start free</a>
-                <a class="mh-button mh-outline" href="{{ route('contact') }}">Book a Demo</a>
+        <div class="mh-wrap mh-hero-layout">
+            <div class="mh-hero-copy">
+                <h1>Run your gym.<span>Build your business.</span></h1>
+                <p class="mh-lead">One intelligent platform for memberships, payments,<br class="mh-desktop-break"> attendance and everyday gym operations.</p>
+                <div class="mh-actions">
+                    <a class="mh-button" href="{{ route('register') }}">Start free</a>
+                    <a class="mh-button mh-outline" href="{{ route('contact') }}">Book a Demo</a>
+                </div>
             </div>
-        </div>
-        <div class="mh-hero-stage">
-            <div class="mh-hero-motion" data-marketing-parallax>
+            <div class="mh-hero-stage">
                 <div class="mh-hero-dashboard"><x-marketing-visual image="hero-dashboard" alt="GymDeskHub owner workspace preview" :eager="true"/></div>
             </div>
         </div>
