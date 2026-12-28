@@ -657,9 +657,6 @@
                             <td class="py-3 px-3">
                                 @if($isSupplement)
                                     <span class="font-bold text-slate-950 text-xs sm:text-sm block">Supplements Purchase</span>
-                                    @if(!empty($cleanNote))
-                                        <span class="text-[11px] text-slate-500 block mt-0.5">{{ $cleanNote }}</span>
-                                    @endif
                                 @elseif(isset($ptPackage) && $ptPackage)
                                     @php
                                         $cleanPkgName = trim($ptPackage->package_name);
@@ -672,9 +669,6 @@
                                     <span class="text-[11px] text-slate-500 block mt-0.5">Assigned Coach: {{ $ptPackage->trainer?->full_name ?? 'Personal Trainer' }}</span>
                                 @else
                                     <span class="font-bold text-slate-950 text-xs sm:text-sm block">{{ $plan->name ?? 'Gym Membership' }}</span>
-                                    @if(!empty($cleanNote))
-                                        <span class="text-[11px] text-slate-500 block mt-0.5">{{ $cleanNote }}</span>
-                                    @endif
                                 @endif
                             </td>
                             <td class="py-3 px-3 text-center font-medium text-slate-700 text-xs">{{ $durationFormatted }}</td>
