@@ -6130,7 +6130,7 @@ class AppController extends Controller
             'demo_booked' => $allLeads->filter(fn ($l) => strtoupper($l->effective_stage) === 'DEMO_BOOKED')->count(),
             'proposal_sent' => $allLeads->filter(fn ($l) => strtoupper($l->effective_stage) === 'PROPOSAL_SENT')->count(),
             'negotiation' => $allLeads->filter(fn ($l) => strtoupper($l->effective_stage) === 'NEGOTIATION')->count(),
-            'trial' => $allLeads->filter(fn ($l) => in_array(strtoupper($l->effective_stage), ['TRIAL', 'TRIAL_SCHEDULED']))->count(),
+            'trial' => $allLeads->filter(fn ($l) => in_array(strtoupper($l->effective_stage), ['TRIAL', 'TRIAL_SCHEDULED', 'TRIAL_COMPLETED']))->count(),
             'paid' => $paidLeads->count(),
             'lost' => $allLeads->filter(fn ($l) => strtoupper($l->effective_stage) === 'LOST')->count(),
         ];
@@ -6153,10 +6153,14 @@ class AppController extends Controller
             'facebook' => ['label' => 'Meta / Facebook Ads', 'color' => '#3b82f6'],
             'instagram' => ['label' => 'Instagram DM / Ads', 'color' => '#ec4899'],
             'google' => ['label' => 'Google Maps / Search', 'color' => '#f59e0b'],
-            'referral' => ['label' => 'Member Referral', 'color' => '#8b5cf6'],
+            'referral' => ['label' => 'Friends / family', 'color' => '#8b5cf6'],
             'other' => ['label' => 'Other / Events', 'color' => '#64748b'],
         ];
 
+        $custom = CrmJourney::directory($tenant->id)->get('source',collect())->keyBy('id');
+        foreach ($allLeads->pluck('source')->filter()->unique() as $key) {
+            $sources[$key] ??= ['label'=>$custom->get(str_replace('custom_', '', $key))?->name ?? ucwords(str_replace('_',' ',$key)), 'color'=>'#64748b'];
+        }
         $sourceBreakdown = [];
         foreach ($sources as $key => $info) {
             $count = $allLeads->filter(function ($l) use ($key) {
@@ -6316,9 +6320,11 @@ class AppController extends Controller
                 'Content-Disposition' => "attachment; filename=\"{$csvFileName}\"",
             ];
 
+            $exportLeads->load('referrer');
+            CrmJourney::enrich($exportLeads);
             $callback = function () use ($exportLeads) {
                 $handle = fopen('php://output', 'w');
-                fputcsv($handle, ['ID', 'Name', 'Phone', 'Email', 'Stage', 'Source', 'Assigned To', 'Remarks', 'Next Action', 'Estimated MRR', 'Created At']);
+                fputcsv($handle, ['ID', 'Name', 'Phone', 'Email', 'Stage', 'Source', 'Assigned To', 'Remarks', 'Next Action', 'Quoted value', 'Enquiry date','Joined','First payment','Payment status','Referred by']);
 
                 foreach ($exportLeads as $lead) {
                     fputcsv($handle, [
@@ -6332,7 +6338,11 @@ class AppController extends Controller
                         $lead->remarks ?? '',
                         $lead->next_action ?? '',
                         $lead->estimated_value ?? 0,
-                        $lead->enquired_at ? $lead->enquired_at->format('d M Y') : '',
+                        $lead->enquired_at?->format('d M Y'),
+                        $lead->journey->joined?->format('d M Y'),
+                        $lead->journey->receipts->first()?->payment_date?->format('d M Y'),
+                        $lead->journey->state,
+                        $lead->referrer?->member_code,
                     ]);
                 }
                 fclose($handle);
@@ -6942,9 +6952,11 @@ class AppController extends Controller
                 'Content-Disposition' => "attachment; filename=\"{$csvFileName}\"",
             ];
 
+            $exportLeads->load('referrer');
+            CrmJourney::enrich($exportLeads);
             $callback = function () use ($exportLeads) {
                 $handle = fopen('php://output', 'w');
-                fputcsv($handle, ['ID', 'Name', 'Phone', 'Email', 'Stage', 'Conversion Value', 'Source', 'Assigned To', 'Branch', 'Created At']);
+                fputcsv($handle, ['ID', 'Name', 'Phone', 'Email', 'Stage', 'Net collection', 'Source', 'Assigned To', 'Branch', 'Enquiry date','Joined','First payment','Payment status','Referred by']);
 
                 foreach ($exportLeads as $lead) {
                     fputcsv($handle, [
@@ -6953,11 +6965,15 @@ class AppController extends Controller
                         $lead->phone,
                         $lead->email ?? '',
                         $lead->formatted_stage,
-                        $lead->estimated_value ?? 0,
+                        $lead->net_collection,
                         ucwords(str_replace('_', ' ', $lead->source ?? 'walk_in')),
                         $lead->assignedTo?->name ?? 'Unassigned',
                         $lead->branch?->name ?? 'Main Branch',
-                        $lead->enquired_at ? $lead->enquired_at->format('d M Y') : '',
+                        $lead->enquired_at?->format('d M Y'),
+                        $lead->journey->joined?->format('d M Y'),
+                        $lead->journey->receipts->first()?->payment_date?->format('d M Y'),
+                        $lead->journey->state,
+                        $lead->referrer?->member_code,
                     ]);
                 }
                 fclose($handle);
@@ -7010,7 +7026,7 @@ class AppController extends Controller
             'PROPOSAL_SENT' => ['label' => 'Proposal Sent', 'color' => '#06b6d4', 'dot' => 'bg-cyan-500', 'bg' => 'bg-cyan-500', 'aliases' => ['PROPOSAL_SENT']],
             'NEGOTIATION' => ['label' => 'Negotiation', 'color' => '#ec4899', 'dot' => 'bg-pink-500', 'bg' => 'bg-pink-500', 'aliases' => ['NEGOTIATION']],
             'TRIAL' => ['label' => 'Trial', 'color' => '#a855f7', 'dot' => 'bg-purple-400', 'bg' => 'bg-purple-400', 'aliases' => ['TRIAL', 'TRIAL_SCHEDULED']],
-            'PAID' => ['label' => 'Paid', 'color' => '#10b981', 'dot' => 'bg-emerald-500', 'bg' => 'bg-emerald-500', 'aliases' => ['PAID', 'CONVERTED']],
+            'PAID' => ['label' => 'Joined', 'color' => '#10b981', 'dot' => 'bg-emerald-500', 'bg' => 'bg-emerald-500', 'aliases' => ['PAID', 'CONVERTED']],
             'LOST' => ['label' => 'Lost', 'color' => '#ef4444', 'dot' => 'bg-rose-500', 'bg' => 'bg-rose-500', 'aliases' => ['LOST']],
         ];
 
@@ -7031,7 +7047,7 @@ class AppController extends Controller
             ['label' => 'Proposal Sent', 'color' => 'bg-cyan-500', 'stages' => ['PROPOSAL_SENT', 'NEGOTIATION', 'TRIAL', 'TRIAL_SCHEDULED', 'PAID', 'CONVERTED']],
             ['label' => 'Negotiation', 'color' => 'bg-pink-500', 'stages' => ['NEGOTIATION', 'TRIAL', 'TRIAL_SCHEDULED', 'PAID', 'CONVERTED']],
             ['label' => 'Trial', 'color' => 'bg-purple-400', 'stages' => ['TRIAL', 'TRIAL_SCHEDULED', 'PAID', 'CONVERTED']],
-            ['label' => 'Paid', 'color' => 'bg-emerald-500', 'stages' => ['PAID', 'CONVERTED']],
+            ['label' => 'Joined', 'color' => 'bg-emerald-500', 'stages' => ['PAID', 'CONVERTED']],
         ];
 
         $funnelData = [];

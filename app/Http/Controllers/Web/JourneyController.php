@@ -16,6 +16,14 @@ class JourneyController
         return TenantContext::getTenant() ?? $user->tenant;
     }
 
+    public function duplicate(Request $request)
+    {
+        $tenant = $this->tenant();
+        $phone = Lead::digits($request->validate(['phone'=>'required|string|max:50'])['phone']);
+        $lead = strlen((string)$phone) >= 10 ? Lead::whereTenantId($tenant->id)->where('crm_phone',$phone)->latest('enquired_at')->first() : null;
+        return response()->json(['url'=>$lead ? route('crm.history',$lead->id) : null]);
+    }
+
     public function members(Request $request)
     {
         $tenant = $this->tenant();
@@ -95,8 +103,8 @@ class JourneyController
         $period = $r->validate(['from'=>'nullable|date_format:Y-m-d','to'=>'nullable|date_format:Y-m-d|after_or_equal:from']);
         $from = $period['from'] ?? now()->startOfMonth()->toDateString();
         $to = $period['to'] ?? $today;
-        $open = Lead::whereTenantId($tenant->id)->whereNull('converted_member_id')->where('status','!=','LOST');
-        $tasks = (clone $open)->whereDate('follow_up_date','<=',$today)->orderBy('follow_up_date')->paginate(30)->withQueryString();
+        $open = Lead::whereTenantId($tenant->id)->whereNull('converted_member_id')->whereNotIn('status',['LOST','CONVERTED']);
+        $tasks = (clone $open)->with('assignedTo')->whereDate('follow_up_date','<=',$today)->orderBy('follow_up_date')->orderBy('acquisition->time')->paginate(30)->withQueryString();
         $pending = (clone $open)->whereNotNull('follow_up_date')->count();
         $overdue = (clone $open)->whereDate('follow_up_date','<',$today)->count();
         $groups = [];

@@ -234,14 +234,14 @@ class ReportService
             ->whereNotIn('status', ['CONVERTED', 'LOST', 'converted', 'lost', 'PAID', 'paid'])
             ->whereNotIn('stage', ['CONVERTED', 'LOST', 'converted', 'lost', 'PAID', 'paid'])
             ->count();
-        $todayEnquiries = (clone $leadsQuery)->whereDate('created_at', now()->toDateString())->count();
-        $todayFollowups = (clone $leadsQuery)->whereDate('follow_up_date', now()->toDateString())->count();
-        $overdueFollowups = (clone $leadsQuery)
-            ->whereNotNull('follow_up_date')
-            ->whereDate('follow_up_date', '<', now()->toDateString())
-            ->whereNotIn('status', ['CONVERTED', 'LOST', 'converted', 'lost', 'PAID', 'paid'])
-            ->whereNotIn('stage', ['CONVERTED', 'LOST', 'converted', 'lost', 'PAID', 'paid'])
-            ->count();
+        $localDay = now($tenant?->timezone ?: config('app.timezone'));
+        $todayEnquiries = (clone $leadsQuery)->whereBetween('enquired_at', [
+            $localDay->copy()->startOfDay()->tz(config('app.timezone')),
+            $localDay->copy()->endOfDay()->tz(config('app.timezone')),
+        ])->count();
+        $openEnquiries = (clone $leadsQuery)->whereNull('converted_member_id')->whereNotIn('status',['LOST','CONVERTED']);
+        $todayFollowups = (clone $openEnquiries)->whereDate('follow_up_date',$localDay->toDateString())->count();
+        $overdueFollowups = (clone $openEnquiries)->whereDate('follow_up_date','<',$localDay->toDateString())->count();
         $upcomingTrials = (clone $leadsQuery)
             ->where(function ($q) {
                 $q->whereIn('stage', ['TRIAL', 'trial', 'TRIAL_SCHEDULED', 'trial_scheduled'])
@@ -326,7 +326,7 @@ class ReportService
             ->take(6)
             ->get();
 
-        $leadFollowupsList = (clone $leadsQuery)
+        $leadFollowupsList = (clone $openEnquiries)
             ->whereNotNull('follow_up_date')
             ->orderBy('follow_up_date', 'asc')
             ->take(6)

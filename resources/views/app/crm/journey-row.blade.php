@@ -12,6 +12,9 @@
     @if($joined)
         <div>Joined {{ $joined->format('d M Y') }} · {{ $days >= 0 ? $days.' days' : 'Check dates' }}</div>
         <div>First payment {{ $prospect->journey->receipts->first()?->payment_date?->format('d M Y') ?? '—' }}</div>
+        @if($prospect->journey->settled)
+            <div>Paid in full {{ $prospect->journey->settled->format('d M Y') }}</div>
+        @endif
     @elseif($prospect->status !== 'LOST')
         <div>{{ $days }} days open · {{ $prospect->acquisition['priority'] ?? '' }}</div>
     @endif

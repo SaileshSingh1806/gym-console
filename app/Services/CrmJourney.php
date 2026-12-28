@@ -56,6 +56,9 @@ class CrmJourney
                 abort_unless(DB::table('crm_directory')->where('tenant_id',$tenant->id)->where('kind',$kind)->where('id',$data[$kind])->exists(),403);
             }
         }
+        if (strtoupper((string)$r->stage)==='LOST' && empty($data['reason'])) {
+            throw ValidationException::withMessages(['acq.reason'=>'Enter a lost reason or record it from History.']);
+        }
         $data['list_price'] = $lead && $lead->membership_plan_id == $plan?->id
             ? ($lead->acquisition['list_price'] ?? $plan?->price) : $plan?->price;
         $source = $r->input('source', $lead?->source);
@@ -126,8 +129,17 @@ class CrmJourney
             $due = (int)round(($plan?->final_amount ?? 0)*100);
             $state = !$joined ? $lead->formatted_stage : (!$plan ? 'Joined · No linked bill' : ($due === 0 ? 'No charge' :
                 ($net <= 0 ? 'Payment pending' : ($net < $due ? 'Partially paid' : 'Fully paid'))));
+            $settled = null;
+            $balance = 0;
+            foreach ($receipts as $receipt) {
+                $balance += (int)round($receipt->amount*100) - (int)$refunds->get($receipt->id,0);
+                if ($balance >= $due && $due > 0 && $net >= $due) {
+                    $settled = $receipt->payment_date;
+                    break;
+                }
+            }
             $lead->setAttribute('net_collection',$net/100);
-            $lead->setRelation('journey',(object)compact('joined','state','receipts','plan'));
+            $lead->setRelation('journey',(object)compact('joined','state','receipts','plan','settled'));
         }
     }
 }

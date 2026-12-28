@@ -214,7 +214,7 @@
                             <th class="py-3 px-3.5">Source</th>
                             <th class="py-3 px-3.5">Assigned To</th>
                             <th class="py-3 px-3.5">Next Action</th>
-                            <th class="py-3 px-3.5">Created</th>
+                            <th class="py-3 px-3.5">Enquiry history</th>
                             <th class="py-3 px-3.5 text-right">Actions</th>
                         </tr>
                     </thead>

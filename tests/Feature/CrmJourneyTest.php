@@ -35,6 +35,15 @@ class CrmJourneyTest extends TestCase
         $data = ['branch_id'=>$branch->id,'name'=>'New Person','phone'=>'9876543210','source'=>'member_referral',
             'referrer_id'=>$ref->id,'acq'=>['mode'=>'Walk-in','priority'=>'Hot','people'=>'1'],
             'membership_plan_id'=>$plan->id,'enquired_at'=>now('Asia/Kolkata')->subDays(10)->format('Y-m-d\TH:i')];
+        $this->post(route('crm.settings'),['kind'=>'campaign','name'=>'New Year'])->assertSessionHasNoErrors();
+        $campaign = \Illuminate\Support\Facades\DB::table('crm_directory')->where('tenant_id',$tenant->id)->value('id');
+        $this->assertNotNull($campaign);
+        $category = \App\Models\ExpenseCategory::create(['tenant_id'=>$tenant->id,'name'=>'Marketing']);
+        $expense = \App\Models\Expense::create(['tenant_id'=>$tenant->id,'branch_id'=>$branch->id,'title'=>'Reel','expense_category_id'=>$category->id,'expense_date'=>today(),'amount'=>2500,'payment_method'=>'cash']);
+        $this->post(route('crm.settings'),['kind'=>'expense','expense'=>$expense->id,'campaign'=>$campaign])->assertSessionHasNoErrors();
+        $this->assertEquals($campaign,$expense->fresh()->crm_campaign_id);
+        $data['acq']['campaign'] = (string)$campaign;
+        $this->getJson(route('crm.referrers',['q'=>'R01']))->assertOk()->assertJsonFragment(['id'=>$ref->id]);
         $this->post(route('app.crm.enquiries.store'),$data)->assertSessionHasNoErrors();
         $lead = \App\Models\Lead::firstOrFail();
         $this->assertEquals($ref->id,$lead->referrer_id);
@@ -55,7 +64,9 @@ class CrmJourneyTest extends TestCase
                 'membership_id'=>$lead->crm_membership_id,'amount'=>$amount,'payment_method'=>'cash','payment_date'=>today()]);
             $this->get(route('crm.history',$lead->id))->assertOk()->assertSee($amount===4000 ? 'Partially paid' : 'Fully paid');
         }
-        $this->get(route('crm.insights',['from'=>today()->subDays(14)->toDateString(),'to'=>today()->addDay()->toDateString()]))->assertOk()->assertSee('10,000.00');
+        $this->get(route('crm.insights',['from'=>today()->subDays(14)->toDateString(),'to'=>today()->addDay()->toDateString()]))->assertOk()->assertSee('10,000.00')->assertSee('300%');
+        $this->getJson(route('crm.duplicate',['phone'=>$lead->phone]))->assertOk()->assertJsonPath('url',route('crm.history',$lead->id));
+        $this->get(route('app.dashboard'))->assertOk();
         foreach (['app.crm.enquiries','app.leads.index','app.leads.create','app.crm.conversions','app.crm.index','app.crm.reports'] as $name) {
             $this->get(route($name))->assertOk();
         }

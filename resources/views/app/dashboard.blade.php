@@ -1013,10 +1013,10 @@ Reach out
                         <h4 class="font-semibold text-xs text-fg-muted flex items-center gap-1.5">
                             <span> Lead follow-ups</span>
                             @if($metrics['overdue_followups'] > 0)
-                                <span class="px-1.5 py-0.2 rounded bg-raised text-fg-muted text-xs font-semibold">1 overdue</span>
+                                <span class="px-1.5 py-0.2 rounded bg-raised text-fg-muted text-xs font-semibold">{{ $metrics['overdue_followups'] }} overdue</span>
                             @endif
                         </h4>
-                        <a href="{{ route('app.leads.index') }}" class="text-xs font-semibold text-fg-muted hover:text-fg">View all</a>
+                        <a href="{{ route('crm.insights') }}" class="text-xs font-semibold text-fg-muted hover:text-fg">View all</a>
                     </div>
 
                     <div class="owner-list-rows">
@@ -1027,7 +1027,7 @@ Reach out
                                     <div class="text-xs text-fg-muted truncate">{{ $lead->phone }}</div>
                                 </div>
                                 <div class="flex items-center gap-2 shrink-0">
-                                    @if($lead->follow_up_date && \Carbon\Carbon::parse($lead->follow_up_date)->isPast())
+                                    @if($lead->follow_up_date && \Carbon\Carbon::parse($lead->follow_up_date)->toDateString() < now($tenant->timezone)->toDateString())
                                         <span class="text-xs text-fg-muted font-semibold flex items-center gap-1">
                                              <span></span> {{ \Carbon\Carbon::parse($lead->follow_up_date)->format('d M') }}
                                         </span>
@@ -1036,7 +1036,7 @@ Reach out
                                              {{ $lead->follow_up_date ? \Carbon\Carbon::parse($lead->follow_up_date)->format('d M') : 'Pending' }}
                                         </span>
                                     @endif
-                                    <a href="{{ route('app.leads.index') }}" class="owner-cta owner-cta-warning">
+                                    <a href="{{ route('crm.history',$lead->id) }}" class="owner-cta owner-cta-warning">
                                         Follow up
                                     </a>
                                 </div>

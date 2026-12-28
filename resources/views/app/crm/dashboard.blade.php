@@ -4,6 +4,7 @@
         $currentUser = $currentUser ?? auth()->user();
     @endphp
 
+    <a class="block mb-4 font-semibold text-sm underline" href="{{ route('crm.insights') }}">Follow-ups & marketing performance</a>
     <div class="space-y-6" x-data="{
         showLeadModal: false,
         showTrialModal: false,
@@ -120,12 +121,12 @@
                 </div>
             </div>
 
-            <!-- Monthly MRR -->
+            <!-- New member collections -->
             <div class="p-4 rounded-xl bg-surface dark:bg-surface border border-line dark:border-line hover:border-line dark:hover:border-line transition-all flex items-center justify-between group">
                 <div class="space-y-1">
-                    <span class="text-xs font-semibold text-fg-muted dark:text-fg-muted">Monthly MRR</span>
+                    <span class="text-xs font-semibold text-fg-muted dark:text-fg-muted">New member collections</span>
                     <div class="text-2xl font-semibold text-amber-600 dark:text-amber-400 tracking-tight">{{ $currency }}{{ number_format($monthlyMrr) }}</div>
-                    <div class="text-xs text-fg-muted dark:text-fg-muted font-medium">From converted leads</div>
+                    <div class="text-xs text-fg-muted dark:text-fg-muted font-medium">Joined this month · net to date</div>
                 </div>
                 <div class="w-11 h-11 rounded-xl bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-100 dark:border-amber-500/20 flex items-center justify-center shrink-0 font-semibold text-sm">
                     {{ $currency }}
@@ -354,7 +355,7 @@
                 <a href="{{ route('app.leads.index', ['stage' => 'PAID']) }}" class="p-3 rounded-xl bg-surface dark:bg-surface border border-line dark:border-line hover:border-emerald-300 dark:hover:border-line transition-all text-center relative overflow-hidden group">
                     <div class="absolute top-0 left-0 right-0 h-1 bg-emerald-400"></div>
                     <div class="text-xl font-semibold text-emerald-600 dark:text-emerald-400 mt-1 group-hover:scale-105 transition-transform">{{ $pipelineStages['paid'] }}</div>
-                    <div class="text-xs font-semibold text-fg-muted dark:text-fg-muted mt-1 truncate">Paid</div>
+                    <div class="text-xs font-semibold text-fg-muted dark:text-fg-muted mt-1 truncate">Joined</div>
                 </a>
 
                 <a href="{{ route('app.leads.index', ['stage' => 'LOST']) }}" class="p-3 rounded-xl bg-surface dark:bg-surface border border-line dark:border-line hover:border-line dark:hover:border-line transition-all text-center relative overflow-hidden group">
@@ -520,7 +521,7 @@
                         <div class="py-2.5 flex items-center justify-between gap-3 text-xs hover:bg-raised dark:hover:bg-raised px-2 rounded-xl transition-colors">
                             <div class="min-w-0">
                                 <div class="font-semibold text-fg dark:text-white truncate flex items-center gap-2">
-                                    <span>{{ $lead->name }}</span>
+<a href="{{ route('crm.history',$lead->id) }}" class="underline">{{ $lead->name }}</a>
                                     @if($lead->remarks)
                                         <span class="text-xs text-fg-muted font-normal truncate">({{ $lead->remarks }})</span>
                                     @endif
@@ -537,7 +538,7 @@
                                     {{ $lead->formatted_stage }}
                                 </span>
                                 <div class="text-xs text-fg-muted dark:text-fg-muted font-mono mt-1">
-                                    {{ $lead->created_at ? $lead->created_at->format('d M') : '' }}
+                                    {{ $lead->enquired_at ? $lead->enquired_at->format('d M') : '' }}
                                 </div>
                             </div>
                         </div>
@@ -648,26 +649,11 @@
                                 <option value="PROPOSAL_SENT">Proposal Sent</option>
                                 <option value="NEGOTIATION">Negotiation</option>
                                 <option value="TRIAL">Trial</option>
-                                <option value="PAID">Paid / Converted</option>
+
                                 <option value="LOST">Lost</option>
                             </select>
                         </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-1">Lead Source</label>
-                            <select name="source" class="w-full px-3.5 py-2 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs focus:border-accent focus:outline-none">
-                                <option value="website">Website</option>
-                                <option value="walk_in">Walk In</option>
-                                <option value="facebook">Facebook</option>
-                                <option value="instagram">Instagram</option>
-                                <option value="google">Google</option>
-                                <option value="referral">Referral</option>
-                                <option value="expired_list">Expired List</option>
-                                <option value="whatsapp">WhatsApp</option>
-                                <option value="phone">Phone Call</option>
-                                <option value="advertising">Advertising</option>
-                                <option value="other">Other</option>
-                            </select>
-                        </div>
+@include('app.crm.acquisition',['filter'=>false,'record'=>null,'quick'=>false])
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">

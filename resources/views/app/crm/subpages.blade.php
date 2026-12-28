@@ -61,6 +61,15 @@
     @endpush
 
     <div class="crm-enquiries-scope {{ ($section ?? '') === 'enquiries' ? 'enquiry-workspace' : '' }} space-y-6" x-data="{
+        previousUrl: null,
+        async findPrevious(value) {
+            this.previousUrl = null;
+            if(value.replace(/\D/g,'').length < 10) return;
+            try {
+                const result = await fetch('{{ route('crm.duplicate') }}?phone='+encodeURIComponent(value),{headers:{Accept:'application/json'}});
+                if (result.ok && this.$refs.enquiryPhone.value === value) this.previousUrl = (await result.json()).url;
+            } catch {}
+        },
         showAddModal: {{ $errors->any() ? 'true' : 'false' }},
         followUpDate: '{{ old('follow_up_date', '') }}',
         selectedPlanId: '{{ old('membership_plan_id', '') }}',
@@ -322,7 +331,7 @@
                                         @if($enq->membershipPlan)
                                             <div class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 mt-0.5 truncate max-w-[170px]" title="{{ $enq->membershipPlan->name }}">
                                                 {{ $enq->membershipPlan->name }}
-                                            </div>
+                                    </div>
                                         @endif
                                         @if((float) ($enq->estimated_value ?? 0) > 0)
                                             <div class="text-xs text-emerald-600 dark:text-emerald-400 font-semibold mt-0.5">{{ $currency }}{{ number_format((float) $enq->estimated_value, 0) }}</div>
@@ -385,7 +394,8 @@
                                     </div>
                                     <div>
                                         <label for="enquiry-phone" class="block text-xs font-medium text-fg-muted dark:text-fg-muted mb-1">Phone Number <span class="text-rose-500">*</span></label>
-                                        <input type="tel" inputmode="tel" autocomplete="tel" id="enquiry-phone" name="phone" value="{{ old('phone') }}" required placeholder="+91 9876543210" class="w-full px-3 py-2 rounded-lg bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs tabular-nums placeholder-fg-subtle dark:placeholder-fg-subtle focus:border-accent focus:outline-none">
+                                        <input type="tel" inputmode="tel" autocomplete="tel" id="enquiry-phone" x-ref="enquiryPhone" @input.debounce.350ms="findPrevious($event.target.value)" name="phone" value="{{ old('phone') }}" required placeholder="+91 9876543210" class="w-full px-3 py-2 rounded-lg bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs tabular-nums placeholder-fg-subtle dark:placeholder-fg-subtle focus:border-accent focus:outline-none">
+                                                <a x-cloak x-show="previousUrl" :href="previousUrl" class="text-xs font-semibold underline">Existing enquiry · View history or reopen</a>
                                     </div>
                                     <div>
                                         <label for="enquiry-email" class="block text-xs font-medium text-fg-muted dark:text-fg-muted mb-1">Email Address</label>
