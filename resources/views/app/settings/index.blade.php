@@ -160,6 +160,14 @@
                 @endif
             </button>
 
+            @if(auth()->user()->isGymOwner())
+            <button type="button" @click="tab = 'welcome_kit'; $el.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });"
+                    :class="tab === 'welcome_kit' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/25' : 'bg-white dark:bg-slate-900/80 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800'"
+                    class="px-4 py-2.5 rounded-xl flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                <span>Welcome Kit</span>
+            </button>
+            @endif
             <!-- 9. Invoice & Receipt Template -->
             <button type="button" @click="tab = 'invoice_settings'; $el.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });"
                     :class="tab === 'invoice_settings' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/25' : 'bg-white dark:bg-slate-900/80 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800'"
@@ -179,7 +187,10 @@
         <!-- ========================================================================= -->
         <!-- TAB 1: BUSINESS INFO -->
         <!-- ========================================================================= -->
-        <div x-show="tab === 'business_info'" x-cloak class="space-y-6">
+        @if(auth()->user()->isGymOwner())
+            @include('app.settings.welcome-kit')
+            @endif
+            <div x-show="tab === 'business_info'" x-cloak class="space-y-6">
             <form action="{{ route('app.settings.update') }}" method="POST" enctype="multipart/form-data" class="space-y-6">
                 @csrf
                 <input type="hidden" name="active_tab" value="business_info">
