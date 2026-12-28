@@ -7,6 +7,41 @@ use App\Models\Membership;
 
 class EnrollmentHistory
 {
+    /** Load cohorts once for the current page, even when a search hides the payer. */
+    public function billingForPage(\Illuminate\Support\Collection $members): array
+    {
+        $candidates = $members->filter(function ($member) {
+            $row = $member->activeMembership ?? $member->latestMembership;
+            return $row && (isset($member->metadata['group_primary_member_id'])
+                || (int) $row->plan?->max_members > 1
+                || in_array(strtolower((string) $row->plan?->plan_type), ['duo','family','group']));
+        });
+        if ($candidates->isEmpty()) {
+            return [];
+        }
+
+        $ids = $candidates->map(fn ($m) => (int) ($m->metadata['group_primary_member_id'] ?? $m->id))->unique()->values()->all();
+        $people = Member::whereIn('tenant_id', $candidates->pluck('tenant_id')->unique())
+            ->where(function ($query) use ($ids) {
+                $query->whereIn('id', $ids);
+                foreach ($ids as $id) {
+                    $query->orWhere('metadata->group_primary_member_id', $id);
+                }
+            })->with('memberships')->get();
+
+        $result = [];
+        foreach ($candidates as $member) {
+            $row = $member->activeMembership ?? $member->latestMembership;
+            $primaryId = $member->metadata['group_primary_member_id'] ?? $member->id;
+            $local = $people->filter(fn ($p) => $p->tenant_id == $member->tenant_id && $p->branch_id == $member->branch_id);
+            $others = $this->mapParticipants($member, $local)[$row->id] ?? null;
+            if ($others) {
+                $result[$row->id] = ['primary'=>$local->find($primaryId), 'count'=>1 + $others->count()];
+            }
+        }
+        return $result;
+    }
+
     /** Key by membership, so individual renewals never inherit the old group. */
     public function joinedWith(Member $member): array
     {
