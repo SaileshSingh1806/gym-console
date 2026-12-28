@@ -1091,6 +1091,33 @@ class AppController extends Controller
                     ];
                     $membership = $this->membershipService->assignMembership($member, $plan, $membershipOptions);
 
+                    $totalPeople = 1 + count($partners);
+                    $splitCents = static function (int $cents, int $parts): array {
+                        if ($parts <= 1) {
+                            return [$cents];
+                        }
+                        $base = intdiv($cents, $parts);
+                        $rem = $cents - ($base * $parts);
+                        $out = array_fill(0, $parts, $base);
+                        $out[0] += $rem;
+
+                        return $out;
+                    };
+
+                    $priceShares = $splitCents((int) round((float) $membership->price * 100), $totalPeople);
+                    $discountShares = $splitCents((int) round((float) $membership->discount * 100), $totalPeople);
+                    $taxShares = $splitCents((int) round((float) $membership->tax * 100), $totalPeople);
+                    $finalShares = $splitCents((int) round((float) $membership->final_amount * 100), $totalPeople);
+
+                    if ($totalPeople > 1) {
+                        $membership->update([
+                            'price' => round($priceShares[0] / 100, 2),
+                            'discount' => round($discountShares[0] / 100, 2),
+                            'tax' => round($taxShares[0] / 100, 2),
+                            'final_amount' => round($finalShares[0] / 100, 2),
+                        ]);
+                    }
+
                     $isSplit = $request->boolean('is_split_payment');
                     $method1 = $request->input('split_method_1', 'cash');
                     $amt1 = (float) $request->input('split_amount_1', $request->input('split_cash_amount', 0));
@@ -1100,47 +1127,41 @@ class AppController extends Controller
                     $amt2 = (float) $request->input('split_amount_2', $request->input('split_online_amount', 0));
                     $ref2 = $request->input('split_ref_2', $request->input('split_online_reference'));
 
+                    $totalGroupFinal = array_sum($finalShares) / 100;
+                    $paymentMethodToRecord = $validated['payment_method'] ?? 'cash';
+                    $paymentRefToRecord = $validated['transaction_reference'] ?? null;
+                    $paymentNotesToRecord = ! empty($validated['notes']) ? trim($validated['notes']) : null;
+                    $totalPaidToRecord = (float) ($validated['initial_payment_amount'] ?? 0);
+
                     if ($isSplit && ($amt1 > 0 || $amt2 > 0)) {
-                        $totalPaid = $amt1 + $amt2;
-                        if ($membership && $membership->final_amount !== null) {
-                            $totalPaid = min((float) $membership->final_amount, $totalPaid);
-                        }
+                        $totalPaidToRecord = min($totalGroupFinal, $amt1 + $amt2);
                         $currency = $tenant?->currency_symbol ?? '₹';
                         $part1 = strtoupper($method1) . " {$currency}" . number_format($amt1, 2) . (!empty($ref1) ? " (Ref: {$ref1})" : '');
                         $part2 = strtoupper($method2) . " {$currency}" . number_format($amt2, 2) . (!empty($ref2) ? " (Ref: {$ref2})" : '');
                         $breakdown = "Split Payment: {$part1} + {$part2}";
-                        $primaryRef = !empty($ref1) ? $ref1 : (!empty($ref2) ? $ref2 : null);
-
-                        $notes = ! empty($validated['notes'])
+                        $paymentMethodToRecord = 'split';
+                        $paymentRefToRecord = !empty($ref1) ? $ref1 : (!empty($ref2) ? $ref2 : null);
+                        $paymentNotesToRecord = ! empty($validated['notes'])
                             ? trim($validated['notes']) . " | {$breakdown}"
                             : $breakdown;
-
-                        $this->paymentService->recordPayment(
-                            $member,
-                            $totalPaid,
-                            'split',
-                            $membership,
-                            $primaryRef,
-                            $notes
-                        );
                     } else {
-                        $initialPay = (float) ($validated['initial_payment_amount'] ?? 0);
-                        if ($membership && $membership->final_amount !== null) {
-                            $initialPay = min((float) $membership->final_amount, $initialPay);
-                        }
-                        if ($initialPay > 0) {
-                            $this->paymentService->recordPayment(
-                                $member,
-                                $initialPay,
-                                $validated['payment_method'] ?? 'cash',
-                                $membership,
-                                $validated['transaction_reference'] ?? null,
-                                ! empty($validated['notes']) ? trim($validated['notes']) : null
-                            );
-                        }
+                        $totalPaidToRecord = min($totalGroupFinal, $totalPaidToRecord);
                     }
 
-                    foreach ($partners as $payload) {
+                    $paidShares = $splitCents((int) round($totalPaidToRecord * 100), $totalPeople);
+                    if ($paidShares[0] > 0) {
+                        $this->paymentService->recordPayment(
+                            $member,
+                            round($paidShares[0] / 100, 2),
+                            $paymentMethodToRecord,
+                            $membership,
+                            $paymentRefToRecord,
+                            $paymentNotesToRecord
+                        );
+                    }
+
+                    foreach ($partners as $pIdx => $payload) {
+                        $shareIdx = $pIdx + 1;
                         $payload['branch_id'] = $member->branch_id;
                         $payload['join_date'] = $member->join_date;
                         $payload['metadata'] += [
@@ -1158,14 +1179,24 @@ class AppController extends Controller
                             'membership_plan_id' => $plan->id,
                             'start_date' => $membership->start_date,
                             'end_date' => $membership->end_date,
-                            'price' => 0.00,
-                            'discount' => 0.00,
-                            'tax' => 0.00,
-                            'final_amount' => 0.00,
+                            'price' => round($priceShares[$shareIdx] / 100, 2),
+                            'discount' => round($discountShares[$shareIdx] / 100, 2),
+                            'tax' => round($taxShares[$shareIdx] / 100, 2),
+                            'final_amount' => round($finalShares[$shareIdx] / 100, 2),
                             'paid_amount' => 0.00,
                             'status' => 'ACTIVE',
                             'notes' => "Linked to {$plan->name} (Primary: {$member->full_name})",
                         ]);
+                        if ($paidShares[$shareIdx] > 0) {
+                            $this->paymentService->recordPayment(
+                                $gMember,
+                                round($paidShares[$shareIdx] / 100, 2),
+                                $paymentMethodToRecord,
+                                $linked,
+                                $paymentRefToRecord,
+                                trim(($paymentNotesToRecord ? $paymentNotesToRecord . ' | ' : '') . "Group share ({$member->member_code})")
+                            );
+                        }
                         $gMember->update(['metadata' => $gMember->metadata + ['linked_membership_id' => $linked->id]]);
                         CrmJourney::link($gMember,$linked);
                         $enrolled[] = $gMember;
