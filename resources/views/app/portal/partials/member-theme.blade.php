@@ -1,4 +1,5 @@
 @php
+    $memberThemeTenant = $memberThemeTenant ?? ($tenant ?? \App\Services\TenantContext::getTenant() ?? auth()->user()?->tenant);
     $armourMember = auth()->user()?->isMember() && in_array(
         preg_replace('/[^a-z0-9]/', '', strtolower((string) $memberThemeTenant?->name)),
         ['armour247gym', 'armourgym247'], true

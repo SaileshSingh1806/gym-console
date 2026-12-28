@@ -51,7 +51,12 @@ class MembershipService
             ActivityLog::log('member_created', "Registered new member {$member->full_name} ({$member->member_code})", $member);
 
             if (! empty($member->email)) {
-                TenantMailService::send($tenant, $member->email, new MemberWelcomeMail($tenant, $member));
+                $email = $member->email;
+                DB::afterCommit(function () use ($tenant, $member, $email): void {
+                    dispatch(function () use ($tenant, $member, $email): void {
+                        TenantMailService::send($tenant, $email, new MemberWelcomeMail($tenant, $member));
+                    })->afterResponse();
+                });
             }
 
             return $member;
