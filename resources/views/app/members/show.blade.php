@@ -1477,6 +1477,21 @@
                                             <!-- Plan -->
                                             <td class="py-3.5 px-3 font-semibold text-fg dark:text-white">
                                                 <span>{{ $sub->plan->name ?? 'Custom Plan' }}</span>
+                                                @if(!empty($joinedWith[$sub->id]))
+                                                    <div class="mt-2 space-y-2 text-xs">
+                                                        <div class="font-medium text-fg-muted">Joined with</div>
+                                                        @foreach($joinedWith[$sub->id] as $peer)
+                                                            <a href="{{ route('app.members.show', $peer->id) }}" class="flex items-center gap-2 hover:underline">
+                                                                @if($peer->avatar_url)
+                                                                    <img loading="lazy" src="{{ $peer->avatar_url }}" alt="" class="h-7 w-7 rounded-full object-cover">
+                                                                @else
+                                                                    <span class="grid h-7 w-7 place-items-center rounded-full bg-raised">{{ mb_substr($peer->full_name, 0, 1) }}</span>
+                                                                @endif
+                                                                <span>{{ $peer->full_name }} · {{ $peer->member_code }}</span>
+                                                            </a>
+                                                        @endforeach
+                                                    </div>
+                                                @endif
                                             </td>
 
                                             <!-- Period -->

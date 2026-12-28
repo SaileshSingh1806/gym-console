@@ -8,7 +8,7 @@
                 'id' => $p->id,
                 'name' => $p->name,
                 'plan_type' => $p->plan_type ?? 'single',
-                'max_members' => (int) ($p->max_members ?? ($p->plan_type === 'duo' ? 2 : ($p->plan_type === 'family' ? 4 : 1))),
+                'max_members' => $p->plan_type === 'duo' ? 2 : ($p->max_members > 1 ? (int) $p->max_members : (in_array($p->plan_type, ['family', 'group']) ? 4 : 1)),
                 'price' => (float) $p->price,
                 'duration_type' => $p->duration_type,
                 'duration_value' => $p->duration_value,
@@ -194,7 +194,9 @@
                 }
             }
         },
-        async openWebcam() {
+        partnerSnapshot: null,
+        async openWebcam(callback = null) {
+            this.partnerSnapshot = callback;
             this.showCameraModal = true;
             this.cameraError = null;
             this.cameraActive = false;
@@ -219,6 +221,7 @@
                 this.cameraStream = null;
             }
             this.cameraActive = false;
+            this.partnerSnapshot = null;
             this.showCameraModal = false;
         },
         takeSnapshot() {
@@ -233,6 +236,12 @@
                 if (!dataUrl.startsWith('data:image/webp')) {
                     dataUrl = canvas.toDataURL('image/jpeg', 0.88);
                 }
+                if (this.partnerSnapshot) {
+                    this.partnerSnapshot(dataUrl);
+                    this.closeWebcam();
+                    return;
+                }
+                this.$refs.photoInput.value = '';
                 this.photoPreview = dataUrl;
                 this.capturedPhotoData = dataUrl;
                 this.closeWebcam();
@@ -997,172 +1006,6 @@
                 </div>
             </div>
 
-            <!-- 2.1 DUO PLAN: 2ND PERSON DETAILS (Appears when Duo Plan selected) -->
-            <div x-show="isDuo" x-transition class="p-4 sm:p-6 rounded-xl border border-indigo-200 dark:border-indigo-500/40 space-y-4 sm:space-y-6">
-                <div class="flex items-center justify-between border-b border-indigo-200 dark:border-indigo-500/20 pb-4">
-                    <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-xl bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-400 flex items-center justify-center font-semibold shrink-0">
-                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
-                        </div>
-                        <div>
-                            <div class="flex items-center gap-2">
-                                <h2 class="text-base font-semibold text-fg dark:text-white">Duo Partner Details (Member #2)</h2>
-                                <span class="px-2 py-0.5 rounded text-xs font-semibold bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/30">2 Persons Total</span>
-                            </div>
-                            <p class="text-xs text-fg-muted dark:text-fg-muted">Primary member is Member #1. Enter the details for the 2nd person included in this Duo plan.</p>
-                        </div>
-                    </div>
-                </div>
-
-                <fieldset :disabled="!isDuo" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 border-0 p-0 m-0 min-w-0">
-                    <div>
-                        <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-1.5">First Name <span class="text-rose-500">*</span></label>
-                        <input type="text" 
-                               name="group_members[0][first_name]" 
-                               :required="isDuo"
-                               placeholder="e.g. Rahul" 
-                               class="w-full px-3.5 py-2.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white placeholder-fg-subtle dark:placeholder-fg-subtle text-xs focus:border-accent focus:outline-none">
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-1.5">Last Name</label>
-                        <input type="text" 
-                               name="group_members[0][last_name]" 
-                               placeholder="e.g. Sharma" 
-                               class="w-full px-3.5 py-2.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white placeholder-fg-subtle dark:placeholder-fg-subtle text-xs focus:border-accent focus:outline-none">
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-1.5">Phone Number <span class="text-rose-500">*</span></label>
-                        <input type="tel" 
-                               name="group_members[0][phone]" 
-                               :required="isDuo"
-                               placeholder="e.g. 9876543210" 
-                               class="w-full px-3.5 py-2.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white placeholder-fg-subtle dark:placeholder-fg-subtle text-xs focus:border-accent focus:outline-none">
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-1.5">Email Address</label>
-                        <input type="email" 
-                               name="group_members[0][email]" 
-                               placeholder="partner@example.com" 
-                               class="w-full px-3.5 py-2.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white placeholder-fg-subtle dark:placeholder-fg-subtle text-xs focus:border-accent focus:outline-none">
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-1.5">Gender</label>
-                        <select name="group_members[0][gender]" class="w-full px-3.5 py-2.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs focus:border-accent focus:outline-none">
-                            <option value="male">Male</option>
-                            <option value="female">Female</option>
-                            <option value="other">Other</option>
-                        </select>
-                    </div>
-
-                    <x-dob-picker name="group_members[0][dob]" />
-
-                    <div class="sm:col-span-2 lg:col-span-3">
-                        <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-1.5">Relationship with Primary Member</label>
-                        <input type="text" 
-                               name="group_members[0][relation]" 
-                               value="Duo Partner"
-                               placeholder="e.g. Spouse / Friend / Workout Partner / Colleague" 
-                               class="w-full px-3.5 py-2.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white placeholder-fg-subtle dark:placeholder-fg-subtle text-xs focus:border-accent focus:outline-none">
-                    </div>
-                </fieldset>
-            </div>
-
-            <!-- 2.2 FAMILY / GROUP PLAN: ADDITIONAL MEMBERS (Appears when Multi-Member Plan selected) -->
-            <div x-show="maxMembers > 2" x-transition class="p-4 sm:p-6 rounded-xl border border-purple-200 dark:border-purple-500/40 space-y-4 sm:space-y-6">
-                <div class="flex items-center justify-between border-b border-purple-200 dark:border-purple-500/20 pb-4">
-                    <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-xl bg-purple-100 dark:bg-purple-500/20 text-purple-700 dark:text-purple-400 flex items-center justify-center font-semibold shrink-0">
-                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
-                        </div>
-                        <div>
-                            <div class="flex items-center gap-2">
-                                <h2 class="text-base font-semibold text-fg dark:text-white" x-text="(planType === 'group' ? 'Group Members' : 'Family Members') + ' Details (' + maxMembers + ' People Total)'"></h2>
-                                <span class="px-2 py-0.5 rounded text-xs font-semibold bg-purple-50 dark:bg-purple-500/20 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-500/30" x-text="'1 Primary + ' + (maxMembers - 1) + ' Additional'"></span>
-                            </div>
-                            <p class="text-xs text-fg-muted dark:text-fg-muted">Primary member is Member #1 (entered above). Enter details for the remaining members below.</p>
-                        </div>
-                    </div>
-                </div>
-
-                <fieldset :disabled="maxMembers <= 2" class="space-y-4 sm:space-y-6 border-0 p-0 m-0 min-w-0">
-                    @foreach([
-                        ['idx' => 0, 'label' => 'Member #2', 'default_rel' => 'Partner / Member'],
-                        ['idx' => 1, 'label' => 'Member #3', 'default_rel' => 'Member / Friend'],
-                        ['idx' => 2, 'label' => 'Member #4', 'default_rel' => 'Member / Friend'],
-                        ['idx' => 3, 'label' => 'Member #5', 'default_rel' => 'Member / Friend'],
-                        ['idx' => 4, 'label' => 'Member #6', 'default_rel' => 'Member / Friend'],
-                        ['idx' => 5, 'label' => 'Member #7', 'default_rel' => 'Member / Friend'],
-                        ['idx' => 6, 'label' => 'Member #8', 'default_rel' => 'Member / Friend'],
-                        ['idx' => 7, 'label' => 'Member #9', 'default_rel' => 'Member / Friend'],
-                        ['idx' => 8, 'label' => 'Member #10', 'default_rel' => 'Member / Friend'],
-                    ] as $slot)
-                        <div x-show="maxMembers >= {{ $slot['idx'] + 2 }}" class="p-3.5 sm:p-4 rounded-xl bg-raised dark:bg-slate-950/70 border border-line dark:border-line space-y-3">
-                            <div class="flex items-center justify-between border-b border-line dark:border-line pb-2">
-                                <span class="text-xs font-semibold text-purple-700 dark:text-purple-300 flex items-center gap-1.5">
-                                    <svg class="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
-                                    <span>{{ $slot['label'] }}</span>
-                                </span>
-                                <span class="text-xs text-fg-muted font-semibold" x-text="'Slot ' + ({{ $slot['idx'] }} + 2) + ' of ' + maxMembers"></span>
-                            </div>
-
-                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                                <div>
-                                    <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-1">First Name <span class="text-rose-500">*</span></label>
-                                    <input type="text" 
-                                           name="group_members[{{ $slot['idx'] }}][first_name]" 
-                                           :required="maxMembers >= {{ $slot['idx'] + 2 }} && {{ $slot['idx'] }} === 0"
-                                           placeholder="First name" 
-                                           class="w-full px-3 py-2 rounded-xl bg-surface dark:bg-surface border border-line dark:border-line text-fg dark:text-white placeholder-fg-subtle dark:placeholder-fg-subtle text-xs focus:border-purple-500 focus:outline-none">
-                                </div>
-                                <div>
-                                    <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-1">Last Name</label>
-                                    <input type="text" 
-                                           name="group_members[{{ $slot['idx'] }}][last_name]" 
-                                           placeholder="Last name" 
-                                           class="w-full px-3 py-2 rounded-xl bg-surface dark:bg-surface border border-line dark:border-line text-fg dark:text-white placeholder-fg-subtle dark:placeholder-fg-subtle text-xs focus:border-purple-500 focus:outline-none">
-                                </div>
-                                <div>
-                                    <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-1">Phone Number</label>
-                                    <input type="tel" 
-                                           name="group_members[{{ $slot['idx'] }}][phone]" 
-                                           placeholder="Phone (or primary phone)" 
-                                           class="w-full px-3 py-2 rounded-xl bg-surface dark:bg-surface border border-line dark:border-line text-fg dark:text-white placeholder-fg-subtle dark:placeholder-fg-subtle text-xs focus:border-purple-500 focus:outline-none">
-                                </div>
-                                <div>
-                                    <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-1">Gender</label>
-                                    <select name="group_members[{{ $slot['idx'] }}][gender]" class="w-full px-3 py-2 rounded-xl bg-surface dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs focus:border-purple-500 focus:outline-none">
-                                        <option value="male">Male</option>
-                                        <option value="female">Female</option>
-                                        <option value="other">Other</option>
-                                    </select>
-                                </div>
-                                <div>
-                                    <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-1">Relationship</label>
-                                    <input type="text" 
-                                           name="group_members[{{ $slot['idx'] }}][relation]" 
-                                           value="{{ $slot['default_rel'] }}"
-                                           placeholder="e.g. {{ $slot['default_rel'] }}" 
-                                           class="w-full px-3 py-2 rounded-xl bg-surface dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs focus:border-purple-500 focus:outline-none">
-                                </div>
-                                <div>
-                                    <x-dob-picker name="group_members[{{ $slot['idx'] }}][dob]" />
-                                </div>
-                                <div class="sm:col-span-2">
-                                    <label class="block text-xs font-semibold text-fg-muted dark:text-fg-muted mb-1">Email</label>
-                                    <input type="email" 
-                                           name="group_members[{{ $slot['idx'] }}][email]" 
-                                           placeholder="Optional email" 
-                                           class="w-full px-3 py-2 rounded-xl bg-surface dark:bg-surface border border-line dark:border-line text-fg dark:text-white placeholder-fg-subtle dark:placeholder-fg-subtle text-xs focus:border-purple-500 focus:outline-none">
-                                </div>
-                            </div>
-                        </div>
-                    @endforeach
-                </fieldset>
-            </div>
 
             <!-- 3. FITNESS INFORMATION SECTION -->
             <div class="p-4 sm:p-6 rounded-xl bg-surface dark:bg-surface border border-line dark:border-line space-y-4 sm:space-y-6">
@@ -1399,6 +1242,8 @@
                           placeholder="Any internal notes about the member (visible to staff only)..." 
                           class="w-full px-3.5 py-2.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white placeholder-fg-subtle dark:placeholder-fg-subtle text-xs focus:border-amber-500 focus:ring-1 focus:ring-amber-500 focus:outline-none">{{ old('notes') }}</textarea>
             </div>
+
+            @include('app.members.partials.group-registration')
 
             <!-- Bottom Actions Bar -->
             <div class="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-surface dark:bg-surface border border-line dark:border-line">

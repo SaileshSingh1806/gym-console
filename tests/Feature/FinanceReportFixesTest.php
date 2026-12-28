@@ -135,10 +135,10 @@ class FinanceReportFixesTest extends TestCase
         $membership = $this->membership(5000);
         $this->receipt(2000, ['membership_id' => $membership->id]);
         $this->delete(route('app.members.delete', $this->member->id))->assertSessionHas('success');
-        $overview = app(FinanceRegister::class)->build($this->tenant->id, null, '2026-06-01', '2026-06-30')['Overview'][1];
-        $this->assertEquals(2000, $overview[6][1]);
-        $this->assertEquals(5000, $overview[3][1]);
-        $this->assertEquals(0, $overview[10][1]);
+        $overview = array_column(app(FinanceRegister::class)->build($this->tenant->id, null, '2026-06-01', '2026-06-30')['Overview'][1], 1, 0);
+        $this->assertEquals(2000, $overview['Net collection']);
+        $this->assertEquals(5000, $overview['Net billing incl. credits and cancellations']);
+        $this->assertEquals(0, $overview['Closing dues']);
         $this->assertEquals(0, app(BalanceSheetService::class)->report($this->tenant->id, null, 'month', 2026, 6, 2, false)['totalDues']);
     }
 

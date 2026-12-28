@@ -62,14 +62,16 @@ class FinanceRegisterTest extends TestCase
         $report = app(\App\Services\FinanceRegister::class);
         $jan = $report->build($this->tenant->id,$this->branch->id,'2026-01-01','2026-01-31');
         $feb = $report->build($this->tenant->id,$this->branch->id,'2026-02-01','2026-02-28');
-        $this->assertEquals(15000,$jan['Overview'][1][3][1]);
-        $this->assertEquals(5000,$jan['Overview'][1][6][1]);
-        $this->assertEquals(10000,$jan['Overview'][1][10][1]);
-        $this->assertEquals(10000,$feb['Overview'][1][9][1]);
-        $this->assertEquals(-750.50,$feb['Overview'][1][6][1]);
+        $jan = array_column($jan['Overview'][1], 1, 0);
+        $feb = array_column($feb['Overview'][1], 1, 0);
+        $this->assertEquals(15000,$jan['Net billing incl. credits and cancellations']);
+        $this->assertEquals(5000,$jan['Net collection']);
+        $this->assertEquals(10000,$jan['Closing dues']);
+        $this->assertEquals(10000,$feb['Opening dues']);
+        $this->assertEquals(-750.50,$feb['Net collection']);
         $legacy = app(\App\Services\BalanceSheetService::class)->report($this->tenant->id,$this->branch->id,'month',2026,2,1,false);
-        $this->assertEquals($legacy['totalIncome'],$feb['Overview'][1][6][1]);
-        $this->get(route('app.finance.register',['tab'=>'Refunds','receipt'=>$p->invoice_number]))->assertOk()->assertSee('Record past refund');
+        $this->assertEquals($legacy['totalIncome'],$feb['Net collection']);
+        $this->get(route('app.finance.register',['tab'=>'Refunds','receipt'=>$p->invoice_number]))->assertOk()->assertSee('action="'.route('app.finance.record-refund').'"', false);
         $this->get(route('app.finance.register',['format'=>'pdf']))->assertOk()->assertSee('Sales');
         $response = $this->get(route('app.finance.register',['format'=>'xlsx']))->assertOk();
         $zip = new \ZipArchive();
@@ -90,13 +92,13 @@ class FinanceRegisterTest extends TestCase
         }
         $this->travelTo(now()->setDate(2026,2,8));
         $report = app(\App\Services\FinanceRegister::class);
-        $jan = $report->build($this->tenant->id,null,'2026-01-01','2026-01-31')['Overview'][1];
-        $feb = $report->build($this->tenant->id,null,'2026-02-01','2026-02-28')['Overview'][1];
-        $this->assertEquals(10000,$jan[10][1]);
-        $this->assertEquals(10000,$feb[9][1]);
-        $this->assertEquals(0,$feb[10][1]);
-        $this->assertEquals(0,$feb[3][1]);
-        $this->assertEquals(10000,$feb[4][1]);
+        $jan = array_column($report->build($this->tenant->id,null,'2026-01-01','2026-01-31')['Overview'][1], 1, 0);
+        $feb = array_column($report->build($this->tenant->id,null,'2026-02-01','2026-02-28')['Overview'][1], 1, 0);
+        $this->assertEquals(10000,$jan['Closing dues']);
+        $this->assertEquals(10000,$feb['Opening dues']);
+        $this->assertEquals(0,$feb['Closing dues']);
+        $this->assertEquals(0,$feb['Net billing incl. credits and cancellations']);
+        $this->assertEquals(10000,$feb['Gross receipts']);
     }
 
     private function membershipPlan(string $name, float $price, int $duration, string $type): MembershipPlan
