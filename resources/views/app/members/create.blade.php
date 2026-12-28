@@ -1356,8 +1356,8 @@
                                        value="{{ now()->toDateString() }}" 
                                        onclick="this.showPicker && this.showPicker()"
                                        class="w-full px-3.5 py-2.5 rounded-xl bg-raised dark:bg-surface border border-line dark:border-line text-fg dark:text-white text-xs focus:border-amber-500 focus:outline-none cursor-pointer">
+                                <div data-expiry aria-live="polite" class="text-xs text-fg-muted mt-1"></div>
                             </div>
-                        <div data-expiry aria-live="polite" class="text-xs text-fg-muted mt-1"></div>
                         </div>
 
                         <!-- Payment Fields if plan selected -->

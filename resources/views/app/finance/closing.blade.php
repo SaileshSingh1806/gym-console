@@ -38,8 +38,9 @@
             </section>
         @else
             <form method="post" action="{{ route('app.finance.closing',compact('branch','date')) }}" class="rounded-xl border border-line bg-surface p-5 space-y-4"
-                x-data="{ net: {{ $net }}, opening: '', counted: '', get expected(){ return Math.round(Number(this.opening)*100)+this.net }, get difference(){ return Math.round(Number(this.counted)*100)-this.expected } }">
+                x-data="{ net: {{ $net }}, opening: {{ Js::from(old('opening','')) }}, counted: {{ Js::from(old('counted','')) }}, get expected(){ return Math.round(Number(this.opening)*100)+this.net }, get difference(){ return Math.round(Number(this.counted)*100)-this.expected } }">
                 @csrf
+                <input type="hidden" name="register_snapshot" value="{{ $receipts }}:{{ $refunds }}:{{ $expenses }}">
                 <p class="text-fg-muted">Expected cash includes the opening float plus cash received, less cash refunds and cash expenses. Saving records a snapshot without posting another transaction.</p>
                 <div class="grid sm:grid-cols-2 gap-3">
                     @foreach(['opening'=>'Opening cash','counted'=>'Counted cash'] as $key=>$label)

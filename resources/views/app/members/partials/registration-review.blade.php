@@ -17,7 +17,7 @@ window.bindRegistrationReview = function(form, currency) {
         membership_plan_id:val('membership_plan_id'), start_date:val(existing?'start_date':'join_date'),
         discount:val('discount')
     });
-    let sequence=0, timer, approved=false, saving=false, busy=false, checked;
+    let sequence=0, timer, approved=false, saving=false, busy=false, checked, lastQuote, lastQuery;
     function item(parent,label,value) {
         const line = document.createElement('div');
         line.className='flex items-start justify-between gap-4 py-1.5';
@@ -63,6 +63,8 @@ window.bindRegistrationReview = function(form, currency) {
             const result=await res.json();
             if (sequence!==id || !form.isConnected) return;
             const q=result.quote;
+            lastQuery=JSON.stringify(data);
+            lastQuote=q;
             lead.replaceChildren();
             if (result.lead) {
                 const a=document.createElement('a');
@@ -101,6 +103,13 @@ window.bindRegistrationReview = function(form, currency) {
     }
     function schedule(e) {
         if (e && !['branch_id','phone','membership_plan_id','join_date','start_date','discount','initial_payment_amount','split_amount_1','split_amount_2','payment_method','split_method_1','split_method_2'].includes(e.target.name)) return;
+        if (lastQuery===JSON.stringify(snapshot())) {
+            clearTimeout(timer);
+            sequence++;
+            summary(find('[data-summary]'),lastQuote);
+            return;
+        }
+        lastQuery=null;
         clearTimeout(timer);
         sequence++;
         expiry.textContent='';
@@ -108,7 +117,7 @@ window.bindRegistrationReview = function(form, currency) {
         find('[data-summary]').replaceChildren();
         timer=setTimeout(()=>refresh(),280);
     }
-    form.addEventListener('click',e=>{if (e.target.closest('[data-split-toggle]')) schedule()});
+    form.addEventListener('click',e=>{if (e.target.closest('[data-split-toggle]')) setTimeout(schedule,0)});
     form.addEventListener('input',schedule);
     form.addEventListener('change',schedule);
     form.addEventListener('submit',async e=>{

@@ -125,6 +125,9 @@ class DeskController
         $net = $receipts-$refunds-$expenses;
         if ($save) {
             if ($closed || $unknown) return back()->withErrors(['closing'=>'Check existing closing or unresolved payment modes.']);
+            if ($request->input('register_snapshot') !== "$receipts:$refunds:$expenses") {
+                return back()->withInput()->withErrors(['closing'=>'The register changed. Check the refreshed amounts before closing.']);
+            }
             $opening = (int)round($data['opening']*100);
             $counted = (int)round($data['counted']*100);
             $expected = $opening+$net;

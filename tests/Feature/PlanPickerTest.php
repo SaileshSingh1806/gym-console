@@ -82,4 +82,60 @@ HTML;
             \Illuminate\Support\Facades\File::deleteDirectory($dir);
         }
     }
+
+    public function test_review_requires_confirmation_and_preserves_split_and_group_details(): void
+    {
+        $view = view('app.members.partials.registration-review')->render();
+        $this->assertStringContainsString('Confirm &amp; save',$view);
+        if (!getenv('PICKER_ALPINE')) return;
+
+        $dir = sys_get_temp_dir().'/review-'.bin2hex(random_bytes(6));
+        mkdir($dir,0700);
+        try {
+            copy(getenv('PICKER_ALPINE'),$dir.'/alpine.js');
+            $html = <<<'HTML'
+<!doctype html><meta charset="utf-8">
+<script defer src="alpine.js"></script>
+<form x-data="{}" x-init="$nextTick(() => window.bindRegistrationReview($el,'₹'))">
+<input name="mode" value="new"><input name="first_name" value="First">
+<input name="phone" value="9876543210"><input name="membership_plan_id" value="1">
+<input name="group_members[0][first_name]" value="Second"><input name="group_members[0][phone]" value="9876543211">
+<input name="is_split_payment" value="1"><input name="split_amount_1" value="4000"><input name="split_amount_2" value="5000">
+<input name="split_method_1" value="cash"><input name="split_method_2" value="upi">
+<div data-expiry></div><div data-lead></div>
+REVIEW
+</form>
+<script>
+const form = document.querySelector('form');
+const dialog = document.querySelector('dialog');
+let saved = 0;
+window.fetch = async () => ({ok:true,json:async()=>({
+    quote:{name:'Couple',price:1500000,total:1500000,tax:0,discount:0,start:'01 Jan 2026',expiry:'01 Jan 2027'},
+    lead:{name:'First',date:'12 Dec',quote:15000,url:'#'}
+})});
+window.onload=()=>setTimeout(()=>{
+    form.addEventListener('submit',e=>{if(!e.defaultPrevented) saved++; e.preventDefault()});
+    form.requestSubmit();
+    setTimeout(()=>{
+        if(!dialog.open || saved || !['Second','6,000.00','01 Jan 2027','Matching enquiry'].every(s=>dialog.textContent.includes(s))) return;
+        document.querySelector('[data-edit]').click();
+        if(dialog.open || saved) return;
+        form.requestSubmit();
+        setTimeout(()=>{
+            document.querySelector('[data-confirm]').click();
+            if(saved===1 && !dialog.open) document.body.dataset.result='yes';
+        },50);
+    },50);
+},100);
+</script>
+HTML;
+            file_put_contents($dir.'/test.html',str_replace('REVIEW',$view,$html));
+            $chrome = new Process(['google-chrome','--headless','--disable-gpu','--no-first-run','--user-data-dir='.$dir.'/profile',
+                '--virtual-time-budget=2000','--dump-dom','file://'.$dir.'/test.html']);
+            $chrome->mustRun();
+            $this->assertStringContainsString('<body data-result="yes"',$chrome->getOutput());
+        } finally {
+            \Illuminate\Support\Facades\File::deleteDirectory($dir);
+        }
+    }
 }

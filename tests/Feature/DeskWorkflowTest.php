@@ -53,7 +53,8 @@ class DeskWorkflowTest extends TestCase
         \App\Models\Expense::create(['tenant_id'=>$tenant->id,'branch_id'=>$branch->id,'title'=>'Cleaning','expense_category_id'=>$category->id,'expense_date'=>$date,'amount'=>200,'payment_method'=>'cash']);
         $url = route('app.finance.closing',['branch'=>$branch->id,'date'=>$date]);
         $this->get($url)->assertOk();
-        $cash = ['opening'=>500,'counted'=>2250];
+        $cash = ['opening'=>500,'counted'=>2250,'register_snapshot'=>'200000:0:20000'];
+        $this->post($url,['register_snapshot'=>'0:0:0']+$cash)->assertSessionHasErrors('closing');
         $this->post($url,$cash)->assertSessionHasErrors('notes');
         $this->post($url,$cash+['notes'=>'Short by 50'])->assertSessionHasNoErrors();
         $this->assertDatabaseHas('desk_cash_closings',['expected'=>230000,'variance'=>-5000,'closed_by'=>$owner->id]);
