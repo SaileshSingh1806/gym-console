@@ -2,15 +2,45 @@
     <section class="mh-hero mh-hero-editorial">
         <div class="mh-wrap mh-hero-layout">
             <div class="mh-hero-copy">
-                <h1>Run your gym.<span>Build your business.</span></h1>
+                <h1>Run your gym.<span>Build your <em>business.</em></span></h1>
                 <p class="mh-lead">One intelligent platform for memberships, payments,<br class="mh-desktop-break"> attendance and everyday gym operations.</p>
                 <div class="mh-actions">
                     <a class="mh-button" href="{{ route('register') }}">Start free</a>
                     <a class="mh-button mh-outline" href="{{ route('contact') }}">Book a Demo</a>
                 </div>
+                <ul class="mh-hero-points">
+                    <li>Free plan available</li>
+                    <li>PDF invoices</li>
+                    <li>QR check-in</li>
+                </ul>
             </div>
             <div class="mh-hero-stage">
-                <div class="mh-hero-dashboard"><x-marketing-visual image="hero-dashboard" alt="GymDeskHub owner workspace preview" :eager="true"/></div>
+                @if(file_exists(public_path('assets/img/hero-dashboard.webp')))
+                    <div class="mh-shot"><img src="{{ asset('assets/img/hero-dashboard.webp') }}" width="1800" height="1130" alt="GymDeskHub owner dashboard" fetchpriority="high"></div>
+                @else
+                    <div class="mh-shot" role="img" aria-label="Illustrative GymDeskHub dashboard with sample data">
+                        <div class="mh-shot-bar"><strong>GymDesk<b>Hub</b></strong><span>Sample data</span></div>
+                        <div class="mh-shot-body">
+                            <div class="mh-shot-side"><span class="is-on">Dashboard</span><span>Members</span><span>Attendance</span><span>Payments</span><span>Trainers</span><span>Reports</span></div>
+                            <div class="mh-shot-main">
+                                <div class="mh-shot-kpis">
+                                    <div><small>Collected today</small><strong>₹18,400</strong></div>
+                                    <div><small>Active members</small><strong>238</strong></div>
+                                    <div><small>Check-ins today</small><strong>126</strong></div>
+                                </div>
+                                <div class="mh-shot-panel"><small>Collections, last 7 days</small>
+                                    <div class="mh-shot-bars">@foreach([46,62,54,71,58,80,96] as $bar)<i style="height:{{ $bar }}%"></i>@endforeach</div>
+                                </div>
+                                <div class="mh-shot-panel"><small>Renewals due</small>
+                                    <p><span>Rohan Patel</span><em>In 2 days</em></p>
+                                    <p><span>Neha Sharma</span><em>In 3 days</em></p>
+                                    <p><span>Amit Rathod</span><em>Today</em></p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mh-shot-toast" aria-hidden="true"><strong>WhatsApp reminder sent</strong><span>Membership renewal · Rohan Patel</span></div>
+                @endif
             </div>
         </div>
     </section>

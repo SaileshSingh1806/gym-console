@@ -188,7 +188,6 @@
 
 /* Homepage-only editorial hero. Keep motion and perspective on separate layers. */
 .marketing-site .mh-hero.mh-hero-editorial{position:relative;isolation:isolate;background:#080808;padding:72px 0 0;overflow:hidden}
-.mh-hero-editorial:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:repeating-linear-gradient(125deg,transparent 0,transparent 235px,#ffffff0b 236px,transparent 237px);mask-image:linear-gradient(90deg,transparent 30%,#000)}
 .marketing-site main .mh-hero-editorial h1{font-family:Inter,system-ui,sans-serif;font-size:clamp(48px,6.5vw,88px);font-weight:800;line-height:1.04;letter-spacing:-.065em;margin:0 0 22px;color:#fff}
 .mh-hero-editorial h1 span{display:block;color:#929292}
 .mh-hero-editorial .mh-hero-copy{position:relative;z-index:2}
@@ -197,9 +196,31 @@
 .mh-hero-editorial .mh-outline{border-color:#494949}
 .mh-hero-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:40px;padding-bottom:64px}
 .mh-hero-stage{min-width:0}
-.mh-hero-dashboard{filter:grayscale(1);border:1px solid #383838;border-radius:12px;overflow:hidden;background:#111}
-.mh-hero-dashboard .gd-frame{margin:0;border:0;border-radius:0;background:#111;color:#eee}
-.mh-hero-dashboard .gd-frame img{display:block;width:100%;height:auto}
+.mh-hero-stage{position:relative}
+.mh-shot{border:1px solid #2b2e34;border-radius:14px;overflow:hidden;background:#141518;box-shadow:0 30px 80px #0009;color:#ecedef}
+.mh-shot>img{display:block;width:100%;height:auto}
+.mh-shot-bar{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid #26282d;font-size:13px}
+.mh-shot-bar b{color:#f5a524}.mh-shot-bar span{color:#a0a4ab;font-size:11px}
+.mh-shot-body{display:grid;grid-template-columns:128px minmax(0,1fr)}
+.mh-shot-side{display:flex;flex-direction:column;gap:4px;padding:14px 10px;border-right:1px solid #26282d;font-size:12px;color:#a0a4ab}
+.mh-shot-side span{padding:8px 10px;border-radius:7px}.mh-shot-side .is-on{background:#f5a5241f;color:#f5a524;font-weight:600}
+.mh-shot-main{display:grid;gap:12px;padding:16px;background:#0d0e10}
+.mh-shot-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.mh-shot-kpis>div,.mh-shot-panel{background:#17191d;border:1px solid #26282d;border-radius:10px;padding:12px}
+.mh-shot small{display:block;color:#a0a4ab;font-size:11px}
+.mh-shot-kpis strong{display:block;margin-top:6px;font-size:22px;font-variant-numeric:tabular-nums}
+.mh-shot-bars{display:flex;align-items:flex-end;gap:10px;height:96px;margin-top:12px}
+.mh-shot-bars i{flex:1;border-radius:4px 4px 0 0;background:#3a3d44}.mh-shot-bars i:last-child{background:#f5a524}
+.mh-shot-panel p{display:flex;justify-content:space-between;margin:0;padding:9px 0;border-top:1px solid #26282d;font-size:12px}
+.mh-shot-panel small+p{margin-top:8px}.mh-shot-panel em{font-style:normal;color:#f5a524}
+.mh-shot-toast{position:absolute;left:-28px;bottom:-36px;display:grid;gap:2px;padding:12px 16px;border-radius:10px;border-left:3px solid #25d366;background:#fff;color:#17181b;font-size:12px;box-shadow:0 16px 40px #0008}
+.mh-shot-toast span{color:#5c6068}
+.mh-hero-editorial h1 em{font-style:normal;color:#f5a524}
+.mh-hero-points{display:flex;flex-wrap:wrap;gap:8px 20px;margin:24px 0 0;padding:0;list-style:none;font-size:13px;color:#a0a4ab}
+.mh-hero-points li:before{content:"✓";margin-right:7px;color:#f5a524}
+.marketing-site .mh-hero-editorial .mh-actions .mh-button:not(.mh-outline),.marketing-site header.mh-nav a.mh-button{background:#f5a524;border-color:#f5a524;color:#16130b}
+.marketing-site .mh-hero-editorial .mh-actions .mh-button:not(.mh-outline):hover,.marketing-site header.mh-nav a.mh-button:hover{background:#e09414;border-color:#e09414;color:#16130b}
+@media(max-width:560px){.mh-shot-body{grid-template-columns:minmax(0,1fr)}.mh-shot-side{display:none}.mh-shot-main{padding:12px}.mh-shot-kpis{gap:6px}.mh-shot-kpis>div{padding:9px}.mh-shot-kpis strong{font-size:17px}.mh-shot-toast{left:10px}}
 @media(min-width:1100px){.mh-hero-layout{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);align-items:center;gap:48px;padding-bottom:80px}.marketing-site main .mh-hero-editorial h1{font-size:clamp(42px,3.7vw,52px)}}
 .marketing-site:has(.mh-hero-editorial) header.mh-nav{background:linear-gradient(180deg,#252525,#080808)!important}
 @media(max-width:900px){.marketing-site .mh-hero.mh-hero-editorial{padding:48px 0 0!important}.mh-hero-layout{padding-bottom:48px}}
@@ -471,7 +492,7 @@
 @media(max-width:380px){.mh-nav .mh-brand img{width:130px;height:16px}.mh-nav .mh-compact-actions .mh-compact-cta{padding-inline:11px;font-size:12px}}
 @media(prefers-reduced-motion:reduce){.mh-nav *{transition:none!important}}
 /* Official dark-background logo is already white; never invert it. */
-.marketing-site.wp-editorial header.mh-nav .mh-brand img{filter:grayscale(1) brightness(0) invert(1);opacity:1}
+.marketing-site header.mh-nav .mh-brand img,.marketing-site.wp-editorial header.mh-nav .mh-brand img{filter:none;opacity:1}
 
 /* Editorial client strip: open layout, original artwork, no cards. */
 .marketing-site .mh-client-strip{padding:52px 0 56px;background:#fff;border-bottom:1px solid #ededed}
