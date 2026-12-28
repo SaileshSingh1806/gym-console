@@ -2,6 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Models\Branch;
+use App\Models\Tenant;
+use App\Models\User;
+use App\Models\MembershipPlan;
+use App\Services\TenantContext;
+use Illuminate\Support\Facades\Hash;
 use App\Models\Member;
 use App\Models\Membership;
 use App\Services\EnrollmentHistory;
@@ -12,6 +18,46 @@ use Tests\TestCase;
 class EnrollmentHistoryTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_duo_registration_keeps_separate_profiles_and_one_bill(): void
+    {
+        $tenant = Tenant::create(['name' => 'Conversion Gym', 'slug' => 'enrollment-gym', 'email' => 'owner@enrollment.test', 'phone' => '9999999999', 'currency' => 'INR', 'timezone' => 'Asia/Kolkata', 'status' => 'ACTIVE']);
+        $branch = Branch::create(['tenant_id' => $tenant->id, 'name' => 'Main', 'code' => 'MAIN', 'is_main' => true, 'is_active' => true]);
+        $owner = User::create(['tenant_id' => $tenant->id, 'name' => 'Owner', 'email' => 'owner@enrollment.test', 'password' => Hash::make('password'), 'role' => 'gym_owner', 'status' => 'ACTIVE']);
+        TenantContext::setTenant($tenant);
+        TenantContext::setBranch($branch);
+        $this->attachProSubscription($tenant);
+        $this->actingAs($owner);
+        $plan = MembershipPlan::create([
+            'tenant_id' => $tenant->id, 'name' => 'Couple', 'plan_type' => 'duo', 'max_members' => 2,
+            'duration_type' => 'years', 'duration_value' => 1, 'price' => 15000, 'tax_rate' => 0, 'is_active' => true,
+        ]);
+        $form = [
+            'mode' => 'new', 'branch_id' => $branch->id, 'membership_plan_id' => $plan->id,
+            'first_name' => 'First', 'last_name' => 'Member', 'phone' => '9876543210',
+            'group_members' => [[
+                'first_name' => 'Second', 'last_name' => 'Member', 'phone' => '9876543210',
+                'address' => 'Partner address', 'emergency_contact_name' => 'Family',
+                'blood_group' => 'O+', 'weight' => 65,
+            ]],
+        ];
+        $this->post(route('app.members.store'), $form)->assertSessionHasErrors('group_members.0.phone');
+        $this->assertSame(0, Member::count());
+
+        $form['group_members'][0]['phone'] = '9876543211';
+        $this->post(route('app.members.store'), $form)->assertSessionHasNoErrors()->assertSessionMissing('error');
+        $first = Member::where('phone', '9876543210')->firstOrFail();
+        $second = Member::where('phone', '9876543211')->firstOrFail();
+        $this->assertNotSame($first->member_code, $second->member_code);
+        $this->assertSame('Partner address', $second->address);
+        $this->assertSame('Family', $second->emergency_contact_name);
+        $this->assertSame('O+', $second->metadata['blood_group']);
+        $this->assertEquals(15000, $first->memberships->sole()->final_amount);
+        $this->assertEquals(0, $second->memberships->sole()->final_amount);
+        $history = new EnrollmentHistory();
+        $this->assertSame([$second->id], $history->joinedWith($first)[$first->memberships->sole()->id]->modelKeys());
+        $this->assertSame([$first->id], $history->joinedWith($second)[$second->memberships->sole()->id]->modelKeys());
+    }
 
     private function person(int $id, array $subscriptions, array $meta = []): Member
     {
