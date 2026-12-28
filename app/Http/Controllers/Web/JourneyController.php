@@ -61,13 +61,16 @@ class JourneyController
         DB::transaction(function () use ($tenant,$v,$id) {
             $lead = Lead::whereTenantId($tenant->id)->lockForUpdate()->findOrFail($id);
             abort_if($lead->converted_member_id,409);
+            if ($lead->status === 'LOST' && $v['kind'] !== 'Reopen') {
+                throw \Illuminate\Validation\ValidationException::withMessages(['kind'=>'Reopen this enquiry before logging new activity.']);
+            }
             $lost = $v['kind'] === 'Lost';
             $meta = $lead->acquisition ?? [];
             $meta['time'] = $lost ? null : ($v['time'] ?? null);
             $meta['reason'] = $lost ? $v['reason'] : null;
             $lead->update([
                 'status'=>$lost ? 'LOST' : 'CONTACTED',
-                'stage'=>$lost ? 'LOST' : ($v['kind']==='Offer' ? 'PROPOSAL_SENT' : 'CONTACTED'),
+                'stage'=>$lost ? 'LOST' : ($v['kind']==='Offer' ? 'PROPOSAL_SENT' : (!empty($v['follow_up_date']) ? 'FOLLOW_UP' : 'CONTACTED')),
                 'acquisition'=>$meta,'last_contact_at'=>now(),
                 'follow_up_date'=>$lost ? null : ($v['follow_up_date'] ?? null),
                 'estimated_value'=>$v['offer'] ?? $lead->estimated_value,

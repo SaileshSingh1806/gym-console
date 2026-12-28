@@ -6333,7 +6333,7 @@ class AppController extends Controller
                         $lead->phone,
                         $lead->email ?? '',
                         $lead->formatted_stage,
-                        ucwords(str_replace('_', ' ', $lead->source ?? 'walk_in')),
+                        $lead->discovery_label,
                         $lead->assignedTo?->name ?? 'Unassigned',
                         $lead->remarks ?? '',
                         $lead->next_action ?? '',
@@ -6363,7 +6363,7 @@ class AppController extends Controller
 
     public function createLead(Request $request): View
     {
-        $tenant = TenantContext::getTenant() ?? Auth::user()?->tenant ?? (session('active_tenant_id') ? Tenant::find(session('active_tenant_id')) : null) ?? Tenant::first();
+        $tenant = TenantContext::getTenant() ?? Auth::user()?->tenant ?? abort(403);
         $staffMembers = $tenant ? User::where('tenant_id', $tenant->id)->whereNotIn('role', ['member', 'trainer', 'super_admin', 'gym_owner'])->where('status', 'ACTIVE')->orderBy('name')->get() : collect();
         $branches = $tenant ? Branch::where('tenant_id', $tenant->id)->get() : collect();
         $membershipPlans = $tenant ? MembershipPlan::where('tenant_id', $tenant->id)->where('is_active', true)->get() : collect();
@@ -6373,7 +6373,7 @@ class AppController extends Controller
 
     public function editLead(Request $request, $id): View
     {
-        $tenant = TenantContext::getTenant() ?? Auth::user()?->tenant ?? (session('active_tenant_id') ? Tenant::find(session('active_tenant_id')) : null) ?? Tenant::first();
+        $tenant = TenantContext::getTenant() ?? Auth::user()?->tenant ?? abort(403);
         $lead = Lead::when($tenant, fn ($q) => $q->where('tenant_id', $tenant->id))->findOrFail($id);
         $staffMembers = $tenant ? User::where('tenant_id', $tenant->id)->whereNotIn('role', ['member', 'trainer', 'super_admin', 'gym_owner'])->where('status', 'ACTIVE')->orderBy('name')->get() : collect();
         $branches = $tenant ? Branch::where('tenant_id', $tenant->id)->get() : collect();
@@ -6384,7 +6384,7 @@ class AppController extends Controller
 
     public function storeLead(Request $request): RedirectResponse
     {
-        $tenant = TenantContext::getTenant() ?? Auth::user()?->tenant ?? (session('active_tenant_id') ? Tenant::find(session('active_tenant_id')) : null) ?? Tenant::first();
+        $tenant = TenantContext::getTenant() ?? Auth::user()?->tenant ?? abort(403);
 
         $validated = $request->validate([
             'first_name' => 'nullable|string|max:120',
@@ -6423,7 +6423,7 @@ class AppController extends Controller
         $status = match (strtoupper(str_replace(' ', '_', $stage))) {
             'PAID', 'CONVERTED' => 'CONVERTED',
             'LOST' => 'LOST',
-            'CONTACTED' => 'CONTACTED',
+            'CONTACTED', 'FOLLOW_UP', 'TRIAL_COMPLETED' => 'CONTACTED',
             'TRIAL', 'TRIAL_SCHEDULED' => 'TRIAL_SCHEDULED',
             'DEMO_BOOKED' => 'DEMO_BOOKED',
             'PROPOSAL_SENT' => 'PROPOSAL_SENT',
@@ -6476,7 +6476,7 @@ class AppController extends Controller
 
     public function updateLead(Request $request, $id): RedirectResponse
     {
-        $tenant = TenantContext::getTenant() ?? Auth::user()?->tenant ?? (session('active_tenant_id') ? Tenant::find(session('active_tenant_id')) : null) ?? Tenant::first();
+        $tenant = TenantContext::getTenant() ?? Auth::user()?->tenant ?? abort(403);
         $lead = Lead::when($tenant, fn ($q) => $q->where('tenant_id', $tenant->id))->findOrFail($id);
 
         $validated = $request->validate([
@@ -6516,7 +6516,7 @@ class AppController extends Controller
         $status = match (strtoupper(str_replace(' ', '_', $stage))) {
             'PAID', 'CONVERTED' => 'CONVERTED',
             'LOST' => 'LOST',
-            'CONTACTED' => 'CONTACTED',
+            'CONTACTED', 'FOLLOW_UP', 'TRIAL_COMPLETED' => 'CONTACTED',
             'TRIAL', 'TRIAL_SCHEDULED' => 'TRIAL_SCHEDULED',
             'DEMO_BOOKED' => 'DEMO_BOOKED',
             'PROPOSAL_SENT' => 'PROPOSAL_SENT',
@@ -6569,14 +6569,14 @@ class AppController extends Controller
 
     public function updateLeadStage(Request $request, $id): JsonResponse|RedirectResponse
     {
-        $tenant = TenantContext::getTenant() ?? Auth::user()?->tenant ?? (session('active_tenant_id') ? Tenant::find(session('active_tenant_id')) : null) ?? Tenant::first();
+        $tenant = TenantContext::getTenant() ?? Auth::user()?->tenant ?? abort(403);
         $lead = Lead::when($tenant, fn ($q) => $q->where('tenant_id', $tenant->id))->findOrFail($id);
         $stage = $request->validate(['stage'=>'required|string|max:50'])['stage'];
 
         $status = match (strtoupper(str_replace(' ', '_', $stage))) {
             'PAID', 'CONVERTED' => 'CONVERTED',
             'LOST' => 'LOST',
-            'CONTACTED' => 'CONTACTED',
+            'CONTACTED', 'FOLLOW_UP', 'TRIAL_COMPLETED' => 'CONTACTED',
             'TRIAL', 'TRIAL_SCHEDULED' => 'TRIAL_SCHEDULED',
             'DEMO_BOOKED' => 'DEMO_BOOKED',
             'PROPOSAL_SENT' => 'PROPOSAL_SENT',
@@ -6589,7 +6589,7 @@ class AppController extends Controller
             'status' => $status,
         ];
 
-        if ($lead->converted_member_id || in_array(strtoupper($stage), ['PAID','CONVERTED','JOINED','LOST'])) {
+        if ($lead->status === 'LOST' || $lead->converted_member_id || in_array(strtoupper($stage), ['PAID','CONVERTED','JOINED','LOST'])) {
             return redirect()->route('crm.history',$lead->id);
         }
         $lead->update($updateData);
@@ -6680,8 +6680,11 @@ class AppController extends Controller
             'notes' => 'nullable|string',
         ]);
 
+        $gym = TenantContext::getTenant() ?? $request->user()->tenant;
+        $lead = Lead::whereTenantId($gym->id)->findOrFail($validated['lead_id']);
         $trial = LeadTrial::create([
-            'lead_id' => $validated['lead_id'],
+            'tenant_id' => $gym->id, 'branch_id'=>$lead->branch_id,
+            'lead_id' => $lead->id,
             'trial_date' => $validated['trial_date'],
             'trial_time' => $validated['trial_time'] ?? '10:00 AM',
             'assigned_to_user_id' => $validated['assigned_to_user_id'] ?? null,
@@ -6689,9 +6692,8 @@ class AppController extends Controller
             'notes' => $validated['notes'] ?? null,
         ]);
 
-        // Update lead stage to TRIAL
-        $lead = Lead::find($validated['lead_id']);
-        if ($lead) {
+        // Keep registration and trial outcomes independent.
+        if ($lead && !$lead->converted_member_id) {
             $lead->update([
                 'stage' => 'TRIAL',
                 'trial_date' => $validated['trial_date'],
@@ -6707,7 +6709,7 @@ class AppController extends Controller
 
     public function updateTrialStatus(Request $request, $id): RedirectResponse
     {
-        $trial = LeadTrial::findOrFail($id);
+        $trial = LeadTrial::whereTenantId((TenantContext::getTenant() ?? $request->user()->tenant)->id)->findOrFail($id);
         $status = $request->input('status', 'completed');
 
         $trial->update(['status' => $status]);
@@ -6802,7 +6804,7 @@ class AppController extends Controller
 
     public function storeEnquiry(Request $request): RedirectResponse
     {
-        $tenant = TenantContext::getTenant() ?? Auth::user()?->tenant ?? (session('active_tenant_id') ? Tenant::find(session('active_tenant_id')) : null) ?? Tenant::first();
+        $tenant = TenantContext::getTenant() ?? Auth::user()?->tenant ?? abort(403);
 
         $validated = $request->validate([
             'city'=>'nullable|string|max:100','gender'=>'nullable|in:male,female,other',
@@ -6826,7 +6828,7 @@ class AppController extends Controller
         $status = match (strtoupper(str_replace(' ', '_', $stage))) {
             'PAID', 'CONVERTED' => 'CONVERTED',
             'LOST' => 'LOST',
-            'CONTACTED' => 'CONTACTED',
+            'CONTACTED', 'FOLLOW_UP', 'TRIAL_COMPLETED' => 'CONTACTED',
             'TRIAL', 'TRIAL_SCHEDULED' => 'TRIAL_SCHEDULED',
             'DEMO_BOOKED' => 'DEMO_BOOKED',
             'PROPOSAL_SENT' => 'PROPOSAL_SENT',
@@ -6900,7 +6902,7 @@ class AppController extends Controller
 
     public function crmReports(Request $request): View|StreamedResponse|RedirectResponse
     {
-        $tenant = TenantContext::getTenant() ?? Auth::user()?->tenant ?? (session('active_tenant_id') ? Tenant::find(session('active_tenant_id')) : null) ?? Tenant::first();
+        $tenant = TenantContext::getTenant() ?? Auth::user()?->tenant ?? abort(403);
 
         if (! $tenant) {
             return redirect()->route('app.dashboard')->with('error', 'No active gym tenant found.');
@@ -6966,7 +6968,7 @@ class AppController extends Controller
                         $lead->email ?? '',
                         $lead->formatted_stage,
                         $lead->net_collection,
-                        ucwords(str_replace('_', ' ', $lead->source ?? 'walk_in')),
+                        $lead->discovery_label,
                         $lead->assignedTo?->name ?? 'Unassigned',
                         $lead->branch?->name ?? 'Main Branch',
                         $lead->enquired_at?->format('d M Y'),

@@ -27,6 +27,7 @@
             @include('app.crm.journey-row',['prospect'=>$lead])
             <p>{{ $a['mode'] ?? '' }} · {{ $directory->get(str_replace('custom_','',$lead->source ?? ''))?->name ?? $lead->source }} · {{ $a['detail'] ?? '' }} {{ $a['context'] ?? '' }}
                 {{ $directory->get($a['campaign'] ?? null)?->name }} {{ $directory->get($a['influencer'] ?? null)?->name }}</p>
+            <p>Interest · {{ $lead->membershipPlan?->name ?? 'Undecided' }} · {{ $lead->member_count ?: 1 }} person(s) · {{ $a['goal'] ?? '' }} · Trial required {{ $a['trial'] ?? '—' }}</p>
             <p>List price {{ $a['list_price'] ?? '—' }} · Offered {{ $lead->estimated_value ?? '—' }} · Net collected {{ number_format($lead->net_collection,2) }}</p>
             <p>Expected joining {{ $a['expected'] ?? '—' }} · Next follow-up {{ $lead->follow_up_date?->toDateString() ?? '—' }} {{ $a['time'] ?? '' }}</p>
             <p>{{ $lead->remarks }} {{ $lead->notes !== $lead->remarks ? $lead->notes : '' }}</p>

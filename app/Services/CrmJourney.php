@@ -111,6 +111,7 @@ class CrmJourney
         $rows = collect($rows instanceof \Illuminate\Contracts\Pagination\Paginator ? $rows->items() : $rows);
         if ($rows->isEmpty()) return;
         $tenant = $rows->first()->tenant_id;
+        $sources = self::directory($tenant)->get('source',collect())->keyBy('id');
         $members = Member::whereTenantId($tenant)->whereIn('id',$rows->pluck('converted_member_id')->filter())->get()->keyBy('id');
         $plans = Membership::whereTenantId($tenant)->whereIn('member_id',$members->keys())->orderBy('id')->get()->groupBy('member_id');
         $payments = MemberPayment::whereTenantId($tenant)->collected()->whereNull('member_pt_package_id')
@@ -119,6 +120,9 @@ class CrmJourney
             ->selectRaw('payment_id, sum(amount_paise) as amount')->groupBy('payment_id')->pluck('amount','payment_id');
         $payments = $payments->groupBy('membership_id');
         foreach ($rows as $lead) {
+            $lead->setAttribute('discovery_label',str_starts_with((string)$lead->source,'custom_')
+                ? ($sources->get(substr($lead->source,7))?->name ?? 'Other')
+                : ucwords(str_replace('_',' ',$lead->source ?: 'Other')));
             $member = $members->get($lead->converted_member_id);
             $all = $plans->get($member?->id,collect());
             $plan = $lead->crm_membership_id ? $all->firstWhere('id',$lead->crm_membership_id)

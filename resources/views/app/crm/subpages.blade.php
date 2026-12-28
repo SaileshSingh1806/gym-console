@@ -227,6 +227,8 @@
                     <option value="PROPOSAL_SENT" {{ request('stage') === 'PROPOSAL_SENT' ? 'selected' : '' }}>Proposal Sent</option>
                     <option value="NEGOTIATION" {{ request('stage') === 'NEGOTIATION' ? 'selected' : '' }}>Negotiation</option>
                     <option value="TRIAL" {{ request('stage') === 'TRIAL' ? 'selected' : '' }}>Trial</option>
+<option value="TRIAL_COMPLETED" @selected(request('stage')==='TRIAL_COMPLETED')>Trial completed</option>
+<option value="FOLLOW_UP" @selected(request('stage')==='FOLLOW_UP')>Follow-up</option>
                     <option value="PAID" {{ request('stage') === 'PAID' ? 'selected' : '' }}>Joined</option>
                     <option value="LOST" {{ request('stage') === 'LOST' ? 'selected' : '' }}>Lost</option>
                 </select>
@@ -270,17 +272,6 @@
                                         'LOST' => 'bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-500/20',
                                         default => 'bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border-indigo-200 dark:border-indigo-500/20',
                                     };
-                                    $sourceLabel = match(strtolower((string) ($enq->source ?: 'walk_in'))) {
-                                        'walk_in' => 'Walk-In',
-                                        'phone' => 'Phone Call',
-                                        'whatsapp' => 'WhatsApp',
-                                        'website' => 'Website',
-                                        'instagram' => 'Instagram',
-                                        'facebook' => 'Facebook',
-                                        'google' => 'Google',
-                                        'referral' => 'Referral',
-                                        default => ucwords(str_replace('_', ' ', (string) ($enq->source ?: 'Other'))),
-                                    };
                                     $noteText = trim((string) ($enq->remarks ?: ($enq->notes ?: '')));
                                     $followUp = $enq->follow_up_date ?? $enq->next_follow_up_at;
                                 @endphp
@@ -303,7 +294,7 @@
                                     </td>
                                     <td class="py-3.5 px-4">
                                         <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium bg-raised dark:bg-raised text-fg-muted dark:text-fg-muted border border-line dark:border-line">
-                                            {{ $sourceLabel }}
+                                            {{ $enq->discovery_label }} {{ $enq->acquisition['detail'] ?? '' }}
                                         </span>
                                     </td>
                                     <td class="py-3.5 px-4">
@@ -317,6 +308,8 @@
                                                 <option value="PROPOSAL_SENT" {{ $st === 'PROPOSAL_SENT' ? 'selected' : '' }}>Proposal Sent</option>
                                                 <option value="NEGOTIATION" {{ $st === 'NEGOTIATION' ? 'selected' : '' }}>Negotiation</option>
                                                 <option value="TRIAL" {{ in_array($st, ['TRIAL', 'TRIAL_SCHEDULED']) ? 'selected' : '' }}>Trial</option>
+<option value="TRIAL_COMPLETED" @selected($st==='TRIAL_COMPLETED')>Trial completed</option>
+<option value="FOLLOW_UP" @selected($st==='FOLLOW_UP')>Follow-up</option>
 <option value="PAID">Join member…</option>
                                                 <option value="LOST" {{ $st === 'LOST' ? 'selected' : '' }}>Lost</option>
                                             </select>

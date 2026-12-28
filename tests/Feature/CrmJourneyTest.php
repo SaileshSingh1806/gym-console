@@ -49,6 +49,11 @@ class CrmJourneyTest extends TestCase
         $this->assertEquals($ref->id,$lead->referrer_id);
         $this->post(route('app.crm.enquiries.store'),array_replace($data,['phone'=>'+91 9876543210']))->assertSessionHasErrors('phone');
         $this->post(route('app.leads.stage',$lead->id),['stage'=>'PAID','paid_amount'=>10000]);
+        $this->post(route('app.crm.trials.store'),['lead_id'=>$lead->id,'trial_date'=>today()->toDateString(),'trial_time'=>'10:00'])->assertSessionHasNoErrors();
+        $trial = \App\Models\LeadTrial::where('lead_id',$lead->id)->firstOrFail();
+        $this->post(route('app.crm.trials.status',$trial->id),['status'=>'completed'])->assertSessionHasNoErrors();
+        $this->assertSame('TRIAL_COMPLETED',$lead->refresh()->stage);
+        $this->assertNull($lead->converted_member_id);
         $this->assertDatabaseCount('member_payments',0);
         $this->post(route('crm.contact',$lead->id),['kind'=>'Lost','reason'=>'Timing','details'=>'Late shift'])->assertSessionHasNoErrors();
         $this->post(route('crm.contact',$lead->id),['kind'=>'Reopen','details'=>'Changed shift'])->assertSessionHasNoErrors();

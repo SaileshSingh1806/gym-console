@@ -278,6 +278,8 @@
                             <option value="DEMO_BOOKED">📅 Demo / Trial Booked</option>
                             <option value="PROPOSAL_SENT">📄 Quotation / Proposal Sent</option>
                             <option value="NEGOTIATION">🤝 In Negotiation / Follow-up</option>
+                            <option value="TRIAL_COMPLETED">Trial completed</option>
+                            <option value="FOLLOW_UP">Follow-up</option>
                             <option value="TRIAL">⚡ On Trial Session</option>
 <option value="PAID">Join member</option>
                             <option value="LOST">🔴 Closed / Lost</option>
@@ -337,7 +339,7 @@
                         <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
                         <span>Lead Marked as Won / Converted</span>
                     </div>
-                    <p class="text-xs text-emerald-700 dark:text-emerald-300/80">Updating as Converted will credit the deal value to your gym revenue metrics and allow instant member conversion.</p>
+                    <p class="text-xs text-emerald-700 dark:text-emerald-300/80">Only recorded membership receipts count toward collections. Editing this enquiry will not collect money.</p>
                 </div>
             </div>
 

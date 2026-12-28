@@ -162,6 +162,8 @@
                 <option value="PROPOSAL_SENT" {{ request('stage') === 'PROPOSAL_SENT' ? 'selected' : '' }}>Proposal Sent</option>
                 <option value="NEGOTIATION" {{ request('stage') === 'NEGOTIATION' ? 'selected' : '' }}>Negotiation</option>
                 <option value="TRIAL" {{ request('stage') === 'TRIAL' ? 'selected' : '' }}>Trial</option>
+<option value="TRIAL_COMPLETED" @selected(request('stage')==='TRIAL_COMPLETED')>Trial completed</option>
+<option value="FOLLOW_UP" @selected(request('stage')==='FOLLOW_UP')>Follow-up</option>
                 <option value="PAID" {{ request('stage') === 'PAID' ? 'selected' : '' }}>Joined</option>
                 <option value="LOST" {{ request('stage') === 'LOST' ? 'selected' : '' }}>Lost</option>
             </select>
@@ -261,6 +263,8 @@
                                             <option value="PROPOSAL_SENT" {{ $st === 'PROPOSAL_SENT' ? 'selected' : '' }}>Proposal Sent</option>
                                             <option value="NEGOTIATION" {{ $st === 'NEGOTIATION' ? 'selected' : '' }}>Negotiation</option>
                                             <option value="TRIAL" {{ in_array($st, ['TRIAL', 'TRIAL_SCHEDULED']) ? 'selected' : '' }}>Trial</option>
+<option value="TRIAL_COMPLETED" @selected($st==='TRIAL_COMPLETED')>Trial completed</option>
+<option value="FOLLOW_UP" @selected($st==='FOLLOW_UP')>Follow-up</option>
 <option value="PAID">Join member…</option>
                                             <option value="LOST" {{ $st === 'LOST' ? 'selected' : '' }}>Lost</option>
                                         </select>
@@ -285,7 +289,7 @@
 
                                 <!-- Source -->
                                 <td class="py-3 px-3.5">
-                                    <span class="text-fg-muted dark:text-fg-muted font-medium capitalize">{{ str_replace('_', ' ', $lead->source ?? 'walk in') }}</span>
+                                    <span class="text-fg-muted dark:text-fg-muted font-medium capitalize">{{ $lead->discovery_label }}</span>
                                 </td>
 
                                 <!-- Assigned To -->
