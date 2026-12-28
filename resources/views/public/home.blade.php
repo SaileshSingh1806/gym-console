@@ -4,8 +4,8 @@
             <h1>Run your gym.<span>Build your business.</span></h1>
             <p class="mh-lead">One intelligent platform for memberships, payments,<br class="mh-desktop-break"> attendance and everyday gym operations.</p>
             <div class="mh-actions">
-                <a class="mh-button" href="{{ route('contact') }}">Book a Demo ↗</a>
-                <a class="mh-button mh-outline" href="{{ route('features') }}">Explore Platform</a>
+                <a class="mh-button" href="{{ route('register') }}">Start free</a>
+                <a class="mh-button mh-outline" href="{{ route('contact') }}">Book a Demo</a>
             </div>
         </div>
         <div class="mh-hero-stage">
