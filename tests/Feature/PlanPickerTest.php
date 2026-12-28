@@ -30,11 +30,13 @@ class PlanPickerTest extends TestCase
             $html = <<<'HTML'
 <!doctype html><meta charset="utf-8"><style>*{box-sizing:border-box}body{margin:10px}button{border:0;background:none}form{max-width:300px}</style>
 <script defer src="alpine.js"></script>
-<form x-data="{plans:PLANS,selectedPlanId:'2',onPlanChange(){window.fee=this.plans[this.selectedPlanId]?.price || 0}}">
+<script>window.testPlans = PLANS;</script>
+<form x-data="{plans:window.testPlans,selectedPlanId:'2',onPlanChange(){window.fee=this.plans[this.selectedPlanId]?.price || 0}}">
 PICKER
 </form>
 <script>
-const check = (v,msg)=>{if(!v)document.body.dataset.failure=msg; if(!v)throw Error(msg)};
+window.onerror = message=>{document.body.dataset.error=message};
+const check = (v,msg)=>{if(!v)parent.postMessage(msg+' '+(document.body.dataset.error||''),'*'); if(!v)throw Error(msg)};
 const find = s=>document.querySelector(s);
 window.onload=()=>setTimeout(()=>{
     const trigger=find('.gp-trigger'), panel=find('.gp-panel'), search=find('input');
@@ -54,7 +56,7 @@ window.onload=()=>setTimeout(()=>{
         setTimeout(()=>{
             check(window.fee===0 && panel.hidden,'clear');
             trigger.click();key('Escape');check(panel.hidden,'escape');
-            document.body.dataset.passed='yes';
+            parent.postMessage('yes','*');
         },50);
     },50);
 },100);
@@ -62,12 +64,14 @@ window.onload=()=>setTimeout(()=>{
 HTML;
             file_put_contents($dir.'/test.html',strtr($html,['PLANS'=>$plans->toJson(),'PICKER'=>$picker]));
             foreach (['320,568','375,667','430,800','768,1024','844,390','1440,900'] as $size) {
+                [$width,$height] = explode(',',$size);
+                file_put_contents($dir.'/frame.html', '<!doctype html><body style="margin:0"><iframe style="border:none" width="'.$width.'" height="'.$height.'" src="test.html"></iframe><script>window.addEventListener("message",e=>{document.body.dataset.result=e.data})</script>');
                 $chrome = new Process(['google-chrome','--headless','--disable-gpu','--no-first-run',
-                    '--user-data-dir='.$dir.'/profile','--window-size='.$size,'--virtual-time-budget=2000',
-                    '--dump-dom','file://'.$dir.'/test.html']);
+                    '--user-data-dir='.$dir.'/profile','--window-size=1500,1100','--virtual-time-budget=2000',
+                    '--dump-dom','file://'.$dir.'/frame.html']);
                 $chrome->mustRun();
                 preg_match('/<body[^>]*>/',$chrome->getOutput(),$body);
-                $this->assertStringContainsString('data-passed="yes"',$body[0] ?? '',$size.' '.$chrome->getErrorOutput());
+                $this->assertStringContainsString('data-result="yes"',$body[0] ?? '',$size.' '.$chrome->getErrorOutput());
             }
         } finally {
             \Illuminate\Support\Facades\File::deleteDirectory($dir);
