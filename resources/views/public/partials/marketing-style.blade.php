@@ -709,3 +709,49 @@
     }
 }
 </style>
+
+<style>
+.marketing-site main .hub-connect {
+    background:#0c0c0e; color:#ccc; text-align:center;
+    padding:clamp(48px,5vw,84px) 0;
+    font:400 clamp(16px,1.75vw,27px)/1.35 Inter,system-ui,sans-serif;
+    letter-spacing:-.025em;
+}
+.connect-inner {max-width:1536px;margin:auto}
+.marketing-site main #hub-connect-title {
+    font:700 clamp(32px,5vw,78px)/1.02 Inter,system-ui,sans-serif;
+    letter-spacing:-.055em;color:white;margin:.25em 0 .2em;
+}
+#hub-connect-title span {color:#c8c8ca}
+.marketing-site main .hub-connect p {margin:0;color:inherit;font:inherit;text-wrap:balance}
+.connect-inner > p {padding-inline:5%}
+/* Display only the device row (y=276..819) from the approved composition. */
+.connect-devices {position:relative;aspect-ratio:1536/544;overflow:hidden;margin-top:.35em}
+.marketing-site .connect-devices img {
+    position:absolute;width:100%;height:auto;left:0;top:0;
+    transform:translateY(-26.953125%);
+    mask-image:linear-gradient(transparent 27%,black 29%,black 76%,transparent 80%);
+}
+.connect-benefits {
+    margin:0 3.5%;border-top:1px solid #68686a;padding-top:2.5%;
+    display:grid;grid-template-columns:repeat(3,1fr);gap:5%;text-align:left;
+}
+.marketing-site main .connect-benefits h3 {
+    color:white;margin:0 0 .28em;font:700 clamp(20px,2.4vw,37px)/1.12 Inter,system-ui,sans-serif;
+    letter-spacing:-.04em;
+}
+.marketing-site .connect-inner > a {display:inline-block;color:white;margin-top:2em;font-size:max(16px,.76em);padding:.65em;text-underline-offset:.25em}
+.connect-inner > a:hover {text-decoration:underline}
+.connect-inner > a:focus-visible {outline:2px solid white}
+@media(max-width:760px) {
+    .marketing-site main #hub-connect-title {font-size:9vw}
+    .connect-devices {margin-block:18px}
+    .connect-benefits {grid-template-columns:1fr;gap:22px;padding-top:28px;margin-inline:6%}
+}
+@media(prefers-reduced-motion:no-preference) {
+    @supports (animation-timeline:view()) {
+        .connect-devices {animation:connect-zoom linear both;animation-timeline:view();animation-range:entry 0% cover 50%}
+        @keyframes connect-zoom {from{transform:scale(.96)}to{transform:scale(1)}}
+    }
+}
+</style>
