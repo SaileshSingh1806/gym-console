@@ -465,14 +465,14 @@
          PROFESSIONAL B2B FOOTER
     ═══════════════════════════════════════════════════ -->
     @if($marketingPage)
-<footer class="mh-footer"><div class="mh-wrap">
-<div class="mh-footer-grid">
-<div class="mh-footer-brand"><a href="{{ route('home') }}"><img src="{{ asset('images/gymdeskhub-official-dark.svg') }}?v=5" alt="GymDeskHub"></a><p>One connected workspace for your fitness business.</p><ul><li><a href="mailto:support@gymdeskhub.in">support@gymdeskhub.in</a></li><li><a href="mailto:grievance@gymdeskhub.in">Grievance contact</a></li><li>Ahmedabad, India</li></ul></div>
+<footer class="site-footer"><div class="site-wrap">
+<div class="site-footer-grid">
+<div class="site-footer-brand"><a href="{{ route('home') }}">GymDesk Hub</a><p>One connected workspace for your fitness business.</p><ul><li><a href="mailto:support@gymdeskhub.in">support@gymdeskhub.in</a></li><li><a href="mailto:grievance@gymdeskhub.in">Grievance contact ↗</a></li><li>Ahmedabad, India</li></ul></div>
 @foreach(['Product'=>['features'=>'Features','pricing'=>'Pricing','register'=>'Start free','login'=>'Log in'],'Company'=>['about'=>'About','contact'=>'Contact & support'],'Legal'=>['terms'=>'Terms & conditions','privacy'=>'Privacy policy','refund-policy'=>'Refund & cancellation','shipping-policy'=>'Shipping & delivery']] as $heading=>$links)
 <div><h4>{{ $heading }}</h4><ul>@foreach($links as $route=>$label)<li><a href="{{ route($route) }}">{{ $label }}</a></li>@endforeach</ul></div>
 @endforeach
 </div>
-<div class="mh-footer-bottom"><p>{{ $platformSettings['footer_copyright'] ?? ('© '.date('Y').' GymDeskHub. All rights reserved.') }}</p><p>GymDeskHub is an individual enterprise owned and operated by Sailesh Singh.</p></div>
+<div class="site-footer-bottom"><p>{{ $platformSettings['footer_copyright'] ?? ('© '.date('Y').' GymDeskHub. All rights reserved.') }}</p></div>
 </div></footer>
 @else
 <footer class="bg-[#070a10] border-t border-slate-800/80">
@@ -581,9 +581,6 @@
                 <div>
                     <p>
                         {{ $platformSettings['footer_copyright'] ?? ('© ' . date('Y') . ' ' . ($platformSettings['app_name'] ?? 'GymDeskHub') . '. All rights reserved.') }}
-                    </p>
-                    <p class="mt-0.5 text-[11px] text-slate-600">
-                        GymDeskHub is an individual enterprise owned and operated by <strong class="text-slate-400 font-normal">Sailesh Singh</strong>.
                     </p>
                 </div>
                 <div class="flex items-center gap-4">

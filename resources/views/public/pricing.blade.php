@@ -16,7 +16,7 @@
         <p class="mt-3">Before subscribing, review our <a class="underline" href="{{ route('terms') }}">Terms &amp; Conditions</a>, <a class="underline" href="{{ route('refund-policy') }}">Cancellation &amp; Refund Policy</a>, <a class="underline" href="{{ route('shipping-policy') }}">Digital Delivery Policy</a> and <a class="underline" href="{{ route('privacy') }}">Privacy Policy</a>.</p>
     </div>
     @if($plans->isNotEmpty())
-    <h2 class="mt-16 mb-6">Compare plans</h2>
+    <h2 id="compare-plans" style="scroll-margin-top: 100px" class="mt-16 mb-6">Compare plans</h2>
     <p class="text-sm text-slate-400 mb-4 md:hidden">Swipe to compare all plans.</p>
     <div class="overflow-auto rounded-xl border border-slate-800 max-h-[65vh]" tabindex="0" role="region" aria-label="Plan comparison">
         <table class="w-full min-w-[620px] text-sm text-left border-collapse">
