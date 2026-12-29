@@ -19,7 +19,7 @@ class EnrollmentHistoryTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_duo_registration_keeps_separate_profiles_and_one_bill(): void
+    private function registrationContext(): array
     {
         $tenant = Tenant::create(['name' => 'Conversion Gym', 'slug' => 'enrollment-gym', 'email' => 'owner@enrollment.test', 'phone' => '9999999999', 'currency' => 'INR', 'timezone' => 'Asia/Kolkata', 'status' => 'ACTIVE']);
         $branch = Branch::create(['tenant_id' => $tenant->id, 'name' => 'Main', 'code' => 'MAIN', 'is_main' => true, 'is_active' => true]);
@@ -28,6 +28,38 @@ class EnrollmentHistoryTest extends TestCase
         TenantContext::setBranch($branch);
         $this->attachProSubscription($tenant);
         $this->actingAs($owner);
+        return [$tenant, $branch];
+    }
+
+    public function test_three_member_package_rejects_incomplete_registration_and_preserves_total(): void
+    {
+        [$tenant, $branch] = $this->registrationContext();
+        $plan = MembershipPlan::create([
+            'tenant_id' => $tenant->id, 'name' => 'Trio', 'plan_type' => 'group', 'max_members' => 3,
+            'duration_type' => 'years', 'duration_value' => 1, 'price' => 25000, 'tax_rate' => 0, 'is_active' => true,
+        ]);
+        $form = [
+            'mode' => 'new', 'branch_id' => $branch->id, 'membership_plan_id' => $plan->id,
+            'first_name' => 'First', 'last_name' => 'Member', 'phone' => '9876543210',
+            'group_members' => [
+                ['first_name' => 'Second', 'last_name' => 'Member', 'phone' => '9876543211'],
+            ],
+        ];
+        $this->post(route('app.members.store'), $form)->assertSessionHasErrors('group_members');
+        $this->assertSame(0, Member::count());
+        $this->assertSame(0, Membership::count());
+
+        $form['group_members'][] = ['first_name' => 'Third', 'last_name' => 'Member', 'phone' => '9876543212'];
+        $this->post(route('app.members.store'), $form)->assertSessionHasNoErrors()->assertSessionMissing('error');
+        $shares = Member::with('memberships')->orderBy('phone')->get()
+            ->map(fn (Member $member) => (int) round($member->memberships->sole()->final_amount * 100))->all();
+        $this->assertSame([833334, 833333, 833333], $shares);
+        $this->assertSame(2500000, array_sum($shares));
+    }
+
+    public function test_duo_registration_keeps_separate_profiles_and_splits_the_package_equally(): void
+    {
+        [$tenant, $branch] = $this->registrationContext();
         $plan = MembershipPlan::create([
             'tenant_id' => $tenant->id, 'name' => 'Couple', 'plan_type' => 'duo', 'max_members' => 2,
             'duration_type' => 'years', 'duration_value' => 1, 'price' => 15000, 'tax_rate' => 0, 'is_active' => true,
@@ -52,8 +84,11 @@ class EnrollmentHistoryTest extends TestCase
         $this->assertSame('Partner address', $second->address);
         $this->assertSame('Family', $second->emergency_contact_name);
         $this->assertSame('O+', $second->metadata['blood_group']);
-        $this->assertEquals(15000, $first->memberships->sole()->final_amount);
-        $this->assertEquals(0, $second->memberships->sole()->final_amount);
+        $firstShare = $first->memberships->sole()->final_amount;
+        $secondShare = $second->memberships->sole()->final_amount;
+        $this->assertEquals(7500, $firstShare);
+        $this->assertEquals(7500, $secondShare);
+        $this->assertEquals(15000, $firstShare + $secondShare);
         $history = new EnrollmentHistory();
         $this->assertSame([$second->id], $history->joinedWith($first)[$first->memberships->sole()->id]->modelKeys());
         $this->assertSame([$first->id], $history->joinedWith($second)[$second->memberships->sole()->id]->modelKeys());
