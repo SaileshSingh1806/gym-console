@@ -905,3 +905,96 @@
     @keyframes faq-answer {from {opacity:0;transform:translateY(-4px)}}
 }
 </style>
+
+<style>
+/* Shared public navigation and footer */
+.marketing-site header.site-nav,.marketing-site footer.site-footer {
+    background:#fff!important; border-color:#dedede!important; color:#101010;
+    font:500 16px/1.4 Inter,system-ui,sans-serif;letter-spacing:-.02em;
+}
+.site-nav .site-wrap,.site-footer .site-wrap {width:92%;max-width:1480px;margin:auto}
+.marketing-site header.site-nav {position:sticky;top:0;z-index:60;border-bottom:1px solid}
+.site-nav-row {display:flex;align-items:center;justify-content:space-between;min-height:80px;gap:20px}
+.marketing-site header.site-nav .site-brand img {display:block;width:112px;height:auto;filter:none;opacity:1}
+.site-desktop-nav,.site-nav-actions,.site-resources summary {display:flex;align-items:center;gap:clamp(18px,2.8vw,48px)}
+.marketing-site header.site-nav .site-nav-actions {gap:24px;height:auto}
+.marketing-site header.site-nav .site-nav-row :is(a,summary) {color:#111!important;text-decoration:none}
+.site-nav summary {cursor:pointer;list-style:none}
+.site-nav summary::-webkit-details-marker {display:none}
+.site-nav summary::after {content:none}
+.site-resources {position:relative}
+.site-resources summary {gap:7px;min-height:44px}
+.site-resources[open] summary svg {transform:rotate(180deg)}
+.site-resources > div,.site-mobile-nav nav {
+    position:absolute;top:100%;background:white;border:1px solid #ddd;
+    padding:10px;box-shadow:0 10px 28px #0002;border-radius:14px;
+}
+.site-resources > div {left:-18px;min-width:220px}
+.site-resources a,.site-mobile-nav nav > a {display:flex;align-items:center;justify-content:space-between;padding:11px 13px;border-radius:8px}
+.marketing-site header.site-nav .site-nav-row a:is(.site-button,.site-compact-demo) {
+    background:#080808!important;color:white!important;display:inline-flex;align-items:center;
+    justify-content:center;gap:6px;border-radius:99px;min-height:44px;padding:10px 22px;font-weight:600;
+}
+.marketing-site header.site-nav .site-nav-row :is(a:hover,summary:hover,a[aria-current]) {
+    text-decoration:underline;text-underline-offset:5px;box-shadow:none
+}
+.site-nav .site-compact-actions,.site-menu-close,.site-mobile-nav[open] .site-menu-open {display:none}
+.site-mobile-nav[open] .site-menu-close {display:block}
+.site-mobile-nav summary {display:grid;place-items:center;width:44px;height:44px}
+.site-mobile-nav nav {right:4%;width:min(92%,380px);max-height:calc(100dvh - 80px);overflow:auto}
+.site-menu-label {display:block;padding:10px 13px;color:#555;font-size:14px}
+.site-menu-account {display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.site-menu-account a {text-align:center;padding:12px;border:1px solid #ddd;border-radius:99px}
+.site-mobile-nav .site-button {width:100%}
+.marketing-site footer.site-footer {border-top:1px solid;padding:clamp(40px,5vw,80px) 0 28px;color:#515151;font-weight:400}
+.site-footer-grid {display:grid;grid-template-columns:2.2fr 1fr 1.15fr 1.22fr;gap:32px}
+.site-footer a {color:inherit;display:inline-block;text-decoration:none;padding-block:5px}
+.site-footer a:hover {text-decoration:underline;text-underline-offset:4px}
+.site-footer h4,.site-footer-brand > a {color:#090909;font-size:20px;font-weight:700;margin:0 0 14px}
+.site-footer-brand > a {font-size:clamp(26px,2.6vw,40px);letter-spacing:-.055em;line-height:1.05;padding:0}
+.site-footer-brand p {font-size:18px;max-width:32ch;margin:0 0 18px}
+.site-footer ul {margin:0;padding:0;list-style:none}
+.site-footer-bottom {margin-top:44px;border-top:1px solid #ccc;padding-top:24px;font-size:14px}
+:is(.site-nav,.site-footer,.hub-invite) :is(a,summary):focus-visible {outline:3px solid #4285ff;outline-offset:3px}
+@media(max-width:1000px) {
+    .site-nav-row {min-height:68px;gap:8px}
+    .site-desktop-nav,.site-nav-actions {display:none}
+    .marketing-site header.site-nav .site-compact-actions {display:flex;align-items:center;gap:8px;height:auto}
+    .marketing-site header.site-nav .site-brand img {width:92px}
+    .marketing-site header.site-nav .site-nav-row a.site-compact-demo {padding:9px 14px;font-size:14px}
+    .site-footer-grid {grid-template-columns:repeat(3,1fr)}
+    .site-footer-brand {grid-column:1/-1}
+}
+@media(max-width:650px) {
+    .site-footer-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 14px}
+    .site-footer-grid > div:last-child {grid-column:1/-1}
+    .site-footer a {padding-block:9px;overflow-wrap:anywhere}
+    .site-footer h4 {margin-bottom:4px}
+}
+@media(max-width:340px) {
+    .marketing-site header.site-nav .site-nav-row a.site-compact-demo {display:none}
+}
+.marketing-site main .hub-invite {
+    position:relative;isolation:isolate;overflow:hidden;background:#090909;color:white;text-align:center;
+    padding:clamp(72px,7.5vw,150px) 4%;font-family:Inter,system-ui,sans-serif;
+}
+.marketing-site .hub-invite > img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1}
+.marketing-site main #invite-title {font-size:clamp(32px,4.15vw,90px);line-height:1.05;font-weight:700;letter-spacing:-.055em;margin:0;color:white}
+.marketing-site main .hub-invite p {font-size:clamp(16px,1.65vw,32px);line-height:1.4;color:#ddd;margin:1em auto 1.35em;max-width:52ch;text-wrap:balance}
+.hub-invite > div {display:flex;flex-wrap:wrap;justify-content:center;gap:16px}
+.marketing-site .hub-invite a {display:inline-flex;align-items:center;justify-content:center;min-width:10em;min-height:46px;background:white;color:black;padding:.68em 1.65em;border:2px solid white;border-radius:99px;font-size:clamp(16px,1.6vw,30px);font-weight:600}
+.marketing-site .hub-invite a + a {background:transparent;color:white}
+.hub-invite a:hover {text-decoration:underline;text-underline-offset:4px}
+@media(max-width:850px) {
+    .marketing-site .hub-invite > img {object-position:82% center;opacity:.4}
+    .marketing-site main #invite-title {font-size:clamp(30px,7vw,50px);text-wrap:balance}
+    .hub-invite > div {gap:10px}
+    .marketing-site .hub-invite a {min-width:0;padding-inline:1.15em}
+}
+@media(prefers-reduced-motion:no-preference) {
+    @supports (animation-timeline:view()) {
+        .hub-invite > img {animation:invite-pan linear both;animation-timeline:view()}
+        @keyframes invite-pan {from{transform:scale(1.08) translateY(-3%)}to{transform:scale(1.08) translateY(3%)}}
+    }
+}
+</style>

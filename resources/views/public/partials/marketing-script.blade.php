@@ -35,7 +35,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function schedule() { if (!pending) { pending = true; requestAnimationFrame(update); } }
   addEventListener('scroll', schedule, {passive:true});
   addEventListener('resize', schedule, {passive:true});
-  const headerMenus = [...root.querySelectorAll('.mh-nav details')];
+  const headerMenus = [...root.querySelectorAll('.site-nav details')];
   document.addEventListener('click', event => {
     headerMenus.forEach(menu => { if (menu.open && !menu.contains(event.target)) menu.open = false; });
   });

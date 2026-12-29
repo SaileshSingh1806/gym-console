@@ -145,9 +145,15 @@
             </div>
         </div>
     </section>
-    <section class="mh-final-cta"><div class="mh-wrap">
-        <p class="mh-kicker">Your next chapter</p><h2>Run a better gym.<span>Build a stronger business.</span></h2><p>See how GymDesk Hub can work for your fitness business.</p>
-        <div class="mh-final-actions"><a class="mh-button" href="{{ route('contact') }}">Book a Demo ↗</a><a class="mh-button mh-outline" href="{{ route('register') }}">Start Free</a></div>
-    </div></section>
+    <section class="hub-invite" aria-labelledby="invite-title">
+        <img src="{{ asset('images/marketing/gym-invite.webp') }}" width="2172" height="724"
+             loading="lazy" decoding="async" alt="">
+        <h2 id="invite-title">Run a better gym.<br>Build a stronger business.</h2>
+        <p>See how GymDesk Hub can work for your fitness business.</p>
+        <div>
+            <a href="{{ route('contact') }}">Book a Demo ↗</a>
+            <a href="{{ route('register') }}">Start Free</a>
+        </div>
+    </section>
 
 </x-guest-layout>
