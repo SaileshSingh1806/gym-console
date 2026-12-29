@@ -647,3 +647,65 @@
     .tour-brand {font-size:3.8cqw}
 }
 </style>
+
+<style>
+.marketing-site main .feature-gallery {background:#fff;color:#101010;padding:clamp(48px,6vw,100px) 4%;font-family:Inter,system-ui,sans-serif}
+.feature-inner {max-width:1400px;margin:auto;container-type:inline-size}
+.feature-inner > div:first-child {font-size:clamp(16px,2cqw,26px);font-weight:600;color:#606060}
+.marketing-site main #features-heading {color:black;margin:.28em 0 .6em;font-size:clamp(28px,5.3cqw,76px);line-height:1.04;letter-spacing:-.055em;font-weight:700}
+#features-heading span {color:#555}
+.feature-tiles {display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:1.35cqw}
+.feature-tiles article {display:flex;flex-direction:column;grid-column:span 6;background:#efefef;overflow:hidden;border-radius:clamp(16px,2cqw,30px);padding-top:2cqw}
+.feature-tiles article:is(:first-child,:nth-child(4)) {grid-column:span 7}
+.feature-tiles article:is(:nth-child(2),:nth-child(3)) {grid-column:span 5}
+.feature-tiles article:is(:nth-child(2),:nth-child(4)) {background:#101010;color:white}
+.feature-label {font-size:2cqw;font-weight:600;letter-spacing:-.035em;margin:0 3cqw .5em}
+.marketing-site main .feature-gallery h3 {font-size:3.35cqw;line-height:1.06;font-weight:700;color:inherit;letter-spacing:-.05em;margin:0 3cqw 1.6cqw}
+.feature-art {margin-top:auto;background-image:url("{{ asset('images/marketing/feature-gallery.webp') }}");background-repeat:no-repeat}
+ /* Windows into the approved 1122 × 1402 artwork, excluding the original headings. */
+.feature-tiles article:nth-child(1) .feature-art {
+    aspect-ratio:614/275; background-size:182.73616% auto;
+    background-position:5.31496% 27.59539%;
+}
+.feature-tiles article:nth-child(2) .feature-art {
+    aspect-ratio:434/245; background-size:258.52535% auto;
+    background-position:95.78488% 29.47277%;
+}
+.feature-tiles article:nth-child(3) .feature-art {
+    aspect-ratio:439/218; background-size:255.58087% auto;
+    background-position:4.09956% 62.50000%;
+}
+
+.feature-tiles article:nth-child(5) .feature-art {
+    aspect-ratio:521/201; background-size:215.35509% auto;
+    background-position:4.65890% 90.84097%;
+}
+.feature-tiles article:nth-child(6) .feature-art {
+    aspect-ratio:524/195; background-size:214.12214% auto;
+    background-position:95.31773% 90.96935%;
+}
+.feature-chart {margin:auto 3cqw 0;font-size:4.3cqw;letter-spacing:-.05em}
+.feature-chart svg {display:block;width:100%}
+.feature-end {display:flex;align-items:center;justify-content:space-between;gap:18px;margin-top:3cqw}
+.marketing-site main .feature-end h3 {margin:0;font-size:clamp(24px,3.5cqw,50px)}
+.feature-end a {background:black;color:white;border-radius:99px;padding:.8em 1.45em;font-size:clamp(14px,1.65cqw,22px);font-weight:500;white-space:nowrap}
+.feature-end a:hover {text-decoration:underline}
+.feature-gallery :focus-visible {outline:3px solid #2563eb;outline-offset:4px}
+@media(max-width:760px) {
+    .marketing-site main #features-heading {font-size:min(8.6cqw,48px)}
+    .feature-tiles {display:flex;overflow-x:auto;gap:14px;scroll-snap-type:x mandatory;padding-bottom:12px}
+    .feature-tiles article {flex:0 0 min(91%,410px);padding-top:22px;scroll-snap-align:start;min-width:0}
+    .feature-label {font-size:16px;margin-inline:20px}
+    .marketing-site main .feature-tiles h3 {font-size:clamp(22px,6.7cqw,32px);margin:0 20px 16px}
+    .feature-chart {font-size:32px;margin-inline:20px}
+    .feature-end {align-items:start;flex-direction:column;margin-top:24px}
+}
+@media(prefers-reduced-motion:no-preference) {
+    @supports (animation-timeline:view()) {
+        .feature-tiles article {animation:feature-in linear both;animation-timeline:view();animation-range:entry 0% entry 24%}
+        .feature-trend {stroke-dasharray:1;animation:feature-line linear both;animation-timeline:view();animation-range:entry 0% entry 100%}
+        @keyframes feature-in {from{opacity:.45;transform:translateY(12px)}to{opacity:1;transform:none}}
+        @keyframes feature-line {from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+    }
+}
+</style>
