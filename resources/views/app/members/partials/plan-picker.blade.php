@@ -180,6 +180,7 @@ window.setupGymPlanPicker = function(root, plans, currency) {
     <select name="membership_plan_id" x-model="{{ $key }}" @change="$nextTick(() => {{ $existing ? 'onExistingPlanChange' : 'onPlanChange' }}())" class="w-full rounded-xl bg-raised border-line text-xs">
         <option value="">{{ $existing ? 'Select plan (optional)' : 'Select plan' }}</option>
         @foreach($membershipPlans as $p)
+            @continue($existing && $p->requiresFullGroup())
             <option value="{{ $p->id }}">{{ $p->name }} · {{ $currency }}{{ number_format($p->price,2) }}</option>
         @endforeach
     </select>
