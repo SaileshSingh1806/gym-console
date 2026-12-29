@@ -76,16 +76,34 @@
             <a href="{{ route('features') }}">Explore integrations ↗</a>
         </div>
     </section>
-    <section class="mh-wrap mh-finish mh-why">
-        <p class="mh-kicker">Why GymDesk Hub</p><h2>Built for fitness.<span>Designed for business.</span></h2>
-        <p class="mh-finish-lead">Your focus belongs on your members, your team and your growth. We build the technology that helps you stay focused on what matters.</p>
-        <div class="mh-why-grid">
-            <div class="mh-why-photo"><img data-marketing-parallax src="{{ file_exists(public_path('assets/img/marketing-gym.webp')) ? asset('assets/img/marketing-gym.webp') : 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=1200&q=80' }}" alt="Gym interior with strength training equipment" loading="lazy" decoding="async"><div><h3>Your ambition.<br>Our technology.</h3><p>Built around the way fitness businesses operate.</p></div></div>
-            <div>@foreach([['Fitness comes first.','A dedicated platform built around the everyday needs of gym owners, trainers and fitness businesses.'],['Simple by design.','Spend less time navigating complicated software and more time running your business.'],['Connected operations.','Bring memberships, payments, attendance and reporting into one organized workspace.'],['Ready for what’s next.','Manage your business today with a platform designed to support your evolving operational needs.']] as $i=>[$heading,$description])
-                <article class="mh-why-reason"><span>0{{ $i+1 }} /</span><div><h3>{{ $heading }}</h3><p>{{ $description }}</p></div></article>
-            @endforeach</div>
+    <section class="hub-why" aria-labelledby="why-title">
+        <div class="why-inner">
+            <div class="why-intro">
+                <div>
+                    <span>Why GymDesk Hub</span>
+                    <h2 id="why-title">Built for fitness.<br><span>Designed for business.</span></h2>
+                </div>
+                <a href="{{ route('contact') }}">Book a demo ↗</a>
+            </div>
+            <div class="why-layout">
+                <div class="why-picture" aria-hidden="true">
+                    <div class="why-photo"></div>
+                </div>
+                <ol>
+                    @foreach ([
+                        ['A faster front desk.', 'Check a membership, renew a plan or record a payment while the member is with you.'],
+                        ['A clear day for trainers.', 'Trainers can see their sessions and assigned members in one place.'],
+                        ['Fewer missed renewals.', 'See whose plan expires soon and follow up before it ends.'],
+                        ['One view across branches.', 'Compare attendance and collections across your locations.'],
+                    ] as [$title, $copy])
+                        <li>
+                            <span aria-hidden="true">0{{ $loop->iteration }}</span>
+                            <div><h3>{{ $title }}</h3><p>{{ $copy }}</p></div>
+                        </li>
+                    @endforeach
+                </ol>
+            </div>
         </div>
-        <div class="mh-finish-end"><h3>More than software.<span>A better way to operate.</span></h3><a class="mh-button" href="{{ route('about') }}">Get to Know Us ↗</a></div>
     </section>
     <section class="mh-finish mh-home-pricing"><div class="mh-wrap">
         <p class="mh-kicker">Pricing &amp; plans</p><h2>Invest in your business.<span>Not complexity.</span></h2>

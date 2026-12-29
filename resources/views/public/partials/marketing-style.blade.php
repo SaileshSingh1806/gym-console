@@ -755,3 +755,59 @@
     }
 }
 </style>
+
+<style>
+.marketing-site main .hub-why {
+    background:#fff;color:#111;padding:clamp(48px,6vw,96px) 4%;
+    font:500 clamp(16px,1.8vw,28px)/1.3 Inter,system-ui,sans-serif;
+    letter-spacing:-.025em;
+}
+.why-inner {max-width:1420px;margin:auto}
+.why-intro {display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin-bottom:clamp(32px,5vw,80px)}
+.why-intro span,.why-layout li > span {color:#5a5a5a}
+.why-intro > div > span {font-weight:600}
+.marketing-site main #why-title {
+    margin:.25em 0 0;color:black;letter-spacing:-.06em;
+    font:700 min(5.85vw,90px)/1.01 Inter,system-ui,sans-serif;
+}
+.why-intro a {
+    display:inline-flex;align-items:center;min-height:44px;padding:.6em 1.4em;border-radius:99px;
+    background:#090909;color:white;font-size:clamp(16px,1.7vw,26px);white-space:nowrap;
+}
+.why-intro a:hover {text-decoration:underline;text-underline-offset:4px}
+.why-intro a:focus-visible {outline:3px solid #2563eb;outline-offset:4px}
+.why-layout {display:grid;grid-template-columns:52fr 45fr;gap:3%}
+.why-picture {position:relative;border-radius:clamp(16px,1.6vw,25px);overflow:hidden;min-height:min(39vw,600px)}
+/* Frame only the reception photo within the approved 1536 × 1024 composition.
+   The inner crop is 700 × 560 at (77,384), with room for motion. */
+.why-photo {
+    position:absolute;top:50%;left:50%;width:100%;aspect-ratio:5/4;
+    transform:translate(-50%,-50%);background:url("{{ asset('images/marketing/why-reception.webp') }}") 9.21% 82.76% / 219.4286% auto no-repeat;
+}
+.why-picture {container-type:size}
+@supports (width:1cqh) {
+    .why-photo {width:max(100cqw,125cqh)}
+}
+.why-layout ol {padding:0;margin:0;list-style:none;display:flex;flex-direction:column}
+.why-layout li {display:grid;grid-template-columns:12% 1fr;flex:1;padding:1em 0;align-content:center}
+.why-layout li + li {border-top:1px solid #ccc}
+.why-layout li:first-child {padding-top:0}
+.why-layout li:last-child {padding-bottom:0}
+.marketing-site main .hub-why h3 {margin:0 0 .16em;color:#080808;letter-spacing:-.045em;font:700 clamp(22px,2.35vw,36px)/1.12 Inter,system-ui,sans-serif}
+.marketing-site main .hub-why p {margin:0;color:#464646;font:400 clamp(16px,1.55vw,24px)/1.3 Inter,system-ui,sans-serif;letter-spacing:-.02em}
+@media(max-width:900px) {
+    .why-intro {flex-direction:column;align-items:flex-start}
+    .marketing-site main #why-title {font-size:min(8.6vw,62px)}
+    .why-layout {grid-template-columns:1fr;gap:28px}
+    .why-picture {width:100%;aspect-ratio:5/4}
+    .why-layout li {grid-template-columns:40px 1fr;flex:auto}
+}
+@media(prefers-reduced-motion:no-preference) {
+    @supports (animation-timeline:view()) {
+        .why-photo {animation:why-pan linear both;animation-timeline:view();animation-range:cover}
+        .why-layout li {animation:why-row linear both;animation-timeline:view();animation-range:entry 0% entry 70%}
+        @keyframes why-pan {from{translate:0 -1.5%}to{translate:0 1.5%}}
+        @keyframes why-row {from{opacity:.45;translate:0 12px}to{opacity:1;translate:0 0}}
+    }
+}
+</style>
