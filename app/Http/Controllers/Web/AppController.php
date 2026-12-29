@@ -879,14 +879,21 @@ class AppController extends Controller
                 'notes' => 'nullable|string|max:500',
             ]);
 
+            $plan = empty($validated['membership_plan_id']) ? null : MembershipPlan::where('tenant_id', $tenant->id)
+                ->findOrFail($validated['membership_plan_id']);
+            if ($plan?->requiresFullGroup()) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'membership_plan_id' => 'This plan requires all '.$plan->registrationCapacity().' members. Use the group registration form.',
+                ]);
+            }
+
             try {
                 $member = Member::findOrFail($validated['existing_member_id']);
                 if (! empty($validated['branch_id'])) {
                     $member->update(['branch_id' => $validated['branch_id'], 'status' => 'ACTIVE']);
                 }
 
-                if (! empty($validated['membership_plan_id'])) {
-                    $plan = MembershipPlan::findOrFail($validated['membership_plan_id']);
+                if ($plan) {
                     $membershipOptions = [
                         'start_date' => $validated['start_date'] ?? now()->toDateString(),
                         'discount' => (float) ($validated['discount'] ?? 0),
@@ -1024,9 +1031,8 @@ class AppController extends Controller
         $plan = empty($validated['membership_plan_id']) ? null : MembershipPlan::where('tenant_id', $tenant->id)
             ->findOrFail($validated['membership_plan_id']);
         $groupInputs = [];
-        if ($plan && (in_array($plan->plan_type, ['duo', 'family', 'group'], true) || $plan->max_members > 1)) {
-            $limit = $plan->plan_type === 'duo' ? 1 : ($plan->max_members > 1 ? $plan->max_members - 1 : 3);
-            $groupRules = ['group_members' => "required|array|list|min:1|max:$limit", 'group_members.*' => 'required|array'];
+        if ($plan && $plan->registrationCapacity() > 1) {
+            $groupRules = ['group_members' => $plan->additionalMemberRules(), 'group_members.*' => 'required|array'];
             $profileRules['phone'] = ['required', 'string', 'max:30', 'distinct', 'different:phone',
                 Rule::unique('members', 'phone')->where('tenant_id', $tenant->id)];
             $profileRules['member_code'] = ['nullable', 'string', 'max:50', 'distinct', 'different:member_code',
@@ -1036,7 +1042,11 @@ class AppController extends Controller
             foreach ($profileRules as $field => $rule) {
                 $groupRules["group_members.*.$field"] = $rule;
             }
-            $groupInputs = $request->validate($groupRules)['group_members'];
+            $countMessage = 'This package requires exactly '.$plan->registrationCapacity().' members including the primary member. Complete all member profiles.';
+            $groupInputs = $request->validate($groupRules, [
+                'group_members.required' => $plan->requiresFullGroup() ? $countMessage : 'Add at least one family member.',
+                'group_members.size' => $countMessage,
+            ])['group_members'];
             $phones = [];
             foreach (array_merge([$validated], array_values($groupInputs)) as $person) {
                 $number = preg_replace('/\D/', '', $person['phone']);

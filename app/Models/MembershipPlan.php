@@ -35,6 +35,28 @@ class MembershipPlan extends Model
         'max_members' => 'integer',
     ];
 
+    public function registrationCapacity(): int
+    {
+        if ($this->plan_type === 'duo') {
+            return 2;
+        }
+
+        return $this->max_members > 1 ? (int) $this->max_members
+            : (in_array($this->plan_type, ['family', 'group'], true) ? 4 : 1);
+    }
+
+    public function requiresFullGroup(): bool
+    {
+        return $this->registrationCapacity() > 1 && $this->plan_type !== 'family';
+    }
+
+    public function additionalMemberRules(): string
+    {
+        $slots = $this->registrationCapacity() - 1;
+
+        return 'required|array|list|'.($this->requiresFullGroup() ? "size:$slots" : "min:1|max:$slots");
+    }
+
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class);

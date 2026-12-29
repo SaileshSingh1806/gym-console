@@ -42,12 +42,14 @@
 @endphp
 <section x-show="maxMembers > 1" x-cloak class="space-y-4"
          x-data="{ previous: {{ Js::from($previousPartners) }}, count: {{ max(1, $previousPartners->count()) }} }">
-    <template x-for="(slot, i) in Math.min(count, maxMembers - 1)" :key="i">
+    <p role="status" class="text-sm font-medium text-fg" x-show="selectedPlan?.full_group"
+       x-text="'This package requires exactly ' + maxMembers + ' members, including the primary member. Complete all profiles to continue.'"></p>
+    <template x-for="(slot, i) in (selectedPlan?.full_group ? maxMembers - 1 : Math.min(count, maxMembers - 1))" :key="i">
         <fieldset class="rounded-xl border border-line bg-surface p-4 sm:p-6 space-y-5 min-w-0"
                   x-data="{ person: previous[i] || {}, preview: '', snapshot: '', docs: previous[i]?.id_documents || [] }">
             <div class="flex items-center justify-between">
                 <h2 class="font-semibold text-fg" x-text="'Member ' + (i + 2) + ' of ' + maxMembers"></h2>
-                <button type="button" class="text-xs text-fg-muted" x-show="i > 0 && i === count - 1" @click="count--">Remove member</button>
+                <button type="button" class="text-xs text-fg-muted" x-show="!selectedPlan?.full_group && i > 0 && i === count - 1" @click="count--">Remove member</button>
             </div>
             <div class="flex items-center gap-3 flex-wrap text-xs">
                 <template x-if="preview"><img :src="preview" alt="Member photo" class="rounded-full w-16 h-16 object-cover"></template>
@@ -110,7 +112,7 @@
             </div>
         </fieldset>
     </template>
-    <button type="button" x-show="count < maxMembers - 1" @click="count++" class="text-sm font-semibold rounded-xl border border-line px-4 py-3">
+    <button type="button" x-show="!selectedPlan?.full_group && count < maxMembers - 1" @click="count++" class="text-sm font-semibold rounded-xl border border-line px-4 py-3">
         + Add another member
     </button>
 </section>
