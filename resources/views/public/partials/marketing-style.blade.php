@@ -491,3 +491,64 @@
 @media(max-width:760px){.marketing-site .mh-client-strip{padding:32px 0 30px}.mh-client-strip p{font-size:12px;margin-bottom:18px}.mh-client-strip .mh-client-logos{grid-auto-columns:clamp(136px,40vw,180px);gap:22px;padding:2px 2px 12px}.mh-client-strip .mh-client-logo{height:88px}.mh-client-strip .mh-client-logo img{height:72px}}
 @media(prefers-reduced-motion:reduce){.mh-client-strip .mh-client-logo img{transition:none}}
 </style>
+
+<style>
+.marketing-site main .hub-hero {
+    background:white; color:#080808; text-align:center; padding:clamp(36px,3.3vw,56px) 0 0;
+    font-family:Inter,system-ui,sans-serif;
+}
+.marketing-site main .hub-hero h1 {
+    font:700 min(6vw,100px)/.99 Inter,system-ui,sans-serif; letter-spacing:-.063em;
+    color:black; margin:0; max-width:none;
+}
+.hub-hero h1 span { display:block; color:#484848 }
+.marketing-site main .hub-hero p {
+    margin:clamp(18px,1.55vw,26px) auto 0; padding:0 18px; color:#171717;
+    font-size:clamp(16px,1.7vw,28px); letter-spacing:-.034em; line-height:1.22;
+}
+.hub-links { display:flex; align-items:center; justify-content:center; gap:2em; flex-wrap:wrap; margin:2.1vw auto 3.1vw; font-size:clamp(15px,1.35vw,22px) }
+.hub-links a { color:black; text-decoration:none; padding:.6em 0; font-weight:500; line-height:1.25 }
+.hub-links a:first-child { background:black; color:white; border-radius:99px; padding-inline:1.75em }
+.hub-links a:hover { text-decoration:underline; text-underline-offset:4px }
+.hub-links a:focus-visible { outline:3px solid #2563eb; outline-offset:4px }
+.hub-screen {
+    container-type:inline-size; position:relative; overflow:hidden; width:min(79%,1320px); margin:auto;
+    background:#080808; padding: min(1.4vw,23px); border:2px solid #777; border-radius:min(2.9vw,48px);
+    box-shadow:inset 0 0 0 2px #222;
+}
+.hub-screen::after { content:""; position:absolute; top:0; left:45%; width:10%; height:2.65cqw; background:#080808; border-radius:0 0 .7cqw .7cqw }
+.hub-workspace { display:grid; grid-template-columns:18% 1fr; overflow:hidden; border-radius:1.5cqw; background:#f7f7f5; text-align:left; font-size:1.02cqw; line-height:1.4; color:#5c5f66 }
+.hub-workspace svg { width:1.25cqw; height:1.25cqw; flex:none }
+.hub-side { background:white; border-right:1px solid #e4e4df; padding:0 .9cqw }
+.hub-side strong,.hub-bar { height:4.8cqw; display:flex; align-items:center; font-size:1.3cqw; color:#171717; font-weight:600; padding:0 1cqw; margin-bottom:1cqw }
+.hub-side div { display:flex; gap:.75cqw; align-items:center; padding:.85cqw; border-radius:.6cqw }
+.hub-side div:first-of-type { color:#171717; background:#efefeb }
+.hub-content { padding:0 1.7cqw 2cqw; min-width:0 }
+.hub-bar { background:white; margin:0 -1.7cqw 1.6cqw; padding:0 1.7cqw; border-bottom:1px solid #e4e4df }
+.hub-tenant { display:flex; align-items:center; font-weight:700; font-size:2cqw; color:#171717; gap:.8cqw }
+.hub-tenant small { background:#e0f6ea; color:#158055; border-radius:2cqw; padding:.2cqw .6cqw; font-size:.85cqw }
+.hub-workspace :is(.hub-bar,.hub-tenant) span { margin-left:auto; font-size:1cqw; font-weight:500 }
+.hub-shortcuts { display:flex; gap:.6cqw; margin:1.4cqw 0 }
+.hub-shortcuts span { padding:.55cqw 1cqw; border:1px solid #e4e4df; background:white; border-radius:.5cqw }
+.hub-shortcuts span:first-child { background:#171717; color:white }
+.hub-content strong { font-size:1.25cqw; color:#171717 }
+.hub-metrics { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:.7cqw; margin:.7cqw 0 1.4cqw }
+.hub-metrics div { padding:.9cqw; background:white; border:1px solid #e4e4df; border-top:.18cqw solid var(--tone); border-radius:.85cqw; font-size:.83cqw }
+.hub-metrics span { display:flex; justify-content:space-between; font-weight:600; font-size:.93cqw }
+.hub-metrics b { display:block; font-size:1.9cqw; margin:.35cqw 0 }
+.hub-metrics :is(b,svg) { color:var(--tone) }
+.hub-success { --tone:#158055 }
+.hub-danger { --tone:#be3636 }
+.hub-warning { --tone:#a16207 }
+.hub-neutral { --tone:#202124 }
+.hub-info { --tone:#2563eb }
+@media(max-width:760px) {
+    .marketing-site main .hub-hero h1 { font-size:10vw; line-height:1.06 }
+    .hub-hero p br { display:none }
+    .hub-hero p { max-width:420px }
+    .hub-links { gap:12px; margin:24px 0 32px; font-size:clamp(13px,3.6vw,16px) }
+    .hub-links a { min-height:44px; display:flex; align-items:center }
+    .hub-links a:first-child { padding-inline:1.2em }
+    .hub-screen { width:94% }
+}
+</style>
