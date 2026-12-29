@@ -105,12 +105,19 @@
             </div>
         </div>
     </section>
-    <section class="mh-finish mh-home-pricing"><div class="mh-wrap">
-        <p class="mh-kicker">Pricing &amp; plans</p><h2>Invest in your business.<span>Not complexity.</span></h2>
-        <p class="mh-finish-lead">Choose the right annual software plan for your gym. Compare features, limits and pricing before you register.</p>
-        @include('public.partials.marketing-plans')
-        <div class="mh-finish-end"><p>Paid plans are billed annually in INR. Applicable taxes are shown before payment. Hardware is not included in standard software subscriptions.</p><a class="mh-button" href="{{ route('pricing') }}">Compare All Plans ↗</a></div>
-    </div></section>
+    <section class="hub-pricing" aria-labelledby="plans-title">
+        <div class="hub-pricing-inner">
+            <div>Pricing &amp; plans</div>
+            <h2 id="plans-title">Invest in your business.<br><span>Not complexity.</span></h2>
+            @include('public.partials.marketing-plans', ['compactPlans' => true])
+            @if ($plans->isNotEmpty())
+                <a class="hub-compare" href="{{ route('pricing') }}#compare-plans">Compare all features ↗</a>
+                <p class="hub-terms">Paid plans are billed annually in INR. Applicable taxes are shown before payment. Hardware is not included in standard software subscriptions.</p>
+            @else
+                <a class="hub-compare" href="{{ route('contact') }}">Contact us ↗</a>
+            @endif
+        </div>
+    </section>
     {{-- Publish testimonials only after receiving genuine customer quotes and consent. --}}
     <section class="mh-finish mh-home-faq"><div class="mh-wrap mh-faq-grid">
         <div><p class="mh-kicker">Frequently asked questions</p><h2>Good questions.<span>Clear answers.</span></h2><p class="mh-finish-lead">Need more information? Our team can help.</p><a class="mh-button" href="{{ route('contact') }}">Contact Us ↗</a></div>

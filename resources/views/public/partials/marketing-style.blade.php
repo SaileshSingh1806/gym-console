@@ -811,3 +811,50 @@
     }
 }
 </style>
+
+<style>
+.marketing-site main .hub-pricing {
+    background:#f5f5f7; color:#626264; text-align:center; padding:clamp(48px,6vw,96px) 3%;
+    font:600 clamp(17px,1.9vw,29px)/1.3 Inter,system-ui,sans-serif; letter-spacing:-.03em;
+}
+.hub-pricing-inner {max-width:1440px;margin:auto}
+.marketing-site main #plans-title {
+    margin:.28em 0 .78em; color:#050505; letter-spacing:-.055em;
+    font:700 clamp(25px,4.7vw,72px)/1.06 Inter,system-ui,sans-serif;
+}
+#plans-title span {color:#555}
+.hub-pricing .gd-plan-grid {
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,max(275px,30%)),1fr));
+    gap:clamp(15px,1.5vw,24px); text-align:left;
+}
+.marketing-site .hub-pricing .gd-plan-grid > p {grid-column:1/-1;text-align:center;color:#555}
+.marketing-site .hub-pricing .plan-card {
+    --ink:#090909; --paper:white; --muted:#58585c; --rule:#c9c9cd;
+    display:flex; flex-direction:column; min-width:0; width:100%; max-width:520px; margin-inline:auto;
+    background:var(--paper); color:var(--ink); border:1px solid var(--rule);
+    border-radius:clamp(22px,2.35vw,36px); padding:clamp(22px,2.3vw,36px);
+    font-size:clamp(16px,1.58vw,24px); letter-spacing:-.02em; overflow-wrap:anywhere;
+}
+.marketing-site .hub-pricing .plan-popular {--ink:white;--paper:#0a0a0a;--muted:#eee;--rule:#777;border-color:#0a0a0a}
+.hub-pricing .plan-name {display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:1em;margin:0 0 1em}
+.marketing-site main .hub-pricing h3 {font-size:1.85em;letter-spacing:-.045em;font-weight:700;line-height:1.1;color:inherit;margin:0}
+.hub-pricing .plan-name span {background:white;color:black;border-radius:99px;padding:.25em .8em;font-size:.8em;font-weight:700}
+.marketing-site main .hub-pricing .plan-amount {color:inherit;font-size:clamp(36px,4.2vw,64px);letter-spacing:-.05em;line-height:1.07;font-weight:700}
+.marketing-site main .hub-pricing .plan-card p {color:var(--muted);font:400 1em/1.4 Inter,system-ui,sans-serif;margin:.2em 0 0;letter-spacing:-.02em}
+.hub-pricing .plan-card ul {color:inherit;border-top:1px solid var(--rule);list-style:none;font:inherit;padding:.85em 0 0;margin:1em 0 1.5em}
+.hub-pricing .plan-card li {margin:0 0 .4em}
+.hub-pricing .plan-card li:nth-child(4) {border-top:1px solid var(--rule);margin-top:.85em;padding-top:.85em}
+.hub-pricing .plan-benefit {display:flex;gap:.7em;font-weight:400}
+.marketing-site .hub-pricing .plan-card a {
+    display:flex;align-items:center;justify-content:center;margin-top:auto;padding:.6em;min-height:46px;
+    color:#090909;background:white;border:1px solid var(--ink);border-radius:99px;font-size:1.12em;font-weight:700;
+}
+.marketing-site .hub-pricing .hub-compare {display:inline-block;margin-top:1em;padding:.4em;color:#505054}
+.hub-pricing a:hover {text-decoration:underline;text-underline-offset:4px}
+.hub-pricing a:focus-visible {outline:3px solid #4285ff;outline-offset:4px}
+.marketing-site main .hub-pricing .hub-terms {font-size:14px;font-weight:400;letter-spacing:0;margin:12px auto 0;max-width:75ch;text-wrap:balance}
+@media(max-width:920px) {
+    .hub-pricing .gd-plan-grid {grid-template-columns:1fr}
+    .marketing-site main #plans-title {font-size:min(8vw,48px)}
+}
+</style>
