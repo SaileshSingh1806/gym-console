@@ -13,9 +13,20 @@
             <p>Built for forward-thinking fitness businesses</p>
             {{-- Publish only brands whose customer relationship and logo permission are confirmed. --}}
             <div class="mh-client-logos" data-mh-swipe tabindex="0" role="region" aria-label="Fitness brand logos, swipe to browse">
-                @foreach(['armour-gym'=>'Armour Gym','alpha-fitness-studio'=>'Alpha Fitness Studio','avengers-the-gym'=>'Avengers The Gym','origin-gym'=>'Origin Gym','pulse-fitness'=>'Pulse Fitness'] as $logo => $name)
-                    <div class="mh-client-logo {{ $logo === 'armour-gym' ? 'mh-client-logo-dark' : '' }}">
-                        <img src="{{ asset('images/brands/'.$logo.'.png') }}" alt="{{ $name }}" width="180" height="80" loading="lazy" decoding="async">
+                <div class="mh-client-logo mh-client-logo-dark">
+                    <img src="{{ asset('images/brands/armour-gym.png') }}" alt="Armour Gym" width="823" height="548" loading="lazy" decoding="async">
+                </div>
+                {{-- Pixel coordinates in the 2172 × 724 monochrome artwork. --}}
+                @foreach([
+                    'Alpha Fitness Studio' => '512 296 384 288',
+                    'Avengers The Gym' => '914 300 384 288',
+                    'Origin Gym' => '1316 332 384 208',
+                    'Pulse Fitness' => '1741 307 384 288',
+                ] as $name => $bounds)
+                    <div class="mh-client-logo">
+                        <svg class="brand-window" viewBox="{{ $bounds }}" role="img" aria-label="{{ $name }}" overflow="hidden">
+                            <image href="{{ asset('images/brands/fitness-marks-v2.webp') }}" width="2172" height="724"/>
+                        </svg>
                     </div>
                 @endforeach
             </div>

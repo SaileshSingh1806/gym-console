@@ -500,9 +500,12 @@
 .mh-client-strip .mh-client-logo {
     display:grid; place-items:center; min-width:0; scroll-snap-align:center;
 }
+.mh-client-strip .mh-client-logo .brand-window {
+    display:block; width:100%; max-width:192px; height:auto; overflow:hidden;
+}
 .mh-client-strip .mh-client-logo img {
-    width:100%; max-width:210px; height:clamp(86px,10vw,150px);
-    object-fit:contain; filter:brightness(0); opacity:.83; transform:none;
+    width:100%; max-width:192px; height:auto;
+    object-fit:contain; opacity:.83; transform:none;
     scroll-snap-align:none;
 }
 /* Preserve the reversed 24-7 lettering on Armour's white artwork. */
@@ -514,7 +517,6 @@
         grid-template-columns:none; grid-auto-flow:column; grid-auto-columns:clamp(122px,36vw,174px);
         overflow-x:auto; scroll-snap-type:x proximity; gap:22px; padding:2px 2px 12px;
     }
-    .mh-client-strip .mh-client-logo img {height:94px}
 }
 @media(max-width:760px) and (prefers-reduced-motion:no-preference) {
     .mh-client-strip .mh-client-logos {scroll-behavior:smooth}
