@@ -482,12 +482,230 @@
 .marketing-site.wp-editorial header.mh-nav .mh-brand img{filter:grayscale(1) brightness(0) invert(1);opacity:1}
 
 /* Editorial client strip: open layout, original artwork, no cards. */
-.marketing-site .mh-client-strip{padding:52px 0 56px;background:#fff;border-bottom:1px solid #ededed}
-.mh-client-strip p{font-size:14px;letter-spacing:.015em;font-weight:500;color:#626262;margin-bottom:30px}
-.mh-client-strip .mh-client-logos{gap:clamp(16px,3vw,48px);align-items:center}
-.mh-client-strip .mh-client-logo{display:flex;align-items:center;justify-content:center;min-width:0;height:104px;padding:8px 4px;background:transparent;border:0;scroll-snap-align:center}
-.mh-client-strip .mh-client-logo img{width:100%;max-width:180px;height:86px;object-fit:contain;filter:grayscale(1);opacity:1;transform:none;transition:filter .2s ease}
-.mh-client-strip .mh-client-logo img:hover{filter:none}
-@media(max-width:760px){.marketing-site .mh-client-strip{padding:32px 0 30px}.mh-client-strip p{font-size:12px;margin-bottom:18px}.mh-client-strip .mh-client-logos{grid-auto-columns:clamp(136px,40vw,180px);gap:22px;padding:2px 2px 12px}.mh-client-strip .mh-client-logo{height:88px}.mh-client-strip .mh-client-logo img{height:72px}}
-@media(prefers-reduced-motion:reduce){.mh-client-strip .mh-client-logo img{transition:none}}
+.marketing-site main .mh-client-strip {
+    padding:clamp(36px,4.5vw,76px) 0;
+    border-block:1px solid #e5e5e5;
+    background:#fff;
+}
+.marketing-site main .mh-client-strip p {
+    margin:0 auto clamp(28px,4vw,60px);
+    color:#626262; text-align:center; text-wrap:balance;
+    font:500 clamp(16px,1.7vw,26px)/1.35 Inter,system-ui,sans-serif;
+    letter-spacing:-.025em;
+}
+.mh-client-strip .mh-client-logos {
+    grid-template-columns:repeat(5,minmax(0,1fr));
+    align-items:center; gap:clamp(20px,3.4vw,56px);
+}
+.mh-client-strip .mh-client-logo {
+    display:grid; place-items:center; min-width:0; scroll-snap-align:center;
+}
+.mh-client-strip .mh-client-logo img {
+    width:100%; max-width:210px; height:clamp(86px,10vw,150px);
+    object-fit:contain; filter:brightness(0); opacity:.83; transform:none;
+    scroll-snap-align:none;
+}
+/* Preserve the reversed 24-7 lettering on Armour's white artwork. */
+.mh-client-strip .mh-client-logo-dark img {
+    filter:grayscale(1) invert(1) brightness(.8);
+}
+@media(max-width:760px) {
+    .mh-client-strip .mh-client-logos {
+        grid-template-columns:none; grid-auto-flow:column; grid-auto-columns:clamp(122px,36vw,174px);
+        overflow-x:auto; scroll-snap-type:x proximity; gap:22px; padding:2px 2px 12px;
+    }
+    .mh-client-strip .mh-client-logo img {height:94px}
+}
+@media(max-width:760px) and (prefers-reduced-motion:no-preference) {
+    .mh-client-strip .mh-client-logos {scroll-behavior:smooth}
+}
+</style>
+
+<style>
+.marketing-site main .hub-hero {
+    background:white; color:#080808; text-align:center; padding:clamp(36px,3.3vw,56px) 0 0;
+    font-family:Inter,system-ui,sans-serif;
+}
+.marketing-site main .hub-hero h1 {
+    font:700 min(6vw,100px)/.99 Inter,system-ui,sans-serif; letter-spacing:-.063em;
+    color:black; margin:0; max-width:none;
+}
+.hub-hero h1 span { display:block; color:#484848 }
+.marketing-site main .hub-hero p {
+    margin:clamp(18px,1.55vw,26px) auto 0; padding:0 18px; color:#171717;
+    font-size:clamp(16px,1.7vw,28px); letter-spacing:-.034em; line-height:1.22;
+}
+.hub-links { display:flex; align-items:center; justify-content:center; gap:2em; flex-wrap:wrap; margin:2.1vw auto 3.1vw; font-size:clamp(15px,1.35vw,22px) }
+.hub-links a { color:black; text-decoration:none; padding:.6em 0; font-weight:500; line-height:1.25 }
+.hub-links a:first-child { background:black; color:white; border-radius:99px; padding-inline:1.75em }
+.hub-links a:hover { text-decoration:underline; text-underline-offset:4px }
+.hub-links a:focus-visible { outline:3px solid #2563eb; outline-offset:4px }
+.hub-screen {
+    container-type:inline-size; position:relative; overflow:hidden; width:min(79%,1320px); margin:auto;
+    background:#080808; padding: min(1.4vw,23px); border:2px solid #777; border-radius:min(2.9vw,48px);
+    box-shadow:inset 0 0 0 2px #222;
+}
+.hub-screen::after { content:""; position:absolute; top:0; left:45%; width:10%; height:2.65cqw; background:#080808; border-radius:0 0 .7cqw .7cqw }
+.hub-workspace { display:grid; grid-template-columns:18% 1fr; overflow:hidden; border-radius:1.5cqw; background:#f7f7f5; text-align:left; font-size:1.02cqw; line-height:1.4; color:#5c5f66 }
+.hub-workspace svg { width:1.25cqw; height:1.25cqw; flex:none }
+.hub-side { background:white; border-right:1px solid #e4e4df; padding:0 .9cqw }
+.hub-side strong,.hub-bar { height:4.8cqw; display:flex; align-items:center; font-size:1.3cqw; color:#171717; font-weight:600; padding:0 1cqw; margin-bottom:1cqw }
+.hub-side div { display:flex; gap:.75cqw; align-items:center; padding:.85cqw; border-radius:.6cqw }
+.hub-side div:first-of-type { color:#171717; background:#efefeb }
+.hub-content { padding:0 1.7cqw 2cqw; min-width:0 }
+.hub-bar { background:white; margin:0 -1.7cqw 1.6cqw; padding:0 1.7cqw; border-bottom:1px solid #e4e4df }
+.hub-tenant { display:flex; align-items:center; font-weight:700; font-size:2cqw; color:#171717; gap:.8cqw }
+.hub-tenant small { background:#e0f6ea; color:#158055; border-radius:2cqw; padding:.2cqw .6cqw; font-size:.85cqw }
+.hub-workspace :is(.hub-bar,.hub-tenant) span { margin-left:auto; font-size:1cqw; font-weight:500 }
+.hub-shortcuts { display:flex; gap:.6cqw; margin:1.4cqw 0 }
+.hub-shortcuts span { padding:.55cqw 1cqw; border:1px solid #e4e4df; background:white; border-radius:.5cqw }
+.hub-shortcuts span:first-child { background:#171717; color:white }
+.hub-content strong { font-size:1.25cqw; color:#171717 }
+.hub-metrics { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:.7cqw; margin:.7cqw 0 1.4cqw }
+.hub-metrics div { padding:.9cqw; background:white; border:1px solid #e4e4df; border-top:.18cqw solid var(--tone); border-radius:.85cqw; font-size:.83cqw }
+.hub-metrics span { display:flex; justify-content:space-between; font-weight:600; font-size:.93cqw }
+.hub-metrics b { display:block; font-size:1.9cqw; margin:.35cqw 0 }
+.hub-metrics :is(b,svg) { color:var(--tone) }
+.hub-success { --tone:#158055 }
+.hub-danger { --tone:#be3636 }
+.hub-warning { --tone:#a16207 }
+.hub-neutral { --tone:#202124 }
+.hub-info { --tone:#2563eb }
+@media(max-width:760px) {
+    .marketing-site main .hub-hero h1 { font-size:10vw; line-height:1.06 }
+    .hub-hero p br { display:none }
+    .hub-hero p { max-width:420px }
+    .hub-links { gap:12px; margin:24px 0 32px; font-size:clamp(13px,3.6vw,16px) }
+    .hub-links a { min-height:44px; display:flex; align-items:center }
+    .hub-links a:first-child { padding-inline:1.2em }
+    .hub-screen { width:94% }
+}
+</style>
+
+<style>
+.marketing-site main .hub-tour {
+    background:white; color:#101010; padding:clamp(52px,7vw,112px) 4%;
+    font:400 clamp(16px,1.65vw,25px)/1.42 Inter,system-ui,sans-serif; letter-spacing:-.025em;
+}
+.hub-tour .tour-intro,.hub-tour .tour-body {
+    display:grid; align-items:center; max-width:1400px; margin:auto; gap:3%;
+}
+.hub-tour .tour-intro {grid-template-columns:59% 38%;align-items:end;margin-bottom:clamp(40px,5.6vw,88px)}
+.tour-intro span,.tour-options small {color:#616161;font-weight:600}
+.marketing-site main .hub-tour h2 {
+    font:700 min(4.95vw,76px)/1.06 Inter,system-ui,sans-serif;
+    color:black; letter-spacing:-.06em; margin:.2em 0 0;
+}
+.hub-tour h2 span {font-weight:inherit;color:#565656}
+.tour-intro a {display:block;width:fit-content;margin:.95em 0 .25em;color:black;font-weight:700;text-decoration:none}
+.tour-intro a:hover {text-decoration:underline}
+.hub-tour .tour-body {grid-template-columns:30% 67%}
+.tour-options {border-bottom:1px solid #bbb}
+.tour-options > div {border-top:1px solid #bbb}
+.tour-options button {
+    display:flex;align-items:center;gap:.72em;width:100%;padding:.85em 0;border:0;
+    background:none;cursor:pointer;color:#111;font:700 clamp(23px,2.5vw,38px)/1.25 Inter,system-ui,sans-serif;
+    letter-spacing:-.045em;
+}
+.tour-options small {font-size:.7em}
+.tour-options button span {margin-left:auto;font-weight:400}
+.tour-options button:focus-visible,.tour-intro a:focus-visible {outline:3px solid #2463cd;outline-offset:3px}
+.tour-options > div > div {color:#555;padding-bottom:1.8em}
+.tour-stage {min-width:0;background:#eff0f3;padding:5% 5.5%;border-radius:22px;container-type:inline-size}
+.tour-window {background:white;border:1px solid #ccc;border-radius:1.7cqw;box-shadow:0 8px 22px #0001;font-size:2.25cqw;line-height:1.3;letter-spacing:-.02em}
+.tour-brand {padding:1.3cqw 4%;font-size:3cqw;font-weight:700;border-bottom:1px solid #dedede}
+.tour-brand span {color:#555;font-weight:500}
+.tour-data {padding:2.6cqw 4% 1.5cqw}
+.tour-title,.tour-tabs {display:flex;align-items:center}
+.tour-title {justify-content:space-between;font-size:4.4cqw;font-weight:700;letter-spacing:-.045em}
+.tour-title span {background:#111;color:white;font-size:2.1cqw;padding:.55em 1em;border-radius:.4em;letter-spacing:0}
+.tour-tabs {gap:5cqw;color:#646464;margin-top:1cqw}
+.tour-tabs span {padding:1.55cqw 0}
+.tour-tabs span:nth-child(2) {color:black;font-weight:700;box-shadow:inset 0 -3px}
+.tour-window table {width:100%;border-collapse:collapse;font-size:inherit}
+.tour-window :is(th,td) {border-top:1px solid #ddd;text-align:left;height:8cqw;padding:0 .35cqw;white-space:nowrap}
+.tour-window thead th {height:6.6cqw;color:#565656;font-weight:600}
+.tour-avatar {display:inline-grid;place-items:center;background:#e7e7e7;border-radius:50%;width:5.7cqw;height:5.7cqw;margin-right:1cqw}
+.tour-window progress {accent-color:black;width:8cqw}
+@media(prefers-reduced-motion:no-preference){
+    .tour-window {animation:tour-enter .25s ease-out}
+    @keyframes tour-enter {from {opacity:.3;transform:translateY(5px)}}
+}
+@media(max-width:850px){
+    .hub-tour .tour-intro,.hub-tour .tour-body {grid-template-columns:100%;gap:24px}
+    .marketing-site main .hub-tour h2 {font-size:min(8.7vw,58px)}
+    .tour-stage {padding:4%;border-radius:14px}
+    .tour-options > div > div {padding-bottom:1.25em}
+}
+@media(max-width:540px){
+    .tour-window {font-size:3.1cqw}
+    .tour-title {font-size:5cqw}
+    .tour-title span {font-size:2.7cqw}
+    .tour-avatar,.tour-window progress {display:none}
+    .tour-window :is(th,td) {height:10cqw}
+    .tour-data {padding:3% 2%}
+    .tour-brand {font-size:3.8cqw}
+}
+</style>
+
+<style>
+.marketing-site main .feature-gallery {background:#fff;color:#101010;padding:clamp(48px,6vw,100px) 4%;font-family:Inter,system-ui,sans-serif}
+.feature-inner {max-width:1400px;margin:auto;container-type:inline-size}
+.feature-inner > div:first-child {font-size:clamp(16px,2cqw,26px);font-weight:600;color:#606060}
+.marketing-site main #features-heading {color:black;margin:.28em 0 .6em;font-size:clamp(28px,5.3cqw,76px);line-height:1.04;letter-spacing:-.055em;font-weight:700}
+#features-heading span {color:#555}
+.feature-tiles {display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:1.35cqw}
+.feature-tiles article {display:flex;flex-direction:column;grid-column:span 6;background:#efefef;overflow:hidden;border-radius:clamp(16px,2cqw,30px);padding-top:2cqw}
+.feature-tiles article:is(:first-child,:nth-child(4)) {grid-column:span 7}
+.feature-tiles article:is(:nth-child(2),:nth-child(3)) {grid-column:span 5}
+.feature-tiles article:is(:nth-child(2),:nth-child(4)) {background:#101010;color:white}
+.feature-label {font-size:2cqw;font-weight:600;letter-spacing:-.035em;margin:0 3cqw .5em}
+.marketing-site main .feature-gallery h3 {font-size:3.35cqw;line-height:1.06;font-weight:700;color:inherit;letter-spacing:-.05em;margin:0 3cqw 1.6cqw}
+.feature-art {margin-top:auto;background-image:url("{{ asset('images/marketing/feature-gallery.webp') }}");background-repeat:no-repeat}
+ /* Windows into the approved 1122 × 1402 artwork, excluding the original headings. */
+.feature-tiles article:nth-child(1) .feature-art {
+    aspect-ratio:614/275; background-size:182.73616% auto;
+    background-position:5.31496% 27.59539%;
+}
+.feature-tiles article:nth-child(2) .feature-art {
+    aspect-ratio:434/245; background-size:258.52535% auto;
+    background-position:95.78488% 29.47277%;
+}
+.feature-tiles article:nth-child(3) .feature-art {
+    aspect-ratio:439/218; background-size:255.58087% auto;
+    background-position:4.09956% 62.50000%;
+}
+
+.feature-tiles article:nth-child(5) .feature-art {
+    aspect-ratio:521/201; background-size:215.35509% auto;
+    background-position:4.65890% 90.84097%;
+}
+.feature-tiles article:nth-child(6) .feature-art {
+    aspect-ratio:524/195; background-size:214.12214% auto;
+    background-position:95.31773% 90.96935%;
+}
+.feature-chart {margin:auto 3cqw 0;font-size:4.3cqw;letter-spacing:-.05em}
+.feature-chart svg {display:block;width:100%}
+.feature-end {display:flex;align-items:center;justify-content:space-between;gap:18px;margin-top:3cqw}
+.marketing-site main .feature-end h3 {margin:0;font-size:clamp(24px,3.5cqw,50px)}
+.feature-end a {background:black;color:white;border-radius:99px;padding:.8em 1.45em;font-size:clamp(14px,1.65cqw,22px);font-weight:500;white-space:nowrap}
+.feature-end a:hover {text-decoration:underline}
+.feature-gallery :focus-visible {outline:3px solid #2563eb;outline-offset:4px}
+@media(max-width:760px) {
+    .marketing-site main #features-heading {font-size:min(8.6cqw,48px)}
+    .feature-tiles {display:flex;overflow-x:auto;gap:14px;scroll-snap-type:x mandatory;padding-bottom:12px}
+    .feature-tiles article {flex:0 0 min(91%,410px);padding-top:22px;scroll-snap-align:start;min-width:0}
+    .feature-label {font-size:16px;margin-inline:20px}
+    .marketing-site main .feature-tiles h3 {font-size:clamp(22px,6.7cqw,32px);margin:0 20px 16px}
+    .feature-chart {font-size:32px;margin-inline:20px}
+    .feature-end {align-items:start;flex-direction:column;margin-top:24px}
+}
+@media(prefers-reduced-motion:no-preference) {
+    @supports (animation-timeline:view()) {
+        .feature-tiles article {animation:feature-in linear both;animation-timeline:view();animation-range:entry 0% entry 24%}
+        .feature-trend {stroke-dasharray:1;animation:feature-line linear both;animation-timeline:view();animation-range:entry 0% entry 100%}
+        @keyframes feature-in {from{opacity:.45;transform:translateY(12px)}to{opacity:1;transform:none}}
+        @keyframes feature-line {from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+    }
+}
 </style>
