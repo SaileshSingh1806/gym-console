@@ -17,7 +17,7 @@ window.bindRegistrationReview = function(form, currency) {
         membership_plan_id:val('membership_plan_id'), start_date:val(existing?'start_date':'join_date'),
         discount:val('discount')
     });
-    let sequence=0, timer, approved=false, saving=false, busy=false, checked, lastQuote, lastQuery;
+    let sequence=0, timer, saving=false, busy=false, checked, lastQuote, lastQuery;
     function item(parent,label,value) {
         const line = document.createElement('div');
         line.className='flex items-start justify-between gap-4 py-1.5';
@@ -121,18 +121,21 @@ window.bindRegistrationReview = function(form, currency) {
     form.addEventListener('input',schedule);
     form.addEventListener('change',schedule);
     form.addEventListener('submit',async e=>{
-        if (approved && !saving) {saving=true;return}
+        if (form.dataset.reviewApproved === '1' && !saving) {saving=true;return}
         e.preventDefault();
         if (busy || saving || dialog.open) return;
         busy=true;
         try {await refresh(true)} finally {busy=false}
     });
+    window.addEventListener('pageshow', event => {
+        if (event.persisted) saving=false;
+    });
     find('[data-edit]').onclick=()=>dialog.close();
     find('[data-confirm]').onclick=()=>{
         dialog.close();
         if (checked!==fingerprint()) {note.textContent='Details changed. Please review again.';return}
-        approved=true;
-        try {form.requestSubmit()} finally {approved=false}
+        form.dataset.reviewApproved='1';
+        try {form.requestSubmit()} finally {delete form.dataset.reviewApproved}
     };
     schedule();
 };

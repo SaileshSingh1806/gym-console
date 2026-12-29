@@ -175,6 +175,10 @@ document.addEventListener('submit', function(e) {
         return false;
     }
 
+    // The first registration submit only opens the review dialog.
+    // Lock the form on the confirmed requestSubmit(), after validation.
+    if (form.dataset.reviewReady === '1' && form.dataset.reviewApproved !== '1') return;
+
     form.dataset.submitting = 'true';
 
     const submitBtns = form.querySelectorAll('button[type="submit"], input[type="submit"]');
