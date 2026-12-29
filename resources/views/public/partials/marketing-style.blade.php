@@ -581,3 +581,69 @@
     .hub-screen { width:94% }
 }
 </style>
+
+<style>
+.marketing-site main .hub-tour {
+    background:white; color:#101010; padding:clamp(52px,7vw,112px) 4%;
+    font:400 clamp(16px,1.65vw,25px)/1.42 Inter,system-ui,sans-serif; letter-spacing:-.025em;
+}
+.hub-tour .tour-intro,.hub-tour .tour-body {
+    display:grid; align-items:center; max-width:1400px; margin:auto; gap:3%;
+}
+.hub-tour .tour-intro {grid-template-columns:59% 38%;align-items:end;margin-bottom:clamp(40px,5.6vw,88px)}
+.tour-intro span,.tour-options small {color:#616161;font-weight:600}
+.marketing-site main .hub-tour h2 {
+    font:700 min(4.95vw,76px)/1.06 Inter,system-ui,sans-serif;
+    color:black; letter-spacing:-.06em; margin:.2em 0 0;
+}
+.hub-tour h2 span {font-weight:inherit;color:#565656}
+.tour-intro a {display:block;width:fit-content;margin:.95em 0 .25em;color:black;font-weight:700;text-decoration:none}
+.tour-intro a:hover {text-decoration:underline}
+.hub-tour .tour-body {grid-template-columns:30% 67%}
+.tour-options {border-bottom:1px solid #bbb}
+.tour-options > div {border-top:1px solid #bbb}
+.tour-options button {
+    display:flex;align-items:center;gap:.72em;width:100%;padding:.85em 0;border:0;
+    background:none;cursor:pointer;color:#111;font:700 clamp(23px,2.5vw,38px)/1.25 Inter,system-ui,sans-serif;
+    letter-spacing:-.045em;
+}
+.tour-options small {font-size:.7em}
+.tour-options button span {margin-left:auto;font-weight:400}
+.tour-options button:focus-visible,.tour-intro a:focus-visible {outline:3px solid #2463cd;outline-offset:3px}
+.tour-options > div > div {color:#555;padding-bottom:1.8em}
+.tour-stage {min-width:0;background:#eff0f3;padding:5% 5.5%;border-radius:22px;container-type:inline-size}
+.tour-window {background:white;border:1px solid #ccc;border-radius:1.7cqw;box-shadow:0 8px 22px #0001;font-size:2.25cqw;line-height:1.3;letter-spacing:-.02em}
+.tour-brand {padding:1.3cqw 4%;font-size:3cqw;font-weight:700;border-bottom:1px solid #dedede}
+.tour-brand span {color:#555;font-weight:500}
+.tour-data {padding:2.6cqw 4% 1.5cqw}
+.tour-title,.tour-tabs {display:flex;align-items:center}
+.tour-title {justify-content:space-between;font-size:4.4cqw;font-weight:700;letter-spacing:-.045em}
+.tour-title span {background:#111;color:white;font-size:2.1cqw;padding:.55em 1em;border-radius:.4em;letter-spacing:0}
+.tour-tabs {gap:5cqw;color:#646464;margin-top:1cqw}
+.tour-tabs span {padding:1.55cqw 0}
+.tour-tabs span:nth-child(2) {color:black;font-weight:700;box-shadow:inset 0 -3px}
+.tour-window table {width:100%;border-collapse:collapse;font-size:inherit}
+.tour-window :is(th,td) {border-top:1px solid #ddd;text-align:left;height:8cqw;padding:0 .35cqw;white-space:nowrap}
+.tour-window thead th {height:6.6cqw;color:#565656;font-weight:600}
+.tour-avatar {display:inline-grid;place-items:center;background:#e7e7e7;border-radius:50%;width:5.7cqw;height:5.7cqw;margin-right:1cqw}
+.tour-window progress {accent-color:black;width:8cqw}
+@media(prefers-reduced-motion:no-preference){
+    .tour-window {animation:tour-enter .25s ease-out}
+    @keyframes tour-enter {from {opacity:.3;transform:translateY(5px)}}
+}
+@media(max-width:850px){
+    .hub-tour .tour-intro,.hub-tour .tour-body {grid-template-columns:100%;gap:24px}
+    .marketing-site main .hub-tour h2 {font-size:min(8.7vw,58px)}
+    .tour-stage {padding:4%;border-radius:14px}
+    .tour-options > div > div {padding-bottom:1.25em}
+}
+@media(max-width:540px){
+    .tour-window {font-size:3.1cqw}
+    .tour-title {font-size:5cqw}
+    .tour-title span {font-size:2.7cqw}
+    .tour-avatar,.tour-window progress {display:none}
+    .tour-window :is(th,td) {height:10cqw}
+    .tour-data {padding:3% 2%}
+    .tour-brand {font-size:3.8cqw}
+}
+</style>

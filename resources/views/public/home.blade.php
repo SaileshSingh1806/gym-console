@@ -21,30 +21,7 @@
             </div>
         </div>
     </section>
-    <section class="mh-platform">
-        <div class="mh-wrap">
-            <p class="mh-kicker">The platform</p>
-            <h2>Less administration.<span>More room to grow.</span></h2>
-            <p class="mh-platform-lead">A connected workspace for every part of your fitness business. From the first member check-in to your next business milestone.</p>
-            <div class="mh-platform-showcase">
-                <div class="mh-platform-copy">
-                    <h3>Everything in your control.</h3>
-                    <p>Manage your entire gym from a single workspace, designed around the way your business operates.</p>
-                    <a href="{{ route('features') }}">Discover the platform ↗</a>
-                </div>
-                <div class="mh-platform-window">
-                    <div class="mh-platform-motion" data-marketing-parallax>
-                        <div class="mh-platform-screen"><x-marketing-visual image="hero-dashboard" alt="GymDeskHub business overview"/></div>
-                    </div>
-                </div>
-            </div>
-            <div class="mh-platform-details">
-                @foreach([['01','Manage.','Memberships, renewals and daily operations.'],['02','Automate.','Attendance, billing and repetitive tasks.'],['03','Grow.','Business insights that support better decisions.']] as [$number,$heading,$description])
-                    <article><span>{{ $number }} /</span><h3>{{ $heading }}</h3><p>{{ $description }}</p></article>
-                @endforeach
-            </div>
-        </div>
-    </section>
+    @include('public.partials.platform-tour')
     <section class="mh-wrap mh-bento">
         <p class="mh-kicker">Built for your business</p>
         <h2>Powerful features.<span>Effortless operations.</span></h2>
