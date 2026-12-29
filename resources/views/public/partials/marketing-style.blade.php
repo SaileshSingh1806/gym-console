@@ -482,14 +482,43 @@
 .marketing-site.wp-editorial header.mh-nav .mh-brand img{filter:grayscale(1) brightness(0) invert(1);opacity:1}
 
 /* Editorial client strip: open layout, original artwork, no cards. */
-.marketing-site .mh-client-strip{padding:52px 0 56px;background:#fff;border-bottom:1px solid #ededed}
-.mh-client-strip p{font-size:14px;letter-spacing:.015em;font-weight:500;color:#626262;margin-bottom:30px}
-.mh-client-strip .mh-client-logos{gap:clamp(16px,3vw,48px);align-items:center}
-.mh-client-strip .mh-client-logo{display:flex;align-items:center;justify-content:center;min-width:0;height:104px;padding:8px 4px;background:transparent;border:0;scroll-snap-align:center}
-.mh-client-strip .mh-client-logo img{width:100%;max-width:180px;height:86px;object-fit:contain;filter:grayscale(1);opacity:1;transform:none;transition:filter .2s ease}
-.mh-client-strip .mh-client-logo img:hover{filter:none}
-@media(max-width:760px){.marketing-site .mh-client-strip{padding:32px 0 30px}.mh-client-strip p{font-size:12px;margin-bottom:18px}.mh-client-strip .mh-client-logos{grid-auto-columns:clamp(136px,40vw,180px);gap:22px;padding:2px 2px 12px}.mh-client-strip .mh-client-logo{height:88px}.mh-client-strip .mh-client-logo img{height:72px}}
-@media(prefers-reduced-motion:reduce){.mh-client-strip .mh-client-logo img{transition:none}}
+.marketing-site main .mh-client-strip {
+    padding:clamp(36px,4.5vw,76px) 0;
+    border-block:1px solid #e5e5e5;
+    background:#fff;
+}
+.marketing-site main .mh-client-strip p {
+    margin:0 auto clamp(28px,4vw,60px);
+    color:#626262; text-align:center; text-wrap:balance;
+    font:500 clamp(16px,1.7vw,26px)/1.35 Inter,system-ui,sans-serif;
+    letter-spacing:-.025em;
+}
+.mh-client-strip .mh-client-logos {
+    grid-template-columns:repeat(5,minmax(0,1fr));
+    align-items:center; gap:clamp(20px,3.4vw,56px);
+}
+.mh-client-strip .mh-client-logo {
+    display:grid; place-items:center; min-width:0; scroll-snap-align:center;
+}
+.mh-client-strip .mh-client-logo img {
+    width:100%; max-width:210px; height:clamp(86px,10vw,150px);
+    object-fit:contain; filter:brightness(0); opacity:.83; transform:none;
+    scroll-snap-align:none;
+}
+/* Preserve the reversed 24-7 lettering on Armour's white artwork. */
+.mh-client-strip .mh-client-logo-dark img {
+    filter:grayscale(1) invert(1) brightness(.8);
+}
+@media(max-width:760px) {
+    .mh-client-strip .mh-client-logos {
+        grid-template-columns:none; grid-auto-flow:column; grid-auto-columns:clamp(122px,36vw,174px);
+        overflow-x:auto; scroll-snap-type:x proximity; gap:22px; padding:2px 2px 12px;
+    }
+    .mh-client-strip .mh-client-logo img {height:94px}
+}
+@media(max-width:760px) and (prefers-reduced-motion:no-preference) {
+    .mh-client-strip .mh-client-logos {scroll-behavior:smooth}
+}
 </style>
 
 <style>
