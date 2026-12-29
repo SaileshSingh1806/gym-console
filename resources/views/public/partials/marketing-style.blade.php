@@ -858,3 +858,50 @@
     .marketing-site main #plans-title {font-size:min(8vw,48px)}
 }
 </style>
+
+<style>
+.marketing-site main .hub-faq {
+    background:#fff;color:#505050;padding:clamp(52px,7vw,116px) 4.4%;
+    font:400 clamp(16px,1.65vw,26px)/1.4 Inter,system-ui,sans-serif;letter-spacing:-.025em;
+}
+.hub-faq-layout {max-width:1440px;margin:auto;display:grid;grid-template-columns:37% 59%;gap:4%}
+.hub-faq strong {font-size:1.08em;font-weight:600}
+.marketing-site main #faq-title {
+    color:#050505;font:700 min(4.55vw,72px)/1.06 Inter,system-ui,sans-serif;
+    letter-spacing:-.06em;margin:.42em 0;
+}
+#faq-title span {color:#5c5c5c}
+.marketing-site main .hub-faq p {font:inherit;letter-spacing:inherit;color:inherit;margin:0}
+.marketing-site .hub-faq .faq-contact {
+    display:inline-flex;align-items:center;min-height:44px;background:#050505;color:white;
+    margin-top:1.1em;padding:.55em 1.25em;border-radius:99px;font-weight:600;
+}
+.hub-faq details {border-top:1px solid #ccc}
+.hub-faq details:last-of-type {border-bottom:1px solid #ccc}
+.hub-faq summary {
+    display:flex;align-items:center;justify-content:space-between;gap:1em;min-height:48px;
+    list-style:none;cursor:pointer;color:#090909;padding:.58em .25em .58em 0;
+    font:700 clamp(19px,2.1vw,33px)/1.26 Inter,system-ui,sans-serif;letter-spacing:-.04em;
+}
+.hub-faq summary::-webkit-details-marker {display:none}
+.hub-faq summary::after {
+    content:"";flex:none;width:.74em;height:.74em;
+    background:linear-gradient(currentColor,currentColor) center/100% 2px no-repeat,
+               linear-gradient(currentColor,currentColor) center/2px 100% no-repeat;
+}
+.hub-faq details[open] summary::after {background-size:100% 2px,2px 0}
+.marketing-site main .hub-faq details p {padding:0 5% 1.4em 0}
+.marketing-site .hub-faq .faq-policy {display:inline-block;color:#484848;text-decoration:underline;text-underline-offset:.15em;margin-top:1.8em}
+.hub-faq a:hover {text-decoration:underline}
+.hub-faq :is(a,summary):focus-visible {outline:3px solid #2563eb;outline-offset:4px}
+@media(max-width:850px) {
+    .hub-faq-layout {grid-template-columns:100%;gap:36px}
+    .marketing-site main #faq-title {font-size:min(10vw,58px)}
+    .hub-faq summary {padding-block:1em}
+}
+@media(prefers-reduced-motion:no-preference) {
+    .hub-faq summary::after {transition:background-size .18s ease}
+    .hub-faq details[open] p {animation:faq-answer .2s ease-out}
+    @keyframes faq-answer {from {opacity:0;transform:translateY(-4px)}}
+}
+</style>

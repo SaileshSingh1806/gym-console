@@ -119,12 +119,32 @@
         </div>
     </section>
     {{-- Publish testimonials only after receiving genuine customer quotes and consent. --}}
-    <section class="mh-finish mh-home-faq"><div class="mh-wrap mh-faq-grid">
-        <div><p class="mh-kicker">Frequently asked questions</p><h2>Good questions.<span>Clear answers.</span></h2><p class="mh-finish-lead">Need more information? Our team can help.</p><a class="mh-button" href="{{ route('contact') }}">Contact Us ↗</a></div>
-        <div>@foreach([['What is GymDesk Hub?','GymDesk Hub is a gym management platform for memberships, payments, attendance, trainers and reporting.'],['How are subscriptions billed?','Paid plans are billed annually in Indian rupees. Applicable taxes and the total payable are shown before payment.'],['Can I connect biometric devices?','Compatible biometric devices can be connected. Contact our team to confirm compatibility with your specific device.'],['Is hardware included?','Standard software subscriptions provide digital software access, not physical hardware.'],['Can I manage multiple locations?','Compare branch and staff limits on the pricing page to choose a suitable plan.'],['Can I upgrade my plan?','Contact support to discuss changes to your subscription.']] as [$question,$answer])
-        <details><summary>{{ $question }}</summary><p>{{ $answer }}</p></details>@endforeach
-        <a class="mh-faq-policy" href="{{ route('refund-policy') }}">Read our cancellation and refund policy ↗</a></div>
-    </div></section>
+    <section class="hub-faq" aria-labelledby="faq-title">
+        <div class="hub-faq-layout">
+            <div>
+                <strong>Frequently asked questions</strong>
+                <h2 id="faq-title">Good questions.<br><span>Clear answers.</span></h2>
+                <p>Need more information? Our team can help.</p>
+                <a class="faq-contact" href="{{ route('contact') }}">Contact us ↗</a>
+            </div>
+            <div>
+                @foreach([
+                    ['What is GymDesk Hub?','GymDesk Hub is a gym management platform for memberships, payments, attendance, trainers and reporting.'],
+                    ['How are subscriptions billed?','Paid plans are billed annually in Indian rupees. Applicable taxes and the total payable are shown before payment.'],
+                    ['Can I connect biometric devices?','Compatible biometric devices can be connected. Contact our team to confirm compatibility with your specific device.'],
+                    ['Is hardware included?','Standard software subscriptions provide digital software access, not physical hardware.'],
+                    ['Can I manage multiple locations?','Compare branch and staff limits on the pricing page to choose a suitable plan.'],
+                    ['Can I upgrade my plan?','Contact support to discuss changes to your subscription.'],
+                ] as [$question, $answer])
+                    <details name="homepage-faq" @if($loop->first) open @endif>
+                        <summary>{{ $question }}</summary>
+                        <p>{{ $answer }}</p>
+                    </details>
+                @endforeach
+                <a class="faq-policy" href="{{ route('refund-policy') }}">Read our cancellation and refund policy ↗</a>
+            </div>
+        </div>
+    </section>
     <section class="mh-final-cta"><div class="mh-wrap">
         <p class="mh-kicker">Your next chapter</p><h2>Run a better gym.<span>Build a stronger business.</span></h2><p>See how GymDesk Hub can work for your fitness business.</p>
         <div class="mh-final-actions"><a class="mh-button" href="{{ route('contact') }}">Book a Demo ↗</a><a class="mh-button mh-outline" href="{{ route('register') }}">Start Free</a></div>
