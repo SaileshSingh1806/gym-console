@@ -65,42 +65,46 @@ class AppServiceProvider extends ServiceProvider
         // Dynamically apply database-stored Mail / SMTP settings if present
         try {
             if (Schema::hasTable('settings')) {
-                $mailMailer = Setting::getGlobal('mail_mailer');
+                $mail = Setting::getAllGlobal([
+                    'mail_mailer', 'mail_host', 'mail_port', 'mail_username',
+                    'mail_password', 'mail_encryption', 'mail_from_address', 'mail_from_name',
+                ]);
+                $mailMailer = $mail['mail_mailer'] ?? null;
                 if (! empty($mailMailer)) {
                     config(['mail.default' => $mailMailer]);
                 }
 
-                $mailHost = Setting::getGlobal('mail_host');
+                $mailHost = $mail['mail_host'] ?? null;
                 if (! empty($mailHost)) {
                     config(['mail.mailers.smtp.host' => $mailHost]);
                 }
 
-                $mailPort = Setting::getGlobal('mail_port');
+                $mailPort = $mail['mail_port'] ?? null;
                 if (! empty($mailPort)) {
                     config(['mail.mailers.smtp.port' => (int) $mailPort]);
                 }
 
-                $mailUsername = Setting::getGlobal('mail_username');
+                $mailUsername = $mail['mail_username'] ?? null;
                 if (! empty($mailUsername)) {
                     config(['mail.mailers.smtp.username' => $mailUsername]);
                 }
 
-                $mailPassword = Setting::getGlobal('mail_password');
+                $mailPassword = $mail['mail_password'] ?? null;
                 if (! empty($mailPassword)) {
                     config(['mail.mailers.smtp.password' => $mailPassword]);
                 }
 
-                $mailEncryption = Setting::getGlobal('mail_encryption');
+                $mailEncryption = $mail['mail_encryption'] ?? null;
                 if (! empty($mailEncryption)) {
                     config(['mail.mailers.smtp.encryption' => $mailEncryption === 'none' ? null : $mailEncryption]);
                 }
 
-                $fromAddress = Setting::getGlobal('mail_from_address');
+                $fromAddress = $mail['mail_from_address'] ?? null;
                 if (! empty($fromAddress)) {
                     config(['mail.from.address' => $fromAddress]);
                 }
 
-                $fromName = Setting::getGlobal('mail_from_name');
+                $fromName = $mail['mail_from_name'] ?? null;
                 if (! empty($fromName)) {
                     config(['mail.from.name' => $fromName]);
                 }
@@ -135,6 +139,15 @@ class AppServiceProvider extends ServiceProvider
 
         View::composer('*', function ($view) {
             try {
+                // All nested Blade views in this request share the same branding and theme.
+                $user = auth()->user();
+                $attributes = request()->attributes;
+                $key = 'gymdesk.view.'.($user?->id ?? 'guest').'.'.($user?->tenant_id ?? 'none').'.'.$user?->role;
+                if ($attributes->has($key)) {
+                    $view->with($attributes->get($key));
+                    return;
+                }
+
                 $platform = Schema::hasTable('settings') ? Setting::getAllGlobal() : [];
 
                 if (empty($platform['logo_url']) || (str_starts_with((string) $platform['logo_url'], '/storage/') && ! file_exists(public_path(ltrim($platform['logo_url'], '/'))))) {
@@ -151,15 +164,13 @@ class AppServiceProvider extends ServiceProvider
                     $platform['app_name'] = 'GymDeskHub';
                 }
 
-                $view->with('platformSettings', $platform);
 
-                $user = auth()->user();
                 $savedTheme = null;
                 $themeKey = 'admin';
 
                 if ($user) {
                     if ($user->isSuperAdmin()) {
-                        $savedTheme = Setting::getGlobal('admin_theme_settings', null);
+                        $savedTheme = $platform['admin_theme_settings'] ?? null;
                         $themeKey = 'admin';
                     } elseif ($user->tenant_id) {
                         $savedTheme = Setting::get('theme_settings', null, $user->tenant_id);
@@ -167,8 +178,13 @@ class AppServiceProvider extends ServiceProvider
                     }
                 }
 
-                $view->with('savedThemeSettings', $savedTheme);
-                $view->with('themeStorageKey', $themeKey);
+                $data = [
+                    'platformSettings' => $platform,
+                    'savedThemeSettings' => $savedTheme,
+                    'themeStorageKey' => $themeKey,
+                ];
+                $attributes->set($key, $data);
+                $view->with($data);
             } catch (\Throwable $e) {
                 $view->with('platformSettings', [
                     'app_name' => 'GymDeskHub',

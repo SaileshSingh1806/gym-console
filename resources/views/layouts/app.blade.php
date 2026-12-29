@@ -538,8 +538,10 @@
                 @endif
                 @if(!$authUser?->isMember() && !$isPureTrainer)
                     @php
-                        $todayInsideCount = \App\Models\Attendance::where('date', now()->toDateString())->whereNull('check_out')->count();
-                        $todayTotalAttendance = \App\Models\Attendance::where('date', now()->toDateString())->count();
+                        $attendanceTotals = \App\Models\Attendance::where('date', now()->toDateString())
+                            ->selectRaw('COUNT(*) AS total_visits, COUNT(*) - COUNT(check_out) AS inside_count')->first();
+                        $todayInsideCount = (int) $attendanceTotals->inside_count;
+                        $todayTotalAttendance = (int) $attendanceTotals->total_visits;
                     @endphp
                     <div class="hidden xl:flex items-center gap-2 mr-2 text-xs text-fg-muted">
                         <span><span class="font-semibold text-fg tabular-nums">{{ $todayInsideCount }}</span> in gym</span>
@@ -557,7 +559,7 @@
                     @endif
 
                 <!-- Notification centre -->
-                <div x-data="notificationCenter()" x-init="init()" @click.outside="isOpen = false" @keydown.escape.window="isOpen = false" class="relative">
+                <div x-data="notificationCenter()" @click.outside="isOpen = false" @keydown.escape.window="isOpen = false" class="relative">
                     <button type="button"
                             @click="toggleDropdown()"
                             title="Notifications"
@@ -818,7 +820,7 @@
                                         <span>Member feedback</span>
                                     </div>
                                     @php
-                                        $newFeedbackCount = \App\Models\CrmFeedback::where('tenant_id', auth()->user()->tenant_id)->whereIn('status', ['new', 'pending', 'open'])->count();
+                                        $newFeedbackCount = $pendingFeedbacksCount ?? \App\Models\CrmFeedback::where('tenant_id', auth()->user()->tenant_id)->whereIn('status', ['new', 'pending', 'open'])->count();
                                     @endphp
                                     @if($newFeedbackCount > 0)
                                         <span class="ds-nav-count !ml-0">{{ $newFeedbackCount }}</span>
@@ -1242,13 +1244,18 @@
                 unreadCount: 0,
                 counts: { all: 0, whatsapp: 0, renewal: 0, payment: 0, birthday: 0, lead: 0 },
                 feedInterval: null,
+                fetching: false,
+
+                destroy() {
+                    clearInterval(this.feedInterval);
+                },
 
                 init() {
                     this.isOpen = false;
                     this.fetchFeed();
                     // Auto-refresh notifications periodically every 45 seconds
                     this.feedInterval = setInterval(() => {
-                        this.fetchFeed(true);
+                        if (!document.hidden) this.fetchFeed(true);
                     }, 45000);
                 },
 
@@ -1260,6 +1267,8 @@
                 },
 
                 async fetchFeed(silent = false) {
+                    if (this.fetching) return;
+                    this.fetching = true;
                     if (!silent) this.isLoading = true;
                     try {
                         const res = await fetch("{{ route('app.notifications.feed') }}", {
@@ -1279,6 +1288,7 @@
                     } catch (err) {
                         console.error("Failed to load notifications", err);
                     } finally {
+                        this.fetching = false;
                         if (!silent) this.isLoading = false;
                     }
                 },
