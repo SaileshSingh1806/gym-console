@@ -75,7 +75,7 @@
 .wp-editorial main .gd-secondary{color:#17181B;border-color:#C8C9C3}
 .marketing-site.wp-editorial header{background:#FAFAF8!important;border-color:#E3E3DE!important}
 .marketing-site.wp-editorial header nav a,.marketing-site.wp-editorial header a.text-slate-300{color:#44484E!important;background:transparent!important}
-.marketing-site.wp-editorial header nav a[aria-current=page]{color:#80500A!important;box-shadow:inset 0 -2px #F5A524}
+.marketing-site.wp-editorial header:not(.site-nav) nav a[aria-current=page]{color:#80500A!important;box-shadow:inset 0 -2px #F5A524}
 .marketing-site.wp-editorial header a.bg-amber-500{background:#17181B!important;color:white!important}
 .marketing-site.wp-editorial header button{background:#FFF!important;color:#17181B!important;border-color:#D8D8D1!important}
 .marketing-site.wp-editorial header .wp-mobile-menu{background:#FAFAF8!important;border-color:#E3E3DE!important}
@@ -91,7 +91,7 @@
 .marketing-site header img{filter:grayscale(1)}
 .marketing-site.wp-editorial header img{filter:grayscale(1) invert(1)}
 .marketing-site.wp-editorial header nav a,.marketing-site.wp-editorial header a.text-slate-300{color:#ddd!important}
-.marketing-site.wp-editorial header nav a[aria-current=page]{color:#fff!important;box-shadow:inset 0 -2px #fff}
+.marketing-site.wp-editorial header:not(.site-nav) nav a[aria-current=page]{color:#fff!important;box-shadow:inset 0 -2px #fff}
 .marketing-site header a.bg-amber-500,.marketing-site.wp-editorial header a.bg-amber-500{background:#fff!important;color:#111!important}
 .marketing-site.wp-editorial header .wp-mobile-menu{background:#181818!important;border-color:#333!important}
 .marketing-site.wp-editorial header .wp-mobile-menu a:not(.bg-amber-500){background:#181818!important;color:#fff!important;border-color:#333!important}
