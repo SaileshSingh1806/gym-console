@@ -182,8 +182,8 @@
                     <img src="{{ $gymLogo }}" alt="{{ $gymName }}" class="h-8 w-auto max-w-[120px] rounded-md object-contain">
                     <span class="text-sm font-semibold text-fg truncate max-w-[130px]">{{ $gymName }}</span>
                 @else
-                    <img src="{{ asset('images/gymdeskhub-official-dark.svg') }}?v=5" alt="{{ $gymName }}" class="h-8 w-auto max-w-[170px] object-contain hidden dark:block">
-                    <img src="{{ asset('images/gymdeskhub-official-light.svg') }}?v=5" alt="{{ $gymName }}" class="h-8 w-auto max-w-[170px] object-contain block dark:hidden">
+                    <img src="{{ asset('images/gymdesk-wordmark-dark.svg') }}" alt="{{ $gymName }}" class="h-8 w-auto max-w-[170px] object-contain hidden dark:block">
+                    <img src="{{ asset('images/gymdesk-wordmark-light.svg') }}" alt="{{ $gymName }}" class="h-8 w-auto max-w-[170px] object-contain block dark:hidden">
                 @endif
             </a>
             <button @click="sidebarOpen = false" type="button" aria-label="Close sidebar" class="lg:hidden ds-btn ds-btn-ghost !h-8 !w-8 !p-0">
