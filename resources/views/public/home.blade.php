@@ -14,7 +14,7 @@
             {{-- Publish only brands whose customer relationship and logo permission are confirmed. --}}
             <div class="mh-client-logos" data-mh-swipe tabindex="0" role="region" aria-label="Fitness brand logos, swipe to browse">
                 <div class="mh-client-logo mh-client-logo-dark">
-                    <img src="{{ asset('images/brands/armour-gym.png') }}" alt="Armour Gym" width="823" height="548" loading="lazy" decoding="async">
+                    <img src="{{ asset('images/brands/armour-gym-lossless.webp') }}" alt="Armour Gym" width="823" height="548" loading="lazy" decoding="async">
                 </div>
                 {{-- Pixel coordinates in the 2172 × 724 monochrome artwork. --}}
                 @foreach([
@@ -75,7 +75,9 @@
             <h2 id="hub-connect-title">Everything works.<br><span>Better together.</span></h2>
             <p>Bring access, attendance and payments together in one workspace.</p>
             <div class="connect-devices">
-                <img src="{{ asset('images/marketing/connected-devices.webp') }}" width="1536" height="1024"
+                <img src="{{ asset('images/marketing/connected-devices.webp') }}"
+                     srcset="{{ asset('images/marketing/connected-devices-768.webp') }} 768w, {{ asset('images/marketing/connected-devices.webp') }} 1536w"
+                     sizes="(max-width: 768px) 100vw, 1536px" width="1536" height="1024"
                      alt="Biometric reader, GymDesk Hub dashboard and mobile payment confirmation with sample data"
                      loading="lazy" decoding="async">
             </div>
@@ -157,7 +159,9 @@
         </div>
     </section>
     <section class="hub-invite" aria-labelledby="invite-title">
-        <img src="{{ asset('images/marketing/gym-invite.webp') }}" width="2172" height="724"
+        <img src="{{ asset('images/marketing/gym-invite.webp') }}"
+             srcset="{{ asset('images/marketing/gym-invite-1086.webp') }} 1086w, {{ asset('images/marketing/gym-invite.webp') }} 2172w"
+             sizes="(max-width: 768px) 1086px, 100vw" width="2172" height="724"
              loading="lazy" decoding="async" alt="">
         <h2 id="invite-title">Run a better gym.<br>Build a stronger business.</h2>
         <p>See how GymDesk Hub can work for your fitness business.</p>

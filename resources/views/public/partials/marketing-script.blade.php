@@ -119,12 +119,17 @@ document.addEventListener('DOMContentLoaded', () => {
       let scheduled = false;
       const updateSwipe = () => {
         scheduled = false;
+        const active = !motion.matches && track.scrollWidth > track.clientWidth;
         const rect = track.getBoundingClientRect();
-        for (const child of track.children) {
+        const children = Array.from(track.children);
+        const offsets = children.map(child => {
+          if (!active) return 0;
           const r = child.getBoundingClientRect();
-          const offset = motion.matches || track.scrollWidth <= track.clientWidth ? 0 : clamp((rect.left+rect.width/2-r.left-r.width/2)*.025,8);
-          child.style.setProperty('--mh-swipe-offset',offset+'px');
-        }
+          return clamp((rect.left+rect.width/2-r.left-r.width/2)*.025,8);
+        });
+        children.forEach((child, i) => {
+          child.style.setProperty('--mh-swipe-offset', offsets[i]+'px');
+        });
       };
       track.addEventListener('scroll',()=>{if(!scheduled){scheduled=true;requestAnimationFrame(updateSwipe);}},{passive:true});
       addEventListener('resize',updateSwipe,{passive:true});
