@@ -4,9 +4,9 @@
     Replace the photo by dropping a file at public/images/auth/gym-bg.jpg (used automatically when it exists).
 --}}
 @php
-    $authBg = file_exists(public_path('images/auth/gym-bg.jpg'))
+    $authBg = ($workspaceTheme ?? false) ? asset('images/marketing/gym-invite.webp') : (file_exists(public_path('images/auth/gym-bg.jpg'))
         ? asset('images/auth/gym-bg.jpg')
-        : 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=1600&q=75';
+        : 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=1600&q=75');
 @endphp
 <style>
     .gdh-auth{--bg:#0D0E10;--surface:#141518;--raised:#1B1D21;--line:#26282D;--line-strong:#373A41;--fg:#ECEDEF;--muted:#A0A4AB;--subtle:#7D828A;--accent:#F5A524;--accent-hover:#E09414;--accent-on:#16130B;--danger:#FCA5A5;--success:#86EFAC;

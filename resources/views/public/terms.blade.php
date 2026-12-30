@@ -4,9 +4,11 @@
     meta-keywords="gymdeskhub terms and conditions, gym software terms of service, saas terms gym platform"
 >
     {{-- Header --}}
-    <section class="marketing-hero relative pt-12 pb-12 sm:pt-16 sm:pb-16 border-b border-slate-800/80 bg-[#0D0E10]">
+    @include('public.partials.policy-style')
+    <div class="policy-page">
+    <section class="policy-heading">
         <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs font-semibold mb-4">
+            <div class="text-sm font-semibold">
                 <span>Legal & Compliance</span>
             </div>
             <h1 class="text-3xl sm:text-4xl font-semibold text-white tracking-tight">Terms & Conditions</h1>
@@ -15,9 +17,9 @@
     </section>
 
     {{-- Content --}}
-    <section class="marketing-section py-12 pb-24">
-        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="grid lg:grid-cols-[220px_minmax(0,720px)] gap-8 justify-center items-start">
+    <section class="policy-text">
+        <div>
+            <div class="policy-columns">
 <nav aria-label="On this page" class="lg:sticky lg:top-24 border-b lg:border-b-0 border-slate-800 pb-4 text-sm"><p class="font-medium text-white mb-3">On this page</p><ul class="space-y-2"><li><a class="text-slate-400 hover:text-white hover:underline" href="#policy-1">1. Agreement to Terms</a></li><li><a class="text-slate-400 hover:text-white hover:underline" href="#policy-2">2. SaaS Description & Platform Services</a></li><li><a class="text-slate-400 hover:text-white hover:underline" href="#policy-3">3. Account Registration & Security</a></li><li><a class="text-slate-400 hover:text-white hover:underline" href="#policy-4">4. Subscriptions, Pricing & Payment Terms</a></li><li><a class="text-slate-400 hover:text-white hover:underline" href="#policy-5">5. Member Data & Tenant Data Isolation</a></li><li><a class="text-slate-400 hover:text-white hover:underline" href="#policy-6">6. Biometric Hardware & Third-Party Integrations</a></li><li><a class="text-slate-400 hover:text-white hover:underline" href="#policy-7">7. Intellectual Property Rights</a></li><li><a class="text-slate-400 hover:text-white hover:underline" href="#policy-8">8. Termination & Suspension</a></li><li><a class="text-slate-400 hover:text-white hover:underline" href="#policy-9">9. Governing Law & Dispute Resolution</a></li><li><a class="text-slate-400 hover:text-white hover:underline" href="#policy-10">10. Contact & Queries</a></li></ul></nav>
 <div class="marketing-legal p-5 sm:p-8 rounded-xl bg-[#141518] border border-slate-800/80  space-y-8 text-slate-300 text-sm leading-relaxed">
 
@@ -112,5 +114,6 @@
         </div>
     </div>
 </section>
+    </div>
 </x-guest-layout>
 

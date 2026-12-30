@@ -1,29 +1,25 @@
 <x-guest-layout :hide-nav="true" :hide-footer="true" :noindex="true" title="Sign in — {{ $platformSettings['app_name'] ?? 'GymDeskHub' }}">
-    @include('auth.partials.styles')
+    @include('auth.partials.workspace-style')
     <main class="gdh-auth">
         <aside class="gdh-auth-photo" aria-label="Gym workspace">
             <a class="gdh-auth-brand" href="{{ route('home') }}" aria-label="{{ $platformSettings['app_name'] ?? 'GymDeskHub' }} home"><img src="{{ asset('images/gymdeskhub-official-dark.svg') }}" alt="{{ $platformSettings['app_name'] ?? 'GymDeskHub' }}"></a>
             <div class="gdh-auth-story">
                 <span class="tag">Built for Indian gyms</span>
-                <h2>Run your gym with confidence.</h2>
-                <p>Members, attendance, fees and daily operations in one reliable workspace.</p>
-                <ul class="gdh-auth-points">
-                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Fee reminders on WhatsApp</li>
-                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>QR attendance</li>
-                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Trainer plans</li>
-                </ul>
+                <h2>Your gym.<br>Your workspace.</h2>
+                <p>Check today’s attendance, manage renewals and follow up with members.</p>
+                
             </div>
         </aside>
 
         <section class="gdh-auth-panel">
             <div class="gdh-auth-top">
-                <a class="m-brand" href="{{ route('home') }}" aria-label="{{ $platformSettings['app_name'] ?? 'GymDeskHub' }} home" style="margin-left:0"><img src="{{ asset('images/gymdeskhub-official-dark.svg') }}" alt="{{ $platformSettings['app_name'] ?? 'GymDeskHub' }}"></a>
-                <span>New here? <a href="{{ route('register') }}">Start free</a></span>
+                <a class="m-brand" href="{{ route('home') }}" aria-label="{{ $platformSettings['app_name'] ?? 'GymDeskHub' }} home" style="margin-left:0"><img src="{{ asset('images/gymdeskhub-official-light.svg') }}" alt="{{ $platformSettings['app_name'] ?? 'GymDeskHub' }}"></a>
+                <a href="{{ route('home') }}">Back to website</a>
             </div>
 
             <div class="gdh-auth-body" x-data="{ showPassword: false, submitting: false }">
                 <span class="gdh-auth-eyebrow">Welcome back</span>
-                <h1>Sign in to your workspace</h1>
+                <h1>Sign in</h1>
                 <p class="gdh-auth-lead">Use your registered email, mobile number or member ID.</p>
 
                 @if ($errors->any())

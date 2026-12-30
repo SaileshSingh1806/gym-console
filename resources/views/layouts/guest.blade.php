@@ -11,7 +11,7 @@
 
 @php
     $marketingPage = request()->routeIs('home', 'features', 'pricing', 'about', 'contact', 'terms', 'privacy', 'refund-policy', 'shipping-policy');
-    $editorialPage = request()->routeIs('home', 'features', 'pricing', 'about', 'contact');
+    $editorialPage = $marketingPage;
     $siteName = $platformSettings['app_name'] ?? 'GymDeskHub';
     
     // Page Title
