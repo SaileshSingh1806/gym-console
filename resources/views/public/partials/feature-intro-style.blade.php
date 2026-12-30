@@ -50,4 +50,27 @@
     .crm-line {flex-wrap:wrap}
     .crm-sample li + li::after {display:none}
 }
+
+.marketing-site main #attendance, .product-access #biometric {scroll-margin-top:160px}
+.marketing-site main .product-access {background:#000;color:white}
+.access-layout {display:grid;grid-template-columns:48% 52%;align-items:center;max-width:1680px;margin:auto}
+.access-reader {overflow:hidden;aspect-ratio:803/941}
+.marketing-site .access-reader img {width:208.22%;height:auto;max-width:none;display:block}
+.access-copy {padding:8% 9%;font:400 clamp(16px,1.8vw,30px)/1.4 Inter,system-ui,sans-serif;letter-spacing:-.025em}
+.access-copy span {color:#aaa}
+.marketing-site main #access-title {margin:.43em 0;color:white;font:700 min(5.55vw,94px)/1.02 Inter,system-ui,sans-serif;letter-spacing:-.055em}
+.marketing-site main .access-copy p {font:inherit;letter-spacing:inherit;color:#eee;margin:0}
+.access-copy dl {margin:1.8em 0 1.4em;border-top:1px solid #505050}
+.access-copy dl > div {display:flex;justify-content:space-between;gap:12px;padding:.5em 0;border-bottom:1px solid #505050}
+.access-copy dd {margin:0}
+.access-copy dt,.marketing-site main .access-copy a {font-weight:600;color:white}
+.access-copy a {display:inline-block;padding:.55em 0;text-underline-offset:4px}
+.access-copy a:hover {text-decoration:underline}
+.access-copy a:focus-visible {outline:2px solid white;outline-offset:4px}
+@media(max-width:800px) {
+    .access-layout {grid-template-columns:100%}
+    .access-reader {width:min(100%,430px);margin:auto}
+    .access-copy {padding:32px 6% 42px}
+    .marketing-site main #access-title {font-size:clamp(36px,10vw,58px)}
+}
 </style>

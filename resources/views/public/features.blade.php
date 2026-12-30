@@ -6,16 +6,15 @@
     <div><a href="{{ route('contact') }}">Book a Demo ↗</a><a href="{{ route('pricing') }}">View pricing ›</a></div>
 </section>
 @php($sections = [
-['attendance','Attendance','Fast attendance at your front desk.','Know who has checked in and when.',['QR check-in workflow','Review daily logs','Check membership status'],'A member arrives for a morning workout.','phone-checkin','checkin'],
 ['payments','Payments','Keep collections organized.','Record fees and outstanding balances.',['Record cash and UPI payments','Review fee balances','Generate PDF receipts'],'A member pays part of an annual fee.','phone-payment','payment'],
 ['whatsapp','WhatsApp','Follow up before plans expire.','Prepare reminders and stay on top of renewals.',['Find expiring plans','Prepare personalized reminders','Review configured messaging options'],'A membership is due for renewal this week.','phone-whatsapp','whatsapp'],
 ['trainers','Trainers','Give trainers a dedicated workspace.','Organize coaching and personal training.',['Assign members to trainers','Manage workout and diet plans','Track PT sessions'],'A trainer prepares a routine for an assigned member.','trainer-tablet','trainer'],
-['biometric','Biometric','Connect compatible access devices.','Keep attendance records in your workspace.',['Review supported hardware','Configure device connections','Review attendance records'],'A gym wants to connect its existing access device.','biometric-entry','biometric'],
 ['reports','Reports','Know how your gym is doing.','Review business activity from the owner workspace.',['Review collections','Track attendance','Monitor membership activity'],'An owner checks the day’s activity from a phone.','dashboard-owner','dashboard']
 ])
 <nav class="gd-feature-nav product-links" aria-label="Feature navigation">
     <div>
         <a href="#members" class="active" aria-current="location">Membership &amp; CRM</a>
+        <a href="#attendance">Attendance &amp; access</a>
         @foreach ($sections as $feature)
             <a href="#{{ $feature[0] }}">{{ $feature[1] }}</a>
         @endforeach
@@ -41,6 +40,24 @@
                 <li>Annual membership started <span>12 Dec</span></li>
             </ol>
             <div class="crm-total">Time to join <b>10 days</b></div>
+        </div>
+    </div>
+</section>
+<section id="attendance" class="product-access" aria-labelledby="access-title">
+    <div id="biometric" class="access-layout">
+        <div class="access-reader">
+            <img src="{{ asset('images/marketing/attendance-reader.webp') }}" width="1672" height="941"
+                 loading="lazy" decoding="async" alt="Illustration of a biometric terminal confirming a check-in">
+        </div>
+        <div class="access-copy">
+            <span>02 / Attendance &amp; access</span>
+            <h2 id="access-title">See who’s in.<br><span>As they arrive.</span></h2>
+            <p>Connect a compatible biometric device and review daily check-ins from your front desk.</p>
+            <dl aria-label="Sample check-in">
+                <div><dt>Latest check-in</dt><dd>08:42 AM</dd></div>
+                <div><dt>Membership</dt><dd>Active</dd></div>
+            </dl>
+            <a href="{{ route('contact') }}">Check device compatibility ↗</a>
         </div>
     </div>
 </section>
