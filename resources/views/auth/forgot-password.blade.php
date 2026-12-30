@@ -1,19 +1,19 @@
 <x-guest-layout :hide-nav="true" :hide-footer="true" :noindex="true" title="Reset password — {{ $platformSettings['app_name'] ?? 'GymDeskHub' }}">
-    @include('auth.partials.styles')
+    @include('auth.partials.workspace-style')
     @php($sent = session('status') && ! $errors->any())
     <main class="gdh-auth">
         <aside class="gdh-auth-photo" aria-label="Gym workspace">
             <a class="gdh-auth-brand" href="{{ route('home') }}" aria-label="{{ $platformSettings['app_name'] ?? 'GymDeskHub' }} home"><img src="{{ asset('images/gymdeskhub-official-dark.svg') }}" alt="{{ $platformSettings['app_name'] ?? 'GymDeskHub' }}"></a>
             <div class="gdh-auth-story">
                 <span class="tag">Account recovery</span>
-                <h2>Back in your workspace in a minute.</h2>
-                <p>We email a secure, single-use link to the address registered on your gym owner account.</p>
+                <h2>Get back to<br>your workspace.</h2>
+                
             </div>
         </aside>
 
         <section class="gdh-auth-panel">
             <div class="gdh-auth-top">
-                <a class="m-brand" href="{{ route('home') }}" aria-label="{{ $platformSettings['app_name'] ?? 'GymDeskHub' }} home" style="margin-left:0"><img src="{{ asset('images/gymdeskhub-official-dark.svg') }}" alt="{{ $platformSettings['app_name'] ?? 'GymDeskHub' }}"></a>
+                <a class="m-brand" href="{{ route('home') }}" aria-label="{{ $platformSettings['app_name'] ?? 'GymDeskHub' }} home" style="margin-left:0"><img src="{{ asset('images/gymdeskhub-official-light.svg') }}" alt="{{ $platformSettings['app_name'] ?? 'GymDeskHub' }}"></a>
                 <a class="back" href="{{ route('login') }}" style="margin-left:auto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>Back to sign in</a>
             </div>
 
@@ -57,7 +57,7 @@
                         <button type="submit" :disabled="submitting" :aria-busy="submitting" class="gdh-auth-btn"><span x-text="submitting ? 'Sending…' : 'Send reset link'">Send reset link</span></button>
                     </form>
 
-                    <p class="gdh-auth-foot">Member or trainer? Ask your gym reception to reset your password. They can do it from the console in a few seconds.</p>
+                    <p class="gdh-auth-foot">Member or trainer? Ask your gym reception to reset your password.</p>
                 @endif
             </div>
 

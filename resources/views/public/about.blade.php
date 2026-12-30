@@ -24,9 +24,8 @@
 .about-contact .about-actions {display:flex;justify-content:center;align-items:center;gap:1.5em;flex-wrap:wrap;margin:2em auto 0}
 .marketing-site main .about-page a {color:#111;font-weight:550;text-underline-offset:.22em}
 .marketing-site main .about-actions a:first-child {background:#111;color:white;padding:.7em 1.5em;border-radius:99px}
-.about-page a:hover,.about-page address a {text-decoration:underline}
+.about-page a:hover {text-decoration:underline}
 .about-page a:focus-visible {outline:3px solid #2563eb;outline-offset:5px}
-.about-page address {border-top:1px solid #ddd;margin-top:clamp(46px,6vw,84px);padding-top:2em;font:400 .83em/1.65 Inter,system-ui,sans-serif;overflow-wrap:anywhere}
 @media(max-width:760px) {
     .about-page .about-grid {grid-template-columns:1fr;gap:30px}
     .about-page .about-hero {padding-block:96px}
@@ -86,12 +85,6 @@
             <a href="{{ route('contact') }}">Talk to us ↗</a>
             <a href="{{ route('features') }}">Explore features ›</a>
         </div>
-        <address>
-            <strong>Business information</strong>
-            <p>GymDeskHub is a sole proprietorship owned and operated by Sailesh Singh.</p>
-            <p>Ahmedabad, Gujarat, India</p>
-            <a href="mailto:support@gymdeskhub.in">support@gymdeskhub.in</a>
-        </address>
     </section>
 </div>
 </x-guest-layout>

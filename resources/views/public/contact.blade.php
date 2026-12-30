@@ -27,7 +27,7 @@ $digits = strlen($digits) === 10 ? '91'.$digits : ($digits ?: '919974995179');
 .contact-page h1 span {display:block;color:#707075}
 .marketing-site main .contact-page .contact-intro {font-size:clamp(18px,1.5vw,22px);letter-spacing:-.02em;color:#55555a;max-width:34ch}
 .marketing-site main .contact-page a {color:inherit;overflow-wrap:anywhere;text-underline-offset:4px}
-.contact-page a:hover,.contact-page .privacy a,.contact-page address a {text-decoration:underline}
+.contact-page a:hover,.contact-page .privacy a {text-decoration:underline}
 .marketing-site main .contact-page .contact-pill {
     display:inline-block;border:0;border-radius:99px;background:#101010;color:white;
     padding:14px 24px;font:600 16px/1.35 Inter,system-ui,sans-serif;cursor:pointer;
@@ -54,10 +54,8 @@ $digits = strlen($digits) === 10 ? '91'.$digits : ($digits ?: '919974995179');
 .marketing-site main .contact-panel .notice {background:white;padding:15px;border-radius:12px;margin-bottom:20px;overflow-wrap:anywhere}
 .marketing-site main .contact-panel [role="alert"] {color:#a61717}
 .marketing-site main .contact-panel .privacy {font-size:14px;color:#515157}
-.contact-page address {max-width:1200px;margin:clamp(42px,6vw,92px) auto 0;border-top:1px solid #ddd;padding-top:24px;font:400 14px/1.7 Inter,system-ui,sans-serif;color:#55555a}
 @media(max-width:900px) {
     .contact-page .contact-grid {grid-template-columns:1fr;gap:36px;max-width:640px}
-    .contact-page address {max-width:640px}
     .contact-page .contact-panel {border-radius:20px}
 }
 @media(max-width:560px) {
@@ -79,6 +77,7 @@ $digits = strlen($digits) === 10 ? '91'.$digits : ($digits ?: '919974995179');
                 <div><dt>Phone</dt><dd><a href="tel:+{{ $digits }}">{{ $contactPhone }}</a></dd></div>
                 <div><dt>Sales</dt><dd><a href="mailto:sales@gymdeskhub.in">sales@gymdeskhub.in</a></dd></div>
                 <div><dt>Technical support</dt><dd><a href="mailto:support@gymdeskhub.in">support@gymdeskhub.in</a></dd></div>
+                <div><dt>Grievances</dt><dd><a href="mailto:grievance@gymdeskhub.in">grievance@gymdeskhub.in</a></dd></div>
             </dl>
         </section>
 
@@ -128,11 +127,5 @@ $digits = strlen($digits) === 10 ? '91'.$digits : ($digits ?: '919974995179');
         </section>
     </div>
 
-    <address>
-        <strong>Business information</strong>
-        <p>GymDeskHub · Individual enterprise · Sailesh Singh, proprietor</p>
-        <p>Ahmedabad, Gujarat 380015, India</p>
-        <a href="mailto:grievance@gymdeskhub.in">Grievance contact</a>
-    </address>
 </div>
 </x-guest-layout>
