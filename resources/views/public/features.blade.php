@@ -15,6 +15,7 @@
         <a href="#members" class="active" aria-current="location">Membership &amp; CRM</a>
         <a href="#attendance">Attendance &amp; access</a>
         <a href="#payments">Billing &amp; finance</a>
+        <a href="#member-app">Member App</a>
         @foreach ($sections as $feature)
             <a href="#{{ $feature[0] }}">{{ $feature[1] }}</a>
         @endforeach
@@ -98,6 +99,23 @@
                 </div>
             </div>
         </div>
+    </div>
+</section>
+<section id="member-app" aria-labelledby="member-app-title">
+    <span>04 / Member app</span>
+    <h2 id="member-app-title">Your gym, in their pocket.</h2>
+    <p>Members can check their plan, follow workouts and track progress.</p>
+    <div class="member-screens" role="region" tabindex="0" aria-label="Member app previews. Swipe or use arrow keys to browse.">
+        {{-- Each viewport frames one phone below the original artwork's heading. --}}
+        @foreach ([
+            [98, 'Membership status, plan expiry and monthly attendance calendar'],
+            [547, 'Today’s upper body workout with exercises, sets and reps'],
+            [1000, 'Progress chart and body measurements for weight, chest and waist'],
+        ] as [$left, $description])
+            <svg viewBox="{{ $left }} 210 436 804" role="img" aria-label="{{ $description }}" overflow="hidden">
+                <image href="{{ asset('images/marketing/member-tour.webp') }}" width="1536" height="1024"/>
+            </svg>
+        @endforeach
     </div>
 </section>
 <section class="marketing-section"><div class="mx-auto">@foreach($sections as [$id,$label,$heading,$description,$benefits,$scenario,$image,$kind])<article class="gd-feature-row" id="{{ $id }}"><div class="gd-feature-copy" data-reveal><p class="gd-kicker">{{ $label }}</p><h2 class="mb-4">{{ $heading }}</h2><p class="text-slate-400">{{ $description }}</p><ul>@foreach($benefits as $benefit)<li>{{ $benefit }}</li>@endforeach</ul><p class="scenario">{{ $scenario }}</p></div><div data-parallax data-speed=".08"><x-marketing-visual :image="$image" :kind="$kind" :alt="$heading"/></div></article>@endforeach</div></section>

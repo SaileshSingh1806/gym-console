@@ -107,4 +107,39 @@
     .billing-stage {padding:4%;border-radius:20px}
     .billing-card {border-radius:14px}
 }
+
+.marketing-site main #member-app {
+    background:#050505;color:#ccc;text-align:center;scroll-margin-top:160px;
+    padding:clamp(44px,5vw,80px) 0 3%;
+    font:500 clamp(16px,1.75vw,27px)/1.4 Inter,system-ui,sans-serif;
+}
+.marketing-site main #member-app-title {
+    font:700 clamp(36px,4.8vw,76px)/1.06 Inter,system-ui,sans-serif;
+    letter-spacing:-.05em;color:white;margin:.35em 5% .2em;text-wrap:balance;
+}
+.marketing-site main #member-app p {
+    color:#bbb;font:inherit;font-weight:400;margin:0 6% 1em;text-wrap:balance;
+}
+.member-screens {
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1%;
+    width:min(88%,1340px);margin:auto;
+}
+.member-screens svg {display:block;width:100%;height:auto;aspect-ratio:436/804;overflow:hidden}
+.member-screens:focus-visible {outline:2px solid white;outline-offset:4px}
+@media(max-width:760px) {
+    .member-screens {
+        width:96%;grid-template-columns:none;grid-auto-flow:column;
+        grid-auto-columns:min(78vw,365px);gap:12px;padding:0 4% 14px;
+        overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-inline:contain;
+        scrollbar-width:thin;scrollbar-color:#888 #222;
+    }
+    .member-screens svg {scroll-snap-align:center}
+}
+@media(prefers-reduced-motion:no-preference) and (min-width:761px) {
+    @supports (animation-timeline:view()) {
+        .member-screens svg {animation:member-arrive linear both;animation-timeline:view();animation-range:entry 0% entry 40%}
+        .member-screens svg:nth-child(2) {animation-range:entry 0% entry 30%}
+        @keyframes member-arrive {from {transform:translateY(20px);opacity:.6} to {transform:none;opacity:1}}
+    }
+}
 </style>
