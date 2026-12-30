@@ -1,7 +1,7 @@
 <header class="site-nav sticky top-0 z-50">
     <div class="site-wrap site-nav-row">
         <a href="{{ route('home') }}" class="site-brand" aria-label="GymDesk Hub home">
-            <img src="{{ asset('images/gymdeskhub-official-light.svg') }}" alt="GymDeskHub" width="862" height="394" fetchpriority="high">
+            <img src="{{ asset('images/gymdesk-wordmark-light.svg') }}" alt="GymDesk Hub" width="1120" height="160" fetchpriority="high">
         </a>
         <nav aria-label="Main navigation" class="site-desktop-nav">
             @foreach(['features'=>'Features','pricing'=>'Pricing','about'=>'About'] as $route=>$label)

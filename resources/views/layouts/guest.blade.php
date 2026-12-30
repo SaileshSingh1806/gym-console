@@ -352,9 +352,9 @@
 
                 <!-- ── LOGO ── -->
                 <a href="{{ route('home') }}" class="flex items-center shrink-0 focus:outline-none group">
-                    <img src="{{ asset($editorialPage ? 'images/gymdeskhub-official-light.svg' : 'images/gymdeskhub-official-dark.svg') }}?v=5"
+                    <img src="{{ asset($editorialPage ? 'images/gymdesk-wordmark-light.svg' : 'images/gymdesk-wordmark-dark.svg') }}?v=5"
                          alt="{{ $platformSettings['app_name'] ?? 'GymDeskHub' }}"
-                         class="h-9 sm:h-10 w-auto object-contain transition-opacity group-hover:opacity-90">
+                         style="width:min(184px,43vw);height:auto" class="object-contain transition-opacity group-hover:opacity-90">
                 </a>
 
                 <!-- ── DESKTOP NAV ── -->
@@ -467,7 +467,7 @@
     @if($marketingPage)
 <footer class="site-footer"><div class="site-wrap">
 <div class="site-footer-grid">
-<div class="site-footer-brand"><a href="{{ route('home') }}">GymDesk Hub</a><p>One connected workspace for your fitness business.</p><ul><li><a href="mailto:support@gymdeskhub.in">support@gymdeskhub.in</a></li><li><a href="mailto:grievance@gymdeskhub.in">Grievance contact ↗</a></li><li>Ahmedabad, India</li></ul></div>
+<div class="site-footer-brand"><a href="{{ route('home') }}"><img src="{{ asset('images/gymdesk-wordmark-light.svg') }}" width="1120" height="160" alt="GymDesk Hub"></a><p>One connected workspace for your fitness business.</p><ul><li><a href="mailto:support@gymdeskhub.in">support@gymdeskhub.in</a></li><li><a href="mailto:grievance@gymdeskhub.in">Grievance contact ↗</a></li><li>Ahmedabad, India</li></ul></div>
 @foreach(['Product'=>['features'=>'Features','pricing'=>'Pricing','register'=>'Start free','login'=>'Log in'],'Company'=>['about'=>'About','contact'=>'Contact & support'],'Legal'=>['terms'=>'Terms & conditions','privacy'=>'Privacy policy','refund-policy'=>'Refund & cancellation','shipping-policy'=>'Shipping & delivery']] as $heading=>$links)
 <div><h4>{{ $heading }}</h4><ul>@foreach($links as $route=>$label)<li><a href="{{ route($route) }}">{{ $label }}</a></li>@endforeach</ul></div>
 @endforeach
@@ -482,9 +482,9 @@
                 <!-- Brand Column (2 cols) -->
                 <div class="col-span-2 space-y-4">
                     <a href="{{ route('home') }}" class="inline-flex items-center group">
-                        <img src="{{ asset('images/gymdeskhub-official-dark.svg') }}?v=5"
+                        <img src="{{ asset('images/gymdesk-wordmark-dark.svg') }}?v=5"
                              alt="{{ $platformSettings['app_name'] ?? 'GymDeskHub' }}"
-                             class="h-9 w-auto object-contain transition-opacity group-hover:opacity-90">
+                             style="width:min(184px,43vw);height:auto" class="object-contain transition-opacity group-hover:opacity-90">
                     </a>
                     <p class="text-slate-400 text-xs sm:text-sm leading-relaxed max-w-sm">
                         GymDeskHub helps gym and fitness center owners manage members, collect fees on time, and track attendance seamlessly without manual registers.
