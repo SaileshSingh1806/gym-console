@@ -1,10 +1,11 @@
 <x-admin-layout header="Platform overview">
     <style>
-        .gdh-admin { --ad-surface:#fff; --ad-muted:#647180; --ad-text:#18181b; --ad-line:#e4e4e7; --ad-hover:#f7f8fa; font-family:inherit; font-size:14px; line-height:1.5; }
-        .dark .gdh-admin { --ad-surface:#151618; --ad-muted:#a1a8b0; --ad-text:#f1f3f5; --ad-line:#292c30; --ad-hover:#1c1e21; }
-        .gdh-admin .ad-panel,.gdh-admin .ad-metrics,.gdh-admin .ad-vitals { background:var(--ad-surface); border:1px solid var(--ad-line); border-radius:8px; color:var(--ad-text); }
-        .gdh-admin .ad-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; background:transparent; border:0; }
-        .gdh-admin .ad-metrics>a { min-width:0; padding:13px 14px; border:1px solid var(--ad-line); border-top:1px solid #87919c; border-radius:10px; background:var(--ad-surface); color:var(--ad-text); }
+        .gdh-admin { --ad-gap:clamp(14px,1.25vw,22px); --ad-pad:clamp(16px,1.4vw,24px);
+            --ad-surface:#fff; --ad-muted:#596371; --ad-text:#18181b; --ad-line:#e4e4e7; --ad-hover:#f7f8fa; font-family:inherit; font-size:14px; line-height:1.5; }
+        .dark .gdh-admin { --ad-surface:#151618; --ad-muted:#b2b8c1; --ad-text:#f1f3f5; --ad-line:#34373c; --ad-hover:#1c1e21; }
+        .gdh-admin .ad-panel,.gdh-admin .ad-metrics,.gdh-admin .ad-vitals { background:var(--ad-surface); border:1px solid var(--ad-line); border-radius:14px; color:var(--ad-text); }
+        .gdh-admin .ad-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:clamp(10px,1vw,18px); background:transparent; border:0; }
+        .gdh-admin .ad-metrics>a { min-width:0; padding:16px var(--ad-pad); display:flex; flex-direction:column; border:1px solid var(--ad-line); border-top:1px solid #87919c; border-radius:14px; background:var(--ad-surface); color:var(--ad-text); }
         .gdh-admin .ad-metrics>a:nth-child(1) { border-top-color:#34b88a; } .gdh-admin .ad-metrics>a:nth-child(2) { border-top-color:#87919c; } .gdh-admin .ad-metrics>a:nth-child(3) { border-top-color:#e05b5b; } .gdh-admin .ad-metrics>a:nth-child(4) { border-top-color:#e6ae30; }
         .gdh-admin .ad-metrics>a:nth-child(1) .ad-value { color:#16865d; }
         .dark .gdh-admin .ad-metrics>a:nth-child(1) .ad-value { color:#34b88a; }
@@ -19,19 +20,19 @@
         .gdh-admin .ad-panel .ad-inner:hover { background:var(--ad-hover); }
         .gdh-admin .ad-panel .ad-section-footer { background:var(--ad-surface); border-color:var(--ad-line); }
         .gdh-admin .ad-metrics>a:hover { background:var(--ad-hover); }
-        .gdh-admin .ad-label { color:var(--ad-muted); font-size:12px; font-weight:500; }
-        .gdh-admin .ad-value { font-size:24px; font-weight:600; line-height:1.3; letter-spacing:-.035em; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; margin:6px 0; }
-        .gdh-admin .ad-meta { font-size:12px; color:var(--ad-muted); }
+        .gdh-admin .ad-label { color:var(--ad-muted); font-size:13px; font-weight:500; }
+        .gdh-admin .ad-value { font-size:clamp(24px,1.8vw,32px); font-weight:650; line-height:1.16; letter-spacing:-.035em; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; margin:6px 0; }
+        .gdh-admin .ad-meta { font-size:13px; color:var(--ad-muted); }
         .gdh-admin .ad-vitals { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); }
-        .gdh-admin .ad-vitals>div { padding:10px 16px; border-right:1px solid var(--ad-line); }
+        .gdh-admin .ad-vitals>div { padding:12px var(--ad-pad); border-right:1px solid var(--ad-line); }
         .gdh-admin .ad-vitals>div:last-child { border:0; }
-        .gdh-admin .ad-panel h3 { font-size:14px; font-weight:600; letter-spacing:-.015em; }
+        .gdh-admin .ad-panel h3 { font-size:17px; font-weight:650; line-height:1.3; letter-spacing:-.025em; }
         .gdh-admin .ad-panel table { font-size:13px; font-variant-numeric:tabular-nums; }
         .gdh-admin .ad-panel th { font-size:12px; font-weight:600; white-space:nowrap; }
         .gdh-admin .ad-panel thead { background:var(--ad-hover); color:var(--ad-muted); }
         .gdh-admin .ad-link { color:var(--ad-text); font-weight:500; }
         .gdh-admin .ad-link:hover { text-decoration:underline; color:var(--theme-accent,#f59e0b); }
-        .gdh-admin .ad-primary,.gdh-admin .ad-secondary { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:36px; border-radius:6px; padding:8px 13px; font-size:13px; font-weight:500; cursor:pointer; }
+        .gdh-admin .ad-primary,.gdh-admin .ad-secondary { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:40px; border-radius:10px; padding:9px 16px; white-space:nowrap; font-size:13px; font-weight:500; cursor:pointer; }
         .gdh-admin .ad-primary { background:var(--theme-accent,#f59e0b); color:#10151c; }
         @supports(color:contrast-color(red)) { .gdh-admin .ad-primary { color:contrast-color(var(--theme-accent,#f59e0b)); } }
         .gdh-admin .ad-primary:hover { filter:brightness(.92); }
@@ -43,12 +44,46 @@
         .gdh-admin .ad-status.is-bad { color:#b42318; } .dark .gdh-admin .ad-status.is-bad { color:#fda4a4; }
         .gdh-admin .ad-dialog input:not([type=hidden]),.gdh-admin .ad-dialog select { min-height:40px; font-size:14px; }
         .gdh-admin :focus-visible { outline:2px solid var(--theme-accent,#f59e0b); outline-offset:3px; }
+        .admin-shell > aside nav > a { min-height:40px; border-radius:9px; font-size:14px; }
+        .admin-shell > aside nav > a:not(.admin-nav-active):hover { background:transparent; text-decoration:underline; text-underline-offset:4px; }
+        .gdh-admin > .ad-heading h2 { font-size:clamp(21px,1.5vw,26px); line-height:1.2; letter-spacing:-.035em; }
+        .gdh-admin > :is(.ad-metrics,.ad-vitals,.ad-content) { margin-top:var(--ad-gap); }
+        .gdh-admin .ad-metrics .ad-meta { margin-top:auto; }
+        .gdh-admin .ad-vitals .tabular-nums { font-size:19px; line-height:1.2; }
+        .gdh-admin .ad-content { display:grid; grid-template-columns:minmax(0,2.1fr) minmax(300px,1fr); gap:var(--ad-gap); }
+        .gdh-admin .ad-stack { min-width:0; display:flex; flex-direction:column; gap:var(--ad-gap); }
+        .gdh-admin .ad-panel { min-width:0; overflow-wrap:anywhere; }
+        .gdh-admin .ad-stack:last-child > .ad-panel,.gdh-admin .ad-gym-row { padding:var(--ad-pad); }
+        .gdh-admin .ad-panel .ad-inner { border-radius:9px; flex-wrap:wrap; gap:8px; }
+        .gdh-admin .ad-panel .ad-panel-head { padding:15px var(--ad-pad); border-color:var(--ad-line); gap:10px; flex-wrap:wrap; }
+        .gdh-admin .ad-panel .ad-panel-head p,.gdh-admin .ad-panel .ad-section-footer { color:var(--ad-muted); font-size:13px; }
+        .gdh-admin .ad-panel .ad-section-footer { padding:12px var(--ad-pad); gap:8px; flex-wrap:wrap; }
+        .gdh-admin .ad-panel .ad-link { font-size:13px; font-weight:600; }
+        .gdh-admin .ad-panel .ad-invoice-scroll { overflow-x:auto; }
+        .gdh-admin .ad-invoice-scroll:focus-visible { outline-offset:-3px; }
+        .gdh-admin .ad-panel table { overflow-wrap:normal; }
+        .gdh-admin .ad-panel :is(th,td) { padding:12px; vertical-align:middle; }
+        .gdh-admin .ad-panel :is(th,td):first-child { padding-left:var(--ad-pad); }
+        .gdh-admin .ad-panel :is(th,td):last-child { padding-right:var(--ad-pad); }
+        .gdh-admin .ad-panel td:nth-child(2) { overflow-wrap:anywhere; min-width:145px; }
+        .gdh-admin .ad-panel :is(th,td):nth-child(4) { text-align:right; white-space:nowrap; }
+        .gdh-admin .ad-panel td:nth-child(5),.gdh-admin .ad-status { white-space:nowrap; }
+        .gdh-admin .ad-panel td[colspan] { padding:36px 16px; }
+        @media(max-width:1320px) {
+            .gdh-admin .ad-content { grid-template-columns:minmax(0,1fr); }
+            .gdh-admin .ad-stack:last-child { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+        }
+        @media(max-width:720px) {
+            .gdh-admin .ad-stack:last-child { grid-template-columns:minmax(0,1fr); }
+            .gdh-admin .ad-heading > div:last-child { flex-wrap:wrap; }
+            .gdh-admin .ad-heading button { flex:1 1 auto; padding-inline:10px; }
+        }
         @media(max-width:1200px) { .gdh-admin .ad-metrics,.gdh-admin .ad-vitals { grid-template-columns:repeat(2,minmax(0,1fr)); } .gdh-admin .ad-vitals>div:nth-child(2) { border-right:0; } .gdh-admin .ad-vitals>div:nth-child(-n+2) { border-bottom:1px solid var(--ad-line); } }
         @media(max-width:400px) { .gdh-admin .ad-metrics>a,.gdh-admin .ad-vitals>div { padding:11px; } .gdh-admin .ad-value { font-size:20px; } }
     </style>
-    <div class="gdh-admin space-y-4" x-data="{ showNewGymModal: false, showNewPlanModal: false }">
+    <div class="gdh-admin" x-data="{ showNewGymModal: false, showNewPlanModal: false }">
         
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="ad-heading flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
                 <h2 class="text-lg font-semibold tracking-tight">Overview</h2>
                 <p class="ad-meta mt-1">Monitor gym accounts, subscriptions and support activity.</p>
@@ -81,21 +116,21 @@
             </a>
         </section>
         <section class="ad-vitals" aria-label="Platform activity">
-            <div><div class="ad-label">Gym members</div><div class="font-semibold tabular-nums mt-1">{{ number_format($totalMembers) }}</div></div>
             <div><div class="ad-label">Branches</div><div class="font-semibold tabular-nums mt-1">{{ number_format($totalBranchesCount) }}</div></div>
+            <div><div class="ad-label">Gym members</div><div class="font-semibold tabular-nums mt-1">{{ number_format($totalMembers) }}</div></div>
             <div><div class="ad-label">Active subscriptions</div><div class="font-semibold tabular-nums mt-1">{{ $activeSubscriptionsCount }}</div></div>
             <div><div class="ad-label">System health</div><div class="ad-meta mt-1">Not monitored</div></div>
         </section>
 
         <!-- PLATFORM OPERATIONS & FINANCIAL HUB -->
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="ad-content">
             
             <!-- Left: Real-Time Financial Trail & Invoices (2 cols) -->
-            <div class="lg:col-span-2 space-y-4">
+            <div class="ad-stack">
                 
                 <!-- Recent Invoices Table -->
                 <div class="ad-panel overflow-hidden ">
-                    <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800  flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-0">
+                    <div class="ad-panel-head px-4 py-3 border-b border-slate-200 dark:border-slate-800  flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-0">
                         <div class="flex items-center gap-2.5">
                             
                             <div>
@@ -109,8 +144,8 @@
                         </a>
                     </div>
 
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left text-xs min-w-[650px]">
+                    <div class="ad-invoice-scroll" role="region" aria-label="Recent invoices" tabindex="0">
+                        <table class="w-full text-left text-xs min-w-[720px]">
                             <thead class="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400  text-xs">
                                 <tr>
                                     <th class="py-2.5 px-3 font-medium">Invoice #</th>
@@ -177,7 +212,7 @@
 
                 <!-- Active Gym Businesses Directory -->
                 <div class="ad-panel overflow-hidden ">
-                    <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800  flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-0">
+                    <div class="ad-panel-head px-4 py-3 border-b border-slate-200 dark:border-slate-800  flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-0">
                         <div class="flex items-center gap-2.5">
                             
                             <div>
@@ -196,7 +231,7 @@
                             @php
                                 $gymOwner = $gym->users?->firstWhere('role', 'gym_owner') ?? $gym->users?->first();
                             @endphp
-                            <div class="p-4 hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                            <div class="ad-gym-row p-4 hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                                 <div>
                                     <div class="flex items-center gap-2">
                                         <span class="font-semibold text-slate-900 dark:text-white text-sm">{{ $gym->name }}</span>
@@ -228,7 +263,7 @@
             </div>
 
             <!-- Right: Action Center & Support Tickets (1 col) -->
-            <div class="space-y-4">
+            <div class="ad-stack">
                 
                 <!-- Support Tickets Action Center -->
                 <div class="ad-panel p-5  space-y-4">
