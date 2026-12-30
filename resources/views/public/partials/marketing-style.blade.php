@@ -917,7 +917,7 @@
 .site-nav .site-wrap,.site-footer .site-wrap {width:92%;max-width:1480px;margin:auto}
 .marketing-site header.site-nav {position:sticky;top:0;z-index:60;border-bottom:1px solid}
 .site-nav-row {display:flex;align-items:center;justify-content:space-between;min-height:80px;gap:20px}
-.marketing-site header.site-nav .site-brand img {display:block;width:112px;height:auto;filter:none;opacity:1}
+.marketing-site header.site-nav .site-brand img {display:block;width:clamp(154px,13vw,202px);height:auto;filter:none;opacity:1}
 .site-desktop-nav,.site-nav-actions,.site-resources summary {display:flex;align-items:center;gap:clamp(18px,2.8vw,48px)}
 .marketing-site header.site-nav .site-nav-actions {gap:24px;height:auto}
 .marketing-site header.site-nav .site-nav-row :is(a,summary) {color:#111!important;text-decoration:none}
@@ -954,15 +954,16 @@
 .site-footer a:hover {text-decoration:underline;text-underline-offset:4px}
 .site-footer h4,.site-footer-brand > a {color:#090909;font-size:20px;font-weight:700;margin:0 0 14px}
 .site-footer-brand > a {font-size:clamp(26px,2.6vw,40px);letter-spacing:-.055em;line-height:1.05;padding:0}
+.site-footer-brand > a img {width:210px;max-width:100%;height:auto}
 .site-footer-brand p {font-size:18px;max-width:32ch;margin:0 0 18px}
 .site-footer ul {margin:0;padding:0;list-style:none}
 .site-footer-bottom {margin-top:44px;border-top:1px solid #ccc;padding-top:24px;font-size:14px}
 :is(.site-nav,.site-footer,.hub-invite) :is(a,summary):focus-visible {outline:3px solid #4285ff;outline-offset:3px}
-@media(max-width:1000px) {
+@media(max-width:1100px) {
     .site-nav-row {min-height:68px;gap:8px}
     .site-desktop-nav,.site-nav-actions {display:none}
     .marketing-site header.site-nav .site-compact-actions {display:flex;align-items:center;gap:8px;height:auto}
-    .marketing-site header.site-nav .site-brand img {width:92px}
+    .marketing-site header.site-nav .site-brand img {width:min(40vw,162px)}
     .marketing-site header.site-nav .site-nav-row a.site-compact-demo {padding:9px 14px;font-size:14px}
     .site-footer-grid {grid-template-columns:repeat(3,1fr)}
     .site-footer-brand {grid-column:1/-1}

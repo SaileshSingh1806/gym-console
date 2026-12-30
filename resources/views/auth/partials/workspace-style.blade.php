@@ -19,7 +19,7 @@
     .gdh-auth:not(.center) {background:#fff}
     .gdh-auth:not(.center)::before {display:none}
     .gdh-auth .gdh-auth-top {flex-wrap:wrap;gap:10px;font-size:13px}
-    .gdh-auth .gdh-auth-top .m-brand img {max-width:38vw;height:auto;max-height:28px}
+    .gdh-auth .gdh-auth-top .m-brand img {width:min(42vw,178px);max-width:100%;height:auto;max-height:28px}
     .gdh-auth .gdh-auth-body {background:white;border:0;margin:auto;padding:36px 14px}
     .gdh-auth .gdh-auth-copy {color:var(--muted)}
 }
@@ -32,7 +32,7 @@
 }
 .account-split .gdh-auth-brand,.account-split .gdh-auth-story {left:6%;right:6%;max-width:none}
 .account-split .gdh-auth-brand {top:32px;width:fit-content}
-.account-split .gdh-auth-brand img {width:clamp(94px,7vw,130px);height:auto}
+.account-split .gdh-auth-brand img {width:clamp(180px,14vw,238px);height:auto}
 .account-split .gdh-auth-story h2 {font-size:clamp(40px,4vw,76px);line-height:1;margin:12px 0}
 .account-split .gdh-auth-story p {max-width:none;font-size:clamp(16px,1.2vw,22px);color:#eee}
 .account-split .gdh-auth-top {justify-content:flex-end}
