@@ -5,10 +5,6 @@
     <p>Manage enquiries, memberships, payments and coaching in one place.</p>
     <div><a href="{{ route('contact') }}">Book a Demo ↗</a><a href="{{ route('pricing') }}">View pricing ›</a></div>
 </section>
-@php($sections = [
-['whatsapp','WhatsApp','Follow up before plans expire.','Prepare reminders and stay on top of renewals.',['Find expiring plans','Prepare personalized reminders','Review configured messaging options'],'A membership is due for renewal this week.','phone-whatsapp','whatsapp'],
-['reports','Reports','Know how your gym is doing.','Review business activity from the owner workspace.',['Review collections','Track attendance','Monitor membership activity'],'An owner checks the day’s activity from a phone.','dashboard-owner','dashboard']
-])
 <nav class="gd-feature-nav product-links" aria-label="Feature navigation">
     <div>
         <a href="#members" class="active" aria-current="location">Membership &amp; CRM</a>
@@ -16,9 +12,10 @@
         <a href="#payments">Billing &amp; finance</a>
         <a href="#member-app">Member App</a>
         <a href="#trainers">Trainers &amp; PT</a>
-        @foreach ($sections as $feature)
-            <a href="#{{ $feature[0] }}">{{ $feature[1] }}</a>
-        @endforeach
+        <a href="#nutrition">Workout &amp; nutrition</a>
+        <a href="#pos">POS &amp; Fuel Bar</a>
+        <a href="#whatsapp">WhatsApp</a>
+        <a href="#reports">Reports</a>
     </div>
 </nav>
 <section id="members" class="product-crm" aria-labelledby="crm-heading">
@@ -163,6 +160,70 @@
         </div>
     </div>
 </section>
-<section class="marketing-section"><div class="mx-auto">@foreach($sections as [$id,$label,$heading,$description,$benefits,$scenario,$image,$kind])<article class="gd-feature-row" id="{{ $id }}"><div class="gd-feature-copy" data-reveal><p class="gd-kicker">{{ $label }}</p><h2 class="mb-4">{{ $heading }}</h2><p class="text-slate-400">{{ $description }}</p><ul>@foreach($benefits as $benefit)<li>{{ $benefit }}</li>@endforeach</ul><p class="scenario">{{ $scenario }}</p></div><div data-parallax data-speed=".08"><x-marketing-visual :image="$image" :kind="$kind" :alt="$heading"/></div></article>@endforeach</div></section>
-<section class="marketing-section gd-band">@if(file_exists(public_path('assets/img/gym-cta.webp')))<img src="{{ asset('assets/img/gym-cta.webp') }}" width="2400" height="1000" alt="" loading="lazy" data-parallax data-speed=".15">@endif<div class="mx-auto"><h2>Bring your gym into one workspace.</h2><div class="gd-cta-links"><a class="bg-amber-500 text-slate-950" href="{{ route('register') }}">Start free</a><a class="gd-secondary" href="{{ route('contact') }}">Talk to us</a></div></div></section>
+<section class="tour-block tour-dark" id="nutrition" aria-labelledby="nutrition-title">
+    <div class="tour-inner">
+        <div>
+            <span>06 / Workout &amp; nutrition</span>
+            <h2 id="nutrition-title">Plan the workout.<br><span>Plan the meals.</span></h2>
+            <p>Give members a daily workout and meal plan they can follow from their phone.</p>
+            <div class="tour-line"><small>01</small> Exercise sets and reps</div>
+            <div class="tour-line"><small>02</small> Meal-by-meal guidance</div>
+        </div>
+        <img src="{{ asset('images/marketing/plans.webp') }}" width="842" height="844" loading="lazy"
+             alt="Sample member screens with an upper-body workout and a daily menu including a paneer rice bowl.">
+    </div>
+</section>
+<section class="tour-block" id="pos" aria-labelledby="pos-title">
+    <div class="tour-inner">
+        <div>
+            <span>07 / POS &amp; Fuel Bar</span>
+            <h2 id="pos-title">From checkout<br><span>to pickup.</span></h2>
+            <p>Record counter sales and see which Fuel Bar orders to prepare for tomorrow.</p>
+        </div>
+        <div class="tour-card">
+            <small>Fuel Bar · Sample order #104</small>
+            <strong>Tomorrow, 8:30 am</strong>
+            <div class="tour-line">Paneer rice bowl <b>₹180</b></div>
+            <div class="tour-line">Banana shake <b>₹120</b></div>
+            <div class="tour-line">Paid via UPI <b>₹300</b></div>
+        </div>
+    </div>
+</section>
+<section class="tour-block tour-mist" id="whatsapp" aria-labelledby="whatsapp-title">
+    <div class="tour-inner">
+        <div>
+            <span>08 / WhatsApp</span>
+            <h2 id="whatsapp-title">Renewals.<br><span>Right on time.</span></h2>
+            <p>Find expiring memberships and prepare a personal WhatsApp reminder for each member.</p>
+        </div>
+        <div class="tour-card">
+            <small>Renewal reminder · Sample draft</small>
+            <strong>Aarav Mehta</strong>
+            <blockquote>Hi Aarav, your annual membership ends on 12 January. Would you like to renew for another year?</blockquote>
+        </div>
+    </div>
+</section>
+<section class="tour-block" id="reports" aria-labelledby="reports-title">
+    <div class="tour-inner">
+        <div>
+            <span>09 / Reports</span>
+            <h2 id="reports-title">See what’s paid.<br><span>And what’s due.</span></h2>
+            <p>Compare collections with outstanding dues, then check renewals and attendance for the same period.</p>
+        </div>
+        <div class="tour-card">
+            <small>December · Sample membership billing</small>
+            <strong>₹4,00,000 billed</strong>
+            <div class="tour-meter" aria-hidden="true"></div>
+            <div class="tour-line">Collected · 85% <b>₹3,40,000</b></div>
+            <div class="tour-line">Outstanding · 15% <b>₹60,000</b></div>
+        </div>
+    </div>
+</section>
+<section class="tour-block tour-dark tour-close">
+    <h2>See GymDesk Hub in action.</h2>
+    <div>
+        <a href="{{ route('contact') }}">Book a demo ↗</a>
+        <a href="{{ route('register') }}">Start free ›</a>
+    </div>
+</section>
 </x-guest-layout>
