@@ -44,6 +44,13 @@
 .account-split .gdh-auth-label {font-size:15px;font-weight:600}
 .account-split .gdh-auth-label-row {gap:8px;flex-wrap:wrap}
 .account-split .gdh-auth-panel .gdh-auth-field {background:#fff;color:#111;color-scheme:light;border:1px solid #98989e;min-width:0}
+/* Override the dark guest layout's amber selection on light account forms. */
+.account-split .gdh-auth-panel::selection,
+.account-split .gdh-auth-panel *::selection {
+    background-color:#bfdbfe;
+    color:#111;
+    -webkit-text-fill-color:#111;
+}
 .account-split .gdh-auth-field:-webkit-autofill {
     -webkit-text-fill-color:#111!important;
     -webkit-box-shadow:0 0 0 1000px white inset!important;
