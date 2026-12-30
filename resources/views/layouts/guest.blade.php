@@ -14,29 +14,22 @@
     $editorialPage = $marketingPage;
     $siteName = $platformSettings['app_name'] ?? 'GymDeskHub';
     
-    // Page Title
-    $resolvedTitle = $title 
-        ?? ($platformSettings['meta_title'] ?? null) 
-        ?? ($siteName . ' — #1 Gym Management Software & Biometric Access Control');
-
-    // Meta Description (optimally 150-160 characters for maximum CTR and zero truncation in Google SERPs)
-    $resolvedDescription = $metaDescription 
-        ?? ($platformSettings['meta_description'] ?? null) 
-        ?? "GymDeskHub is India's leading gym management software. Automate member billing, WhatsApp fee reminders, biometric integration, POS & multi-branch gym operations.";
-
-    // Meta Keywords
-    $resolvedKeywords = $metaKeywords 
-        ?? ($platformSettings['meta_keywords'] ?? null) 
-        ?? "gym management software, best gym software india, gym membership software, biometric gym access control, biometric integration, gym billing pos, whatsapp gym reminders, fitness club management system, gym erp software, cloud gym software, turnstile access system gym";
-
-    // OG Image
-    $resolvedOgImage = $ogImage 
-        ?? ($platformSettings['og_image_url'] ?? null) 
-        ?? asset('images/gymdeskhub-official-dark.svg');
-
-    // Canonical URL
+    $home = request()->routeIs('home');
+    $globalTitle = trim($platformSettings['meta_title'] ?? '');
+    $globalDescription = trim($platformSettings['meta_description'] ?? '');
+    $resolvedTitle = ($home ? $globalTitle : '') ?: ($title ?: ($globalTitle ?: $siteName));
+    $resolvedDescription = ($home ? $globalDescription : '') ?: ($metaDescription ?: $globalDescription);
+    $resolvedKeywords = $metaKeywords ?? ($platformSettings['meta_keywords'] ?? '');
     $resolvedCanonical = $canonicalUrl ?? url()->current();
-    $faviconUrl = asset('images/gymdeskhub-marketing-favicon.svg').'?v=6';
+
+    $brandAsset = static function ($value, $fallback) {
+        $path = parse_url($value ?? '', PHP_URL_PATH);
+        return !$value || in_array($path, ['/images/logo.png', '/images/gymdeskhub_horizontal_dark.png', '/favicon.png', '/favicon.ico'], true)
+            ? asset('images/marketing/'.$fallback) : $value;
+    };
+    $resolvedOgImage = $ogImage ?: $brandAsset($platformSettings['og_image_url'] ?? null, 'social.jpg');
+    $faviconUrl = $brandAsset($platformSettings['favicon_url'] ?? null, 'icon.png');
+    $schemaLogo = $brandAsset($platformSettings['logo_url'] ?? null, 'wordmark.png');
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="dark h-full bg-[#090d16] text-slate-100">
@@ -44,6 +37,10 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>{{ $resolvedTitle }}</title>
+
+    @if($home && !empty($platformSettings['google_site_verification']))
+        <meta name="google-site-verification" content="{{ $platformSettings['google_site_verification'] }}">
+    @endif
 
     {{-- Core Search Engine Directives --}}
     <meta name="description" content="{{ $resolvedDescription }}">
@@ -73,8 +70,10 @@
     <meta property="og:description" content="{{ $resolvedDescription }}">
     <meta property="og:image" content="{{ $resolvedOgImage }}">
     <meta property="og:image:secure_url" content="{{ $resolvedOgImage }}">
+    @if($resolvedOgImage === asset('images/marketing/social.jpg'))
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
+    @endif
     <meta property="og:image:alt" content="{{ $siteName }} - Gym Management System">
 
     {{-- Twitter / X Cards Meta --}}
@@ -91,55 +90,46 @@
     <meta name="revisit-after" content="7 days">
 
     {{-- Favicon & App Icons --}}
-    <link rel="icon" type="image/svg+xml" href="{{ $faviconUrl }}">
-    <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('apple-touch-icon.png') }}?v=4">
+    <link rel="icon" href="{{ $faviconUrl }}">
+    <link rel="apple-touch-icon" href="{{ $faviconUrl }}">
     <link rel="shortcut icon" href="{{ $faviconUrl }}">
 
-    {{-- Schema.org JSON-LD Structured Data for Google Rich Snippets --}}
+    @if($marketingPage && !$noindex)
     @php
-        $schemaGraph = [
-            '@context' => 'https://schema.org',
-            '@graph' => [
-                [
-                    '@type' => 'Organization',
-                    '@id' => url('/') . '#organization',
-                    'name' => $siteName,
-                    'url' => url('/'),
-                    'logo' => [
-                        '@type' => 'ImageObject',
-                        'url' => asset('images/gymdeskhub-official-dark.svg'),
-                    ],
-                    'contactPoint' => [
-                        '@type' => 'ContactPoint',
-                        'telephone' => $platformSettings['support_phone'] ?? '+91-9974995179',
-                        'contactType' => 'customer service',
-                        'areaServed' => 'IN',
-                        'availableLanguage' => ['English', 'Hindi'],
-                    ],
-                ],
-                [
-                    '@type' => 'WebSite',
-                    '@id' => url('/') . '#website',
-                    'url' => url('/'),
-                    'name' => $siteName,
-                    'publisher' => [
-                        '@id' => url('/') . '#organization',
-                    ],
-                ],
-                [
-                    '@type' => 'SoftwareApplication',
-                    '@id' => url('/') . '#software',
-                    'name' => $siteName,
-                    'applicationCategory' => 'BusinessApplication',
-                    'operatingSystem' => 'Web, Android, iOS',
-                    'description' => $resolvedDescription,
-                ],
-            ],
-        ];
+        $organization = ['@id' => url('/').'#organization'];
+        $website = ['@id' => url('/').'#website'];
+        $graph = [[
+            '@type' => 'WebPage', '@id' => $resolvedCanonical.'#page',
+            'url' => $resolvedCanonical, 'name' => $resolvedTitle,
+            'description' => $resolvedDescription, 'isPartOf' => $website,
+        ]];
+        if ($home) {
+            $company = $organization + [
+                '@type' => 'Organization', 'name' => $siteName,
+                'url' => url('/'), 'logo' => $schemaLogo,
+            ];
+            if (!empty($platformSettings['support_phone'])) {
+                $company['contactPoint'] = [
+                    '@type' => 'ContactPoint', 'contactType' => 'customer service',
+                    'telephone' => $platformSettings['support_phone'],
+                ];
+            }
+            $graph[] = $company;
+            $graph[] = $website + [
+                '@type' => 'WebSite', 'name' => $siteName,
+                'url' => url('/'), 'publisher' => $organization,
+            ];
+            $graph[] = [
+                '@type' => 'SoftwareApplication', '@id' => url('/').'#software',
+                'name' => $siteName, 'url' => url('/'), 'publisher' => $organization,
+                'applicationCategory' => 'BusinessApplication',
+                'operatingSystem' => 'Web', 'description' => $resolvedDescription,
+            ];
+        }
+        $schemaGraph = ['@context' => 'https://schema.org', '@graph' => $graph];
     @endphp
-    <script type="application/ld+json">
-    {!! json_encode($schemaGraph, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT) !!}
-    </script>
+    <script type="application/ld+json">{!! json_encode($schemaGraph, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES) !!}</script>
+    @endif
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

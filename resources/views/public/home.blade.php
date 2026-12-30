@@ -1,10 +1,10 @@
 <x-guest-layout title="GymDeskHub | Gym management software for Indian gyms" meta-description="Manage memberships, payments, attendance and trainers in one connected workspace. Book a GymDeskHub demo.">
     <section class="hub-hero mh-hero-editorial">
         <h1>Run your gym.<span>Build your business.</span></h1>
-        <p>One intelligent platform for memberships, payments,<br> attendance and everyday gym operations.</p>
+        <p>Gym management software for Indian gyms.<br>Manage memberships, payments and attendance.</p>
         <div class="hub-links">
             <a href="{{ route('contact') }}">Book a Demo ↗</a>
-            <a href="{{ route('features') }}">Explore Platform ›</a>
+            <a href="{{ route('features') }}">Explore features ›</a>
         </div>
         @include('public.partials.owner-preview')
     </section>
@@ -38,15 +38,15 @@
             <h2 id="features-heading">Powerful features.<br><span>Effortless operations.</span></h2>
             <div class="feature-tiles" tabindex="0" role="region" aria-label="GymDesk Hub features">
                 @foreach ([
-                    ['Memberships', 'Every member. One place.'],
-                    ['Payments', 'Take control of your revenue.'],
-                    ['Attendance', 'Smarter member check-ins.'],
-                    ['Business insights', 'Know your numbers.'],
-                    ['Trainer workspace', 'Empower your team.'],
-                    ['Multiple locations', 'Built to scale with you.'],
-                ] as [$label, $heading])
+                    ['Memberships', 'Every member. One place.', '#members'],
+                    ['Payments', 'Take control of your revenue.', '#payments'],
+                    ['Attendance', 'Smarter member check-ins.', '#attendance'],
+                    ['Business insights', 'Know your numbers.', '#reports'],
+                    ['Trainer workspace', 'Empower your team.', '#trainers'],
+                    ['Multiple locations', 'Built to scale with you.', ''],
+                ] as [$label, $heading, $fragment])
                     <article>
-                        <div class="feature-label">{{ $label }}</div>
+                        <div class="feature-label"><a href="{{ route('features') }}{{ $fragment }}">{{ $label }}</a></div>
                         <h3>{{ $heading }}</h3>
                         @if ($label === 'Business insights')
                             <div class="feature-chart" aria-hidden="true">

@@ -1,6 +1,6 @@
 <x-admin-layout header="Platform settings">
 <div class="gdh-admin space-y-6" x-data="{ 
-    activeTab: '{{ session('activeTab', request('tab', 'general')) }}',
+    activeTab: '{{ $errors->has('google_site_verification') ? 'seo' : session('activeTab', request('tab', 'general')) }}',
     showSmtpPassword: false,
     showRazorpaySecret: false,
     showGeminiKey: false,
@@ -425,6 +425,15 @@
                 <div>
                     <label class="ad-label">Meta Keywords</label>
                     <input type="text" name="meta_keywords" value="{{ old('meta_keywords', $settings['meta_keywords'] ?? 'gym software, gym management platform, gym attendance system, biometric access control') }}" class="ad-input">
+                </div>
+
+                <div>
+                    <label for="google_site_verification" class="ad-label">Google Search Console verification</label>
+                    <input id="google_site_verification" name="google_site_verification" class="ad-input" maxlength="255"
+                           value="{{ old('google_site_verification', $settings['google_site_verification'] ?? '') }}"
+                           pattern="[A-Za-z0-9_-]+" aria-describedby="verification-help">
+                    <p id="verification-help" class="text-sm mt-2">Paste only the content value from the HTML verification tag. It appears on the homepage.</p>
+                    @error('google_site_verification') <p role="alert">{{ $message }}</p> @enderror
                 </div>
 
                 <div class="p-4 rounded-xl border space-y-3" style="border-color: var(--ad-line);">
