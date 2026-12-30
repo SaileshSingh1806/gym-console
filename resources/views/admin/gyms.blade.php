@@ -1,68 +1,113 @@
 <x-admin-layout header="Gyms and tenants">
-    <div class="platform-page space-y-6" x-data="{ showNewModal: false, editGym: null, deleteGymModal: null, getTrialDate(days) { const d = new Date(); d.setDate(d.getDate() + days); return d.toISOString().split('T')[0]; } }">
-        <!-- Quick Metrics Overview Cards -->
-        <div class="platform-metrics grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
-            <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between transition-colors">
-                <div>
-                    <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1">Platform members</span>
-                    <span class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">{{ $gymStats['totalPlatformMembersCount'] ?? 0 }}</span>
-                    <span class="text-xs text-slate-500 dark:text-slate-400 block mt-1">Across all onboarded gyms</span>
-                </div>
+    <style>
+        .gdh-admin { --ad-gap:clamp(14px,1.25vw,22px); --ad-pad:clamp(16px,1.4vw,24px);
+            --ad-surface:#fff; --ad-muted:#596371; --ad-text:#18181b; --ad-line:#e4e4e7; --ad-hover:#f7f8fa; font-family:inherit; font-size:14px; line-height:1.5; color:var(--ad-text); }
+        .dark .gdh-admin { --ad-surface:#151618; --ad-muted:#b2b8c1; --ad-text:#f1f3f5; --ad-line:#34373c; --ad-hover:#1c1e21; }
+        .gdh-admin .ad-panel { background:var(--ad-surface); border:1px solid var(--ad-line); border-radius:14px; color:var(--ad-text); overflow:hidden; }
+        .gdh-admin .ad-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(10px,1vw,18px); }
+        .gdh-admin .ad-metric-card { min-width:0; padding:18px var(--ad-pad); display:flex; flex-direction:column; border:1px solid var(--ad-line); border-top:2px solid #87919c; border-radius:14px; background:var(--ad-surface); color:var(--ad-text); }
+        .gdh-admin .ad-metric-card:nth-child(1) { border-top-color:#87919c; }
+        .gdh-admin .ad-metric-card:nth-child(2) { border-top-color:#34b88a; }
+        .gdh-admin .ad-metric-card:nth-child(2) .ad-value { color:#16865d; }
+        .dark .gdh-admin .ad-metric-card:nth-child(2) .ad-value { color:#34b88a; }
+        .gdh-admin .ad-label { color:var(--ad-muted); font-size:13px; font-weight:500; }
+        .gdh-admin .ad-value { font-size:clamp(24px,1.8vw,32px); font-weight:650; line-height:1.16; letter-spacing:-.035em; font-variant-numeric:tabular-nums; margin:6px 0; }
+        .gdh-admin .ad-meta { font-size:13px; color:var(--ad-muted); }
+        .gdh-admin .ad-heading h2 { font-size:clamp(21px,1.5vw,26px); font-weight:650; line-height:1.2; letter-spacing:-.035em; }
+        .gdh-admin .ad-toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; }
+        .gdh-admin .ad-input,.gdh-admin .ad-select { min-height:40px; border-radius:10px; border:1px solid var(--ad-line); background:var(--ad-surface); color:var(--ad-text); padding:8px 12px; font-size:13px; }
+        .gdh-admin .ad-input:focus,.gdh-admin .ad-select:focus { outline:2px solid var(--theme-accent,#f59e0b); outline-offset:1px; }
+        .gdh-admin .ad-primary,.gdh-admin .ad-secondary,.gdh-admin .ad-danger-btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:36px; border-radius:10px; padding:7px 14px; white-space:nowrap; font-size:13px; font-weight:500; cursor:pointer; transition:background .15s ease,filter .15s ease; }
+        .gdh-admin .ad-primary { background:var(--theme-accent,#f59e0b); color:#10151c; border:0; font-weight:600; }
+        .gdh-admin .ad-primary:hover { filter:brightness(.94); }
+        .gdh-admin .ad-secondary { border:1px solid var(--ad-line); color:var(--ad-text); background:var(--ad-surface); }
+        .gdh-admin .ad-secondary:hover { background:var(--ad-hover); }
+        .gdh-admin .ad-danger-btn { border:1px solid rgba(224,91,91,.35); color:#b42318; background:rgba(224,91,91,.08); }
+        .dark .gdh-admin .ad-danger-btn { color:#fda4a4; background:rgba(224,91,91,.12); }
+        .gdh-admin .ad-danger-btn:hover { background:#dc2626; color:#fff; border-color:#dc2626; }
+        .gdh-admin .ad-panel table { width:100%; font-size:13px; font-variant-numeric:tabular-nums; border-collapse:collapse; }
+        .gdh-admin .ad-panel thead { background:var(--ad-hover); color:var(--ad-muted); border-bottom:1px solid var(--ad-line); }
+        .gdh-admin .ad-panel th { font-size:12px; font-weight:600; white-space:nowrap; padding:12px 14px; text-align:left; }
+        .gdh-admin .ad-panel td { padding:14px; vertical-align:middle; border-bottom:1px solid var(--ad-line); }
+        .gdh-admin .ad-panel tbody tr:last-child td { border-bottom:0; }
+        .gdh-admin .ad-panel tbody tr:hover { background:var(--ad-hover); }
+        .gdh-admin .ad-panel :is(th,td):first-child { padding-left:var(--ad-pad); }
+        .gdh-admin .ad-panel :is(th,td):last-child { padding-right:var(--ad-pad); }
+        .gdh-admin .ad-pill { display:inline-flex; align-items:center; gap:4px; border:1px solid var(--ad-line); border-radius:6px; padding:2px 8px; font-size:11px; color:var(--ad-muted); background:var(--ad-hover); }
+        .gdh-admin .ad-status { display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:500; color:var(--ad-muted); white-space:nowrap; }
+        .gdh-admin .ad-status:before { content:''; width:6px; height:6px; border-radius:50%; background:currentColor; }
+        .gdh-admin .ad-status.is-good { color:#24734d; } .dark .gdh-admin .ad-status.is-good { color:#8bcba8; }
+        .gdh-admin .ad-status.is-warn { color:#b45309; } .dark .gdh-admin .ad-status.is-warn { color:#fcd34d; }
+        .gdh-admin .ad-status.is-bad { color:#b42318; } .dark .gdh-admin .ad-status.is-bad { color:#fda4a4; }
+        .gdh-admin .ad-avatar { width:38px; height:38px; border-radius:10px; border:1px solid var(--ad-line); background:var(--ad-hover); display:flex; align-items:center; justify-content:center; font-weight:650; font-size:13px; color:var(--ad-text); shrink:0; overflow:hidden; }
+        .gdh-admin .ad-dialog { background:var(--ad-surface); border:1px solid var(--ad-line); border-radius:16px; color:var(--ad-text); }
+        .gdh-admin .ad-dialog input:not([type=hidden]),.gdh-admin .ad-dialog select { min-height:40px; font-size:13px; border-radius:10px; border:1px solid var(--ad-line); background:var(--ad-hover); color:var(--ad-text); padding:8px 12px; width:100%; }
+        @media(max-width:720px) { .gdh-admin .ad-metrics { grid-template-columns:minmax(0,1fr); } }
+    </style>
 
+    <div class="gdh-admin space-y-5" x-data="{ showNewModal: false, editGym: null, deleteGymModal: null, getTrialDate(days) { const d = new Date(); d.setDate(d.getDate() + days); return d.toISOString().split('T')[0]; } }">
+        <!-- Page Heading -->
+        <div class="ad-heading flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+                <h2>Gyms &amp; tenants</h2>
+                <p class="ad-meta mt-1">Manage onboarded gym businesses, active plans, quotas, and owner access.</p>
             </div>
-
-            <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between transition-colors">
-                <div>
-                    <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1">Contracted value</span>
-                    <span class="text-2xl sm:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 truncate">₹{{ number_format($gymStats['totalPlatformRevenue'] ?? 0, 2) }}</span>
-                    <span class="text-xs text-slate-500 dark:text-slate-400 block mt-1">Active recurring subscriptions</span>
-                </div>
-
-            </div>
+            <button type="button" @click="showNewModal = true" class="ad-primary">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-width="2" d="M12 5v14M5 12h14"/></svg>
+                <span>Register gym</span>
+            </button>
         </div>
 
-        <!-- Top Toolbar -->
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
-            <form action="{{ route('admin.gyms') }}" method="GET" class="flex flex-col min-[480px]:flex-row flex-wrap items-stretch min-[480px]:items-center gap-2 sm:gap-3 flex-grow max-w-3xl w-full sm:w-auto">
-                <input type="text" name="search" value="{{ request('search') }}" placeholder="Search gym name, slug, email, phone..." class="w-full min-[480px]:w-auto min-w-0 sm:min-w-[180px] px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 text-xs focus:border-red-500 focus:outline-none flex-grow shadow-sm">
-                <select name="status" class="w-full min-[480px]:w-auto px-3 py-2 sm:py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-slate-800 dark:text-white text-xs focus:border-red-500 focus:outline-none shadow-sm cursor-pointer" onchange="this.form.submit()">
-                    <option value="">All Statuses</option>
+        <!-- Overview Metrics -->
+        <section class="ad-metrics" aria-label="Tenant metrics">
+            <div class="ad-metric-card">
+                <div class="ad-label">Total platform members</div>
+                <div class="ad-value">{{ number_format($gymStats['totalPlatformMembersCount'] ?? 0) }}</div>
+                <div class="ad-meta">Across all onboarded gyms</div>
+            </div>
+            <div class="ad-metric-card">
+                <div class="ad-label">Contracted value</div>
+                <div class="ad-value">₹{{ number_format($gymStats['totalPlatformRevenue'] ?? 0, 2) }}</div>
+                <div class="ad-meta">Active recurring subscriptions</div>
+            </div>
+        </section>
+
+        <!-- Search & Filters -->
+        <form action="{{ route('admin.gyms') }}" method="GET" class="ad-toolbar">
+            <div class="flex flex-wrap items-center gap-2.5 flex-1">
+                <input type="text" name="search" value="{{ request('search') }}" placeholder="Search gym name, slug, email, phone..." class="ad-input flex-1 min-w-[220px] max-w-md">
+                <select name="status" class="ad-select cursor-pointer" onchange="this.form.submit()">
+                    <option value="">All statuses</option>
                     <option value="ACTIVE" {{ request('status') === 'ACTIVE' ? 'selected' : '' }}>Active</option>
                     <option value="TRIAL" {{ request('status') === 'TRIAL' ? 'selected' : '' }}>Trial</option>
                     <option value="SUSPENDED" {{ request('status') === 'SUSPENDED' ? 'selected' : '' }}>Suspended</option>
                     <option value="CANCELLED" {{ request('status') === 'CANCELLED' ? 'selected' : '' }}>Cancelled</option>
                 </select>
-                <select name="plan_id" class="w-full min-[480px]:w-auto px-3 py-2 sm:py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-slate-800 dark:text-white text-xs focus:border-red-500 focus:outline-none shadow-sm cursor-pointer" onchange="this.form.submit()">
-                    <option value="">All Plans</option>
+                <select name="plan_id" class="ad-select cursor-pointer" onchange="this.form.submit()">
+                    <option value="">All plans</option>
                     @foreach($plans as $p)
                         <option value="{{ $p->id }}" {{ request('plan_id') == $p->id ? 'selected' : '' }}>{{ $p->name }}</option>
                     @endforeach
                 </select>
-                <button type="submit" class="w-full min-[480px]:w-auto px-4 py-2 sm:py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-white dark:border-slate-700 text-xs font-semibold shadow-sm transition-colors cursor-pointer text-center">
-                    Filter
-                </button>
-            </form>
-
-            <button @click="showNewModal = true" class="w-full sm:w-auto px-4 py-2.5 rounded-xl platform-primary text-white font-bold text-xs flex items-center justify-center gap-1.5 shrink-0 transition-colors cursor-pointer">
-                + Register gym
-            </button>
-        </div>
+                <button type="submit" class="ad-secondary">Apply</button>
+            </div>
+        </form>
 
         <!-- Gyms Table -->
-        <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm transition-colors">
-            <div class="overflow-x-auto platform-scroll" tabindex="0" role="region" aria-label="Gyms and tenants">
-                <table class="tenant-list w-full text-left text-xs">
-                    <thead class="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 uppercase tracking-wider text-compact">
+        <div class="ad-panel">
+            <div class="overflow-x-auto ad-scroll" role="region" aria-label="Gyms and tenants" tabindex="0" style="--table-min:1060px">
+                <table class="min-w-[820px]">
+                    <thead>
                         <tr>
-                            <th scope="col" class="py-3.5 px-4 font-semibold">Gym</th>
-                            <th scope="col" class="py-3.5 px-4 font-semibold">Owner &amp; contact</th>
-                            <th scope="col" class="py-3.5 px-4 font-semibold">Plan &amp; usage</th>
-                            <th scope="col" class="py-3.5 px-4 font-semibold">Status</th>
-                            <th scope="col" class="py-3.5 px-4 font-semibold">Validity</th>
-                            <th scope="col" class="py-3.5 px-4 font-semibold text-right">Actions</th>
+                            <th scope="col">Gym business</th>
+                            <th scope="col">Owner &amp; contact</th>
+                            <th scope="col">Plan &amp; usage</th>
+                            <th scope="col">Status</th>
+                            <th scope="col">Validity</th>
+                            <th scope="col" style="text-align:right">Actions</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800/60 text-slate-700 dark:text-slate-300">
+                    <tbody>
                         @forelse($gyms as $gym)
                             @php
                                 $ownerUser = $gym->users->where('role', 'gym_owner')->first() ?? $gym->users->first();
@@ -70,90 +115,79 @@
                                 $plan = $sub?->plan;
                                 $daysRemaining = $sub?->ends_at ? (int) now()->diffInDays($sub->ends_at, false) : null;
                                 $planPrice = (float) ($sub?->billing_cycle === 'yearly' ? ($plan?->price_yearly ?? 0) : ($plan?->price_monthly ?? 0));
+                                $statusClass = match($gym->status) {
+                                    'ACTIVE' => 'is-good',
+                                    'TRIAL' => 'is-warn',
+                                    'SUSPENDED', 'CANCELLED' => 'is-bad',
+                                    default => '',
+                                };
                             @endphp
-                            <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors">
-                                <td class="py-3.5 px-4">
-                                    <div class="flex items-start gap-3">
-                                        <div class="w-10 h-10 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700/60 flex items-center justify-center font-black text-amber-600 dark:text-amber-400 text-sm shrink-0 shadow-sm">
-                                            {{ strtoupper(substr($gym->name, 0, 2)) }}
+                            <tr>
+                                <td>
+                                    <div class="flex items-center gap-3">
+                                        <div class="ad-avatar shrink-0">
+                                            @if(!empty($gym->logo_url))
+                                                <img src="{{ $gym->logo_url }}" alt="{{ $gym->name }}" class="w-full h-full object-contain p-1 bg-white">
+                                            @else
+                                                {{ strtoupper(substr($gym->name, 0, 2)) }}
+                                            @endif
                                         </div>
-                                        <div>
-                                            <span class="font-black text-slate-900 dark:text-white text-sm block leading-tight">{{ $gym->name }}</span>
-                                            <div class="flex flex-wrap items-center gap-1.5 mt-1 text-compact text-slate-500 dark:text-slate-400">
-                                                <span class="font-mono text-slate-500 dark:text-slate-400">/{{ $gym->slug }}</span>
-                                                <span>&bull;</span>
-                                                <span class="text-slate-700 dark:text-slate-300 font-semibold">{{ $gym->branches->count() }} branch(es)</span>
-                                                <span>&bull;</span>
-                                                <span class="text-amber-600 dark:text-amber-400 font-bold">{{ $gym->currency }} ({{ $gym->currency_symbol ?? '₹' }})</span>
+                                        <div class="min-w-0">
+                                            <div class="font-semibold text-[14px] leading-snug">{{ $gym->name }}</div>
+                                            <div class="flex flex-wrap items-center gap-1.5 mt-1 text-[11px] ad-meta">
+                                                <span class="font-mono">/{{ $gym->slug }}</span>
+                                                <span>&middot;</span>
+                                                <span>{{ $gym->branches->count() }} branch</span>
+                                                <span>&middot;</span>
+                                                <span>{{ $gym->currency }} ({{ $gym->currency_symbol ?? '₹' }})</span>
+                                                <span>&middot;</span>
+                                                <span>Joined {{ $gym->created_at->format('d M Y') }}</span>
                                             </div>
-                                            <span class="text-compact text-slate-400 dark:text-slate-500 block mt-0.5">Joined: {{ $gym->created_at->format('d M Y') }}</span>
                                         </div>
                                     </div>
                                 </td>
-                                <td class="py-3.5 px-4">
-                                    <span class="text-slate-900 dark:text-white font-bold text-xs block">{{ $ownerUser?->name ?? 'Gym Owner' }}</span>
-                                    <span class="text-compact text-slate-600 dark:text-slate-300 block mt-0.5 font-mono">{{ $gym->email }}</span>
-                                    <span class="text-compact text-slate-400 font-mono block">{{ $gym->phone ?? ($ownerUser?->phone ?? 'No phone') }}</span>
+                                <td>
+                                    <div class="font-medium">{{ $ownerUser?->name ?? 'Gym Owner' }}</div>
+                                    <div class="ad-meta text-[12px] mt-0.5">{{ $gym->email }}</div>
+                                    <div class="ad-meta text-[11px] font-mono">{{ $gym->phone ?? ($ownerUser?->phone ?? 'No phone') }}</div>
                                 </td>
-                                <td class="py-3.5 px-4">
-                                    <div class="flex flex-wrap items-center gap-1.5 mb-1">
-                                        <span class="font-black text-amber-600 dark:text-amber-400 text-xs">{{ $plan?->name ?? 'Free Trial' }}</span>
+                                <td>
+                                    <div class="flex items-center gap-2 mb-1.5">
+                                        <span class="font-semibold">{{ $plan?->name ?? 'Free Trial' }}</span>
                                         @if($planPrice > 0)
-                                            <span class="text-compact text-emerald-600 dark:text-emerald-400 font-bold">
-                                                {{ $gym->currency_symbol ?? '₹' }}{{ number_format($planPrice, 2) }}<span class="text-[9px] uppercase font-normal text-slate-400">/{{ $sub?->billing_cycle ?? 'yr' }}</span>
-                                            </span>
+                                            <span class="ad-meta text-[12px] tabular-nums">{{ $gym->currency_symbol ?? '₹' }}{{ number_format($planPrice, 0) }}/{{ $sub?->billing_cycle === 'monthly' ? 'mo' : 'yr' }}</span>
                                         @endif
                                     </div>
-                                    <div class="tenant-usage flex flex-wrap items-center gap-1.5 text-compact text-slate-500 dark:text-slate-400">
-                                        <span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700/60 text-slate-700 dark:text-slate-300 font-medium">
-                                            Members: <strong class="text-slate-900 dark:text-white">{{ $gym->members_count }}</strong> / {{ $plan && $plan->member_limit > 0 ? number_format($plan->member_limit) : '∞' }}
-                                        </span>
-                                        <span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700/60 text-slate-700 dark:text-slate-300 font-medium">
-                                            Branches: <strong class="text-slate-900 dark:text-white">{{ $gym->branches->count() }}</strong> / {{ $plan && $plan->branch_limit > 0 ? $plan->branch_limit : '∞' }}
-                                        </span>
-                                        <span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700/60 text-slate-700 dark:text-slate-300 font-medium">
-                                            Staff: <strong class="text-slate-900 dark:text-white">{{ $gym->users_count }}</strong> / {{ $plan && $plan->staff_limit > 0 ? $plan->staff_limit : '∞' }}
-                                        </span>
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <span class="ad-pill">Members <strong style="color:var(--ad-text)">{{ $gym->members_count }}</strong>/{{ $plan && $plan->member_limit > 0 ? number_format($plan->member_limit) : '∞' }}</span>
+                                        <span class="ad-pill">Branches <strong style="color:var(--ad-text)">{{ $gym->branches->count() }}</strong>/{{ $plan && $plan->branch_limit > 0 ? $plan->branch_limit : '∞' }}</span>
+                                        <span class="ad-pill">Staff <strong style="color:var(--ad-text)">{{ $gym->users_count }}</strong>/{{ $plan && $plan->staff_limit > 0 ? $plan->staff_limit : '∞' }}</span>
                                     </div>
                                 </td>
-                                <td class="py-3.5 px-4">
-                                    @php
-                                        $badge = match($gym->status) {
-                                            'ACTIVE' => 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
-                                            'TRIAL' => 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20',
-                                            'SUSPENDED' => 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20',
-                                            default => 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-700',
-                                        };
-                                    @endphp
-                                    <span class="px-2.5 py-1 rounded-full text-compact font-extrabold border {{ $badge }} inline-block">
-                                        {{ $gym->status }}
-                                    </span>
+                                <td>
+                                    <span class="ad-status {{ $statusClass }}">{{ ucfirst(strtolower($gym->status)) }}</span>
                                 </td>
-                                <td class="py-3.5 px-4">
+                                <td>
                                     @if($sub && $sub->ends_at)
-                                        <span class="text-slate-900 dark:text-white font-bold block text-xs">{{ $sub->ends_at->format('M d, Y') }}</span>
-                                        <span class="text-compact {{ $daysRemaining !== null && $daysRemaining < 15 ? 'text-rose-500 dark:text-rose-400 font-bold' : 'text-slate-500 dark:text-slate-400' }} block mt-0.5">
+                                        <div class="font-medium">{{ $sub->ends_at->format('M d, Y') }}</div>
+                                        <div class="text-[11px] mt-0.5 {{ $daysRemaining !== null && $daysRemaining < 15 ? 'text-rose-500 font-semibold' : 'ad-meta' }}">
                                             {{ $daysRemaining !== null ? max(0, $daysRemaining) . ' days remaining' : '' }}
-                                        </span>
+                                        </div>
                                     @elseif($gym->trial_ends_at)
-                                        <span class="text-amber-600 dark:text-amber-400 font-semibold block text-xs">{{ $gym->trial_ends_at->format('M d, Y') }}</span>
-                                        <span class="text-compact text-amber-600 dark:text-amber-500 block mt-0.5 font-medium">Trial Period</span>
+                                        <div class="font-medium">{{ $gym->trial_ends_at->format('M d, Y') }}</div>
+                                        <div class="ad-meta text-[11px] mt-0.5">Trial period</div>
                                     @else
-                                        <span class="text-slate-400 dark:text-slate-500 text-xs">No active cycle</span>
+                                        <span class="ad-meta">No active cycle</span>
                                     @endif
                                 </td>
-                                <td class="py-3.5 px-4 text-right">
+                                <td>
                                     <div class="flex items-center justify-end gap-2">
-                                        <!-- 1-Click Impersonation -->
                                         <form action="{{ route('admin.gyms.impersonate', $gym->id) }}" method="POST">
                                             @csrf
-                                            <button type="submit" title="Login as Gym Owner" class="px-3 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500 hover:text-slate-950 text-amber-600 dark:text-amber-400 border border-amber-500/20 text-xs font-bold transition-all shadow-sm cursor-pointer">
-                                                Impersonate
-                                            </button>
+                                            <button type="submit" title="Login as Gym Owner" class="ad-secondary">Impersonate</button>
                                         </form>
 
-                                        <!-- Edit Modal Trigger -->
-                                        <button @click="editGym = {{ json_encode([
+                                        <button type="button" @click="editGym = {{ json_encode([
                                             'id' => $gym->id,
                                             'name' => $gym->name,
                                             'slug' => $gym->slug,
@@ -165,12 +199,11 @@
                                             'trial_ends_at' => $gym->trial_ends_at?->toDateString(),
                                             'plan_id' => $gym->activeSubscription?->plan_id,
                                             'billing_cycle' => $gym->activeSubscription?->billing_cycle ?? 'yearly',
-                                        ]) }}" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 text-xs font-bold border border-slate-300 dark:border-slate-700/60 transition-all cursor-pointer">
+                                        ]) }}" class="ad-secondary">
                                             Edit
                                         </button>
 
-                                        <!-- Delete Gym Trigger -->
-                                        <button type="button" @click="deleteGymModal = { id: {{ $gym->id }}, name: {{ Js::from($gym->name) }}, slug: {{ Js::from($gym->slug) }}, typedName: '' }" class="px-2.5 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-600 hover:text-white text-rose-600 dark:text-rose-400 text-xs font-bold border border-rose-500/20 transition-all cursor-pointer">
+                                        <button type="button" @click="deleteGymModal = { id: {{ $gym->id }}, name: {{ Js::from($gym->name) }}, slug: {{ Js::from($gym->slug) }}, typedName: '' }" class="ad-danger-btn">
                                             Delete
                                         </button>
                                     </div>
@@ -178,10 +211,9 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="6" class="py-12 text-center text-slate-400 dark:text-slate-500">
-
-                                    <p class="font-bold text-slate-700 dark:text-slate-400 text-sm">No gym businesses found</p>
-                                    <p class="text-xs text-slate-500 dark:text-slate-600 mt-1">Try adjusting your search criteria or register a new gym business.</p>
+                                <td colspan="6" class="py-12 text-center ad-meta">
+                                    <p class="font-semibold" style="color:var(--ad-text)">No gym businesses found</p>
+                                    <p class="mt-1">Try adjusting your search criteria or register a new gym business.</p>
                                 </td>
                             </tr>
                         @endforelse
@@ -190,49 +222,49 @@
             </div>
 
             @if($gyms->hasPages())
-                <div class="p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40">
+                <div class="px-5 py-3 border-t" style="border-color:var(--ad-line)">
                     {{ $gyms->links() }}
                 </div>
             @endif
         </div>
 
         <!-- Edit Gym Modal -->
-        <div x-show="editGym !== null" class="fixed inset-0 z-50 overflow-y-auto bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4" x-cloak>
-            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl sm:rounded-3xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-4 sm:p-6 shadow-2xl transition-colors" @click.away="editGym = null">
-                <div class="flex justify-between items-center mb-4 border-b border-slate-200 dark:border-slate-800 pb-3">
-                    <h3 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white">Edit Gym Tenant Details</h3>
-                    <button @click="editGym = null" class="text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer p-1">✕</button>
+        <div x-show="editGym !== null" class="fixed inset-0 z-50 overflow-y-auto bg-black/65 backdrop-blur-sm flex items-center justify-center p-4" x-cloak>
+            <div class="ad-dialog max-w-xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl" @click.away="editGym = null">
+                <div class="flex justify-between items-center mb-4 pb-3 border-b" style="border-color:var(--ad-line)">
+                    <h3 class="text-base font-semibold">Edit gym tenant</h3>
+                    <button type="button" @click="editGym = null" class="ad-meta hover:opacity-80 cursor-pointer p-1">✕</button>
                 </div>
 
                 <template x-if="editGym !== null">
                     <form :action="'/admin/gyms/' + editGym.id" method="POST" class="space-y-4">
                         @csrf
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                             <div>
-                                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Gym Name *</label>
-                                <input type="text" name="name" x-model="editGym.name" required class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none">
+                                <label class="block text-xs font-medium ad-meta mb-1">Gym Name *</label>
+                                <input type="text" name="name" x-model="editGym.name" required>
                             </div>
                             <div>
-                                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Slug (Identifier) *</label>
-                                <input type="text" name="slug" x-model="editGym.slug" required class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none">
-                            </div>
-                        </div>
-
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Email</label>
-                                <input type="email" name="email" x-model="editGym.email" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Phone</label>
-                                <input type="text" name="phone" x-model="editGym.phone" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none">
+                                <label class="block text-xs font-medium ad-meta mb-1">Slug (Identifier) *</label>
+                                <input type="text" name="slug" x-model="editGym.slug" required>
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                             <div>
-                                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Status / Mode</label>
-                                <select name="status" x-model="editGym.status" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none cursor-pointer">
+                                <label class="block text-xs font-medium ad-meta mb-1">Email</label>
+                                <input type="email" name="email" x-model="editGym.email">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium ad-meta mb-1">Phone</label>
+                                <input type="text" name="phone" x-model="editGym.phone">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                            <div>
+                                <label class="block text-xs font-medium ad-meta mb-1">Status</label>
+                                <select name="status" x-model="editGym.status" class="cursor-pointer">
                                     <option value="TRIAL">TRIAL (Free Trial)</option>
                                     <option value="ACTIVE">ACTIVE (Paid Subscription)</option>
                                     <option value="PAST_DUE">PAST DUE</option>
@@ -241,23 +273,23 @@
                                 </select>
                             </div>
                             <div>
-                                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Assigned Plan</label>
-                                <select name="plan_id" x-model="editGym.plan_id" required class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none cursor-pointer">
+                                <label class="block text-xs font-medium ad-meta mb-1">Assigned Plan</label>
+                                <select name="plan_id" x-model="editGym.plan_id" required class="cursor-pointer">
                                     @foreach($plans as $p)
                                         <option value="{{ $p->id }}">{{ $p->name }}</option>
                                     @endforeach
                                 </select>
                             </div>
                             <div>
-                                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Billing Cycle</label>
-                                <select name="billing_cycle" x-model="editGym.billing_cycle" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none cursor-pointer">
+                                <label class="block text-xs font-medium ad-meta mb-1">Billing Cycle</label>
+                                <select name="billing_cycle" x-model="editGym.billing_cycle" class="cursor-pointer">
                                     <option value="yearly">Yearly (Annual)</option>
                                     <option value="monthly">Monthly</option>
                                 </select>
                             </div>
                             <div>
-                                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Currency</label>
-                                <select name="currency" x-model="editGym.currency" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none cursor-pointer">
+                                <label class="block text-xs font-medium ad-meta mb-1">Currency</label>
+                                <select name="currency" x-model="editGym.currency" class="cursor-pointer">
                                     <option value="INR">INR (₹) - Indian Rupee</option>
                                     <option value="USD">USD ($) - US Dollar</option>
                                     <option value="EUR">EUR (€) - Euro</option>
@@ -272,18 +304,17 @@
                             </div>
                         </div>
 
-                        <!-- Free Trial Duration Controls -->
-                        <div class="p-3.5 sm:p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2 sm:space-y-3">
+                        <div class="p-3.5 rounded-xl border space-y-2" style="border-color:var(--ad-line); background:var(--ad-hover)">
                             <div class="flex items-center justify-between">
-                                <span class="text-xs font-semibold text-slate-700 dark:text-slate-300">Set Custom Trial Expiry (If in Trial mode)</span>
-                                <span class="text-[10px] text-slate-500 dark:text-slate-400">Overrides plan default</span>
+                                <span class="text-xs font-medium">Custom Trial Expiry</span>
+                                <span class="text-[11px] ad-meta">Overrides plan default</span>
                             </div>
-                            <input type="date" name="trial_ends_at" x-model="editGym.trial_ends_at" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none">
+                            <input type="date" name="trial_ends_at" x-model="editGym.trial_ends_at">
                         </div>
 
-                        <div class="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
-                            <button type="button" @click="editGym = null" class="w-full sm:w-auto px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:border-slate-700 text-xs font-semibold cursor-pointer">Cancel</button>
-                            <button type="submit" class="w-full sm:w-auto px-4 py-2 rounded-xl platform-primary text-white font-bold text-xs cursor-pointer">Save Changes</button>
+                        <div class="flex flex-col-reverse sm:flex-row justify-end gap-2.5 pt-3 border-t" style="border-color:var(--ad-line)">
+                            <button type="button" @click="editGym = null" class="ad-secondary">Cancel</button>
+                            <button type="submit" class="ad-primary">Save changes</button>
                         </div>
                     </form>
                 </template>
@@ -291,75 +322,75 @@
         </div>
 
         <!-- Add New Gym Modal -->
-        <div x-show="showNewModal" class="fixed inset-0 z-50 overflow-y-auto bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4" x-cloak>
-            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl sm:rounded-3xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-4 sm:p-6 shadow-2xl transition-colors" @click.away="showNewModal = false">
-                <div class="flex justify-between items-center mb-4 border-b border-slate-200 dark:border-slate-800 pb-3">
-                    <h3 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white">Register New Gym Tenant</h3>
-                    <button @click="showNewModal = false" class="text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer p-1">✕</button>
+        <div x-show="showNewModal" class="fixed inset-0 z-50 overflow-y-auto bg-black/65 backdrop-blur-sm flex items-center justify-center p-4" x-cloak>
+            <div class="ad-dialog max-w-xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl" @click.away="showNewModal = false">
+                <div class="flex justify-between items-center mb-4 pb-3 border-b" style="border-color:var(--ad-line)">
+                    <h3 class="text-base font-semibold">Register new gym tenant</h3>
+                    <button type="button" @click="showNewModal = false" class="ad-meta hover:opacity-80 cursor-pointer p-1">✕</button>
                 </div>
 
                 <form action="{{ route('admin.gyms.store') }}" method="POST" class="space-y-4">
                     @csrf
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Gym Name *</label>
-                            <input type="text" name="gym_name" required placeholder="Olympus Gym" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none">
+                            <label class="block text-xs font-medium ad-meta mb-1">Gym Name *</label>
+                            <input type="text" name="gym_name" required placeholder="Olympus Gym">
                         </div>
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Primary Branch Name</label>
-                            <input type="text" name="branch_name" placeholder="Central Branch" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none">
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Owner Name *</label>
-                            <input type="text" name="owner_name" required placeholder="Alex Turner" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Owner Email *</label>
-                            <input type="email" name="email" required placeholder="alex@olympus.com" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none">
+                            <label class="block text-xs font-medium ad-meta mb-1">Primary Branch Name</label>
+                            <input type="text" name="branch_name" placeholder="Central Branch">
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Phone</label>
-                            <input type="text" name="phone" placeholder="+1 555-0100" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none">
+                            <label class="block text-xs font-medium ad-meta mb-1">Owner Name *</label>
+                            <input type="text" name="owner_name" required placeholder="Alex Turner">
                         </div>
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Owner Password *</label>
-                            <input type="password" name="password" required value="password" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none">
+                            <label class="block text-xs font-medium ad-meta mb-1">Owner Email *</label>
+                            <input type="email" name="email" required placeholder="alex@olympus.com">
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Subscription Plan *</label>
-                            <select name="plan_id" required class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none cursor-pointer">
+                            <label class="block text-xs font-medium ad-meta mb-1">Phone</label>
+                            <input type="text" name="phone" placeholder="+91 98765 43210">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium ad-meta mb-1">Owner Password *</label>
+                            <input type="password" name="password" required value="password">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div>
+                            <label class="block text-xs font-medium ad-meta mb-1">Subscription Plan *</label>
+                            <select name="plan_id" required class="cursor-pointer">
                                 @foreach($plans as $p)
                                     <option value="{{ $p->id }}">{{ $p->name }}</option>
                                 @endforeach
                             </select>
                         </div>
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Billing Cycle *</label>
-                            <select name="billing_cycle" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none cursor-pointer">
+                            <label class="block text-xs font-medium ad-meta mb-1">Billing Cycle *</label>
+                            <select name="billing_cycle" class="cursor-pointer">
                                 <option value="yearly" selected>Yearly (Annual)</option>
                                 <option value="monthly">Monthly</option>
                             </select>
                         </div>
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Status / Mode</label>
-                            <select name="status" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none cursor-pointer">
+                            <label class="block text-xs font-medium ad-meta mb-1">Status</label>
+                            <select name="status" class="cursor-pointer">
                                 <option value="TRIAL">TRIAL (Free Trial)</option>
                                 <option value="ACTIVE" selected>ACTIVE (Paid Activation)</option>
                                 <option value="SUSPENDED">SUSPENDED</option>
                             </select>
                         </div>
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Currency</label>
-                            <select name="currency" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none cursor-pointer">
+                            <label class="block text-xs font-medium ad-meta mb-1">Currency</label>
+                            <select name="currency" class="cursor-pointer">
                                 <option value="INR" selected>INR (₹) - Indian Rupee</option>
                                 <option value="USD">USD ($) - US Dollar</option>
                                 <option value="EUR">EUR (€) - Euro</option>
@@ -375,31 +406,24 @@
                     </div>
 
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Trial Ends At (Leave empty for default plan trial)</label>
-                        <input type="date" name="trial_ends_at" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none">
+                        <label class="block text-xs font-medium ad-meta mb-1">Trial Ends At (Leave empty for default plan trial)</label>
+                        <input type="date" name="trial_ends_at">
                     </div>
 
-                    <div class="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
-                        <button type="button" @click="showNewModal = false" class="w-full sm:w-auto px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:border-slate-700 text-xs font-semibold cursor-pointer">Cancel</button>
-                        <button type="submit" class="w-full sm:w-auto px-4 py-2 rounded-xl platform-primary text-white font-bold text-xs cursor-pointer">Create Gym Tenant</button>
+                    <div class="flex flex-col-reverse sm:flex-row justify-end gap-2.5 pt-3 border-t" style="border-color:var(--ad-line)">
+                        <button type="button" @click="showNewModal = false" class="ad-secondary">Cancel</button>
+                        <button type="submit" class="ad-primary">Create gym tenant</button>
                     </div>
                 </form>
             </div>
         </div>
 
-        <!-- ========================================== -->
-        <!-- DELETE GYM CONFIRMATION MODAL -->
-        <!-- ========================================== -->
-        <div x-show="deleteGymModal !== null" class="fixed inset-0 z-50 overflow-y-auto bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4" x-cloak>
-            <div class="bg-white dark:bg-slate-900 border border-rose-500/40 rounded-2xl sm:rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto p-4 sm:p-6 shadow-2xl relative transition-colors" @click.away="deleteGymModal = null">
-                <div class="flex items-center gap-3 mb-4">
-                    <div class="w-10 h-10 rounded-2xl bg-rose-500/10 dark:bg-red-500/20 text-rose-600 dark:text-red-400 flex items-center justify-center font-bold text-lg shrink-0 border border-rose-500/30">
-                        !
-                    </div>
-                    <div>
-                        <h3 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">Permanently Delete Gym</h3>
-                        <p class="text-[11px] text-rose-600 dark:text-red-400 font-semibold">Irreversible action &amp; complete data wipe</p>
-                    </div>
+        <!-- Delete Gym Confirmation Modal -->
+        <div x-show="deleteGymModal !== null" class="fixed inset-0 z-50 overflow-y-auto bg-black/65 backdrop-blur-sm flex items-center justify-center p-4" x-cloak>
+            <div class="ad-dialog max-w-md w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl" style="border-color:rgba(224,91,91,.4)" @click.away="deleteGymModal = null">
+                <div class="mb-4 pb-3 border-b" style="border-color:var(--ad-line)">
+                    <h3 class="text-base font-semibold">Permanently delete gym</h3>
+                    <p class="text-xs text-rose-500 mt-0.5">Irreversible action &amp; complete data wipe</p>
                 </div>
 
                 <template x-if="deleteGymModal !== null">
@@ -408,11 +432,11 @@
                         @method('DELETE')
                         <input type="hidden" name="confirm_gym_name" :value="deleteGymModal.typedName">
 
-                        <div class="p-3.5 rounded-2xl bg-rose-50 dark:bg-red-950/40 border border-rose-200 dark:border-red-500/20 text-xs text-slate-700 dark:text-slate-300 space-y-2">
+                        <div class="p-3.5 rounded-xl border text-xs space-y-2" style="border-color:rgba(224,91,91,.3); background:rgba(224,91,91,.07)">
                             <p class="leading-relaxed">
-                                You are about to permanently delete <strong class="text-slate-900 dark:text-white" x-text="deleteGymModal.name"></strong> and all its associated data from the database.
+                                You are about to permanently delete <strong x-text="deleteGymModal.name"></strong> and all associated records:
                             </p>
-                            <ul class="list-disc list-inside text-[11px] text-rose-700 dark:text-red-300/90 space-y-0.5 font-medium">
+                            <ul class="list-disc list-inside text-[11px] ad-meta space-y-0.5">
                                 <li>All enrolled members &amp; payment receipts</li>
                                 <li>Attendance logs, biometric records &amp; access logs</li>
                                 <li>Staff accounts, roles &amp; trainer assignments</li>
@@ -421,25 +445,18 @@
                         </div>
 
                         <div>
-                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                                To confirm deletion, type <span class="text-amber-600 dark:text-amber-400 font-mono select-all font-black" x-text="deleteGymModal.name"></span> below:
+                            <label class="block text-xs font-medium ad-meta mb-1.5">
+                                Type <span class="font-mono font-semibold select-all" style="color:var(--ad-text)" x-text="deleteGymModal.name"></span> to confirm:
                             </label>
-                            <input type="text" 
-                                   x-model="deleteGymModal.typedName" 
-                                   :placeholder="deleteGymModal.name" 
-                                   required 
-                                   autofocus 
-                                   class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white font-bold text-xs focus:border-red-500 focus:outline-none placeholder-slate-400 dark:placeholder-slate-600">
+                            <input type="text" x-model="deleteGymModal.typedName" :placeholder="deleteGymModal.name" required autofocus>
                         </div>
 
-                        <div class="flex flex-col-reverse sm:flex-row items-center justify-end gap-2 sm:gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
-                            <button type="button" @click="deleteGymModal = null" class="w-full sm:w-auto px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 font-semibold text-xs transition-colors cursor-pointer">
-                                Cancel
-                            </button>
-                            <button type="submit" 
+                        <div class="flex flex-col-reverse sm:flex-row items-center justify-end gap-2.5 pt-3 border-t" style="border-color:var(--ad-line)">
+                            <button type="button" @click="deleteGymModal = null" class="ad-secondary">Cancel</button>
+                            <button type="submit"
                                     :disabled="deleteGymModal.typedName.trim().toLowerCase() !== deleteGymModal.name.trim().toLowerCase() && deleteGymModal.typedName.trim().toLowerCase() !== deleteGymModal.slug.trim().toLowerCase()"
-                                    class="w-full sm:w-auto px-5 py-2 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs shadow-lg shadow-red-600/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer">
-                                <span>Permanently Delete Gym</span>
+                                    class="ad-danger-btn disabled:opacity-40 disabled:cursor-not-allowed">
+                                Permanently delete gym
                             </button>
                         </div>
                     </form>

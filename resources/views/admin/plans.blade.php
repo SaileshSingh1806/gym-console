@@ -1,82 +1,190 @@
-<x-admin-layout header="Subscription plans">
-    <div class="platform-page space-y-6 sm:space-y-8" x-data="{ showNewPlanModal: false, showNewFeatureModal: false, editPlan: null }">
-        <!-- Top Toolbar -->
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
-            <div>
-                <h3 class="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">Available plans</h3>
-                <p class="text-xs text-slate-500 dark:text-slate-400">Control feature gating, quotas, trial duration, and monthly/annual pricing</p>
-            </div>
-            <div class="flex flex-col min-[420px]:flex-row items-stretch min-[420px]:items-center gap-2 sm:gap-3 w-full sm:w-auto">
-                <button @click="showNewFeatureModal = true" class="w-full sm:w-auto justify-center px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700/60 font-bold text-xs transition-colors cursor-pointer shadow-sm text-center">
-                    + Add New Feature Code
-                </button>
-                <button @click="showNewPlanModal = true" class="w-full sm:w-auto justify-center px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl platform-primary text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer text-center">
-                    + Create Subscription Plan
-                </button>
-            </div>
-        </div>
+@extends('layouts.admin')
 
-        <!-- Plans Grid -->
-        <div class="plan-cards">
-            @foreach($plans as $plan)
-                <div class="p-5 sm:p-6 rounded-2xl sm:rounded-3xl bg-white dark:bg-slate-900 border {{ $plan->is_popular ? 'border-red-500 shadow-xl shadow-red-500/10' : 'border-slate-200 dark:border-slate-800 shadow-sm' }} flex flex-col justify-between transition-colors">
-                    <div>
-                        <div class="flex justify-between items-start mb-2">
-                            <div>
-                                <h4 class="font-bold text-slate-900 dark:text-white text-base sm:text-lg">{{ $plan->name }}</h4>
-                                <span class="text-[10px] text-slate-400 dark:text-slate-500 font-mono">{{ $plan->slug }}</span>
+@section('title', __('Subscription plans'))
+
+@section('content')
+<div class="gdh-admin space-y-6" x-data="{ showNewPlanModal: false, showNewFeatureModal: false, editPlan: null }">
+    <style>
+        .gdh-admin {
+            --ad-surface: #ffffff;
+            --ad-muted: #596371;
+            --ad-text: #18181b;
+            --ad-line: #e4e4e7;
+            --ad-hover: #f7f8fa;
+        }
+        .dark .gdh-admin {
+            --ad-surface: #151618;
+            --ad-muted: #b2b8c1;
+            --ad-text: #f1f3f5;
+            --ad-line: #34373c;
+            --ad-hover: #1c1e21;
+        }
+        .gdh-admin .ad-panel {
+            background: var(--ad-surface);
+            border: 1px solid var(--ad-line);
+            border-radius: 14px;
+        }
+        .gdh-admin .ad-primary {
+            display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+            background: var(--ad-text); color: var(--ad-surface);
+            border: 1px solid var(--ad-text); border-radius: 10px;
+            padding: 8px 14px; font-size: 13px; font-weight: 600;
+            transition: opacity 0.15s ease;
+        }
+        .gdh-admin .ad-primary:hover { opacity: 0.88; }
+        .gdh-admin .ad-secondary {
+            display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+            background: transparent; color: var(--ad-text);
+            border: 1px solid var(--ad-line); border-radius: 10px;
+            padding: 8px 13px; font-size: 13px; font-weight: 500;
+            transition: background-color 0.15s ease;
+        }
+        .gdh-admin .ad-secondary:hover { background: var(--ad-hover); }
+        .gdh-admin .ad-danger-btn {
+            display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+            background: transparent; color: #dc2626;
+            border: 1px solid rgba(220, 38, 38, 0.3); border-radius: 10px;
+            padding: 8px 13px; font-size: 13px; font-weight: 500;
+            transition: background-color 0.15s ease;
+        }
+        .dark .gdh-admin .ad-danger-btn { color: #f87171; border-color: rgba(248, 113, 113, 0.3); }
+        .gdh-admin .ad-danger-btn:hover { background: rgba(220, 38, 38, 0.08); }
+        .gdh-admin .ad-pill {
+            display: inline-flex; align-items: center; gap: 5px;
+            border: 1px solid var(--ad-line); border-radius: 999px;
+            padding: 2px 9px; font-size: 11px; font-weight: 500; color: var(--ad-muted);
+        }
+        .gdh-admin .ad-status {
+            display: inline-flex; align-items: center; gap: 5px;
+            border-radius: 999px; padding: 2px 9px; font-size: 11px; font-weight: 600;
+        }
+        .gdh-admin .ad-status.is-good { background: rgba(16, 185, 129, 0.12); color: #047857; }
+        .dark .gdh-admin .ad-status.is-good { color: #34d399; }
+        .gdh-admin .ad-status.is-bad { background: rgba(239, 68, 68, 0.12); color: #b91c1c; }
+        .dark .gdh-admin .ad-status.is-bad { color: #f87171; }
+        .gdh-admin .ad-status.is-pop { background: rgba(245, 158, 11, 0.14); color: #b45309; }
+        .dark .gdh-admin .ad-status.is-pop { color: #fbbf24; }
+        .gdh-admin .ad-input {
+            width: 100%; background: var(--ad-surface); color: var(--ad-text);
+            border: 1px solid var(--ad-line); border-radius: 10px;
+            padding: 8px 12px; font-size: 13px; outline: none;
+        }
+        .gdh-admin .ad-input:focus { border-color: var(--ad-text); }
+        .gdh-admin .ad-label {
+            display: block; font-size: 12px; font-weight: 500;
+            color: var(--ad-muted); margin-bottom: 5px;
+        }
+        .gdh-admin .ad-dialog {
+            background: var(--ad-surface); border: 1px solid var(--ad-line);
+            border-radius: 16px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
+        }
+    </style>
+
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <h1 class="text-xl font-semibold tracking-tight" style="color: var(--ad-text);">{{ __('Subscription Plans') }}</h1>
+            <p class="text-sm mt-0.5" style="color: var(--ad-muted);">{{ __('Configure SaaS pricing tiers, resource limits, and feature entitlements.') }}</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5">
+            <button type="button" @click="showNewFeatureModal = true" class="ad-secondary">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 4v16m8-8H4"/></svg>
+                {{ __('Add Feature Code') }}
+            </button>
+            <button type="button" @click="showNewPlanModal = true" class="ad-primary">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                {{ __('Create Plan') }}
+            </button>
+        </div>
+    </div>
+
+    <!-- Plans Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        @forelse($plans as $plan)
+            <div class="ad-panel p-6 flex flex-col justify-between transition-colors"
+                 style="{{ $plan->is_popular ? 'border-color: var(--ad-text);' : '' }}">
+                <div>
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <h2 class="text-base font-semibold truncate" style="color: var(--ad-text);">{{ $plan->name }}</h2>
+                                @if($plan->is_popular)
+                                    <span class="ad-status is-pop">{{ __('Popular') }}</span>
+                                @endif
                             </div>
-                            <span class="px-2 py-0.5 rounded text-[10px] font-bold {{ $plan->is_active ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20' : 'bg-slate-100 dark:bg-slate-800 text-slate-500' }}">
-                                {{ $plan->is_active ? 'Active' : 'Disabled' }}
+                            <p class="text-xs font-mono mt-0.5" style="color: var(--ad-muted);">/{{ $plan->slug }}</p>
+                        </div>
+                        <span class="ad-status {{ $plan->is_active ? 'is-good' : 'is-bad' }} shrink-0">
+                            {{ $plan->is_active ? __('Active') : __('Inactive') }}
+                        </span>
+                    </div>
+
+                    @if($plan->description)
+                        <p class="text-xs mt-3 leading-relaxed" style="color: var(--ad-muted);">{{ $plan->description }}</p>
+                    @endif
+
+                    <!-- Pricing -->
+                    <div class="mt-5 pb-5 border-b" style="border-color: var(--ad-line);">
+                        <div class="flex items-baseline gap-1.5">
+                            <span class="text-3xl font-semibold tracking-tight tabular-nums" style="color: var(--ad-text);">₹{{ number_format($plan->price_yearly, 0) }}</span>
+                            <span class="text-xs" style="color: var(--ad-muted);">/ {{ __('year') }}</span>
+                        </div>
+                        <div class="flex items-center gap-2 mt-2 flex-wrap">
+                            @if($plan->price_monthly > 0)
+                                <span class="ad-pill tabular-nums">₹{{ number_format($plan->price_monthly, 0) }}/mo</span>
+                            @endif
+                            <span class="ad-pill tabular-nums">
+                                {{ $plan->trial_days > 0 ? $plan->trial_days . ' ' . __('days trial') : __('No trial') }}
                             </span>
                         </div>
-                        <p class="text-xs text-slate-500 dark:text-slate-400 mb-4 min-h-[36px]">{{ $plan->description }}</p>
+                    </div>
 
-                        <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2 text-xs text-slate-700 dark:text-slate-300 mb-4">
-                            <div class="flex justify-between">
-                                <span class="text-slate-500 dark:text-slate-400">Yearly / Annual Price:</span>
-                                <span class="font-extrabold text-amber-600 dark:text-amber-400">₹{{ number_format($plan->price_yearly, 2) }}</span>
-                            </div>
-                            <div class="flex justify-between">
-                                <span class="text-slate-500 dark:text-slate-400">Free Trial:</span>
-                                <span class="font-semibold text-emerald-600 dark:text-emerald-400">{{ $plan->trial_days }} Days</span>
-                            </div>
-                            <div class="flex justify-between border-t border-slate-200 dark:border-slate-800 pt-2">
-                                <span class="text-slate-500 dark:text-slate-400">Member Limit:</span>
-                                <span class="font-bold text-slate-900 dark:text-white">{{ $plan->member_limit === -1 ? 'Unlimited' : $plan->member_limit }}</span>
-                            </div>
-                            <div class="flex justify-between">
-                                <span class="text-slate-500 dark:text-slate-400">Branch Limit:</span>
-                                <span class="font-bold text-slate-900 dark:text-white">{{ $plan->branch_limit }}</span>
-                            </div>
-                            <div class="flex justify-between">
-                                <span class="text-slate-500 dark:text-slate-400">Staff Limit:</span>
-                                <span class="font-bold text-slate-900 dark:text-white">{{ $plan->staff_limit }}</span>
+                    <!-- Resource Limits -->
+                    <div class="mt-4 grid grid-cols-3 gap-2 text-center">
+                        <div class="rounded-lg p-2.5 border" style="border-color: var(--ad-line);">
+                            <div class="text-[11px]" style="color: var(--ad-muted);">{{ __('Members') }}</div>
+                            <div class="text-sm font-semibold mt-0.5 tabular-nums" style="color: var(--ad-text);">
+                                {{ $plan->member_limit == -1 ? '∞' : number_format($plan->member_limit) }}
                             </div>
                         </div>
-
-                        <!-- Included Features -->
-                        <div class="mb-6">
-                            <span class="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-2">Enabled Features:</span>
-                            <div class="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto">
-                                @forelse($plan->features as $f)
-                                    <span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                                        {{ $f->name }}
-                                    </span>
-                                @empty
-                                    <span class="text-[10px] text-slate-400 italic">No features assigned</span>
-                                @endforelse
+                        <div class="rounded-lg p-2.5 border" style="border-color: var(--ad-line);">
+                            <div class="text-[11px]" style="color: var(--ad-muted);">{{ __('Branches') }}</div>
+                            <div class="text-sm font-semibold mt-0.5 tabular-nums" style="color: var(--ad-text);">
+                                {{ $plan->branch_limit == -1 ? '∞' : number_format($plan->branch_limit) }}
+                            </div>
+                        </div>
+                        <div class="rounded-lg p-2.5 border" style="border-color: var(--ad-line);">
+                            <div class="text-[11px]" style="color: var(--ad-muted);">{{ __('Staff') }}</div>
+                            <div class="text-sm font-semibold mt-0.5 tabular-nums" style="color: var(--ad-text);">
+                                {{ $plan->staff_limit == -1 ? '∞' : number_format($plan->staff_limit) }}
                             </div>
                         </div>
                     </div>
 
-                    <div class="flex items-center gap-2 pt-4 border-t border-slate-200 dark:border-slate-800">
-                        <button @click="editPlan = {{ json_encode([
+                    <!-- Features -->
+                    <div class="mt-5">
+                        <div class="text-[11px] font-semibold uppercase tracking-wider mb-2.5" style="color: var(--ad-muted);">{{ __('Included Features') }}</div>
+                        <ul class="space-y-1.5">
+                            @forelse($plan->features as $feature)
+                                <li class="flex items-center gap-2 text-xs" style="color: var(--ad-text);">
+                                    <svg class="w-3.5 h-3.5 text-emerald-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M5 13l4 4L19 7"/></svg>
+                                    <span class="truncate">{{ $feature->name }}</span>
+                                </li>
+                            @empty
+                                <li class="text-xs italic" style="color: var(--ad-muted);">{{ __('No features assigned') }}</li>
+                            @endforelse
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Actions -->
+                <div class="mt-6 pt-4 border-t flex items-center gap-2" style="border-color: var(--ad-line);">
+                    <button type="button"
+                        @click="editPlan = {{ json_encode([
                             'id' => $plan->id,
                             'name' => $plan->name,
                             'slug' => $plan->slug,
                             'description' => $plan->description,
-                            'price_monthly' => $plan->price_monthly,
                             'price_yearly' => $plan->price_yearly,
                             'trial_days' => $plan->trial_days,
                             'member_limit' => $plan->member_limit,
@@ -84,227 +192,243 @@
                             'staff_limit' => $plan->staff_limit,
                             'is_active' => (bool)$plan->is_active,
                             'is_popular' => (bool)$plan->is_popular,
-                            'sort_order' => $plan->sort_order,
-                            'feature_ids' => $plan->features->pluck('id')->toArray(),
-                        ]) }}" class="flex-1 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700/60 font-bold text-xs transition-colors cursor-pointer">
-                            Edit Plan
-                        </button>
-                        <form action="{{ route('admin.plans.delete', $plan->id) }}" method="POST"
-                              data-confirm="Are you sure you want to delete the plan '{{ $plan->name }}'?"
-                              data-confirm-title="Delete Subscription Plan"
-                              data-confirm-btn="Delete Plan"
-                              data-confirm-type="danger">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit" class="p-2 rounded-xl bg-rose-500/10 hover:bg-rose-600 hover:text-white text-rose-600 dark:text-red-400 text-xs font-bold border border-rose-500/20 transition-all cursor-pointer">
-                                Delete
-                            </button>
-                        </form>
-                    </div>
-                </div>
-            @endforeach
-        </div>
+                            'features' => $plan->features->pluck('id')->toArray(),
+                        ]) }}"
+                        class="ad-secondary flex-1">
+                        {{ __('Edit Plan') }}
+                    </button>
 
-        <!-- Edit Plan Modal -->
-        <div x-show="editPlan !== null" class="fixed inset-0 z-50 overflow-y-auto bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4" x-cloak>
-            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl sm:rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-4 sm:p-6 shadow-2xl transition-colors" @click.away="editPlan = null">
-                <div class="flex justify-between items-center mb-4 border-b border-slate-200 dark:border-slate-800 pb-3">
-                    <h3 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white">Edit Subscription Plan</h3>
-                    <button @click="editPlan = null" class="text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer p-1">✕</button>
-                </div>
-
-                <template x-if="editPlan !== null">
-                    <form :action="'/admin/plans/' + editPlan.id" method="POST" class="space-y-4">
+                    <form action="{{ route('admin.plans.delete', $plan->id) }}" method="POST"
+                          data-confirm="{{ __('Delete this plan?') }}"
+                          data-confirm-text="{{ __('Gyms currently assigned to this plan may be affected.') }}">
                         @csrf
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Plan Name *</label>
-                                <input type="text" name="name" x-model="editPlan.name" required class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Slug *</label>
-                                <input type="text" name="slug" x-model="editPlan.slug" required class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none">
-                            </div>
-                        </div>
-
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Description</label>
-                            <input type="text" name="description" x-model="editPlan.description" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none">
-                        </div>
-
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Yearly / Annual Price (₹ / $) *</label>
-                                <input type="number" step="0.01" name="price_yearly" x-model="editPlan.price_yearly" required class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Trial Days</label>
-                                <input type="number" name="trial_days" x-model="editPlan.trial_days" required class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none">
-                            </div>
-                        </div>
-
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Member Limit (-1 unltd)</label>
-                                <input type="number" name="member_limit" x-model="editPlan.member_limit" required class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Branch Limit</label>
-                                <input type="number" name="branch_limit" x-model="editPlan.branch_limit" required class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Staff Limit</label>
-                                <input type="number" name="staff_limit" x-model="editPlan.staff_limit" required class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none">
-                            </div>
-                        </div>
-
-                        <!-- Feature Checkbox Matrix -->
-                        <div>
-                            <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Feature Gating Permissions</label>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 p-3 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 max-h-56 overflow-y-auto">
-                                @foreach($features as $f)
-                                    <label class="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-900/60 border border-transparent hover:border-slate-200 dark:hover:border-slate-800 transition-colors">
-                                        <input type="checkbox" name="features[]" value="{{ $f->id }}" :checked="editPlan.feature_ids.includes({{ $f->id }})" class="mt-0.5 rounded bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-red-600 focus:ring-0 cursor-pointer">
-                                        <div class="leading-tight">
-                                            <div class="font-bold text-slate-900 dark:text-white text-[11px]">{{ $f->name }}</div>
-                                            <div class="text-[10px] text-indigo-600 dark:text-indigo-400/80 font-mono">{{ $f->code }}</div>
-                                        </div>
-                                    </label>
-                                @endforeach
-                            </div>
-                        </div>
-
-                        <div class="flex flex-wrap items-center gap-4 sm:gap-6 py-1">
-                            <label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
-                                <input type="checkbox" name="is_active" value="1" x-model="editPlan.is_active" class="rounded bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-red-600 focus:ring-0">
-                                Active &amp; Available
-                            </label>
-                            <label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
-                                <input type="checkbox" name="is_popular" value="1" x-model="editPlan.is_popular" class="rounded bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-red-600 focus:ring-0">
-                                Highlight as "Most Popular"
-                            </label>
-                        </div>
-
-                        <div class="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
-                            <button type="button" @click="editPlan = null" class="w-full sm:w-auto px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:border-slate-700 text-xs font-semibold cursor-pointer">Cancel</button>
-                            <button type="submit" class="w-full sm:w-auto px-5 py-2 rounded-xl platform-primary text-white font-bold text-xs cursor-pointer">Save Plan Changes</button>
-                        </div>
+                        @method('DELETE')
+                        <button type="submit" class="ad-danger-btn" title="{{ __('Delete Plan') }}">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                        </button>
                     </form>
-                </template>
-            </div>
-        </div>
-
-        <!-- Create Plan Modal -->
-        <div x-show="showNewPlanModal" class="fixed inset-0 z-50 overflow-y-auto bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4" x-cloak>
-            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl sm:rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-4 sm:p-6 shadow-2xl transition-colors" @click.away="showNewPlanModal = false">
-                <div class="flex justify-between items-center mb-4 border-b border-slate-200 dark:border-slate-800 pb-3">
-                    <h3 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white">Create New Subscription Plan</h3>
-                    <button @click="showNewPlanModal = false" class="text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer p-1">✕</button>
                 </div>
+            </div>
+        @empty
+            <div class="col-span-full ad-panel p-12 text-center">
+                <p class="text-sm font-medium" style="color: var(--ad-text);">{{ __('No subscription plans configured yet') }}</p>
+                <p class="text-xs mt-1" style="color: var(--ad-muted);">{{ __('Create your first plan to start onboarding gyms.') }}</p>
+            </div>
+        @endforelse
+    </div>
 
-                <form action="{{ route('admin.plans.store') }}" method="POST" class="space-y-4">
+    <!-- Edit Plan Modal -->
+    <div x-show="editPlan" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+        <div @click.away="editPlan = null" class="ad-dialog w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6">
+            <div class="flex items-center justify-between pb-4 border-b" style="border-color: var(--ad-line);">
+                <h3 class="text-base font-semibold" style="color: var(--ad-text);">{{ __('Edit Subscription Plan') }}</h3>
+                <button type="button" @click="editPlan = null" class="p-1 rounded-lg hover:opacity-70" style="color: var(--ad-muted);">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <template x-if="editPlan">
+                <form :action="'/admin/plans/' + editPlan.id" method="POST" class="mt-5 space-y-4">
                     @csrf
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Plan Name *</label>
-                            <input type="text" name="name" required placeholder="Growth Plan" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none">
+                            <label class="ad-label">{{ __('Plan Name') }}</label>
+                            <input type="text" name="name" x-model="editPlan.name" required class="ad-input">
                         </div>
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Slug *</label>
-                            <input type="text" name="slug" required placeholder="growth" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none">
-                        </div>
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Description</label>
-                        <input type="text" name="description" placeholder="Ideal for multi-floor gyms" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none">
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Yearly / Annual Price (₹ / $) *</label>
-                            <input type="number" step="0.01" name="price_yearly" required placeholder="12000.00" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Trial Days</label>
-                            <input type="number" name="trial_days" value="14" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none">
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Member Limit (-1 unltd)</label>
-                            <input type="number" name="member_limit" value="500" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Branch Limit</label>
-                            <input type="number" name="branch_limit" value="2" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Staff Limit</label>
-                            <input type="number" name="staff_limit" value="10" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none">
+                            <label class="ad-label">{{ __('Slug') }}</label>
+                            <input type="text" name="slug" x-model="editPlan.slug" required class="ad-input font-mono">
                         </div>
                     </div>
 
                     <div>
-                        <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Select Plan Features</label>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 p-3 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 max-h-56 overflow-y-auto">
+                        <label class="ad-label">{{ __('Description') }}</label>
+                        <textarea name="description" x-model="editPlan.description" rows="2" class="ad-input"></textarea>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="ad-label">{{ __('Annual Price (₹)') }}</label>
+                            <input type="number" step="0.01" name="price_yearly" x-model="editPlan.price_yearly" required class="ad-input tabular-nums">
+                        </div>
+                        <div>
+                            <label class="ad-label">{{ __('Trial Days') }}</label>
+                            <input type="number" name="trial_days" x-model="editPlan.trial_days" required class="ad-input tabular-nums">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-3">
+                        <div>
+                            <label class="ad-label">{{ __('Member Limit (-1 = ∞)') }}</label>
+                            <input type="number" name="member_limit" x-model="editPlan.member_limit" required class="ad-input tabular-nums">
+                        </div>
+                        <div>
+                            <label class="ad-label">{{ __('Branch Limit (-1 = ∞)') }}</label>
+                            <input type="number" name="branch_limit" x-model="editPlan.branch_limit" required class="ad-input tabular-nums">
+                        </div>
+                        <div>
+                            <label class="ad-label">{{ __('Staff Limit (-1 = ∞)') }}</label>
+                            <input type="number" name="staff_limit" x-model="editPlan.staff_limit" required class="ad-input tabular-nums">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="ad-label">{{ __('Included Features') }}</label>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto p-3 rounded-xl border" style="border-color: var(--ad-line);">
                             @foreach($features as $f)
-                                <label class="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-900/60 border border-transparent hover:border-slate-200 dark:hover:border-slate-800 transition-colors">
-                                    <input type="checkbox" name="features[]" value="{{ $f->id }}" checked class="mt-0.5 rounded bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-red-600 focus:ring-0 cursor-pointer">
-                                    <div class="leading-tight">
-                                        <div class="font-bold text-slate-900 dark:text-white text-[11px]">{{ $f->name }}</div>
-                                        <div class="text-[10px] text-indigo-600 dark:text-indigo-400/80 font-mono">{{ $f->code }}</div>
-                                    </div>
+                                <label class="flex items-center gap-2 text-xs cursor-pointer" style="color: var(--ad-text);">
+                                    <input type="checkbox" name="features[]" value="{{ $f->id }}"
+                                           :checked="editPlan && editPlan.features && editPlan.features.includes({{ $f->id }})"
+                                           class="rounded border-zinc-400">
+                                    <span>{{ $f->name }}</span>
                                 </label>
                             @endforeach
                         </div>
                     </div>
 
-                    <div class="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
-                        <button type="button" @click="showNewPlanModal = false" class="w-full sm:w-auto px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:border-slate-700 text-xs font-semibold cursor-pointer">Cancel</button>
-                        <button type="submit" class="w-full sm:w-auto px-5 py-2 rounded-xl platform-primary text-white font-bold text-xs cursor-pointer">Create Plan</button>
+                    <div class="flex items-center gap-6 pt-1">
+                        <label class="flex items-center gap-2 text-xs font-medium cursor-pointer" style="color: var(--ad-text);">
+                            <input type="checkbox" name="is_active" value="1" x-model="editPlan.is_active" class="rounded border-zinc-400">
+                            <span>{{ __('Active Plan') }}</span>
+                        </label>
+                        <label class="flex items-center gap-2 text-xs font-medium cursor-pointer" style="color: var(--ad-text);">
+                            <input type="checkbox" name="is_popular" value="1" x-model="editPlan.is_popular" class="rounded border-zinc-400">
+                            <span>{{ __('Mark as Popular') }}</span>
+                        </label>
+                    </div>
+
+                    <div class="flex justify-end gap-2.5 pt-4 border-t" style="border-color: var(--ad-line);">
+                        <button type="button" @click="editPlan = null" class="ad-secondary">{{ __('Cancel') }}</button>
+                        <button type="submit" class="ad-primary">{{ __('Save Changes') }}</button>
                     </div>
                 </form>
-            </div>
-        </div>
-
-        <!-- Add Feature Code Modal -->
-        <div x-show="showNewFeatureModal" class="fixed inset-0 z-50 overflow-y-auto bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4" x-cloak>
-            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl sm:rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto p-4 sm:p-6 shadow-2xl transition-colors" @click.away="showNewFeatureModal = false">
-                <div class="flex justify-between items-center mb-4 border-b border-slate-200 dark:border-slate-800 pb-3">
-                    <h3 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white">Create New Feature Code</h3>
-                    <button @click="showNewFeatureModal = false" class="text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer p-1">✕</button>
-                </div>
-
-                <form action="{{ route('admin.features.store') }}" method="POST" class="space-y-4">
-                    @csrf
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Feature Name *</label>
-                        <input type="text" name="name" required placeholder="e.g. WhatsApp Automation" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Feature Code (Unique Identifier) *</label>
-                        <input type="text" name="code" required placeholder="whatsapp_automation" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Description</label>
-                        <input type="text" name="description" placeholder="Automated WhatsApp check-in and payment reminders" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Feature Type</label>
-                        <select name="type" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none cursor-pointer">
-                            <option value="boolean">Boolean (Enabled / Disabled)</option>
-                            <option value="limit">Limit (Numerical Cap)</option>
-                        </select>
-                    </div>
-
-                    <div class="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
-                        <button type="button" @click="showNewFeatureModal = false" class="w-full sm:w-auto px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:border-slate-700 text-xs font-semibold cursor-pointer">Cancel</button>
-                        <button type="submit" class="w-full sm:w-auto px-4 py-2 rounded-xl platform-primary text-white font-bold text-xs cursor-pointer">Register Feature</button>
-                    </div>
-                </form>
-            </div>
+            </template>
         </div>
     </div>
-</x-admin-layout>
+
+    <!-- Create Plan Modal -->
+    <div x-show="showNewPlanModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+        <div @click.away="showNewPlanModal = false" class="ad-dialog w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6">
+            <div class="flex items-center justify-between pb-4 border-b" style="border-color: var(--ad-line);">
+                <h3 class="text-base font-semibold" style="color: var(--ad-text);">{{ __('Create Subscription Plan') }}</h3>
+                <button type="button" @click="showNewPlanModal = false" class="p-1 rounded-lg hover:opacity-70" style="color: var(--ad-muted);">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <form action="{{ route('admin.plans.store') }}" method="POST" class="mt-5 space-y-4">
+                @csrf
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="ad-label">{{ __('Plan Name') }}</label>
+                        <input type="text" name="name" required placeholder="e.g. Pro & Enterprise" class="ad-input">
+                    </div>
+                    <div>
+                        <label class="ad-label">{{ __('Slug') }}</label>
+                        <input type="text" name="slug" required placeholder="e.g. pro-enterprise" class="ad-input font-mono">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="ad-label">{{ __('Description') }}</label>
+                    <textarea name="description" rows="2" placeholder="{{ __('Short summary of who this plan is for...') }}" class="ad-input"></textarea>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="ad-label">{{ __('Annual Price (₹)') }}</label>
+                        <input type="number" step="0.01" name="price_yearly" required placeholder="12000" class="ad-input tabular-nums">
+                    </div>
+                    <div>
+                        <label class="ad-label">{{ __('Trial Days') }}</label>
+                        <input type="number" name="trial_days" value="14" required class="ad-input tabular-nums">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-3">
+                    <div>
+                        <label class="ad-label">{{ __('Member Limit (-1 = ∞)') }}</label>
+                        <input type="number" name="member_limit" value="-1" required class="ad-input tabular-nums">
+                    </div>
+                    <div>
+                        <label class="ad-label">{{ __('Branch Limit (-1 = ∞)') }}</label>
+                        <input type="number" name="branch_limit" value="1" required class="ad-input tabular-nums">
+                    </div>
+                    <div>
+                        <label class="ad-label">{{ __('Staff Limit (-1 = ∞)') }}</label>
+                        <input type="number" name="staff_limit" value="10" required class="ad-input tabular-nums">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="ad-label">{{ __('Included Features') }}</label>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto p-3 rounded-xl border" style="border-color: var(--ad-line);">
+                        @foreach($features as $f)
+                            <label class="flex items-center gap-2 text-xs cursor-pointer" style="color: var(--ad-text);">
+                                <input type="checkbox" name="features[]" value="{{ $f->id }}" checked class="rounded border-zinc-400">
+                                <span>{{ $f->name }}</span>
+                            </label>
+                        @endforeach
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-6 pt-1">
+                    <label class="flex items-center gap-2 text-xs font-medium cursor-pointer" style="color: var(--ad-text);">
+                        <input type="checkbox" name="is_active" value="1" checked class="rounded border-zinc-400">
+                        <span>{{ __('Active Plan') }}</span>
+                    </label>
+                    <label class="flex items-center gap-2 text-xs font-medium cursor-pointer" style="color: var(--ad-text);">
+                        <input type="checkbox" name="is_popular" value="1" class="rounded border-zinc-400">
+                        <span>{{ __('Mark as Popular') }}</span>
+                    </label>
+                </div>
+
+                <div class="flex justify-end gap-2.5 pt-4 border-t" style="border-color: var(--ad-line);">
+                    <button type="button" @click="showNewPlanModal = false" class="ad-secondary">{{ __('Cancel') }}</button>
+                    <button type="submit" class="ad-primary">{{ __('Create Plan') }}</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Add Feature Code Modal -->
+    <div x-show="showNewFeatureModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+        <div @click.away="showNewFeatureModal = false" class="ad-dialog w-full max-w-md p-6">
+            <div class="flex items-center justify-between pb-4 border-b" style="border-color: var(--ad-line);">
+                <h3 class="text-base font-semibold" style="color: var(--ad-text);">{{ __('Add Feature Code') }}</h3>
+                <button type="button" @click="showNewFeatureModal = false" class="p-1 rounded-lg hover:opacity-70" style="color: var(--ad-muted);">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <form action="{{ route('admin.features.store') }}" method="POST" class="mt-5 space-y-4">
+                @csrf
+                <div>
+                    <label class="ad-label">{{ __('Feature Name') }}</label>
+                    <input type="text" name="name" required placeholder="e.g. WhatsApp Automation" class="ad-input">
+                </div>
+                <div>
+                    <label class="ad-label">{{ __('Feature Code') }}</label>
+                    <input type="text" name="code" required placeholder="e.g. whatsapp_automation" class="ad-input font-mono">
+                </div>
+                <div>
+                    <label class="ad-label">{{ __('Type') }}</label>
+                    <select name="type" class="ad-input">
+                        <option value="boolean">{{ __('Boolean (On / Off)') }}</option>
+                        <option value="limit">{{ __('Limit (Numeric)') }}</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="ad-label">{{ __('Description') }}</label>
+                    <textarea name="description" rows="2" class="ad-input"></textarea>
+                </div>
+
+                <div class="flex justify-end gap-2.5 pt-4 border-t" style="border-color: var(--ad-line);">
+                    <button type="button" @click="showNewFeatureModal = false" class="ad-secondary">{{ __('Cancel') }}</button>
+                    <button type="submit" class="ad-primary">{{ __('Add Feature') }}</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+@endsection

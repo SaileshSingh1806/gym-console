@@ -1,88 +1,151 @@
 <x-admin-layout header="Activity logs">
-    <div class="platform-page space-y-6">
-        <!-- Top Toolbar -->
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
-            <form action="{{ route('admin.logs') }}" method="GET" class="flex flex-col min-[480px]:flex-row flex-wrap items-stretch min-[480px]:items-center gap-2 sm:gap-3 flex-grow max-w-xl w-full sm:w-auto">
-                <input type="text" name="action" value="{{ request('action') }}" placeholder="Filter by action (e.g. member_created)..." class="w-full min-[480px]:w-auto min-w-0 sm:min-w-[140px] px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 text-xs focus:border-red-500 focus:outline-none flex-grow shadow-xs">
-                <select name="tenant_id" class="w-full min-[480px]:w-auto px-3 py-2 sm:py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-slate-800 dark:text-white text-xs focus:border-red-500 focus:outline-none shadow-xs cursor-pointer" onchange="this.form.submit()">
-                    <option value="">All Gyms</option>
-                    @foreach($gyms as $g)
-                        <option value="{{ $g->id }}" {{ request('tenant_id') == $g->id ? 'selected' : '' }}>{{ $g->name }}</option>
-                    @endforeach
-                </select>
-                <button type="submit" class="w-full min-[480px]:w-auto px-4 py-2 sm:py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-white text-xs font-semibold border border-slate-300 dark:border-slate-700 transition-colors shadow-xs cursor-pointer text-center">
-                    Filter
-                </button>
-                @if(request('action') || request('tenant_id'))
-                    <a href="{{ route('admin.logs') }}" class="text-xs text-slate-500 dark:text-slate-400 hover:text-red-500 underline self-center">Clear</a>
-                @endif
-            </form>
+<div class="gdh-admin space-y-6">
+    <style>
+        .gdh-admin {
+            --ad-surface: #ffffff;
+            --ad-muted: #596371;
+            --ad-text: #18181b;
+            --ad-line: #e4e4e7;
+            --ad-hover: #f7f8fa;
+        }
+        .dark .gdh-admin {
+            --ad-surface: #151618;
+            --ad-muted: #b2b8c1;
+            --ad-text: #f1f3f5;
+            --ad-line: #34373c;
+            --ad-hover: #1c1e21;
+        }
+        .gdh-admin .ad-panel {
+            background: var(--ad-surface);
+            border: 1px solid var(--ad-line);
+            border-radius: 14px;
+        }
+        .gdh-admin .ad-secondary {
+            display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+            background: transparent; color: var(--ad-text);
+            border: 1px solid var(--ad-line); border-radius: 10px;
+            padding: 8px 13px; font-size: 12px; font-weight: 500;
+            transition: background-color 0.15s ease;
+        }
+        .gdh-admin .ad-secondary:hover { background: var(--ad-hover); }
+        .gdh-admin .ad-danger-btn {
+            display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+            background: transparent; color: #dc2626;
+            border: 1px solid rgba(220, 38, 38, 0.3); border-radius: 10px;
+            padding: 8px 13px; font-size: 12px; font-weight: 600;
+            transition: background-color 0.15s ease;
+        }
+        .dark .gdh-admin .ad-danger-btn { color: #f87171; border-color: rgba(248, 113, 113, 0.3); }
+        .gdh-admin .ad-danger-btn:hover { background: rgba(220, 38, 38, 0.08); }
+        .gdh-admin .ad-pill {
+            display: inline-flex; align-items: center; gap: 5px;
+            border: 1px solid var(--ad-line); border-radius: 999px;
+            padding: 2px 9px; font-size: 11px; font-weight: 500; color: var(--ad-text);
+        }
+        .gdh-admin .ad-th {
+            padding: 12px 16px; text-align: left; font-size: 11px; font-weight: 600;
+            text-transform: uppercase; letter-spacing: 0.06em; color: var(--ad-muted);
+        }
+        .gdh-admin .ad-td { padding: 13px 16px; vertical-align: middle; }
+        .gdh-admin .ad-row:hover { background: var(--ad-hover); }
+        .gdh-admin .ad-input {
+            width: 100%; background: var(--ad-surface); color: var(--ad-text);
+            border: 1px solid var(--ad-line); border-radius: 10px;
+            padding: 8px 12px; font-size: 13px; outline: none;
+        }
+        .gdh-admin .ad-input:focus { border-color: var(--ad-text); }
+    </style>
 
-            <form action="{{ route('admin.logs.clear') }}" method="POST"
-                  data-confirm="Are you sure you want to permanently purge all system activity logs? This cannot be undone."
-                  data-confirm-title="Purge Activity Logs"
-                  data-confirm-btn="Purge Logs"
-                  data-confirm-type="danger"
-                  class="w-full sm:w-auto">
-                @csrf
-                <button type="submit" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-red-500/10 hover:bg-red-600 hover:text-white text-red-600 dark:text-red-400 font-bold text-xs border border-red-500/20 transition-all cursor-pointer">
-                    Purge All Logs
-                </button>
-            </form>
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <h1 class="text-xl font-semibold tracking-tight" style="color: var(--ad-text);">{{ __('System Telemetry & Audit Logs') }}</h1>
+            <p class="text-sm mt-0.5" style="color: var(--ad-muted);">{{ __('Track platform-wide actions, tenant events, and security audit trails.') }}</p>
         </div>
 
-        <!-- Logs Table -->
-        <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs dark:shadow-xl transition-colors">
-            <div class="overflow-x-auto platform-scroll" tabindex="0" role="region" aria-label="Activity logs">
-                <table class="w-full text-left text-xs min-w-[700px]">
-                    <thead class="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 uppercase tracking-wider text-compact">
-                        <tr>
-                            <th scope="col" class="py-3.5 px-4 font-semibold">Timestamp</th>
-                            <th scope="col" class="py-3.5 px-4 font-semibold">Gym Tenant</th>
-                            <th scope="col" class="py-3.5 px-4 font-semibold">User</th>
-                            <th scope="col" class="py-3.5 px-4 font-semibold">Action</th>
-                            <th scope="col" class="py-3.5 px-4 font-semibold">Description</th>
-                            <th scope="col" class="py-3.5 px-4 font-semibold">IP Address</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800/60 text-slate-700 dark:text-slate-300">
-                        @forelse($logs as $log)
-                            <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors">
-                                <td class="py-3 px-4 text-slate-500 dark:text-slate-400 font-mono text-compact whitespace-nowrap">
-                                    {{ $log->created_at->format('M d, H:i:s') }}
-                                </td>
-                                <td class="py-3 px-4 font-bold text-slate-900 dark:text-white">
-                                    {{ $log->tenant->name ?? 'Global Platform' }}
-                                </td>
-                                <td class="py-3 px-4 text-slate-500 dark:text-slate-400">
-                                    {{ $log->user->name ?? 'System / IoT' }}
-                                </td>
-                                <td class="py-3 px-4 font-mono font-bold text-red-600 dark:text-red-400 text-compact">
-                                    {{ $log->action }}
-                                </td>
-                                <td class="py-3 px-4 text-slate-700 dark:text-slate-300 text-compact max-w-sm truncate">
-                                    {{ $log->description }}
-                                </td>
-                                <td class="py-3 px-4 font-mono text-slate-400 dark:text-slate-500 text-compact whitespace-nowrap">
-                                    {{ $log->ip_address ?? '—' }}
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="6" class="py-8 text-center text-slate-400 dark:text-slate-500">
-                                    No audit telemetry logs recorded.
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
+        <form action="{{ route('admin.logs.clear') }}" method="POST"
+              data-confirm="Are you sure you want to permanently purge all system activity logs? This cannot be undone."
+              data-confirm-title="Purge Activity Logs"
+              data-confirm-btn="Purge Logs"
+              data-confirm-type="danger">
+            @csrf
+            <button type="submit" class="ad-danger-btn w-full sm:w-auto">
+                {{ __('Purge All Logs') }}
+            </button>
+        </form>
+    </div>
 
-            @if($logs->hasPages())
-                <div class="p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40">
-                    {{ $logs->links() }}
-                </div>
+    <!-- Filter Toolbar -->
+    <form action="{{ route('admin.logs') }}" method="GET" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+        <div class="flex-1">
+            <input type="text" name="action" value="{{ request('action') }}" placeholder="{{ __('Filter by action (e.g. member_created)...') }}" class="ad-input">
+        </div>
+        <div class="w-full sm:w-52">
+            <select name="tenant_id" class="ad-input cursor-pointer" onchange="this.form.submit()">
+                <option value="">{{ __('All Gyms') }}</option>
+                @foreach($gyms as $g)
+                    <option value="{{ $g->id }}" {{ request('tenant_id') == $g->id ? 'selected' : '' }}>{{ $g->name }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div class="flex items-center gap-2">
+            <button type="submit" class="ad-secondary">{{ __('Filter') }}</button>
+            @if(request('action') || request('tenant_id'))
+                <a href="{{ route('admin.logs') }}" class="ad-secondary">{{ __('Clear') }}</a>
             @endif
         </div>
+    </form>
+
+    <!-- Logs Table -->
+    <div class="ad-panel overflow-hidden">
+        <div class="overflow-x-auto ad-scroll" role="region" aria-label="Activity logs" tabindex="0" style="--table-min:780px">
+            <table class="w-full text-left border-collapse min-w-[700px]">
+                <thead>
+                    <tr class="border-b" style="border-color: var(--ad-line);">
+                        <th scope="col" class="ad-th">{{ __('Timestamp') }}</th>
+                        <th scope="col" class="ad-th">{{ __('Gym Tenant') }}</th>
+                        <th scope="col" class="ad-th">{{ __('User') }}</th>
+                        <th scope="col" class="ad-th">{{ __('Action') }}</th>
+                        <th scope="col" class="ad-th">{{ __('Description') }}</th>
+                        <th scope="col" class="ad-th">{{ __('IP Address') }}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y" style="border-color: var(--ad-line);">
+                    @forelse($logs as $log)
+                        <tr class="ad-row transition-colors">
+                            <td class="ad-td font-mono text-xs whitespace-nowrap tabular-nums" style="color: var(--ad-muted);">
+                                {{ $log->created_at->format('M d, H:i:s') }}
+                            </td>
+                            <td class="ad-td text-sm font-medium" style="color: var(--ad-text);">
+                                {{ $log->tenant->name ?? __('Global Platform') }}
+                            </td>
+                            <td class="ad-td text-xs" style="color: var(--ad-muted);">
+                                {{ $log->user->name ?? __('System / IoT') }}
+                            </td>
+                            <td class="ad-td">
+                                <span class="ad-pill font-mono">{{ $log->action }}</span>
+                            </td>
+                            <td class="ad-td text-xs max-w-sm truncate" style="color: var(--ad-text);">
+                                {{ $log->description }}
+                            </td>
+                            <td class="ad-td font-mono text-xs whitespace-nowrap tabular-nums" style="color: var(--ad-muted);">
+                                {{ $log->ip_address ?? '—' }}
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="6" class="p-10 text-center text-sm" style="color: var(--ad-muted);">{{ __('No audit telemetry logs recorded.') }}</td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+
+        @if($logs->hasPages())
+            <div class="px-5 py-3.5 border-t" style="border-color: var(--ad-line);">
+                {{ $logs->links() }}
+            </div>
+        @endif
     </div>
+</div>
 </x-admin-layout>
