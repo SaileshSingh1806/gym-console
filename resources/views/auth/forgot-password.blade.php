@@ -1,15 +1,8 @@
 <x-guest-layout :hide-nav="true" :hide-footer="true" :noindex="true" title="Reset password — {{ $platformSettings['app_name'] ?? 'GymDeskHub' }}">
     @include('auth.partials.workspace-style')
     @php($sent = session('status') && ! $errors->any())
-    <main class="gdh-auth">
-        <aside class="gdh-auth-photo" aria-label="Gym workspace">
-            <a class="gdh-auth-brand" href="{{ route('home') }}" aria-label="{{ $platformSettings['app_name'] ?? 'GymDeskHub' }} home"><img src="{{ asset('images/gymdeskhub-official-dark.svg') }}" alt="{{ $platformSettings['app_name'] ?? 'GymDeskHub' }}"></a>
-            <div class="gdh-auth-story">
-                <span class="tag">Account recovery</span>
-                <h2>Get back to<br>your workspace.</h2>
-                
-            </div>
-        </aside>
+    <div class="gdh-auth account-split">
+        @include('auth.partials.workspace-photo')
 
         <section class="gdh-auth-panel">
             <div class="gdh-auth-top">
@@ -63,5 +56,5 @@
 
             <div class="gdh-auth-copy">{{ $platformSettings['footer_copyright'] ?? ('© ' . date('Y') . ' ' . ($platformSettings['app_name'] ?? 'GymDeskHub')) }}</div>
         </section>
-    </main>
+    </div>
 </x-guest-layout>
