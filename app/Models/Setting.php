@@ -98,9 +98,40 @@ class Setting extends Model
         );
     }
 
-    public static function getAllGlobal(): array
+    private const VIEW_SETTINGS = 'gymdeskhub.view_settings';
+
+    protected static function booted(): void
     {
-        $rows = static::whereNull('tenant_id')->get();
+        $invalidate = static function () {
+            if (app()->bound('request')) {
+                request()->attributes->remove(self::VIEW_SETTINGS);
+            }
+        };
+
+        static::saved($invalidate);
+        static::deleted($invalidate);
+    }
+
+    // Only share the snapshot between views rendered by this request.
+    public static function forViews(): array
+    {
+        $attributes = request()->attributes;
+        if (!$attributes->has(self::VIEW_SETTINGS)) {
+            $settings = \Illuminate\Support\Facades\Schema::hasTable('settings')
+                ? static::getAllGlobal() : [];
+            $attributes->set(self::VIEW_SETTINGS, $settings);
+        }
+
+        return $attributes->get(self::VIEW_SETTINGS);
+    }
+
+    public static function getAllGlobal(?array $keys = null): array
+    {
+        $query = static::whereNull('tenant_id');
+        if ($keys !== null) {
+            $query->whereIn('key', $keys);
+        }
+        $rows = $query->get();
         $results = [];
 
         foreach ($rows as $row) {
