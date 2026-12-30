@@ -44,8 +44,6 @@
         .gdh-admin .ad-status.is-bad { color:#b42318; } .dark .gdh-admin .ad-status.is-bad { color:#fda4a4; }
         .gdh-admin .ad-dialog input:not([type=hidden]),.gdh-admin .ad-dialog select { min-height:40px; font-size:14px; }
         .gdh-admin :focus-visible { outline:2px solid var(--theme-accent,#f59e0b); outline-offset:3px; }
-        .admin-shell > aside nav > a { min-height:40px; border-radius:9px; font-size:14px; }
-        .admin-shell > aside nav > a:not(.admin-nav-active):hover { background:transparent; text-decoration:underline; text-underline-offset:4px; }
         .gdh-admin > .ad-heading h2 { font-size:clamp(21px,1.5vw,26px); line-height:1.2; letter-spacing:-.035em; }
         .gdh-admin > :is(.ad-metrics,.ad-vitals,.ad-content) { margin-top:var(--ad-gap); }
         .gdh-admin .ad-metrics .ad-meta { margin-top:auto; }
@@ -428,8 +426,8 @@
                         <div>
                             <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Billing Cycle *</label>
                             <select name="billing_cycle" class="w-full px-3 py-2 rounded-md bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none cursor-pointer">
-                                <option value="yearly" selected>📅 Yearly (Annual)</option>
-                                <option value="monthly">🗓️ Monthly</option>
+                                <option value="yearly" selected>Yearly (Annual)</option>
+                                <option value="monthly">Monthly</option>
                             </select>
                         </div>
                         <div>

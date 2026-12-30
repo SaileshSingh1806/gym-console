@@ -94,7 +94,7 @@
     <div class="ad-panel overflow-hidden">
         <div class="px-5 py-4 border-b flex items-center justify-between" style="border-color: var(--ad-line);">
             <div class="flex items-center gap-2.5">
-                <h2 class="text-sm font-semibold" style="color: var(--ad-text);">{{ __('Active & Historical Subscriptions') }}</h2>
+                <h2 class="text-sm font-semibold" style="color: var(--ad-text);">{{ __('Subscription history') }}</h2>
                 <span class="ad-pill tabular-nums">{{ $subscriptions->total() }}</span>
             </div>
         </div>
@@ -164,16 +164,16 @@
         </div>
 
         <!-- Desktop Table -->
-        <div class="hidden md:block overflow-x-auto">
+        <div class="hidden md:block overflow-x-auto ad-scroll" role="region" aria-label="Subscriptions" tabindex="0" style="--table-min:970px">
             <table class="w-full text-left border-collapse">
                 <thead>
                     <tr class="border-b" style="border-color: var(--ad-line);">
-                        <th class="ad-th">{{ __('Gym & Owner') }}</th>
-                        <th class="ad-th">{{ __('Plan & Limits') }}</th>
-                        <th class="ad-th">{{ __('Billing & Gateway') }}</th>
-                        <th class="ad-th">{{ __('Status') }}</th>
-                        <th class="ad-th">{{ __('Validity') }}</th>
-                        <th class="ad-th text-right">{{ __('Actions') }}</th>
+                        <th scope="col" class="ad-th">{{ __('Gym & Owner') }}</th>
+                        <th scope="col" class="ad-th">{{ __('Plan & Limits') }}</th>
+                        <th scope="col" class="ad-th">{{ __('Billing & Gateway') }}</th>
+                        <th scope="col" class="ad-th">{{ __('Status') }}</th>
+                        <th scope="col" class="ad-th">{{ __('Validity') }}</th>
+                        <th scope="col" class="ad-th text-right">{{ __('Actions') }}</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y" style="border-color: var(--ad-line);">
@@ -321,16 +321,16 @@
         </div>
 
         <!-- Desktop Table -->
-        <div class="hidden md:block overflow-x-auto">
+        <div class="hidden md:block overflow-x-auto ad-scroll" role="region" aria-label="Invoices" tabindex="0" style="--table-min:970px">
             <table class="w-full text-left border-collapse">
                 <thead>
                     <tr class="border-b" style="border-color: var(--ad-line);">
-                        <th class="ad-th">{{ __('Invoice #') }}</th>
-                        <th class="ad-th">{{ __('Gym & Owner') }}</th>
-                        <th class="ad-th">{{ __('Plan & Cycle') }}</th>
-                        <th class="ad-th">{{ __('Gateway / Ref') }}</th>
-                        <th class="ad-th">{{ __('Dates') }}</th>
-                        <th class="ad-th text-right">{{ __('Amount & Status') }}</th>
+                        <th scope="col" class="ad-th">{{ __('Invoice #') }}</th>
+                        <th scope="col" class="ad-th">{{ __('Gym & Owner') }}</th>
+                        <th scope="col" class="ad-th">{{ __('Plan & Cycle') }}</th>
+                        <th scope="col" class="ad-th">{{ __('Gateway / Ref') }}</th>
+                        <th scope="col" class="ad-th">{{ __('Dates') }}</th>
+                        <th scope="col" class="ad-th text-right">{{ __('Amount & Status') }}</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y" style="border-color: var(--ad-line);">

@@ -141,7 +141,7 @@
             <!-- Official Response -->
             <div class="ad-panel p-5 sm:p-6 space-y-4">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pb-3 border-b" style="border-color: var(--ad-line);">
-                    <h3 class="text-sm font-semibold" style="color: var(--ad-text);">{{ __('Post Official Response') }}</h3>
+                    <h3 class="text-sm font-semibold" style="color: var(--ad-text);">{{ __('Reply to ticket') }}</h3>
                     <span class="text-xs" style="color: var(--ad-muted);">{{ __('An email notification will be sent to the gym owner.') }}</span>
                 </div>
 

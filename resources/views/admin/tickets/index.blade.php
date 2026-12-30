@@ -1,4 +1,4 @@
-<x-admin-layout header="Support Tickets & Helpdesk">
+<x-admin-layout header="Support tickets">
 <div class="gdh-admin space-y-6">
     <style>
         .gdh-admin {
@@ -214,18 +214,18 @@
         </div>
 
         <!-- Desktop Table -->
-        <div class="hidden md:block overflow-x-auto">
+        <div class="hidden md:block overflow-x-auto ad-scroll" role="region" aria-label="Support tickets" tabindex="0" style="--table-min:940px">
             <table class="w-full text-left border-collapse">
                 <thead>
                     <tr class="border-b" style="border-color: var(--ad-line);">
-                        <th class="ad-th">{{ __('Ticket') }}</th>
-                        <th class="ad-th">{{ __('Gym / Tenant') }}</th>
-                        <th class="ad-th">{{ __('Subject & Details') }}</th>
-                        <th class="ad-th">{{ __('Category') }}</th>
-                        <th class="ad-th">{{ __('Priority') }}</th>
-                        <th class="ad-th">{{ __('Status') }}</th>
-                        <th class="ad-th">{{ __('Last Activity') }}</th>
-                        <th class="ad-th text-right">{{ __('Actions') }}</th>
+                        <th scope="col" class="ad-th">{{ __('Ticket') }}</th>
+                        <th scope="col" class="ad-th">{{ __('Gym / Tenant') }}</th>
+                        <th scope="col" class="ad-th">{{ __('Subject & Details') }}</th>
+                        <th scope="col" class="ad-th">{{ __('Category') }}</th>
+                        <th scope="col" class="ad-th">{{ __('Priority') }}</th>
+                        <th scope="col" class="ad-th">{{ __('Status') }}</th>
+                        <th scope="col" class="ad-th">{{ __('Last Activity') }}</th>
+                        <th scope="col" class="ad-th text-right">{{ __('Actions') }}</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y" style="border-color: var(--ad-line);">

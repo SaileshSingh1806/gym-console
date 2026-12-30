@@ -1,4 +1,4 @@
-<x-admin-layout header="Platform Users & Roles">
+<x-admin-layout header="Platform users">
 <div class="gdh-admin space-y-6" x-data="{ showNewModal: false, editUser: null }">
     <style>
         .gdh-admin {
@@ -121,16 +121,16 @@
 
     <!-- Users Table -->
     <div class="ad-panel overflow-hidden">
-        <div class="overflow-x-auto">
+        <div class="overflow-x-auto ad-scroll" role="region" aria-label="Platform users" tabindex="0" style="--table-min:800px">
             <table class="w-full text-left border-collapse min-w-[700px]">
                 <thead>
                     <tr class="border-b" style="border-color: var(--ad-line);">
-                        <th class="ad-th">{{ __('User') }}</th>
-                        <th class="ad-th">{{ __('Email') }}</th>
-                        <th class="ad-th">{{ __('Role') }}</th>
-                        <th class="ad-th">{{ __('Assigned Gym') }}</th>
-                        <th class="ad-th">{{ __('Status') }}</th>
-                        <th class="ad-th text-right">{{ __('Actions') }}</th>
+                        <th scope="col" class="ad-th">{{ __('User') }}</th>
+                        <th scope="col" class="ad-th">{{ __('Email') }}</th>
+                        <th scope="col" class="ad-th">{{ __('Role') }}</th>
+                        <th scope="col" class="ad-th">{{ __('Assigned Gym') }}</th>
+                        <th scope="col" class="ad-th">{{ __('Status') }}</th>
+                        <th scope="col" class="ad-th text-right">{{ __('Actions') }}</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y" style="border-color: var(--ad-line);">

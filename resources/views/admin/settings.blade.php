@@ -1,4 +1,4 @@
-<x-admin-layout header="Global Platform Settings">
+<x-admin-layout header="Platform settings">
 <div class="gdh-admin space-y-6" x-data="{ 
     activeTab: '{{ session('activeTab', request('tab', 'general')) }}',
     showSmtpPassword: false,
@@ -276,7 +276,7 @@
             @csrf
             <div class="ad-panel p-6 space-y-5">
                 <div class="pb-4 border-b" style="border-color: var(--ad-line);">
-                    <h3 class="text-base font-semibold" style="color: var(--ad-text);">Global SMTP Mail Server Configuration</h3>
+                    <h3 class="text-base font-semibold" style="color: var(--ad-text);">Email delivery (SMTP)</h3>
                     <p class="text-xs mt-0.5" style="color: var(--ad-muted);">Configure the mail transport used for receipts, password resets, and alerts.</p>
                 </div>
 
@@ -408,7 +408,7 @@
             @csrf
             <div class="ad-panel p-6 space-y-5">
                 <div class="pb-4 border-b" style="border-color: var(--ad-line);">
-                    <h3 class="text-base font-semibold" style="color: var(--ad-text);">Search Engine Optimization (SEO) & Social Graph</h3>
+                    <h3 class="text-base font-semibold" style="color: var(--ad-text);">Search and social sharing</h3>
                     <p class="text-xs mt-0.5" style="color: var(--ad-muted);">Configure global search meta tags, OpenGraph cards, and analytics pixels.</p>
                 </div>
 

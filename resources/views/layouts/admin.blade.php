@@ -110,6 +110,7 @@
         .admin-shell > div.flex-1 > footer { padding-top:10px; padding-bottom:10px; }
         .admin-shell > div.flex-1 > header > div:last-child > span { background:var(--shell-hover)!important; color:var(--shell-muted)!important; border-color:var(--shell-border)!important; font-weight:500; border-radius:6px; }
     </style>
+    @include('admin.partials.console-style')
 </head>
 <body class="workspace-shell admin-shell flex min-h-screen min-h-[100dvh] lg:h-screen lg:overflow-hidden antialiased bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 selection:bg-red-500/30" :class="{ 'overflow-hidden': sidebarOpen }" x-data="{ sidebarOpen: false }">
 
@@ -230,7 +231,7 @@
                 <button @click="sidebarOpen = true" type="button" aria-label="Open Navigation Menu" class="lg:hidden p-2 -ml-1 rounded-xl text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer">
                     <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
                 </button>
-                <h1 class="text-xs sm:text-sm md:text-base font-semibold text-slate-900 dark:text-white truncate max-w-[130px] xs:max-w-[170px] sm:max-w-none tracking-tight">{{ $header ?? 'Platform Control' }}</h1>
+                <h1 class="text-xs sm:text-sm md:text-base font-semibold text-slate-900 dark:text-white truncate max-w-[130px] xs:max-w-[170px] sm:max-w-none tracking-tight">{{ $header ?? (trim($__env->yieldContent('title')) ?: 'Platform Control') }}</h1>
             </div>
             <div class="flex items-center gap-2 sm:gap-3 shrink-0">
                 <x-theme-customizer />

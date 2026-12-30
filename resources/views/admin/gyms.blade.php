@@ -1,4 +1,4 @@
-<x-admin-layout header="Gym businesses">
+<x-admin-layout header="Gyms and tenants">
     <style>
         .gdh-admin { --ad-gap:clamp(14px,1.25vw,22px); --ad-pad:clamp(16px,1.4vw,24px);
             --ad-surface:#fff; --ad-muted:#596371; --ad-text:#18181b; --ad-line:#e4e4e7; --ad-hover:#f7f8fa; font-family:inherit; font-size:14px; line-height:1.5; color:var(--ad-text); }
@@ -95,16 +95,16 @@
 
         <!-- Gyms Table -->
         <div class="ad-panel">
-            <div class="overflow-x-auto">
+            <div class="overflow-x-auto ad-scroll" role="region" aria-label="Gyms and tenants" tabindex="0" style="--table-min:1060px">
                 <table class="min-w-[820px]">
                     <thead>
                         <tr>
-                            <th>Gym business</th>
-                            <th>Owner &amp; contact</th>
-                            <th>Plan &amp; usage</th>
-                            <th>Status</th>
-                            <th>Validity</th>
-                            <th style="text-align:right">Actions</th>
+                            <th scope="col">Gym business</th>
+                            <th scope="col">Owner &amp; contact</th>
+                            <th scope="col">Plan &amp; usage</th>
+                            <th scope="col">Status</th>
+                            <th scope="col">Validity</th>
+                            <th scope="col" style="text-align:right">Actions</th>
                         </tr>
                     </thead>
                     <tbody>

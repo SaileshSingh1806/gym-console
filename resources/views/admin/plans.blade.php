@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 
-@section('title', __('Subscription Plans'))
+@section('title', __('Subscription plans'))
 
 @section('content')
 <div class="gdh-admin space-y-6" x-data="{ showNewPlanModal: false, showNewFeatureModal: false, editPlan: null }">

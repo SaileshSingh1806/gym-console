@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 
-@section('title', __('Coupons & Discounts'))
+@section('title', __('Coupons and discounts'))
 
 @section('content')
 <div class="gdh-admin space-y-6" x-data="{
@@ -171,17 +171,17 @@
 
     <!-- Coupons Table -->
     <div class="ad-panel overflow-hidden">
-        <div class="overflow-x-auto">
+        <div class="overflow-x-auto ad-scroll" role="region" aria-label="Coupons" tabindex="0" style="--table-min:850px">
             <table class="w-full text-left border-collapse">
                 <thead>
                     <tr class="border-b" style="border-color: var(--ad-line);">
-                        <th class="ad-th">{{ __('Code & Name') }}</th>
-                        <th class="ad-th">{{ __('Discount') }}</th>
-                        <th class="ad-th">{{ __('Scope & Rules') }}</th>
-                        <th class="ad-th">{{ __('Usage') }}</th>
-                        <th class="ad-th">{{ __('Validity') }}</th>
-                        <th class="ad-th">{{ __('Status') }}</th>
-                        <th class="ad-th text-right">{{ __('Actions') }}</th>
+                        <th scope="col" class="ad-th">{{ __('Code & Name') }}</th>
+                        <th scope="col" class="ad-th">{{ __('Discount') }}</th>
+                        <th scope="col" class="ad-th">{{ __('Scope & Rules') }}</th>
+                        <th scope="col" class="ad-th">{{ __('Usage') }}</th>
+                        <th scope="col" class="ad-th">{{ __('Validity') }}</th>
+                        <th scope="col" class="ad-th">{{ __('Status') }}</th>
+                        <th scope="col" class="ad-th text-right">{{ __('Actions') }}</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y" style="border-color: var(--ad-line);">

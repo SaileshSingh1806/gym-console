@@ -1,4 +1,4 @@
-<x-admin-layout header="System Telemetry & Audit Logs">
+<x-admin-layout header="Activity logs">
 <div class="gdh-admin space-y-6">
     <style>
         .gdh-admin {
@@ -98,16 +98,16 @@
 
     <!-- Logs Table -->
     <div class="ad-panel overflow-hidden">
-        <div class="overflow-x-auto">
+        <div class="overflow-x-auto ad-scroll" role="region" aria-label="Activity logs" tabindex="0" style="--table-min:780px">
             <table class="w-full text-left border-collapse min-w-[700px]">
                 <thead>
                     <tr class="border-b" style="border-color: var(--ad-line);">
-                        <th class="ad-th">{{ __('Timestamp') }}</th>
-                        <th class="ad-th">{{ __('Gym Tenant') }}</th>
-                        <th class="ad-th">{{ __('User') }}</th>
-                        <th class="ad-th">{{ __('Action') }}</th>
-                        <th class="ad-th">{{ __('Description') }}</th>
-                        <th class="ad-th">{{ __('IP Address') }}</th>
+                        <th scope="col" class="ad-th">{{ __('Timestamp') }}</th>
+                        <th scope="col" class="ad-th">{{ __('Gym Tenant') }}</th>
+                        <th scope="col" class="ad-th">{{ __('User') }}</th>
+                        <th scope="col" class="ad-th">{{ __('Action') }}</th>
+                        <th scope="col" class="ad-th">{{ __('Description') }}</th>
+                        <th scope="col" class="ad-th">{{ __('IP Address') }}</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y" style="border-color: var(--ad-line);">
