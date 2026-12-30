@@ -7,7 +7,6 @@
 </section>
 @php($sections = [
 ['whatsapp','WhatsApp','Follow up before plans expire.','Prepare reminders and stay on top of renewals.',['Find expiring plans','Prepare personalized reminders','Review configured messaging options'],'A membership is due for renewal this week.','phone-whatsapp','whatsapp'],
-['trainers','Trainers','Give trainers a dedicated workspace.','Organize coaching and personal training.',['Assign members to trainers','Manage workout and diet plans','Track PT sessions'],'A trainer prepares a routine for an assigned member.','trainer-tablet','trainer'],
 ['reports','Reports','Know how your gym is doing.','Review business activity from the owner workspace.',['Review collections','Track attendance','Monitor membership activity'],'An owner checks the day’s activity from a phone.','dashboard-owner','dashboard']
 ])
 <nav class="gd-feature-nav product-links" aria-label="Feature navigation">
@@ -16,6 +15,7 @@
         <a href="#attendance">Attendance &amp; access</a>
         <a href="#payments">Billing &amp; finance</a>
         <a href="#member-app">Member App</a>
+        <a href="#trainers">Trainers &amp; PT</a>
         @foreach ($sections as $feature)
             <a href="#{{ $feature[0] }}">{{ $feature[1] }}</a>
         @endforeach
@@ -116,6 +116,51 @@
                 <image href="{{ asset('images/marketing/member-tour.webp') }}" width="1536" height="1024"/>
             </svg>
         @endforeach
+    </div>
+</section>
+<section id="trainers" aria-labelledby="coach-title">
+    <div class="coach-layout">
+        <div class="coach-copy">
+            <span>05 / Trainers &amp; personal training</span>
+            <h2 id="coach-title">Every session.<br><span>Accounted for.</span></h2>
+            <p>Give trainers a daily schedule, track remaining sessions and confirm each visit with a member OTP.</p>
+            <details>
+                <summary>Explore coaching</summary>
+                <p>Assign members to trainers, share workout and diet plans, and track how many personal training sessions each member has left.</p>
+            </details>
+        </div>
+        <div class="coach-stage">
+            <div class="coach-schedule" role="group" aria-label="Sample trainer schedule">
+                <h3>Today’s sessions</h3>
+                <time datetime="2027-01-04">Mon, 4 Jan</time>
+                <div class="coach-week" aria-hidden="true">
+                    @foreach (['Mon','Tue','Wed','Thu','Fri','Sat','Sun'] as $day)
+                        <span>{{ $day }}<b>{{ $loop->index + 4 }}</b></span>
+                    @endforeach
+                </div>
+                @foreach ([
+                    ['08:00 AM', 'Rohan Shah', 'Completed', 403],
+                    ['09:00 AM', 'Neha Patel', 'Scheduled', 529],
+                    ['10:30 AM', 'Aarav Desai', 'Scheduled', 731],
+                ] as [$slot, $person, $status, $top])
+                    <div class="coach-slot">
+                        <div class="coach-row">
+                            <svg viewBox="813 {{ $top }} 86 86" aria-hidden="true" overflow="hidden">
+                                <image href="{{ asset('images/marketing/coach-day.webp') }}" width="1672" height="941"/>
+                            </svg>
+                            <div><b>{{ $slot }}</b>{{ $person }}</div>
+                            <span>{{ $status }}</span>
+                        </div>
+                        @if ($loop->index === 1)
+                            <details>
+                                <summary>8 of 12 sessions remaining <span>Verify OTP</span></summary>
+                                <p>In this example, the assigned trainer verifies the member’s code before completing the session. No real OTP is needed here.</p>
+                            </details>
+                        @endif
+                    </div>
+                @endforeach
+            </div>
+        </div>
     </div>
 </section>
 <section class="marketing-section"><div class="mx-auto">@foreach($sections as [$id,$label,$heading,$description,$benefits,$scenario,$image,$kind])<article class="gd-feature-row" id="{{ $id }}"><div class="gd-feature-copy" data-reveal><p class="gd-kicker">{{ $label }}</p><h2 class="mb-4">{{ $heading }}</h2><p class="text-slate-400">{{ $description }}</p><ul>@foreach($benefits as $benefit)<li>{{ $benefit }}</li>@endforeach</ul><p class="scenario">{{ $scenario }}</p></div><div data-parallax data-speed=".08"><x-marketing-visual :image="$image" :kind="$kind" :alt="$heading"/></div></article>@endforeach</div></section>

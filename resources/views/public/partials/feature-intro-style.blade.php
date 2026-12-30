@@ -142,4 +142,39 @@
         @keyframes member-arrive {from {transform:translateY(20px);opacity:.6} to {transform:none;opacity:1}}
     }
 }
+
+.marketing-site main #trainers {scroll-margin-top:160px;background:white;color:#111;padding:4% 3%}
+.coach-layout {max-width:1500px;margin:auto;display:grid;grid-template-columns:38fr 57fr;gap:5%;align-items:center;font:400 clamp(16px,1.85vw,28px)/1.4 Inter,system-ui,sans-serif;letter-spacing:-.025em}
+.coach-copy span,.coach-schedule time,.coach-row > span {color:#555}
+.marketing-site main #coach-title {font:700 min(4.9vw,78px)/1.05 Inter,system-ui,sans-serif;letter-spacing:-.055em;color:#070707;margin:.65em 0}
+.marketing-site main .coach-layout p {color:#555;font:inherit;margin:1em 0}
+.coach-layout summary {cursor:pointer;list-style:none;padding-block:8px}
+.coach-layout summary::-webkit-details-marker {display:none}
+.coach-layout summary:focus-visible {outline:3px solid #2563eb;outline-offset:3px}
+.coach-copy summary {font-weight:600}
+.coach-copy summary::after {content:" ↗"}
+.coach-copy details[open] summary::after {content:" −"}
+.coach-stage {background:#f5f5f7;padding:5% 8%;border-radius:28px}
+.coach-schedule {background:white;border:1px solid #ddd;border-radius:20px;box-shadow:0 8px 20px #0001;padding:3%;font-size:clamp(14px,1.62vw,24px)}
+.marketing-site main .coach-schedule h3 {font:700 1.7em/1.2 Inter,system-ui,sans-serif;letter-spacing:-.045em;color:black;margin:0 3%}
+.coach-schedule time {margin-left:3%}
+.coach-week,.coach-slot {border:1px solid #ddd;border-radius:14px;padding:2% 3%;margin-top:.65em}
+.coach-week {display:grid;grid-template-columns:repeat(7,1fr);text-align:center;gap:1%;font-size:.8em;margin:1em 0}
+.coach-week span {padding:.4em 0}
+.coach-week span:first-child,.coach-slot summary span {background:black;color:white;border-radius:10px}
+.coach-week b,.coach-row b {display:block;font-size:1.1em}
+.coach-row {display:flex;align-items:center;gap:4%}
+.coach-row svg {width:12%;aspect-ratio:1;border-radius:50%;overflow:hidden}
+.coach-row > span {margin-left:auto;font-size:.85em}
+.coach-slot:has(details) {background:#f4f4f6}
+.coach-slot details {font-size:.9em;margin-top:.4em;border-top:1px solid #ddd}
+.coach-slot summary {display:flex;align-items:center;justify-content:space-between;gap:.5em;flex-wrap:wrap}
+.coach-slot summary span {padding:.4em 1em;font-weight:600}
+@media(max-width:800px) {
+    .marketing-site main #trainers {padding:44px 5%}
+    .coach-layout {grid-template-columns:1fr;gap:24px}
+    .marketing-site main #coach-title {font-size:clamp(32px,9vw,58px);margin:.4em 0}
+    .coach-stage {padding:4%;border-radius:18px}
+    .coach-row {flex-wrap:wrap}
+}
 </style>
