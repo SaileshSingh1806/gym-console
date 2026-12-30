@@ -92,29 +92,15 @@ class PublicController extends Controller
 
     public function sitemap(): \Illuminate\Http\Response
     {
-        $urls = [
-            ['loc' => url('/'), 'priority' => '1.0', 'changefreq' => 'daily', 'lastmod' => now()->toDateString()],
-            ['loc' => route('features'), 'priority' => '0.9', 'changefreq' => 'weekly', 'lastmod' => now()->toDateString()],
-            ['loc' => route('pricing'), 'priority' => '0.9', 'changefreq' => 'weekly', 'lastmod' => now()->toDateString()],
-            ['loc' => route('about'), 'priority' => '0.8', 'changefreq' => 'monthly', 'lastmod' => now()->toDateString()],
-            ['loc' => route('contact'), 'priority' => '0.8', 'changefreq' => 'monthly', 'lastmod' => now()->toDateString()],
-            ['loc' => route('terms'), 'priority' => '0.5', 'changefreq' => 'monthly', 'lastmod' => now()->toDateString()],
-            ['loc' => route('privacy'), 'priority' => '0.5', 'changefreq' => 'monthly', 'lastmod' => now()->toDateString()],
-            ['loc' => route('refund-policy'), 'priority' => '0.5', 'changefreq' => 'monthly', 'lastmod' => now()->toDateString()],
-            ['loc' => route('shipping-policy'), 'priority' => '0.5', 'changefreq' => 'monthly', 'lastmod' => now()->toDateString()],
-            ['loc' => route('login'), 'priority' => '0.6', 'changefreq' => 'monthly', 'lastmod' => now()->toDateString()],
-            ['loc' => route('register'), 'priority' => '0.7', 'changefreq' => 'monthly', 'lastmod' => now()->toDateString()],
+        $pages = [
+            'home', 'features', 'pricing', 'about', 'contact',
+            'terms', 'privacy', 'refund-policy', 'shipping-policy', 'register',
         ];
 
         $xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
         $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
-        foreach ($urls as $u) {
-            $xml .= "    <url>\n";
-            $xml .= "        <loc>" . htmlspecialchars($u['loc']) . "</loc>\n";
-            $xml .= "        <lastmod>{$u['lastmod']}</lastmod>\n";
-            $xml .= "        <changefreq>{$u['changefreq']}</changefreq>\n";
-            $xml .= "        <priority>{$u['priority']}</priority>\n";
-            $xml .= "    </url>\n";
+        foreach ($pages as $page) {
+            $xml .= '    <url><loc>' . htmlspecialchars(route($page), ENT_XML1, 'UTF-8') . "</loc></url>\n";
         }
         $xml .= '</urlset>';
 
