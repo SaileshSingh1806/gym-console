@@ -131,10 +131,10 @@
         <!-- Logo -->
         <div class="h-16 flex items-center justify-between px-5 sm:px-6 border-b border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/60 backdrop-blur">
             <a href="{{ route('admin.dashboard') }}" class="flex items-center min-w-0 group focus:outline-none">
-                <img src="{{ asset('images/gymdeskhub-official-dark.svg') }}?v=5"
+                <img src="{{ asset('images/gymdesk-wordmark-dark.svg') }}"
                      alt="{{ $platformSettings['app_name'] ?? 'GymDeskHub' }}"
                      class="h-8 w-auto max-w-[170px] object-contain hidden dark:block transition-opacity group-hover:opacity-90">
-                <img src="{{ asset('images/gymdeskhub-official-light.svg') }}?v=5"
+                <img src="{{ asset('images/gymdesk-wordmark-light.svg') }}"
                      alt="{{ $platformSettings['app_name'] ?? 'GymDeskHub' }}"
                      class="h-8 w-auto max-w-[170px] object-contain block dark:hidden transition-opacity group-hover:opacity-90">
             </a>
