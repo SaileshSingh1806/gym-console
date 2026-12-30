@@ -1,5 +1,5 @@
-<x-admin-layout header="Promo Coupons & Discount Codes">
-    <div class="space-y-6" x-data="{
+<x-admin-layout header="Coupons">
+    <div class="platform-page space-y-6" x-data="{
         showCreateModal: false,
         showEditModal: false,
         editCoupon: {
@@ -38,7 +38,7 @@
     }">
 
         <!-- Quick Stats Grid -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="platform-metrics grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm transition-colors">
                 <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 block mb-1">Total Promo Coupons</span>
                 <span class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">{{ $stats['total_coupons'] }}</span>
@@ -83,7 +83,7 @@
                 @endif
             </form>
 
-            <button @click="showCreateModal = true" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 text-white font-bold text-xs hover:brightness-110 shadow-lg shadow-red-600/20 flex items-center justify-center gap-2 cursor-pointer transition-all">
+            <button @click="showCreateModal = true" class="w-full sm:w-auto px-5 py-2.5 rounded-xl platform-primary text-white font-bold text-xs hover:brightness-110 flex items-center justify-center gap-2 cursor-pointer transition-all">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                 <span>Create Promo Coupon</span>
             </button>
@@ -91,17 +91,17 @@
 
         <!-- Coupons Table -->
         <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm dark:shadow-xl transition-colors">
-            <div class="overflow-x-auto">
+            <div class="overflow-x-auto platform-scroll" tabindex="0" role="region" aria-label="Coupons">
                 <table class="w-full text-left text-xs min-w-[700px]">
-                    <thead class="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 uppercase tracking-wider text-[10px]">
+                    <thead class="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 uppercase tracking-wider text-compact">
                         <tr>
-                            <th class="py-3.5 px-4 font-semibold">Coupon Code &amp; Details</th>
-                            <th class="py-3.5 px-4 font-semibold">Discount</th>
-                            <th class="py-3.5 px-4 font-semibold">Applicable Plan</th>
-                            <th class="py-3.5 px-4 font-semibold">Usage / Limit</th>
-                            <th class="py-3.5 px-4 font-semibold">Validity</th>
-                            <th class="py-3.5 px-4 font-semibold">Status</th>
-                            <th class="py-3.5 px-4 font-semibold text-right">Actions</th>
+                            <th scope="col" class="py-3.5 px-4 font-semibold">Coupon Code &amp; Details</th>
+                            <th scope="col" class="py-3.5 px-4 font-semibold">Discount</th>
+                            <th scope="col" class="py-3.5 px-4 font-semibold">Applicable Plan</th>
+                            <th scope="col" class="py-3.5 px-4 font-semibold">Usage / Limit</th>
+                            <th scope="col" class="py-3.5 px-4 font-semibold">Validity</th>
+                            <th scope="col" class="py-3.5 px-4 font-semibold">Status</th>
+                            <th scope="col" class="py-3.5 px-4 font-semibold text-right">Actions</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 dark:divide-slate-800/60 text-slate-700 dark:text-slate-300">
@@ -115,7 +115,7 @@
                                         <div>
                                             <span class="font-bold text-slate-900 dark:text-white block">{{ $coupon->name }}</span>
                                             @if($coupon->description)
-                                                <span class="text-[10px] text-slate-400 block truncate max-w-xs">{{ $coupon->description }}</span>
+                                                <span class="text-compact text-slate-400 block truncate max-w-xs">{{ $coupon->description }}</span>
                                             @endif
                                         </div>
                                     </div>
@@ -124,7 +124,7 @@
                                     @if($coupon->discount_type === 'percentage')
                                         <span class="text-emerald-600 dark:text-emerald-400">{{ number_format($coupon->discount_value, 0) }}% OFF</span>
                                         @if($coupon->max_discount_amount)
-                                            <span class="text-[10px] text-slate-400 block">Up to ₹{{ number_format($coupon->max_discount_amount, 0) }}</span>
+                                            <span class="text-compact text-slate-400 block">Up to ₹{{ number_format($coupon->max_discount_amount, 0) }}</span>
                                         @endif
                                     @else
                                         <span class="text-amber-600 dark:text-amber-400">₹{{ number_format($coupon->discount_value, 2) }} Flat</span>
@@ -136,11 +136,11 @@
                                 </td>
                                 <td class="py-3.5 px-4">
                                     @if($coupon->plan)
-                                        <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                                        <span class="px-2 py-0.5 rounded text-compact font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
                                             {{ $coupon->plan->name }} Only
                                         </span>
                                     @else
-                                        <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                                        <span class="px-2 py-0.5 rounded text-compact font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                                             All Plans
                                         </span>
                                     @endif
@@ -164,8 +164,8 @@
                                 <td class="py-3.5 px-4">
                                     <form action="{{ route('admin.coupons.toggle', $coupon->id) }}" method="POST">
                                         @csrf
-                                        <button type="submit" title="Click to toggle status" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold border transition-colors cursor-pointer {{ $coupon->is_active ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 hover:bg-emerald-500/20' : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-300 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700' }}">
-                                            {{ $coupon->is_active ? '🟢 Active' : '⚪ Disabled' }}
+                                        <button type="submit" title="Click to toggle status" class="px-2.5 py-0.5 rounded-full text-compact font-bold border transition-colors cursor-pointer {{ $coupon->is_active ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 hover:bg-emerald-500/20' : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-300 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700' }}">
+                                            {{ $coupon->is_active ? 'Active' : 'Disabled' }}
                                         </button>
                                     </form>
                                 </td>
@@ -194,7 +194,7 @@
                                 <td colspan="7" class="py-12 text-center text-slate-400 dark:text-slate-500">
                                     <svg class="w-12 h-12 mx-auto text-slate-400 dark:text-slate-600 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
                                     <p class="font-medium text-slate-600 dark:text-slate-400">No promo coupons configured yet.</p>
-                                    <p class="text-[11px] text-slate-400 dark:text-slate-500 mt-1">Create your first coupon discount to attract new gym subscriptions!</p>
+                                    <p class="text-compact text-slate-400 dark:text-slate-500 mt-1">Create your first coupon discount to attract new gym subscriptions!</p>
                                 </td>
                             </tr>
                         @endforelse
@@ -301,7 +301,7 @@
 
                     <div class="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3 pt-4 border-t border-slate-200 dark:border-slate-800">
                         <button type="button" @click="showCreateModal = false" class="w-full sm:w-auto px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 font-semibold cursor-pointer">Cancel</button>
-                        <button type="submit" class="w-full sm:w-auto px-5 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold shadow-lg shadow-red-600/20 cursor-pointer">Save &amp; Create Coupon</button>
+                        <button type="submit" class="w-full sm:w-auto px-5 py-2 rounded-xl platform-primary text-white font-bold cursor-pointer">Save &amp; Create Coupon</button>
                     </div>
                 </form>
             </div>
@@ -398,7 +398,7 @@
 
                     <div class="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3 pt-4 border-t border-slate-200 dark:border-slate-800">
                         <button type="button" @click="showEditModal = false" class="w-full sm:w-auto px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 font-semibold cursor-pointer">Cancel</button>
-                        <button type="submit" class="w-full sm:w-auto px-5 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold shadow-lg shadow-red-600/20 cursor-pointer">Update Coupon</button>
+                        <button type="submit" class="w-full sm:w-auto px-5 py-2 rounded-xl platform-primary text-white font-bold cursor-pointer">Update Coupon</button>
                     </div>
                 </form>
             </div>

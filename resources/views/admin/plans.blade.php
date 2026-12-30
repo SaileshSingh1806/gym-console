@@ -1,23 +1,23 @@
-<x-admin-layout header="Subscription Plans & Feature Access Control">
-    <div class="space-y-6 sm:space-y-8" x-data="{ showNewPlanModal: false, showNewFeatureModal: false, editPlan: null }">
+<x-admin-layout header="Subscription plans">
+    <div class="platform-page space-y-6 sm:space-y-8" x-data="{ showNewPlanModal: false, showNewFeatureModal: false, editPlan: null }">
         <!-- Top Toolbar -->
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
             <div>
-                <h3 class="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">Configured Subscription Tiers</h3>
+                <h3 class="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">Available plans</h3>
                 <p class="text-xs text-slate-500 dark:text-slate-400">Control feature gating, quotas, trial duration, and monthly/annual pricing</p>
             </div>
             <div class="flex flex-col min-[420px]:flex-row items-stretch min-[420px]:items-center gap-2 sm:gap-3 w-full sm:w-auto">
                 <button @click="showNewFeatureModal = true" class="w-full sm:w-auto justify-center px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700/60 font-bold text-xs transition-colors cursor-pointer shadow-sm text-center">
                     + Add New Feature Code
                 </button>
-                <button @click="showNewPlanModal = true" class="w-full sm:w-auto justify-center px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-lg shadow-red-600/20 transition-colors cursor-pointer text-center">
+                <button @click="showNewPlanModal = true" class="w-full sm:w-auto justify-center px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl platform-primary text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer text-center">
                     + Create Subscription Plan
                 </button>
             </div>
         </div>
 
         <!-- Plans Grid -->
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+        <div class="plan-cards">
             @foreach($plans as $plan)
                 <div class="p-5 sm:p-6 rounded-2xl sm:rounded-3xl bg-white dark:bg-slate-900 border {{ $plan->is_popular ? 'border-red-500 shadow-xl shadow-red-500/10' : 'border-slate-200 dark:border-slate-800 shadow-sm' }} flex flex-col justify-between transition-colors">
                     <div>
@@ -97,7 +97,7 @@
                             @csrf
                             @method('DELETE')
                             <button type="submit" class="p-2 rounded-xl bg-rose-500/10 hover:bg-rose-600 hover:text-white text-rose-600 dark:text-red-400 text-xs font-bold border border-rose-500/20 transition-all cursor-pointer">
-                                🗑️
+                                Delete
                             </button>
                         </form>
                     </div>
@@ -187,7 +187,7 @@
 
                         <div class="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
                             <button type="button" @click="editPlan = null" class="w-full sm:w-auto px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:border-slate-700 text-xs font-semibold cursor-pointer">Cancel</button>
-                            <button type="submit" class="w-full sm:w-auto px-5 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs shadow-md shadow-red-600/20 cursor-pointer">Save Plan Changes</button>
+                            <button type="submit" class="w-full sm:w-auto px-5 py-2 rounded-xl platform-primary text-white font-bold text-xs cursor-pointer">Save Plan Changes</button>
                         </div>
                     </form>
                 </template>
@@ -263,7 +263,7 @@
 
                     <div class="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
                         <button type="button" @click="showNewPlanModal = false" class="w-full sm:w-auto px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:border-slate-700 text-xs font-semibold cursor-pointer">Cancel</button>
-                        <button type="submit" class="w-full sm:w-auto px-5 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs shadow-md shadow-red-600/20 cursor-pointer">Create Plan</button>
+                        <button type="submit" class="w-full sm:w-auto px-5 py-2 rounded-xl platform-primary text-white font-bold text-xs cursor-pointer">Create Plan</button>
                     </div>
                 </form>
             </div>
@@ -301,7 +301,7 @@
 
                     <div class="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
                         <button type="button" @click="showNewFeatureModal = false" class="w-full sm:w-auto px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:border-slate-700 text-xs font-semibold cursor-pointer">Cancel</button>
-                        <button type="submit" class="w-full sm:w-auto px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs shadow-md shadow-red-600/20 cursor-pointer">Register Feature</button>
+                        <button type="submit" class="w-full sm:w-auto px-4 py-2 rounded-xl platform-primary text-white font-bold text-xs cursor-pointer">Register Feature</button>
                     </div>
                 </form>
             </div>

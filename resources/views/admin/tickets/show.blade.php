@@ -1,5 +1,5 @@
 <x-admin-layout header="Ticket #{{ $ticket->ticket_number }}">
-<div class="space-y-6">
+<div class="platform-page space-y-6">
 
     <!-- Header & Breadcrumbs -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
@@ -49,7 +49,7 @@
             <!-- Message Thread -->
             <div class="space-y-4">
                 @foreach($ticket->replies as $reply)
-                <div class="p-4 sm:p-5 rounded-2xl border {{ $reply->is_admin_reply ? 'bg-red-50/60 dark:bg-red-950/20 border-red-200 dark:border-red-500/30 shadow-xs' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-xs' }} space-y-3 transition-colors">
+                <div class="p-4 sm:p-5 rounded-2xl border {{ $reply->is_admin_reply ? 'platform-reply' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-xs' }} space-y-3 transition-colors">
                     <!-- Reply Header -->
                     <div class="flex items-center justify-between gap-3 border-b {{ $reply->is_admin_reply ? 'border-red-200 dark:border-red-500/20' : 'border-slate-200 dark:border-slate-800' }} pb-3">
                         <div class="flex items-center gap-2.5">
@@ -127,7 +127,7 @@
                     </div>
 
                     <div class="pt-2 flex justify-end">
-                        <button type="submit" class="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs shadow-lg shadow-red-600/20 transition-all flex items-center justify-center gap-2 cursor-pointer">
+                        <button type="submit" class="w-full sm:w-auto px-6 py-2.5 rounded-xl platform-primary text-white font-bold text-xs transition-all flex items-center justify-center gap-2 cursor-pointer">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
                             <span>Send Response & Notify Gym</span>
                         </button>

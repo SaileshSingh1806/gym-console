@@ -1,5 +1,5 @@
-<x-admin-layout header="Global Platform Settings">
-    <div class="space-y-6" x-data="{ 
+<x-admin-layout header="Platform settings">
+    <div class="platform-page space-y-6" x-data="{ 
         activeTab: '{{ session('activeTab', request('tab', 'general')) }}',
         showSmtpPassword: false,
         showRazorpaySecret: false,
@@ -209,7 +209,7 @@
                 </div>
 
                 <div class="flex justify-stretch sm:justify-end">
-                    <button type="submit" class="w-full sm:w-auto justify-center px-6 py-3 rounded-2xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs shadow-lg shadow-red-600/25 transition-all flex items-center gap-2 cursor-pointer">
+                    <button type="submit" class="w-full sm:w-auto justify-center px-6 py-3 rounded-2xl platform-primary text-white font-bold text-xs transition-all flex items-center gap-2 cursor-pointer">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                         <span>Save General Settings</span>
                     </button>
@@ -223,7 +223,7 @@
                 @csrf
                 <div class="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs dark:shadow-xl space-y-6 transition-colors">
                     <div class="border-b border-slate-200 dark:border-slate-800 pb-4">
-                        <h3 class="text-base font-bold text-slate-900 dark:text-white">Global SMTP Mail Server Configuration</h3>
+                        <h3 class="text-base font-bold text-slate-900 dark:text-white">Email delivery (SMTP)</h3>
                         <p class="text-xs text-slate-500 dark:text-slate-400">Configure the mail transport engine used for transactional receipts, password resets, and automated alerts</p>
                     </div>
 
@@ -257,10 +257,10 @@
                         <div>
                             <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">SMTP Password / App Secret</label>
                             <div class="relative">
-                                <input :type="showSmtpPassword ? 'text' : 'password'" name="mail_password" value="{{ old('mail_password', $settings['mail_password'] ?? '') }}" placeholder="••••••••••••" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none pr-10 shadow-xs">
+                                <input :type="showSmtpPassword ? 'text' : 'password'" name="mail_password" value="{{ old('mail_password', $settings['mail_password'] ?? '') }}" placeholder="••••••••••••" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none pr-14 shadow-xs">
                                 <button type="button" @click="showSmtpPassword = !showSmtpPassword" class="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-white text-xs cursor-pointer">
-                                    <span x-show="!showSmtpPassword">👁️</span>
-                                    <span x-show="showSmtpPassword">🙈</span>
+                                    <span x-show="!showSmtpPassword">Show</span>
+                                    <span x-show="showSmtpPassword">Hide</span>
                                 </button>
                             </div>
                         </div>
@@ -289,7 +289,7 @@
                 </div>
 
                 <div class="flex justify-stretch sm:justify-end">
-                    <button type="submit" class="w-full sm:w-auto justify-center px-6 py-3 rounded-2xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs shadow-lg shadow-red-600/25 transition-all flex items-center gap-2 cursor-pointer">
+                    <button type="submit" class="w-full sm:w-auto justify-center px-6 py-3 rounded-2xl platform-primary text-white font-bold text-xs transition-all flex items-center gap-2 cursor-pointer">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                         <span>Save Email Settings</span>
                     </button>
@@ -309,7 +309,7 @@
                         <input type="email" name="test_email" value="{{ auth()->user()->email }}" required placeholder="recipient@example.com" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none shadow-xs">
                     </div>
                     <button type="submit" class="w-full sm:w-auto justify-center px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 text-xs font-bold border border-slate-300 dark:border-slate-700 transition-colors shadow-xs cursor-pointer flex items-center gap-1.5">
-                        🚀 Send Diagnostic Email
+                        Send test email
                     </button>
                 </form>
             </div>
@@ -343,8 +343,8 @@
                         <div>
                             <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Razorpay Environment</label>
                             <select name="razorpay_mode" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none shadow-xs">
-                                <option value="sandbox" {{ ($settings['razorpay_mode'] ?? 'sandbox') === 'sandbox' ? 'selected' : '' }}>🟡 Test / Sandbox</option>
-                                <option value="live" {{ ($settings['razorpay_mode'] ?? '') === 'live' ? 'selected' : '' }}>🟢 Live / Production</option>
+                                <option value="sandbox" {{ ($settings['razorpay_mode'] ?? 'sandbox') === 'sandbox' ? 'selected' : '' }}>Test / Sandbox</option>
+                                <option value="live" {{ ($settings['razorpay_mode'] ?? '') === 'live' ? 'selected' : '' }}>Live / Production</option>
                             </select>
                         </div>
 
@@ -356,10 +356,10 @@
                         <div>
                             <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Razorpay Key Secret</label>
                             <div class="relative">
-                                <input :type="showRazorpaySecret ? 'text' : 'password'" name="razorpay_key_secret" value="" placeholder="••••••••••••" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none font-mono pr-10 shadow-xs">
+                                <input :type="showRazorpaySecret ? 'text' : 'password'" name="razorpay_key_secret" value="" placeholder="••••••••••••" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none font-mono pr-14 shadow-xs">
                                 <button type="button" @click="showRazorpaySecret = !showRazorpaySecret" class="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-white text-xs cursor-pointer">
-                                    <span x-show="!showRazorpaySecret">👁️</span>
-                                    <span x-show="showRazorpaySecret">🙈</span>
+                                    <span x-show="!showRazorpaySecret">Show</span>
+                                    <span x-show="showRazorpaySecret">Hide</span>
                                 </button>
                             </div>
                         </div>
@@ -372,7 +372,7 @@
                 </div>
 
                 <div class="flex justify-stretch sm:justify-end">
-                    <button type="submit" class="w-full sm:w-auto justify-center px-6 py-3 rounded-2xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs shadow-lg shadow-red-600/25 transition-all flex items-center gap-2 cursor-pointer">
+                    <button type="submit" class="w-full sm:w-auto justify-center px-6 py-3 rounded-2xl platform-primary text-white font-bold text-xs transition-all flex items-center gap-2 cursor-pointer">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                         <span>Save Razorpay Payments</span>
                     </button>
@@ -452,7 +452,7 @@
                 </div>
 
                 <div class="flex justify-stretch sm:justify-end">
-                    <button type="submit" class="w-full sm:w-auto justify-center px-6 py-3 rounded-2xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs shadow-lg shadow-red-600/25 transition-all flex items-center gap-2 cursor-pointer">
+                    <button type="submit" class="w-full sm:w-auto justify-center px-6 py-3 rounded-2xl platform-primary text-white font-bold text-xs transition-all flex items-center gap-2 cursor-pointer">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                         <span>Save SEO & Analytics</span>
                     </button>
@@ -467,11 +467,9 @@
                 <div class="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs dark:shadow-xl space-y-6 transition-colors">
                     <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-4">
                         <div class="flex items-center gap-3">
-                            <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-purple-500 via-indigo-500 to-pink-500 text-white flex items-center justify-center font-black text-sm shadow-md shadow-purple-500/20">
-                                ✨
-                            </div>
+
                             <div>
-                                <h3 class="text-base font-bold text-slate-900 dark:text-white">Google Gemini Artificial Intelligence Platform</h3>
+                                <h3 class="text-base font-bold text-slate-900 dark:text-white">Google Gemini</h3>
                                 <p class="text-xs text-slate-500 dark:text-slate-400">Powers automatic AI Diet Generation, Workout Routine Planner, and Smart Gym Chatbot</p>
                             </div>
                         </div>
@@ -486,10 +484,10 @@
                         <div>
                             <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Google Gemini API Key *</label>
                             <div class="relative">
-                                <input :type="showGeminiKey ? 'text' : 'password'" name="gemini_api_key" x-model="geminiApiKey" placeholder="AIzaSy..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-purple-500 focus:outline-none font-mono pr-10 shadow-xs">
+                                <input :type="showGeminiKey ? 'text' : 'password'" name="gemini_api_key" x-model="geminiApiKey" placeholder="AIzaSy..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-purple-500 focus:outline-none font-mono pr-14 shadow-xs">
                                 <button type="button" @click="showGeminiKey = !showGeminiKey" class="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-white text-xs cursor-pointer">
-                                    <span x-show="!showGeminiKey">👁️</span>
-                                    <span x-show="showGeminiKey">🙈</span>
+                                    <span x-show="!showGeminiKey">Show</span>
+                                    <span x-show="showGeminiKey">Hide</span>
                                 </button>
                             </div>
                             <span class="text-[10px] text-slate-400 dark:text-slate-500 block mt-1">Get your free API key from Google AI Studio (aistudio.google.com)</span>
@@ -509,10 +507,10 @@
                     <!-- Connection Diagnostic Status -->
                     <div class="p-4 rounded-2xl bg-purple-500/5 dark:bg-purple-950/20 border border-purple-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div class="flex items-center gap-3">
-                            <span class="text-2xl">🧠</span>
+                            
                             <div>
-                                <h4 class="text-xs font-bold text-slate-900 dark:text-white">Real-Time Gemini API Health Test</h4>
-                                <p class="text-[11px] text-slate-500 dark:text-slate-400">Performs live handshake with Google DeepMind generative endpoints</p>
+                                <h4 class="text-xs font-bold text-slate-900 dark:text-white">Gemini connection</h4>
+                                <p class="text-[11px] text-slate-500 dark:text-slate-400">Check whether the configured API key works.</p>
                             </div>
                         </div>
 
@@ -523,16 +521,16 @@
                             <template x-if="geminiTestStatus === 'error'">
                                 <span class="px-3 py-1 rounded-full text-xs font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 text-center" x-text="geminiTestMsg"></span>
                             </template>
-                            <button type="button" @click="testGemini()" :disabled="testingGemini" class="w-full sm:w-auto justify-center px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold shadow-md shadow-purple-600/20 transition-all cursor-pointer flex items-center gap-2">
-                                <span x-show="testingGemini" class="animate-spin">⏳</span>
-                                <span x-text="testingGemini ? 'Testing...' : '⚡ Test Connection'"></span>
+                            <button type="button" @click="testGemini()" :disabled="testingGemini" class="w-full sm:w-auto justify-center px-4 py-2 rounded-xl platform-primary text-white text-xs font-bold transition-all cursor-pointer flex items-center gap-2">
+                                
+                                <span x-text="testingGemini ? 'Testing...' : 'Test Connection'"></span>
                             </button>
                         </div>
                     </div>
                 </div>
 
                 <div class="flex justify-stretch sm:justify-end">
-                    <button type="submit" class="w-full sm:w-auto justify-center px-6 py-3 rounded-2xl bg-gradient-to-r from-purple-600 via-indigo-600 to-pink-600 hover:opacity-90 text-white font-bold text-xs shadow-lg shadow-purple-600/25 transition-all flex items-center gap-2 cursor-pointer">
+                    <button type="submit" class="w-full sm:w-auto justify-center px-6 py-3 rounded-2xl platform-primary hover:opacity-90 text-white font-bold text-xs transition-all flex items-center gap-2 cursor-pointer">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                         <span>Save Gemini AI Settings</span>
                     </button>
@@ -547,9 +545,7 @@
                 <div class="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs dark:shadow-xl space-y-6 transition-colors">
                     <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-4">
                         <div class="flex items-center gap-3">
-                            <div class="w-10 h-10 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 flex items-center justify-center font-black text-sm">
-                                🔐
-                            </div>
+
                             <div>
                                 <h3 class="text-base font-bold text-slate-900 dark:text-white">Super Admin Account Security & Password</h3>
                                 <p class="text-xs text-slate-500 dark:text-slate-400">Change your master Super Admin login password securely</p>
@@ -590,10 +586,10 @@
                                 Current Password <span class="text-red-500">*</span>
                             </label>
                             <div class="relative">
-                                <input :type="showCurrentPassword ? 'text' : 'password'" name="current_password" required placeholder="Enter current master password" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none pr-10 shadow-xs">
+                                <input :type="showCurrentPassword ? 'text' : 'password'" name="current_password" required placeholder="Enter current master password" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none pr-14 shadow-xs">
                                 <button type="button" @click="showCurrentPassword = !showCurrentPassword" class="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-white text-xs cursor-pointer">
-                                    <span x-show="!showCurrentPassword">👁️</span>
-                                    <span x-show="showCurrentPassword">🙈</span>
+                                    <span x-show="!showCurrentPassword">Show</span>
+                                    <span x-show="showCurrentPassword">Hide</span>
                                 </button>
                             </div>
                         </div>
@@ -603,10 +599,10 @@
                                 New Master Password <span class="text-red-500">*</span>
                             </label>
                             <div class="relative">
-                                <input :type="showNewPassword ? 'text' : 'password'" name="password" required minlength="8" placeholder="Enter new strong password (min 8 characters)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none pr-10 shadow-xs">
+                                <input :type="showNewPassword ? 'text' : 'password'" name="password" required minlength="8" placeholder="Enter new strong password (min 8 characters)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none pr-14 shadow-xs">
                                 <button type="button" @click="showNewPassword = !showNewPassword" class="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-white text-xs cursor-pointer">
-                                    <span x-show="!showNewPassword">👁️</span>
-                                    <span x-show="showNewPassword">🙈</span>
+                                    <span x-show="!showNewPassword">Show</span>
+                                    <span x-show="showNewPassword">Hide</span>
                                 </button>
                             </div>
                             <span class="text-[10px] text-slate-400 dark:text-slate-500 block mt-1">Must be at least 8 characters long and different from current password</span>
@@ -617,10 +613,10 @@
                                 Confirm New Password <span class="text-red-500">*</span>
                             </label>
                             <div class="relative">
-                                <input :type="showConfirmPassword ? 'text' : 'password'" name="password_confirmation" required minlength="8" placeholder="Re-enter new password" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none pr-10 shadow-xs">
+                                <input :type="showConfirmPassword ? 'text' : 'password'" name="password_confirmation" required minlength="8" placeholder="Re-enter new password" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none pr-14 shadow-xs">
                                 <button type="button" @click="showConfirmPassword = !showConfirmPassword" class="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-white text-xs cursor-pointer">
-                                    <span x-show="!showConfirmPassword">👁️</span>
-                                    <span x-show="showConfirmPassword">🙈</span>
+                                    <span x-show="!showConfirmPassword">Show</span>
+                                    <span x-show="showConfirmPassword">Hide</span>
                                 </button>
                             </div>
                         </div>
@@ -628,7 +624,7 @@
                 </div>
 
                 <div class="flex justify-stretch sm:justify-end">
-                    <button type="submit" class="w-full sm:w-auto justify-center px-6 py-3 rounded-2xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs shadow-lg shadow-red-600/25 transition-all flex items-center gap-2 cursor-pointer">
+                    <button type="submit" class="w-full sm:w-auto justify-center px-6 py-3 rounded-2xl platform-primary text-white font-bold text-xs transition-all flex items-center gap-2 cursor-pointer">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
                         <span>Update Master Password</span>
                     </button>

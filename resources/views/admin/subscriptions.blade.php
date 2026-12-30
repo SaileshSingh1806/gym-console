@@ -1,12 +1,12 @@
-<x-admin-layout header="Subscriptions & Payment Reconciliation">
-    <div class="space-y-8" x-data="{ showManualPayModal: false, editSub: null }">
+<x-admin-layout header="Subscriptions and invoices">
+    <div class="platform-page space-y-8" x-data="{ showManualPayModal: false, editSub: null }">
         <!-- Action Toolbar -->
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
                 <h3 class="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">Gym Subscriptions</h3>
                 <p class="text-xs text-slate-500 dark:text-slate-400">Manage plan terms, subscription state overrides, and offline bank transfer payments</p>
             </div>
-            <button @click="showManualPayModal = true" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-lg shadow-red-600/20 transition-all cursor-pointer">
+            <button @click="showManualPayModal = true" class="w-full sm:w-auto px-4 py-2.5 rounded-xl platform-primary text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer">
                 + Record Manual Payment
             </button>
         </div>
@@ -15,7 +15,7 @@
         <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs dark:shadow-xl transition-colors">
             <div class="p-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
-                    <h3 class="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">Tenant Gym Subscriptions</h3>
+                    <h3 class="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">Gym subscriptions</h3>
                 </div>
                 <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 w-fit">
                     {{ $subscriptions->total() }} Tenants
@@ -73,7 +73,7 @@
                                 'ends_at' => $sub->ends_at?->toDateString(),
                                 'trial_ends_at' => $sub->trial_ends_at?->toDateString(),
                             ]) }}" class="w-full py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 text-xs font-bold transition-all text-center cursor-pointer">
-                                ⚙️ Modify Plan / Status
+                                Modify Plan / Status
                             </button>
                         </div>
                     </div>
@@ -85,16 +85,16 @@
             </div>
 
             <!-- Desktop View: Subscriptions Table (hidden md:block) -->
-            <div class="hidden md:block overflow-x-auto">
+            <div class="hidden md:block overflow-x-auto platform-scroll" tabindex="0" role="region" aria-label="Subscriptions and invoices">
                 <table class="w-full text-left text-xs min-w-[700px]">
-                    <thead class="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 uppercase tracking-wider text-[10px]">
+                    <thead class="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 uppercase tracking-wider text-compact">
                         <tr>
-                            <th class="py-3.5 px-4 font-semibold">Tenant Gym</th>
-                            <th class="py-3.5 px-4 font-semibold">Subscribed Plan & Inclusions</th>
-                            <th class="py-3.5 px-4 font-semibold">Billing & Payment</th>
-                            <th class="py-3.5 px-4 font-semibold">Status</th>
-                            <th class="py-3.5 px-4 font-semibold">Validity / Renews</th>
-                            <th class="py-3.5 px-4 font-semibold text-right">Actions</th>
+                            <th scope="col" class="py-3.5 px-4 font-semibold">Tenant Gym</th>
+                            <th scope="col" class="py-3.5 px-4 font-semibold">Subscribed Plan & Inclusions</th>
+                            <th scope="col" class="py-3.5 px-4 font-semibold">Billing & Payment</th>
+                            <th scope="col" class="py-3.5 px-4 font-semibold">Status</th>
+                            <th scope="col" class="py-3.5 px-4 font-semibold">Validity / Renews</th>
+                            <th scope="col" class="py-3.5 px-4 font-semibold text-right">Actions</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 dark:divide-slate-800/60 text-slate-700 dark:text-slate-300">
@@ -107,10 +107,10 @@
                             <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors">
                                 <td class="py-3.5 px-4">
                                     <span class="font-bold text-slate-900 dark:text-white block text-sm">{{ $sub->tenant->name }}</span>
-                                    <span class="text-[11px] text-slate-500 dark:text-slate-400 block mt-0.5">
+                                    <span class="text-compact text-slate-500 dark:text-slate-400 block mt-0.5">
                                         {{ $owner?->name ?? 'Owner' }} &bull; {{ $owner?->email ?? $sub->tenant->email }}
                                     </span>
-                                    <span class="text-[10px] text-slate-400 font-mono">{{ $sub->tenant->phone ?? '' }}</span>
+                                    <span class="text-compact text-slate-400 font-mono">{{ $sub->tenant->phone ?? '' }}</span>
                                 </td>
                                 <td class="py-3.5 px-4">
                                     <div class="flex items-center gap-1.5 mb-1">
@@ -119,24 +119,24 @@
                                             <span class="px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[9px] font-bold">Popular</span>
                                         @endif
                                     </div>
-                                    <div class="flex flex-wrap items-center gap-2 text-[10px] text-slate-500 dark:text-slate-400">
+                                    <div class="flex flex-wrap items-center gap-2 text-compact text-slate-500 dark:text-slate-400">
                                         <span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700/60 text-slate-700 dark:text-slate-300">
-                                            👥 Max Members: <strong>{{ $sub->plan->member_limit > 0 ? number_format($sub->plan->member_limit) : 'Unlimited' }}</strong>
+                                            Max Members: <strong>{{ $sub->plan->member_limit > 0 ? number_format($sub->plan->member_limit) : 'Unlimited' }}</strong>
                                         </span>
                                         <span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700/60 text-slate-700 dark:text-slate-300">
-                                            🏢 Branches: <strong>{{ $sub->plan->branch_limit > 0 ? $sub->plan->branch_limit : 'Unlimited' }}</strong>
+                                            Branches: <strong>{{ $sub->plan->branch_limit > 0 ? $sub->plan->branch_limit : 'Unlimited' }}</strong>
                                         </span>
                                         <span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700/60 text-slate-700 dark:text-slate-300">
-                                            👔 Staff: <strong>{{ $sub->plan->staff_limit > 0 ? $sub->plan->staff_limit : 'Unlimited' }}</strong>
+                                            Staff: <strong>{{ $sub->plan->staff_limit > 0 ? $sub->plan->staff_limit : 'Unlimited' }}</strong>
                                         </span>
                                     </div>
                                 </td>
                                 <td class="py-3.5 px-4">
                                     <div class="font-bold text-slate-900 dark:text-white text-xs">
                                         {{ $sub->tenant->currency_symbol ?? '₹' }}{{ number_format($sub->billing_cycle === 'yearly' ? $sub->plan->price_yearly : $sub->plan->price_monthly, 2) }}
-                                        <span class="text-[10px] uppercase text-slate-400 font-normal">/ {{ $sub->billing_cycle }}</span>
+                                        <span class="text-compact uppercase text-slate-400 font-normal">/ {{ $sub->billing_cycle }}</span>
                                     </div>
-                                    <div class="flex items-center gap-2 mt-1 text-[10px] text-slate-500 dark:text-slate-400">
+                                    <div class="flex items-center gap-2 mt-1 text-compact text-slate-500 dark:text-slate-400">
                                         <span>Gateway: <strong class="text-slate-700 dark:text-slate-300">{{ ucfirst($sub->gateway_name ?? 'Razorpay') }}</strong></span>
                                         @if($latestInvoice)
                                             <span>&bull;</span>
@@ -152,7 +152,7 @@
                                             default => 'bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20',
                                         };
                                     @endphp
-                                    <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold border {{ $badge }} inline-block">
+                                    <span class="px-2.5 py-1 rounded-full text-compact font-extrabold border {{ $badge }} inline-block">
                                         {{ $sub->status }}
                                     </span>
                                 </td>
@@ -161,7 +161,7 @@
                                         {{ $sub->ends_at ? $sub->ends_at->format('M d, Y') : ($sub->trial_ends_at ? $sub->trial_ends_at->format('M d, Y') . ' (Trial)' : '—') }}
                                     </span>
                                     @if($sub->ends_at)
-                                        <span class="text-[10px] {{ $daysLeft !== null && $daysLeft < 15 ? 'text-rose-500 dark:text-rose-400 font-bold' : 'text-slate-400' }} block mt-0.5">
+                                        <span class="text-compact {{ $daysLeft !== null && $daysLeft < 15 ? 'text-rose-500 dark:text-rose-400 font-bold' : 'text-slate-400' }} block mt-0.5">
                                             {{ $daysLeft !== null ? max(0, $daysLeft) . ' days remaining' : '' }}
                                         </span>
                                     @endif
@@ -202,7 +202,7 @@
         <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs dark:shadow-xl transition-colors">
             <div class="p-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
-                    <h3 class="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">Generated Subscription Invoices (Gym Owner Subscriptions)</h3>
+                    <h3 class="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">Subscription invoices</h3>
                     <p class="text-[11px] text-slate-500 dark:text-slate-400">Official platform billing receipts issued to gym owners for software licenses and subscriptions</p>
                 </div>
                 <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 w-fit">
@@ -225,7 +225,7 @@
                         </div>
                         <div>
                             <span class="font-bold text-slate-900 dark:text-white text-xs block">{{ $owner?->name ?? 'Gym Owner' }}</span>
-                            <span class="text-[11px] text-slate-500 dark:text-slate-400 block">🏢 {{ $inv->tenant?->name ?? 'Gym Facility' }}</span>
+                            <span class="text-[11px] text-slate-500 dark:text-slate-400 block">{{ $inv->tenant?->name ?? 'Gym Facility' }}</span>
                         </div>
                         <div class="flex items-center justify-between text-xs pt-1 border-t border-slate-200 dark:border-slate-800/60">
                             <div>
@@ -248,17 +248,17 @@
             </div>
 
             <!-- Desktop View: Platform Invoices Table (hidden md:block) -->
-            <div class="hidden md:block overflow-x-auto">
+            <div class="hidden md:block overflow-x-auto platform-scroll" tabindex="0" role="region" aria-label="Subscriptions and invoices">
                 <table class="w-full text-left text-xs min-w-[750px]">
-                    <thead class="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 uppercase tracking-wider text-[10px]">
+                    <thead class="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 uppercase tracking-wider text-compact">
                         <tr>
-                            <th class="py-3.5 px-4 font-semibold">Invoice #</th>
-                            <th class="py-3.5 px-4 font-semibold">Subscriber (Gym Owner & Gym)</th>
-                            <th class="py-3.5 px-4 font-semibold">Subscribed Plan</th>
-                            <th class="py-3.5 px-4 font-semibold">Payment Method & Ref</th>
-                            <th class="py-3.5 px-4 font-semibold">Invoice Date</th>
-                            <th class="py-3.5 px-4 font-semibold">Amount Paid</th>
-                            <th class="py-3.5 px-4 font-semibold text-right">Status</th>
+                            <th scope="col" class="py-3.5 px-4 font-semibold">Invoice #</th>
+                            <th scope="col" class="py-3.5 px-4 font-semibold">Subscriber (Gym Owner & Gym)</th>
+                            <th scope="col" class="py-3.5 px-4 font-semibold">Subscribed Plan</th>
+                            <th scope="col" class="py-3.5 px-4 font-semibold">Payment Method & Ref</th>
+                            <th scope="col" class="py-3.5 px-4 font-semibold">Invoice Date</th>
+                            <th scope="col" class="py-3.5 px-4 font-semibold">Amount Paid</th>
+                            <th scope="col" class="py-3.5 px-4 font-semibold text-right">Status</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 dark:divide-slate-800/60 text-slate-700 dark:text-slate-300">
@@ -269,13 +269,13 @@
                             <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors">
                                 <td class="py-3.5 px-4">
                                     <span class="font-mono font-bold text-red-600 dark:text-red-400 block">{{ $inv->invoice_number }}</span>
-                                    <span class="text-[10px] text-slate-400 font-medium">Billed System License</span>
+                                    <span class="text-compact text-slate-400 font-medium">Billed System License</span>
                                 </td>
                                 <td class="py-3.5 px-4">
                                     <div class="font-bold text-slate-900 dark:text-white text-xs">
                                         {{ $owner?->name ?? 'Gym Owner' }}
                                     </div>
-                                    <div class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mt-0.5">
+                                    <div class="text-compact text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mt-0.5">
                                         <span>{{ $owner?->email ?? $inv->tenant?->email }}</span>
                                         @if($owner?->phone || $inv->tenant?->phone)
                                             <span>&bull;</span>
@@ -283,41 +283,41 @@
                                         @endif
                                     </div>
                                     <div class="mt-1">
-                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700/60 text-[10px] font-medium">
-                                            🏢 {{ $inv->tenant?->name ?? 'Gym Facility' }}
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700/60 text-compact font-medium">
+                                            {{ $inv->tenant?->name ?? 'Gym Facility' }}
                                         </span>
                                     </div>
                                 </td>
                                 <td class="py-3.5 px-4">
-                                    <span class="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 font-bold text-[10px] inline-block">
+                                    <span class="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 font-bold text-compact inline-block">
                                         {{ $inv->subscription?->plan?->name ?? 'Growth Tier' }}
                                     </span>
-                                    <span class="text-[10px] text-slate-400 block mt-0.5 uppercase font-medium">
+                                    <span class="text-compact text-slate-400 block mt-0.5 uppercase font-medium">
                                         Billing: {{ $inv->subscription?->billing_cycle ?? 'yearly' }}
                                     </span>
                                 </td>
                                 <td class="py-3.5 px-4">
-                                    <div class="text-slate-900 dark:text-white font-semibold text-[11px]">
+                                    <div class="text-slate-900 dark:text-white font-semibold text-compact">
                                         {{ ucfirst($inv->payment?->gateway ?? ($inv->subscription?->gateway_name ?? 'Razorpay / UPI')) }}
                                     </div>
-                                    <div class="text-[10px] font-mono text-slate-400 truncate max-w-[140px] mt-0.5" title="{{ $inv->payment?->gateway_payment_id ?? ($inv->subscription?->gateway_subscription_id ?? 'TXN-DIRECT') }}">
+                                    <div class="text-compact font-mono text-slate-400 truncate max-w-[140px] mt-0.5" title="{{ $inv->payment?->gateway_payment_id ?? ($inv->subscription?->gateway_subscription_id ?? 'TXN-DIRECT') }}">
                                         {{ $inv->payment?->gateway_payment_id ?? ($inv->subscription?->gateway_subscription_id ?? 'TXN-DIRECT') }}
                                     </div>
                                 </td>
                                 <td class="py-3.5 px-4 text-slate-500 dark:text-slate-400">
                                     <span class="text-slate-900 dark:text-white font-medium block">{{ $inv->invoice_date->format('M d, Y') }}</span>
                                     @if($inv->paid_at)
-                                        <span class="text-[10px] text-emerald-600 dark:text-emerald-400 font-mono">Paid {{ $inv->paid_at->format('M d') }}</span>
+                                        <span class="text-compact text-emerald-600 dark:text-emerald-400 font-mono">Paid {{ $inv->paid_at->format('M d') }}</span>
                                     @endif
                                 </td>
                                 <td class="py-3.5 px-4">
                                     <div class="font-bold text-slate-900 dark:text-white text-xs">
                                         {{ $inv->currency === 'INR' ? '₹' : ($inv->currency === 'EUR' ? '€' : ($inv->currency === 'GBP' ? '£' : '$')) }}{{ number_format($inv->total, 2) }}
                                     </div>
-                                    <span class="text-[10px] text-slate-400 font-normal font-mono">({{ $inv->currency }})</span>
+                                    <span class="text-compact text-slate-400 font-normal font-mono">({{ $inv->currency }})</span>
                                 </td>
                                 <td class="py-3.5 px-4 text-right">
-                                    <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 inline-block">
+                                    <span class="px-2.5 py-1 rounded-full text-compact font-extrabold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 inline-block">
                                         {{ $inv->status }}
                                     </span>
                                 </td>
@@ -392,7 +392,7 @@
 
                         <div class="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
                             <button type="button" @click="editSub = null" class="w-full sm:w-auto px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 text-xs font-semibold cursor-pointer">Cancel</button>
-                            <button type="submit" class="w-full sm:w-auto px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs shadow-md shadow-red-600/20 cursor-pointer">Update Status</button>
+                            <button type="submit" class="w-full sm:w-auto px-4 py-2 rounded-xl platform-primary text-white font-bold text-xs cursor-pointer">Update Status</button>
                         </div>
                     </form>
                 </template>
@@ -453,7 +453,7 @@
 
                     <div class="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
                         <button type="button" @click="showManualPayModal = false" class="w-full sm:w-auto px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 text-xs font-semibold cursor-pointer">Cancel</button>
-                        <button type="submit" class="w-full sm:w-auto px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs shadow-md shadow-red-600/20 cursor-pointer">Activate Subscription</button>
+                        <button type="submit" class="w-full sm:w-auto px-4 py-2 rounded-xl platform-primary text-white font-bold text-xs cursor-pointer">Activate Subscription</button>
                     </div>
                 </form>
             </div>

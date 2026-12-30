@@ -1,27 +1,23 @@
-<x-admin-layout header="Gym Businesses & Tenant Control">
-    <div class="space-y-6" x-data="{ showNewModal: false, editGym: null, deleteGymModal: null, getTrialDate(days) { const d = new Date(); d.setDate(d.getDate() + days); return d.toISOString().split('T')[0]; } }">
+<x-admin-layout header="Gyms and tenants">
+    <div class="platform-page space-y-6" x-data="{ showNewModal: false, editGym: null, deleteGymModal: null, getTrialDate(days) { const d = new Date(); d.setDate(d.getDate() + days); return d.toISOString().split('T')[0]; } }">
         <!-- Quick Metrics Overview Cards -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
+        <div class="platform-metrics grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
             <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between transition-colors">
                 <div>
-                    <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1">Total Platform Members</span>
+                    <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1">Platform members</span>
                     <span class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">{{ $gymStats['totalPlatformMembersCount'] ?? 0 }}</span>
                     <span class="text-xs text-slate-500 dark:text-slate-400 block mt-1">Across all onboarded gyms</span>
                 </div>
-                <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-lg sm:text-xl font-bold shrink-0">
-                    👥
-                </div>
+
             </div>
 
             <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between transition-colors">
                 <div>
-                    <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1">Contracted Value</span>
+                    <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1">Contracted value</span>
                     <span class="text-2xl sm:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 truncate">₹{{ number_format($gymStats['totalPlatformRevenue'] ?? 0, 2) }}</span>
                     <span class="text-xs text-slate-500 dark:text-slate-400 block mt-1">Active recurring subscriptions</span>
                 </div>
-                <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-lg sm:text-xl font-bold shrink-0">
-                    💰
-                </div>
+
             </div>
         </div>
 
@@ -47,23 +43,23 @@
                 </button>
             </form>
 
-            <button @click="showNewModal = true" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-lg shadow-red-600/20 shrink-0 transition-colors cursor-pointer">
-                + Register New Gym
+            <button @click="showNewModal = true" class="w-full sm:w-auto px-4 py-2.5 rounded-xl platform-primary text-white font-bold text-xs flex items-center justify-center gap-1.5 shrink-0 transition-colors cursor-pointer">
+                + Register gym
             </button>
         </div>
 
         <!-- Gyms Table -->
         <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm transition-colors">
-            <div class="overflow-x-auto">
-                <table class="w-full text-left text-xs min-w-[750px]">
-                    <thead class="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 uppercase tracking-wider text-[10px]">
+            <div class="overflow-x-auto platform-scroll" tabindex="0" role="region" aria-label="Gyms and tenants">
+                <table class="tenant-list w-full text-left text-xs">
+                    <thead class="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 uppercase tracking-wider text-compact">
                         <tr>
-                            <th class="py-3.5 px-4 font-semibold">Gym Business &amp; Tenant</th>
-                            <th class="py-3.5 px-4 font-semibold">Owner &amp; Contact</th>
-                            <th class="py-3.5 px-4 font-semibold">Subscription Plan &amp; Inclusions</th>
-                            <th class="py-3.5 px-4 font-semibold">Status</th>
-                            <th class="py-3.5 px-4 font-semibold">Subscription Validity</th>
-                            <th class="py-3.5 px-4 font-semibold text-right">Actions</th>
+                            <th scope="col" class="py-3.5 px-4 font-semibold">Gym</th>
+                            <th scope="col" class="py-3.5 px-4 font-semibold">Owner &amp; contact</th>
+                            <th scope="col" class="py-3.5 px-4 font-semibold">Plan &amp; usage</th>
+                            <th scope="col" class="py-3.5 px-4 font-semibold">Status</th>
+                            <th scope="col" class="py-3.5 px-4 font-semibold">Validity</th>
+                            <th scope="col" class="py-3.5 px-4 font-semibold text-right">Actions</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 dark:divide-slate-800/60 text-slate-700 dark:text-slate-300">
@@ -83,40 +79,40 @@
                                         </div>
                                         <div>
                                             <span class="font-black text-slate-900 dark:text-white text-sm block leading-tight">{{ $gym->name }}</span>
-                                            <div class="flex flex-wrap items-center gap-1.5 mt-1 text-[10px] text-slate-500 dark:text-slate-400">
-                                                <span class="font-mono text-red-600 dark:text-red-400 bg-red-500/10 px-1.5 py-0.5 rounded border border-red-500/20">/{{ $gym->slug }}</span>
+                                            <div class="flex flex-wrap items-center gap-1.5 mt-1 text-compact text-slate-500 dark:text-slate-400">
+                                                <span class="font-mono text-slate-500 dark:text-slate-400">/{{ $gym->slug }}</span>
                                                 <span>&bull;</span>
                                                 <span class="text-slate-700 dark:text-slate-300 font-semibold">{{ $gym->branches->count() }} branch(es)</span>
                                                 <span>&bull;</span>
                                                 <span class="text-amber-600 dark:text-amber-400 font-bold">{{ $gym->currency }} ({{ $gym->currency_symbol ?? '₹' }})</span>
                                             </div>
-                                            <span class="text-[10px] text-slate-400 dark:text-slate-500 block mt-0.5">Joined: {{ $gym->created_at->format('d M Y') }}</span>
+                                            <span class="text-compact text-slate-400 dark:text-slate-500 block mt-0.5">Joined: {{ $gym->created_at->format('d M Y') }}</span>
                                         </div>
                                     </div>
                                 </td>
                                 <td class="py-3.5 px-4">
                                     <span class="text-slate-900 dark:text-white font-bold text-xs block">{{ $ownerUser?->name ?? 'Gym Owner' }}</span>
-                                    <span class="text-[11px] text-slate-600 dark:text-slate-300 block mt-0.5 font-mono">{{ $gym->email }}</span>
-                                    <span class="text-[10px] text-slate-400 font-mono block">{{ $gym->phone ?? ($ownerUser?->phone ?? 'No phone') }}</span>
+                                    <span class="text-compact text-slate-600 dark:text-slate-300 block mt-0.5 font-mono">{{ $gym->email }}</span>
+                                    <span class="text-compact text-slate-400 font-mono block">{{ $gym->phone ?? ($ownerUser?->phone ?? 'No phone') }}</span>
                                 </td>
                                 <td class="py-3.5 px-4">
-                                    <div class="flex items-center gap-1.5 mb-1">
+                                    <div class="flex flex-wrap items-center gap-1.5 mb-1">
                                         <span class="font-black text-amber-600 dark:text-amber-400 text-xs">{{ $plan?->name ?? 'Free Trial' }}</span>
                                         @if($planPrice > 0)
-                                            <span class="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">
+                                            <span class="text-compact text-emerald-600 dark:text-emerald-400 font-bold">
                                                 {{ $gym->currency_symbol ?? '₹' }}{{ number_format($planPrice, 2) }}<span class="text-[9px] uppercase font-normal text-slate-400">/{{ $sub?->billing_cycle ?? 'yr' }}</span>
                                             </span>
                                         @endif
                                     </div>
-                                    <div class="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-500 dark:text-slate-400">
+                                    <div class="tenant-usage flex flex-wrap items-center gap-1.5 text-compact text-slate-500 dark:text-slate-400">
                                         <span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700/60 text-slate-700 dark:text-slate-300 font-medium">
-                                            👥 Members: <strong class="text-slate-900 dark:text-white">{{ $gym->members_count }}</strong> / {{ $plan && $plan->member_limit > 0 ? number_format($plan->member_limit) : '∞' }}
+                                            Members: <strong class="text-slate-900 dark:text-white">{{ $gym->members_count }}</strong> / {{ $plan && $plan->member_limit > 0 ? number_format($plan->member_limit) : '∞' }}
                                         </span>
                                         <span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700/60 text-slate-700 dark:text-slate-300 font-medium">
-                                            🏢 Branches: <strong class="text-slate-900 dark:text-white">{{ $gym->branches->count() }}</strong> / {{ $plan && $plan->branch_limit > 0 ? $plan->branch_limit : '∞' }}
+                                            Branches: <strong class="text-slate-900 dark:text-white">{{ $gym->branches->count() }}</strong> / {{ $plan && $plan->branch_limit > 0 ? $plan->branch_limit : '∞' }}
                                         </span>
                                         <span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700/60 text-slate-700 dark:text-slate-300 font-medium">
-                                            👔 Staff: <strong class="text-slate-900 dark:text-white">{{ $gym->users_count }}</strong> / {{ $plan && $plan->staff_limit > 0 ? $plan->staff_limit : '∞' }}
+                                            Staff: <strong class="text-slate-900 dark:text-white">{{ $gym->users_count }}</strong> / {{ $plan && $plan->staff_limit > 0 ? $plan->staff_limit : '∞' }}
                                         </span>
                                     </div>
                                 </td>
@@ -129,19 +125,19 @@
                                             default => 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-700',
                                         };
                                     @endphp
-                                    <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold border {{ $badge }} inline-block">
+                                    <span class="px-2.5 py-1 rounded-full text-compact font-extrabold border {{ $badge }} inline-block">
                                         {{ $gym->status }}
                                     </span>
                                 </td>
                                 <td class="py-3.5 px-4">
                                     @if($sub && $sub->ends_at)
                                         <span class="text-slate-900 dark:text-white font-bold block text-xs">{{ $sub->ends_at->format('M d, Y') }}</span>
-                                        <span class="text-[10px] {{ $daysRemaining !== null && $daysRemaining < 15 ? 'text-rose-500 dark:text-rose-400 font-bold' : 'text-slate-500 dark:text-slate-400' }} block mt-0.5">
+                                        <span class="text-compact {{ $daysRemaining !== null && $daysRemaining < 15 ? 'text-rose-500 dark:text-rose-400 font-bold' : 'text-slate-500 dark:text-slate-400' }} block mt-0.5">
                                             {{ $daysRemaining !== null ? max(0, $daysRemaining) . ' days remaining' : '' }}
                                         </span>
                                     @elseif($gym->trial_ends_at)
                                         <span class="text-amber-600 dark:text-amber-400 font-semibold block text-xs">{{ $gym->trial_ends_at->format('M d, Y') }}</span>
-                                        <span class="text-[10px] text-amber-600 dark:text-amber-500 block mt-0.5 font-medium">Trial Period</span>
+                                        <span class="text-compact text-amber-600 dark:text-amber-500 block mt-0.5 font-medium">Trial Period</span>
                                     @else
                                         <span class="text-slate-400 dark:text-slate-500 text-xs">No active cycle</span>
                                     @endif
@@ -152,7 +148,7 @@
                                         <form action="{{ route('admin.gyms.impersonate', $gym->id) }}" method="POST">
                                             @csrf
                                             <button type="submit" title="Login as Gym Owner" class="px-3 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500 hover:text-slate-950 text-amber-600 dark:text-amber-400 border border-amber-500/20 text-xs font-bold transition-all shadow-sm cursor-pointer">
-                                                ⚡ Impersonate
+                                                Impersonate
                                             </button>
                                         </form>
 
@@ -183,7 +179,7 @@
                         @empty
                             <tr>
                                 <td colspan="6" class="py-12 text-center text-slate-400 dark:text-slate-500">
-                                    <div class="text-3xl mb-2">🏢</div>
+
                                     <p class="font-bold text-slate-700 dark:text-slate-400 text-sm">No gym businesses found</p>
                                     <p class="text-xs text-slate-500 dark:text-slate-600 mt-1">Try adjusting your search criteria or register a new gym business.</p>
                                 </td>
@@ -237,11 +233,11 @@
                             <div>
                                 <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Status / Mode</label>
                                 <select name="status" x-model="editGym.status" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none cursor-pointer">
-                                    <option value="TRIAL">🟡 TRIAL (Free Trial)</option>
-                                    <option value="ACTIVE">🟢 ACTIVE (Paid Subscription)</option>
-                                    <option value="PAST_DUE">🟠 PAST DUE</option>
-                                    <option value="SUSPENDED">🔴 SUSPENDED</option>
-                                    <option value="CANCELLED">⚫ CANCELLED</option>
+                                    <option value="TRIAL">TRIAL (Free Trial)</option>
+                                    <option value="ACTIVE">ACTIVE (Paid Subscription)</option>
+                                    <option value="PAST_DUE">PAST DUE</option>
+                                    <option value="SUSPENDED">SUSPENDED</option>
+                                    <option value="CANCELLED">CANCELLED</option>
                                 </select>
                             </div>
                             <div>
@@ -255,8 +251,8 @@
                             <div>
                                 <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Billing Cycle</label>
                                 <select name="billing_cycle" x-model="editGym.billing_cycle" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none cursor-pointer">
-                                    <option value="yearly">📅 Yearly (Annual)</option>
-                                    <option value="monthly">🗓️ Monthly</option>
+                                    <option value="yearly">Yearly (Annual)</option>
+                                    <option value="monthly">Monthly</option>
                                 </select>
                             </div>
                             <div>
@@ -287,7 +283,7 @@
 
                         <div class="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
                             <button type="button" @click="editGym = null" class="w-full sm:w-auto px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:border-slate-700 text-xs font-semibold cursor-pointer">Cancel</button>
-                            <button type="submit" class="w-full sm:w-auto px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs shadow-md shadow-red-600/20 cursor-pointer">Save Changes</button>
+                            <button type="submit" class="w-full sm:w-auto px-4 py-2 rounded-xl platform-primary text-white font-bold text-xs cursor-pointer">Save Changes</button>
                         </div>
                     </form>
                 </template>
@@ -349,16 +345,16 @@
                         <div>
                             <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Billing Cycle *</label>
                             <select name="billing_cycle" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none cursor-pointer">
-                                <option value="yearly" selected>📅 Yearly (Annual)</option>
-                                <option value="monthly">🗓️ Monthly</option>
+                                <option value="yearly" selected>Yearly (Annual)</option>
+                                <option value="monthly">Monthly</option>
                             </select>
                         </div>
                         <div>
                             <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Status / Mode</label>
                             <select name="status" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:border-red-500 focus:outline-none cursor-pointer">
-                                <option value="TRIAL">🟡 TRIAL (Free Trial)</option>
-                                <option value="ACTIVE" selected>🟢 ACTIVE (Paid Activation)</option>
-                                <option value="SUSPENDED">🔴 SUSPENDED</option>
+                                <option value="TRIAL">TRIAL (Free Trial)</option>
+                                <option value="ACTIVE" selected>ACTIVE (Paid Activation)</option>
+                                <option value="SUSPENDED">SUSPENDED</option>
                             </select>
                         </div>
                         <div>
@@ -385,7 +381,7 @@
 
                     <div class="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
                         <button type="button" @click="showNewModal = false" class="w-full sm:w-auto px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:border-slate-700 text-xs font-semibold cursor-pointer">Cancel</button>
-                        <button type="submit" class="w-full sm:w-auto px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs shadow-md shadow-red-600/20 cursor-pointer">Create Gym Tenant</button>
+                        <button type="submit" class="w-full sm:w-auto px-4 py-2 rounded-xl platform-primary text-white font-bold text-xs cursor-pointer">Create Gym Tenant</button>
                     </div>
                 </form>
             </div>
@@ -398,7 +394,7 @@
             <div class="bg-white dark:bg-slate-900 border border-rose-500/40 rounded-2xl sm:rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto p-4 sm:p-6 shadow-2xl relative transition-colors" @click.away="deleteGymModal = null">
                 <div class="flex items-center gap-3 mb-4">
                     <div class="w-10 h-10 rounded-2xl bg-rose-500/10 dark:bg-red-500/20 text-rose-600 dark:text-red-400 flex items-center justify-center font-bold text-lg shrink-0 border border-rose-500/30">
-                        ⚠️
+                        !
                     </div>
                     <div>
                         <h3 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">Permanently Delete Gym</h3>
@@ -443,7 +439,7 @@
                             <button type="submit" 
                                     :disabled="deleteGymModal.typedName.trim().toLowerCase() !== deleteGymModal.name.trim().toLowerCase() && deleteGymModal.typedName.trim().toLowerCase() !== deleteGymModal.slug.trim().toLowerCase()"
                                     class="w-full sm:w-auto px-5 py-2 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs shadow-lg shadow-red-600/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer">
-                                <span>🗑️ Permanently Delete Gym</span>
+                                <span>Permanently Delete Gym</span>
                             </button>
                         </div>
                     </form>

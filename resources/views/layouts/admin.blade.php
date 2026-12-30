@@ -110,6 +110,7 @@
         .admin-shell > div.flex-1 > footer { padding-top:10px; padding-bottom:10px; }
         .admin-shell > div.flex-1 > header > div:last-child > span { background:var(--shell-hover)!important; color:var(--shell-muted)!important; border-color:var(--shell-border)!important; font-weight:500; border-radius:6px; }
     </style>
+    @include('admin.partials.console-style')
 </head>
 <body class="workspace-shell admin-shell flex min-h-screen min-h-[100dvh] lg:h-screen lg:overflow-hidden antialiased bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 selection:bg-red-500/30" :class="{ 'overflow-hidden': sidebarOpen }" x-data="{ sidebarOpen: false }">
 

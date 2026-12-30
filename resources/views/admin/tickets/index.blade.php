@@ -1,5 +1,5 @@
-<x-admin-layout header="Support Tickets & Helpdesk">
-<div class="space-y-6">
+<x-admin-layout header="Support tickets">
+<div class="platform-page space-y-6">
 
     <!-- Top Header & Breadcrumbs -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
@@ -17,7 +17,7 @@
     </div>
 
     <!-- KPI Summary Cards -->
-    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
+    <div class="platform-metrics grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
         <div class="p-3 sm:p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between transition-colors">
             <span class="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Total</span>
             <span class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white mt-1">{{ $counts['total'] }}</span>
@@ -54,23 +54,23 @@
         <!-- Status Tabs -->
         <div class="flex items-center gap-1.5 overflow-x-auto scroll-smooth flex-nowrap pb-1 lg:pb-0 text-xs font-semibold w-full lg:w-auto">
             <a href="{{ route('admin.tickets.index') }}" 
-               class="px-3 py-1.5 rounded-xl transition-colors whitespace-nowrap shrink-0 {{ !request('status') || request('status') === 'all' ? 'bg-red-600 text-white font-bold shadow-md shadow-red-600/20' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800' }}">
+               class="px-3 py-1.5 rounded-xl transition-colors whitespace-nowrap shrink-0 {{ !request('status') || request('status') === 'all' ? 'platform-tab' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800' }}">
                 All ({{ $counts['total'] }})
             </a>
             <a href="{{ route('admin.tickets.index', ['status' => 'open']) }}" 
-               class="px-3 py-1.5 rounded-xl transition-colors whitespace-nowrap shrink-0 {{ request('status') === 'open' ? 'bg-red-600 text-white font-bold shadow-md shadow-red-600/20' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800' }}">
+               class="px-3 py-1.5 rounded-xl transition-colors whitespace-nowrap shrink-0 {{ request('status') === 'open' ? 'platform-tab' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800' }}">
                 Open ({{ $counts['open'] }})
             </a>
             <a href="{{ route('admin.tickets.index', ['status' => 'in_progress']) }}" 
-               class="px-3 py-1.5 rounded-xl transition-colors whitespace-nowrap shrink-0 {{ request('status') === 'in_progress' ? 'bg-red-600 text-white font-bold shadow-md shadow-red-600/20' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800' }}">
+               class="px-3 py-1.5 rounded-xl transition-colors whitespace-nowrap shrink-0 {{ request('status') === 'in_progress' ? 'platform-tab' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800' }}">
                 In Progress ({{ $counts['in_progress'] }})
             </a>
             <a href="{{ route('admin.tickets.index', ['status' => 'answered']) }}" 
-               class="px-3 py-1.5 rounded-xl transition-colors whitespace-nowrap shrink-0 {{ request('status') === 'answered' ? 'bg-red-600 text-white font-bold shadow-md shadow-red-600/20' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800' }}">
+               class="px-3 py-1.5 rounded-xl transition-colors whitespace-nowrap shrink-0 {{ request('status') === 'answered' ? 'platform-tab' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800' }}">
                 Answered ({{ $counts['answered'] }})
             </a>
             <a href="{{ route('admin.tickets.index', ['status' => 'resolved']) }}" 
-               class="px-3 py-1.5 rounded-xl transition-colors whitespace-nowrap shrink-0 {{ request('status') === 'resolved' ? 'bg-red-600 text-white font-bold shadow-md shadow-red-600/20' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800' }}">
+               class="px-3 py-1.5 rounded-xl transition-colors whitespace-nowrap shrink-0 {{ request('status') === 'resolved' ? 'platform-tab' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800' }}">
                 Resolved ({{ $counts['resolved'] }})
             </a>
         </div>
@@ -124,7 +124,7 @@
                                 {{ $t->subject }}
                             </a>
                             <div class="flex items-center gap-1.5 mt-1 flex-wrap text-[11px]">
-                                <span class="font-bold text-slate-800 dark:text-slate-200">🏢 {{ $t->tenant->name ?? 'Gym Tenant' }}</span>
+                                <span class="font-bold text-slate-800 dark:text-slate-200">{{ $t->tenant->name ?? 'Gym Tenant' }}</span>
                                 <span class="text-slate-400">&bull;</span>
                                 <span class="font-mono text-red-600 dark:text-red-400 font-bold">{{ $t->ticket_number }}</span>
                             </div>
@@ -164,18 +164,18 @@
         </div>
 
         <!-- Desktop View: Tickets Table (hidden md:block) -->
-        <div class="hidden md:block overflow-x-auto">
+        <div class="hidden md:block overflow-x-auto platform-scroll" tabindex="0" role="region" aria-label="Support tickets">
             <table class="w-full text-left text-xs border-collapse min-w-[750px]">
-                <thead class="bg-slate-50 dark:bg-slate-950/60 text-slate-500 dark:text-slate-400 uppercase tracking-wider text-[10px] font-bold border-b border-slate-200 dark:border-slate-800">
+                <thead class="bg-slate-50 dark:bg-slate-950/60 text-slate-500 dark:text-slate-400 uppercase tracking-wider text-compact font-bold border-b border-slate-200 dark:border-slate-800">
                     <tr>
-                        <th class="py-3.5 px-4 font-semibold">Ticket</th>
-                        <th class="py-3.5 px-4 font-semibold">Gym / Tenant</th>
-                        <th class="py-3.5 px-4 font-semibold">Subject & Details</th>
-                        <th class="py-3.5 px-4 font-semibold">Category</th>
-                        <th class="py-3.5 px-4 font-semibold">Priority</th>
-                        <th class="py-3.5 px-4 font-semibold">Status</th>
-                        <th class="py-3.5 px-4 font-semibold">Last Activity</th>
-                        <th class="py-3.5 px-4 font-semibold text-right">Actions</th>
+                        <th scope="col" class="py-3.5 px-4 font-semibold">Ticket</th>
+                        <th scope="col" class="py-3.5 px-4 font-semibold">Gym / Tenant</th>
+                        <th scope="col" class="py-3.5 px-4 font-semibold">Subject & Details</th>
+                        <th scope="col" class="py-3.5 px-4 font-semibold">Category</th>
+                        <th scope="col" class="py-3.5 px-4 font-semibold">Priority</th>
+                        <th scope="col" class="py-3.5 px-4 font-semibold">Status</th>
+                        <th scope="col" class="py-3.5 px-4 font-semibold">Last Activity</th>
+                        <th scope="col" class="py-3.5 px-4 font-semibold text-right">Actions</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 dark:divide-slate-800/60 font-medium text-slate-700 dark:text-slate-300">
@@ -185,42 +185,42 @@
                             <a href="{{ route('admin.tickets.show', $t->id) }}" class="font-mono text-xs font-bold text-red-600 dark:text-red-400 hover:underline">
                                 {{ $t->ticket_number }}
                             </a>
-                            <span class="text-[10px] text-slate-400 dark:text-slate-500 block mt-0.5">{{ $t->created_at->format('d M, Y') }}</span>
+                            <span class="text-compact text-slate-400 dark:text-slate-500 block mt-0.5">{{ $t->created_at->format('d M, Y') }}</span>
                         </td>
 
                         <td class="py-3.5 px-4">
                             <span class="font-bold text-slate-900 dark:text-white block">{{ $t->tenant->name ?? 'Deleted Gym' }}</span>
-                            <span class="text-[11px] text-slate-500 dark:text-slate-400 block">{{ $t->user->name ?? 'User' }} ({{ $t->user->email ?? '' }})</span>
+                            <span class="text-compact text-slate-500 dark:text-slate-400 block">{{ $t->user->name ?? 'User' }} ({{ $t->user->email ?? '' }})</span>
                         </td>
 
                         <td class="py-3.5 px-4 max-w-xs">
                             <a href="{{ route('admin.tickets.show', $t->id) }}" class="font-bold text-slate-900 dark:text-white hover:text-red-600 dark:hover:text-red-400 truncate block">
                                 {{ $t->subject }}
                             </a>
-                            <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                            <p class="text-compact text-slate-500 dark:text-slate-400 truncate mt-0.5">
                                 {{ $t->latestReply->message ?? 'No messages' }}
                             </p>
                         </td>
 
                         <td class="py-3.5 px-4">
-                            <span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-mono text-[10px] uppercase font-semibold border border-slate-200 dark:border-slate-700">
+                            <span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-mono text-compact uppercase font-semibold border border-slate-200 dark:border-slate-700">
                                 {{ str_replace('_', ' ', $t->category) }}
                             </span>
                         </td>
 
                         <td class="py-3.5 px-4">
-                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border uppercase tracking-wider {{ $t->priority_badge_color }}">
+                            <span class="px-2 py-0.5 rounded-full text-compact font-bold border uppercase tracking-wider {{ $t->priority_badge_color }}">
                                 {{ $t->priority }}
                             </span>
                         </td>
 
                         <td class="py-3.5 px-4">
-                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold border capitalize {{ $t->status_badge_color }}">
+                            <span class="px-2.5 py-0.5 rounded-full text-compact font-bold border capitalize {{ $t->status_badge_color }}">
                                 {{ str_replace('_', ' ', $t->status) }}
                             </span>
                         </td>
 
-                        <td class="py-3.5 px-4 text-[11px] text-slate-500 dark:text-slate-400">
+                        <td class="py-3.5 px-4 text-compact text-slate-500 dark:text-slate-400">
                             <span>{{ $t->last_reply_at ? $t->last_reply_at->diffForHumans() : $t->created_at->diffForHumans() }}</span>
                             @if($t->lastReplyBy)
                                 <span class="text-[9px] text-slate-400 dark:text-slate-500 block">by {{ $t->lastReplyBy->name }}</span>

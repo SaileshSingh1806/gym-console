@@ -1,5 +1,5 @@
-<x-admin-layout header="System Telemetry & Audit Logs">
-    <div class="space-y-6">
+<x-admin-layout header="Activity logs">
+    <div class="platform-page space-y-6">
         <!-- Top Toolbar -->
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
             <form action="{{ route('admin.logs') }}" method="GET" class="flex flex-col min-[480px]:flex-row flex-wrap items-stretch min-[480px]:items-center gap-2 sm:gap-3 flex-grow max-w-xl w-full sm:w-auto">
@@ -33,22 +33,22 @@
 
         <!-- Logs Table -->
         <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs dark:shadow-xl transition-colors">
-            <div class="overflow-x-auto">
+            <div class="overflow-x-auto platform-scroll" tabindex="0" role="region" aria-label="Activity logs">
                 <table class="w-full text-left text-xs min-w-[700px]">
-                    <thead class="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 uppercase tracking-wider text-[10px]">
+                    <thead class="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 uppercase tracking-wider text-compact">
                         <tr>
-                            <th class="py-3.5 px-4 font-semibold">Timestamp</th>
-                            <th class="py-3.5 px-4 font-semibold">Gym Tenant</th>
-                            <th class="py-3.5 px-4 font-semibold">User</th>
-                            <th class="py-3.5 px-4 font-semibold">Action</th>
-                            <th class="py-3.5 px-4 font-semibold">Description</th>
-                            <th class="py-3.5 px-4 font-semibold">IP Address</th>
+                            <th scope="col" class="py-3.5 px-4 font-semibold">Timestamp</th>
+                            <th scope="col" class="py-3.5 px-4 font-semibold">Gym Tenant</th>
+                            <th scope="col" class="py-3.5 px-4 font-semibold">User</th>
+                            <th scope="col" class="py-3.5 px-4 font-semibold">Action</th>
+                            <th scope="col" class="py-3.5 px-4 font-semibold">Description</th>
+                            <th scope="col" class="py-3.5 px-4 font-semibold">IP Address</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 dark:divide-slate-800/60 text-slate-700 dark:text-slate-300">
                         @forelse($logs as $log)
                             <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors">
-                                <td class="py-3 px-4 text-slate-500 dark:text-slate-400 font-mono text-[11px] whitespace-nowrap">
+                                <td class="py-3 px-4 text-slate-500 dark:text-slate-400 font-mono text-compact whitespace-nowrap">
                                     {{ $log->created_at->format('M d, H:i:s') }}
                                 </td>
                                 <td class="py-3 px-4 font-bold text-slate-900 dark:text-white">
@@ -57,13 +57,13 @@
                                 <td class="py-3 px-4 text-slate-500 dark:text-slate-400">
                                     {{ $log->user->name ?? 'System / IoT' }}
                                 </td>
-                                <td class="py-3 px-4 font-mono font-bold text-red-600 dark:text-red-400 text-[11px]">
+                                <td class="py-3 px-4 font-mono font-bold text-red-600 dark:text-red-400 text-compact">
                                     {{ $log->action }}
                                 </td>
-                                <td class="py-3 px-4 text-slate-700 dark:text-slate-300 text-[11px] max-w-sm truncate">
+                                <td class="py-3 px-4 text-slate-700 dark:text-slate-300 text-compact max-w-sm truncate">
                                     {{ $log->description }}
                                 </td>
-                                <td class="py-3 px-4 font-mono text-slate-400 dark:text-slate-500 text-[10px] whitespace-nowrap">
+                                <td class="py-3 px-4 font-mono text-slate-400 dark:text-slate-500 text-compact whitespace-nowrap">
                                     {{ $log->ip_address ?? '—' }}
                                 </td>
                             </tr>
