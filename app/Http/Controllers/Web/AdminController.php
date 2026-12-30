@@ -888,10 +888,11 @@ class AdminController extends Controller implements HasMiddleware
             'stripe_secret' => '',
             'stripe_webhook_secret' => '',
             // SEO
-            'meta_title' => 'GymDeskHub - Multi-Tenant Gym Management SaaS',
-            'meta_description' => 'Complete gym membership management, biometric access control with Hikvision, POS billing, and multi-tenant SaaS dashboard.',
+            'meta_title' => 'GymDeskHub | Gym management software for Indian gyms',
+            'meta_description' => 'Manage memberships, payments, attendance and trainers in one connected workspace. Book a GymDeskHub demo.',
             'meta_keywords' => 'gym software, gym management saas, gym attendance system, biometric access control, gym billing software in rupees',
             'og_image_url' => null,
+            'google_site_verification' => '',
             'google_analytics_id' => '',
             'facebook_pixel_id' => '',
             'custom_header_scripts' => '',
@@ -1021,6 +1022,7 @@ class AdminController extends Controller implements HasMiddleware
             'meta_keywords' => 'nullable|string|max:500',
             'og_image' => 'nullable|image|max:2048',
             'og_image_url' => 'nullable|url|max:500',
+            'google_site_verification' => ['nullable', 'string', 'max:255', 'regex:/\A[A-Za-z0-9_-]+\z/'],
             'google_analytics_id' => 'nullable|string|max:50',
             'facebook_pixel_id' => 'nullable|string|max:50',
             'custom_header_scripts' => 'nullable|string',
@@ -1038,7 +1040,7 @@ class AdminController extends Controller implements HasMiddleware
 
         ActivityLog::log('seo_settings_updated', 'Updated site SEO meta tags, OpenGraph & Analytics scripts');
 
-        return back()->with('success', 'Site SEO & Analytics configuration updated successfully!');
+        return back()->with('activeTab', 'seo')->with('success', 'Site SEO & Analytics configuration updated successfully!');
     }
 
     public function updateAiSettings(Request $request): RedirectResponse

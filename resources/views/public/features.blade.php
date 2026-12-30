@@ -169,7 +169,7 @@
             <div class="tour-line"><small>01</small> Exercise sets and reps</div>
             <div class="tour-line"><small>02</small> Meal-by-meal guidance</div>
         </div>
-        <img src="{{ asset('images/marketing/plans.webp') }}" width="842" height="844" loading="lazy"
+        <img src="{{ asset('images/marketing/plans.webp') }}" width="842" height="844" loading="lazy" decoding="async"
              alt="Sample member screens with an upper-body workout and a daily menu including a paneer rice bowl.">
     </div>
 </section>
