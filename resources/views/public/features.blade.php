@@ -6,7 +6,6 @@
     <div><a href="{{ route('contact') }}">Book a Demo ↗</a><a href="{{ route('pricing') }}">View pricing ›</a></div>
 </section>
 @php($sections = [
-['payments','Payments','Keep collections organized.','Record fees and outstanding balances.',['Record cash and UPI payments','Review fee balances','Generate PDF receipts'],'A member pays part of an annual fee.','phone-payment','payment'],
 ['whatsapp','WhatsApp','Follow up before plans expire.','Prepare reminders and stay on top of renewals.',['Find expiring plans','Prepare personalized reminders','Review configured messaging options'],'A membership is due for renewal this week.','phone-whatsapp','whatsapp'],
 ['trainers','Trainers','Give trainers a dedicated workspace.','Organize coaching and personal training.',['Assign members to trainers','Manage workout and diet plans','Track PT sessions'],'A trainer prepares a routine for an assigned member.','trainer-tablet','trainer'],
 ['reports','Reports','Know how your gym is doing.','Review business activity from the owner workspace.',['Review collections','Track attendance','Monitor membership activity'],'An owner checks the day’s activity from a phone.','dashboard-owner','dashboard']
@@ -15,6 +14,7 @@
     <div>
         <a href="#members" class="active" aria-current="location">Membership &amp; CRM</a>
         <a href="#attendance">Attendance &amp; access</a>
+        <a href="#payments">Billing &amp; finance</a>
         @foreach ($sections as $feature)
             <a href="#{{ $feature[0] }}">{{ $feature[1] }}</a>
         @endforeach
@@ -58,6 +58,45 @@
                 <div><dt>Membership</dt><dd>Active</dd></div>
             </dl>
             <a href="{{ route('contact') }}">Check device compatibility ↗</a>
+        </div>
+    </div>
+</section>
+<section id="payments" aria-labelledby="billing-title">
+    <div class="billing-layout">
+        <div class="billing-copy">
+            <span>03 / Billing &amp; finance</span>
+            <h2 id="billing-title">Every payment.<br><span>Every balance.</span></h2>
+            <p>Record partial payments, track outstanding dues and issue receipts from the front desk.</p>
+            <a href="#reports">Explore reports ↗</a>
+        </div>
+        <div class="billing-stage" x-data="{ paid: false, receipt: false }">
+            <div class="billing-card">
+                <div class="billing-heading">
+                    <h3>Payment summary</h3>
+                    <span x-text="paid ? 'Paid in full' : 'Partially paid'">Partially paid</span>
+                </div>
+                <strong>Annual group membership</strong>
+                <div>3 members · Interactive demo</div>
+                <dl aria-live="polite">
+                    <div><dt>Package total</dt><dd>₹25,000</dd></div>
+                    <div><dt>Paid via UPI</dt><dd x-text="paid ? '₹25,000' : '₹15,000'">₹15,000</dd></div>
+                    <div><dt>Balance due</dt><dd x-text="paid ? '₹0' : '₹10,000'">₹10,000</dd></div>
+                </dl>
+                <progress max="25000" value="15000" :value="paid ? 25000 : 15000" aria-label="Demo collections"></progress>
+                <span x-text="paid ? '100% collected' : '60% collected'">60% collected</span>
+                <div class="billing-buttons">
+                    <button type="button" @click="paid = !paid; receipt = false"
+                            x-text="paid ? 'Reset demo' : 'Record payment'">Record payment</button>
+                    <button type="button" @click="receipt = !receipt" :aria-expanded="receipt"
+                            aria-controls="demo-receipt" x-text="receipt ? 'Hide receipt' : 'View receipt'">View receipt</button>
+                </div>
+                <div id="demo-receipt" x-show="receipt" style="display:none">
+                    <strong>Sample receipt · UPI</strong>
+                    <div>Annual group membership</div>
+                    <div x-text="paid ? 'Final payment received: ₹10,000' : 'Payment received: ₹15,000'"></div>
+                    <small>For illustration only. No money was transferred.</small>
+                </div>
+            </div>
         </div>
     </div>
 </section>

@@ -73,4 +73,38 @@
     .access-copy {padding:32px 6% 42px}
     .marketing-site main #access-title {font-size:clamp(36px,10vw,58px)}
 }
+
+.marketing-site main #payments {scroll-margin-top:160px;background:#fff;color:#111;padding:5% 3%}
+.billing-layout {max-width:1500px;margin:auto;display:grid;grid-template-columns:39fr 56fr;gap:5%;align-items:center;font:400 clamp(16px,1.8vw,28px)/1.38 Inter,system-ui,sans-serif;letter-spacing:-.025em}
+.billing-copy span {color:#606060}
+.marketing-site main #billing-title {font:700 min(5vw,80px)/1.07 Inter,system-ui,sans-serif;letter-spacing:-.06em;color:black;margin:.6em 0}
+.marketing-site main .billing-copy p {color:#575757;font:inherit;margin:0 0 1.4em}
+.marketing-site main .billing-copy a {display:inline-block;padding-block:8px;color:black;font-weight:600}
+.billing-copy a:hover {text-decoration:underline}
+.billing-stage {background:#f5f5f7;padding:7%;border-radius:30px;min-width:0}
+.billing-card {background:white;border:1px solid #ddd;border-radius:22px;box-shadow:0 10px 22px #0001;padding:5%;color:#626262;font-size:clamp(15px,1.65vw,25px)}
+.billing-heading,.billing-card dl div {display:flex;align-items:center;justify-content:space-between;gap:.5em}
+.billing-heading {flex-wrap:wrap;margin-bottom:1.35em}
+.marketing-site main .billing-card h3 {color:#090909;font-size:1.65em;font-weight:700;letter-spacing:-.045em;line-height:1.1;margin:0}
+.billing-heading span {font-size:.88em;padding:.35em .75em;background:#eee;color:#333;border-radius:99px}
+.billing-card strong {color:#111;font-size:1.12em}
+.billing-card dl {margin:1em 0 1.25em;border-block:1px solid #ddd;padding:.65em 0;color:#111}
+.billing-card dl div {padding:.23em 0}
+.billing-card dd {margin:0;font-weight:700}
+.billing-card progress {appearance:none;display:block;width:100%;height:.7em;border:0;border-radius:99px;overflow:hidden;background:#ddd;margin-bottom:.35em}
+.billing-card progress::-webkit-progress-bar {background:#ddd}
+.billing-card progress::-webkit-progress-value {background:black;border-radius:99px}
+.billing-card progress::-moz-progress-bar {background:black;border-radius:99px}
+.billing-buttons {display:flex;gap:12px;margin-top:1.5em;flex-wrap:wrap}
+.billing-buttons button {flex:1 1 130px;border:1px solid #888;border-radius:16px;padding:.7em .35em;color:black;background:white;font-weight:600;cursor:pointer;min-height:44px}
+.billing-buttons button:first-child {color:white;background:black;border-color:black}
+.billing-layout :is(button,a):focus-visible {outline:3px solid #2563eb;outline-offset:4px}
+#demo-receipt {border-top:1px dashed #bbb;margin-top:1em;padding-top:1em}
+@media(max-width:800px) {
+    .billing-layout {grid-template-columns:1fr;gap:22px}
+    .marketing-site main #payments {padding:44px 5%}
+    .marketing-site main #billing-title {font-size:clamp(32px,9vw,58px);margin:.35em 0}
+    .billing-stage {padding:4%;border-radius:20px}
+    .billing-card {border-radius:14px}
+}
 </style>
