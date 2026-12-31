@@ -8,9 +8,30 @@ document.addEventListener('DOMContentLoaded', () => {
   const nav = [...root.querySelectorAll('.gd-feature-nav a')];
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const parallax = [...root.querySelectorAll('[data-marketing-parallax]')];
+  const showcase = root.querySelector('#mobile-showcase');
+  const pair = showcase?.querySelector('.pocket-pair');
+  const canPin = matchMedia('(min-width: 701px) and (min-height: 690px) and (prefers-reduced-motion: no-preference)');
+  function updateShowcase() {
+    if (!pair) return;
+    if (!canPin.matches) {
+      showcase.removeAttribute('data-focus');
+      return;
+    }
+    if (!showcase.hasAttribute('data-focus')) showcase.dataset.focus = 'both';
+    const rect = showcase.getBoundingClientRect();
+    if (rect.bottom < 0 || rect.top > innerHeight) return;
+    const phones = pair.getBoundingClientRect();
+    const remaining = (rect.bottom - phones.bottom) / innerHeight;
+    let focus = 'both';
+    if (phones.top <= 85 && remaining > .06) {
+      focus = remaining > .46 ? 'member' : 'trainer';
+    }
+    if (showcase.dataset.focus !== focus) showcase.dataset.focus = focus;
+  }
   let pending = false;
   function update() {
     pending = false;
+    updateShowcase();
     for (const el of parallax) {
       const rect = el.parentElement.getBoundingClientRect();
       const limit = innerWidth <= 560 ? 8 : 16;
@@ -82,8 +103,13 @@ document.addEventListener('DOMContentLoaded', () => {
           e.target.classList.add('mh-revealed'); reveal.unobserve(e.target);
         }
       }, {threshold:0.08});
-      root.querySelectorAll('main section h2, .mh-why-photo, .mh-integration-network, .mh-analytics-stage, .mh-platform-showcase, .mh-why-reason').forEach(el => {
+      root.querySelectorAll('.feature-tiles article, .hub-pricing .plan-card, .connect-benefits article, .why-layout li, main section h2, .mh-why-photo, .mh-integration-network, .mh-analytics-stage, .mh-platform-showcase, .mh-why-reason').forEach(el => {
         if (!motion.matches && el.getBoundingClientRect().top > innerHeight) {
+          if (el.matches('article, li')) {
+            const index = Array.from(el.parentElement.children).indexOf(el);
+            el.style.transitionDelay = Math.min(index, 3) * 70 + 'ms';
+            el.addEventListener('transitionend', () => el.style.removeProperty('transition-delay'), {once:true});
+          }
           el.classList.add('mh-reveal'); reveal.observe(el);
         }
       });

@@ -89,6 +89,8 @@
             <a href="{{ route('features') }}">Explore integrations ↗</a>
         </div>
     </section>
+    @include('public.partials.mobile-showcase')
+
     <section class="hub-why" aria-labelledby="why-title">
         <div class="why-inner">
             <div class="why-intro">
