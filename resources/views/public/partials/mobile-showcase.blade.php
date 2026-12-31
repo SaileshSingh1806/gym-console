@@ -5,7 +5,7 @@
         font-family: Inter, system-ui, sans-serif;
         padding: clamp(60px, 7vw, 108px) 16px 0;
         text-align: center;
-        overflow: hidden;
+        overflow: clip;
     }
     #mobile-showcase h2 {
         font: 700 clamp(42px, 6vw, 92px)/1.05 Inter, system-ui, sans-serif;
@@ -83,9 +83,50 @@
         .pocket-pair { grid-template-columns: 100%; max-width: 390px; gap: 44px; }
         .pocket-pair figure:first-child { overflow: hidden; padding: 0 4px; }
     }
+    .pocket-pair figcaption span {
+        display: block;
+        font-size: 16px;
+        font-weight: 500;
+        margin-top: 4px;
+        color: #606064;
+    }
     @media (prefers-reduced-motion: no-preference) {
+        @keyframes hub-intro { from { opacity: .65; translate: 0 14px; } }
+        .hub-hero h1 { animation: hub-intro .55s ease-out; }
+        .hub-faq details::details-content {
+            interpolate-size: allow-keywords;
+            overflow: clip;
+            height: 0;
+            transition: height .28s ease, content-visibility .28s allow-discrete;
+        }
+        .hub-faq details[open]::details-content { height: auto; }
+        .hub-faq details[open] p { animation: none; }
+
+        @media (min-width: 701px) and (min-height: 690px) {
+            #mobile-showcase[data-focus]::after { content: ''; display: block; height: 85vh; }
+            #mobile-showcase[data-focus] .pocket-pair {
+                position: sticky;
+                top: 84px;
+                max-width: min(940px, 97vh);
+            }
+            #mobile-showcase[data-focus] figure {
+                transition: scale .45s ease, opacity .45s ease;
+                transform-origin: center top;
+            }
+            #mobile-showcase[data-focus="member"] figure:last-child,
+            #mobile-showcase[data-focus="trainer"] figure:first-child {
+                scale: .94;
+                opacity: .68;
+            }
+        }
         @supports (animation-timeline: view()) {
-            @keyframes pocket-rise { from { opacity: .2; transform: translateY(44px); } to { opacity: 1; transform: none; } }
+            @keyframes hub-zoom { from { scale: .96; } to { scale: 1; } }
+            @keyframes hub-depth { from { translate: 0 1.5%; } to { translate: 0 -1.5%; } }
+            @keyframes hub-close { from { scale: 1.07; } to { scale: 1; } }
+            .hub-hero .hub-screen { animation: hub-zoom linear both; animation-timeline: view(); animation-range: entry 0% cover 55%; }
+            .hub-connect .connect-devices img { animation: hub-depth linear both; animation-timeline: view(); }
+            .hub-invite > img { animation: hub-close linear both; animation-timeline: view(); animation-range: entry 0% cover 65%; }
+            @keyframes pocket-rise { from { transform: translateY(44px); } to { transform: none; } }
             .pocket-pair figure { animation: pocket-rise linear both; animation-timeline: view(); animation-range: entry 0% entry 40%; }
         }
     }
@@ -96,7 +137,7 @@
     <p>Members track their progress. Trainers plan their day.</p>
     <div class="pocket-pair">
         <figure>
-            <figcaption>Member</figcaption>
+            <figcaption>Member<span>Track attendance and workouts</span></figcaption>
             <div class="pocket-phone pocket-dark" role="img" aria-label="Member preview showing 18 visits this month and today's chest and triceps workout">
                 <div class="pocket-status"><i></i></div>
                 <small>ARMOUR 24-7 GYM</small>
@@ -110,7 +151,7 @@
             </div>
         </figure>
         <figure>
-            <figcaption>Trainer</figcaption>
+            <figcaption>Trainer<span>Manage PT sessions and schedules</span></figcaption>
             <div class="pocket-phone" role="img" aria-label="Trainer preview showing today's schedule with six sessions and four members">
                 <div class="pocket-status"><i></i></div>
                 <small>ARMOUR 24-7 GYM</small>
