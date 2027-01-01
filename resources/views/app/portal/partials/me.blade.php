@@ -4,7 +4,7 @@
     $agreement = $ownProfile ? $member->latestAgreement : null;
     $money = static fn ($amount) => $currency.number_format((float) $amount, 2);
     $pages = [
-        'profile'=>'My profile', 'plan'=>'Membership', 'payments'=>'Payment history',
+        'profile'=>'Me', 'plan'=>'Membership', 'payments'=>'Payment history',
         'receipt'=>'Receipt', 'personal'=>'Personal details', 'orders'=>'My orders',
         'health'=>'Health declaration', 'locker'=>'Locker', 'contact'=>'Contact gym', 'help'=>'Help',
     ];
@@ -45,7 +45,7 @@
         <button type="button" x-show="trail.length" @click="panel = trail.pop(); focusTitle()" class="min-h-11 text-sm member-text-muted">
             ‹ <span x-text="titles[trail[trail.length - 1]]"></span>
         </button>
-        <h1 class="text-3xl font-bold tracking-tight" x-text="titles[panel]">My profile</h1>
+        <h1 class="text-3xl font-bold tracking-tight" x-text="titles[panel]">Me</h1>
     </header>
 
     <section x-show="panel === 'profile'" class="space-y-5">
@@ -77,7 +77,7 @@
             <span class="flex justify-between border-t member-border-line mt-4 pt-3 font-semibold">View membership <span class="member-text-accent">→</span></span>
         </button>
         @foreach(['Account'=>$links, 'Support'=>$support] as $group=>$rows)
-            <div>
+            <div class="m-settings">
                 <h2 class="text-xs member-text-muted uppercase tracking-wider font-semibold mb-1">{{ $group }}</h2>
                 @foreach($rows as $key=>$path)
                     <button type="button" class="w-full flex gap-3 items-center py-4 border-b member-border-line font-medium" @click="go(@js($key))">
@@ -88,7 +88,14 @@
             </div>
         @endforeach
         @if($ownProfile)
-            <a class="flex justify-between py-3" href="{{ route('member.alerts') }}">Notifications <span>›</span></a>
+            <div class="m-settings">
+                @if($member->branch_id)
+                    <a href="{{ route('app.portal.fuel.index') }}">Fuel Bar <span aria-hidden="true">›</span></a>
+                    <a href="{{ route('app.portal.supplements.index') }}">Supplement Store <span aria-hidden="true">›</span></a>
+                @endif
+                <a href="{{ route('member.alerts') }}">Notifications <span aria-hidden="true">›</span></a>
+                <a href="{{ route('app.feedback.index') }}">Feedback <span aria-hidden="true">›</span></a>
+            </div>
         @endif
         <form action="{{ route('logout') }}" method="POST" onsubmit="return confirm('Log out of your account?')">
             @csrf
