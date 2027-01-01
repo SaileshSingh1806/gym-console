@@ -26,16 +26,41 @@
     @endif
 
     @if(!$activePt)
-        <section class="pt-intro">
+        <section class="pt-intro{{ $ptCoach ? '' : ' pt-offer' }}">
+            @if($ptCoach)
             <img src="{{ asset('images/marketing/gym-invite-1086.webp') }}" alt="" decoding="async">
-            <h2>{{ $ptCoach ? 'Train one-on-one' : 'No trainer assigned yet' }}</h2>
+            <h2>Train one-on-one</h2>
             <p class="member-text-muted">Get a plan built around your goals and one-on-one guidance in the gym.</p>
+            @else
+                <img src="{{ asset('images/marketing/pt-coaching.webp') }}" alt="" width="1080" height="540" decoding="async">
+                <h2><span class="member-text-accent">3</span> ways to train smarter</h2>
+                <ul class="pt-benefits">
+                    @foreach([
+                        ['Personalised workouts', 'Exercises and weights matched to your level.', 'M2 10v4m3-8v12m3-10v8m0-4h8m0-4v8m3-10v12m3-8v4'],
+                        ['Personalised diet plan', 'Meals that fit your goals and routine.', 'M4 2v6q0 3 3 3t3-3V2M7 2v20M19 22V2q-5 4-5 12h5'],
+                        ['One-on-one coaching', 'Get form tips and track your progress.', 'M14 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M11 21H3a7 7 0 0 1 11-6m0 3 2 2 6-7'],
+                    ] as [$title, $description, $iconPath])
+                        <li>
+                            <svg class="member-text-accent" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="{{ $iconPath }}"/>
+                            </svg>
+                            <div>
+                                <strong>{{ $title }}</strong>
+                                <p class="member-text-muted">{{ $description }}</p>
+                            </div>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+            @php
+                $ptAction = $ptCoach ? 'Enquire about personal training' : 'Enquire now';
+            @endphp
             @if($international)
                 <a class="pt-primary member-bg-brand member-text-on-brand" target="_blank" rel="noopener noreferrer"
-                   href="https://wa.me/{{ substr($reception, 1) }}?text={{ rawurlencode($inquiry) }}">Enquire about personal training</a>
+                   href="https://wa.me/{{ substr($reception, 1) }}?text={{ rawurlencode($inquiry) }}">{{ $ptAction }}</a>
             @else
                 <button type="button" class="pt-primary member-bg-brand member-text-on-brand"
-                        @click="setPortalTab('memberships', 'member-contact')">Enquire about personal training</button>
+                        @click="setPortalTab('memberships', 'member-contact')">{{ $ptAction }}</button>
             @endif
             <div class="pt-help member-bg-surface">
                 <strong>Already have a PT package?</strong>
