@@ -1,11 +1,6 @@
 @php
     $memberThemeTenant = $memberThemeTenant ?? ($tenant ?? \App\Services\TenantContext::getTenant() ?? auth()->user()?->tenant);
-    $armourMember = auth()->user()?->isMember() && in_array(
-        preg_replace('/[^a-z0-9]/', '', strtolower((string) $memberThemeTenant?->name)),
-        ['armour247gym', 'armourgym247'], true
-    );
-    $memberAccent = $armourMember ? '#FF7900' : $memberThemeTenant?->settings['member_accent_color'] ?? '#F5A524';
-    if (!is_string($memberAccent) || !preg_match('/^#[0-9a-fA-F]{6}$/D', $memberAccent)) $memberAccent = '#F5A524';
+    $memberAccent = $memberThemeTenant?->memberAccentColor() ?? '#F5A524';
     $memberRgb = [hexdec(substr($memberAccent,1,2)), hexdec(substr($memberAccent,3,2)), hexdec(substr($memberAccent,5,2))];
     $linear = static fn ($v) => ($v / 255 <= 0.04045) ? $v / 255 / 12.92 : (($v / 255 + 0.055) / 1.055) ** 2.4;
     $luma = static fn ($rgb) => 0.2126 * $linear($rgb[0]) + 0.7152 * $linear($rgb[1]) + 0.0722 * $linear($rgb[2]);
