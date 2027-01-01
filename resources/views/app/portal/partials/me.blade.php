@@ -51,13 +51,25 @@
     <section x-show="panel === 'profile'" class="space-y-5">
         <button type="button" class="flex w-full items-center gap-4 text-left" @click="go('personal')">
             @if($member->avatar_url)
-                <img src="{{ $member->avatar_url }}" alt="" class="h-16 w-16 rounded-full object-cover">
+                <img src="{{ $member->avatar_url }}" alt="" class="h-16 w-16 shrink-0 rounded-full object-cover">
             @else
                 <span class="flex h-16 w-16 shrink-0 items-center justify-center rounded-full member-bg-raised text-xl font-bold">{{ mb_strtoupper(mb_substr($member->first_name ?? '',0,1).mb_substr($member->last_name ?? '',0,1)) }}</span>
             @endif
             <span class="flex-1 min-w-0 break-words">
                 <strong class="block text-xl">{{ $member->full_name }}</strong>
-                <span class="text-sm member-text-muted">Member ID {{ $member->member_code }}</span>
+                @if(filled($member->member_code))
+                    <span class="mt-2 inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-xl member-bg-raised px-3 py-2">
+                        <span class="inline-flex items-center gap-1 text-xs font-medium member-text-muted">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" class="member-text-accent" aria-hidden="true">
+                                <rect x="2" y="4" width="20" height="16" rx="3"/>
+                                <circle cx="8" cy="10" r="2"/>
+                                <path d="M5 16a3 3 0 0 1 6 0m3-6h5m-5 4h3"/>
+                            </svg>
+                            Member ID
+                        </span>
+                        <strong class="min-w-0 text-base font-semibold tracking-wide tabular-nums member-text-fg" style="overflow-wrap:anywhere">{{ $member->member_code }}</strong>
+                    </span>
+                @endif
             </span>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4"/></svg>
         </button>
