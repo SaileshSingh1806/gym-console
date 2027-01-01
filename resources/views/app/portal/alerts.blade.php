@@ -1,5 +1,5 @@
 <x-app-layout header="Notifications">
-    <main class="member-text-fg max-w-2xl mx-auto px-4 py-5 space-y-5" x-data="{settings:false}">
+    <div class="m-inbox member-text-fg max-w-2xl mx-auto px-4 py-5 space-y-5" x-data="{settings:false}">
         <div class="flex items-center justify-between">
             <a href="{{ route('app.portal') }}" class="member-text-muted py-3">‹ Home</a>
             <button type="button" class="member-text-accent py-3" @click="settings=!settings" x-text="settings ? 'Done' : 'Settings'">Settings</button>
@@ -87,7 +87,7 @@
             @endforelse
             {{ $items->links() }}
         </section>
-    </main>
+    </div>
     @if($public)
     <script>
     (() => {

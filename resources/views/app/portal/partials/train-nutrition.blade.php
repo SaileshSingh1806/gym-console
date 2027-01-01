@@ -14,9 +14,9 @@
                 @endphp
                 <div class="space-y-1">
                     <h2 class="text-lg font-semibold member-text-fg tracking-tight">Nutrition</h2>
-                    <p class="text-sm member-text-muted">Your personalized nutrition plans{{ $generalDiets->isNotEmpty() ? ' & gym general diets' : '' }}</p>
+                    <p class="text-sm member-text-muted">{{ $generalDiets->isNotEmpty() ? 'Your plans and the gym’s diet library' : 'Your personal diet plans' }}</p>
                 </div>
-                <div class="grid {{ $generalDiets->isNotEmpty() ? 'grid-cols-3' : 'grid-cols-2' }} gap-1 rounded-[10px] border member-border-line member-bg-surface p-1">
+                <div role="group" aria-label="Diet plans" class="member-segment grid {{ $generalDiets->isNotEmpty() ? 'grid-cols-3' : 'grid-cols-2' }} gap-1 rounded-[10px] border member-border-line member-bg-surface p-1">
                     <button type="button" @click="nutritionTab = 'current'" :aria-pressed="nutritionTab === 'current'" :class="nutritionTab === 'current' ? 'member-bg-brand member-text-on-brand' : 'member-text-muted'" class="min-h-11 rounded-lg px-2 text-xs sm:text-sm font-semibold">My Plans</button>
                     @if($generalDiets->isNotEmpty())
                         <button type="button" @click="nutritionTab = 'general'" :aria-pressed="nutritionTab === 'general'" :class="nutritionTab === 'general' ? 'member-bg-brand member-text-on-brand' : 'member-text-muted'" class="min-h-11 rounded-lg px-2 text-xs sm:text-sm font-semibold">General Diets</button>

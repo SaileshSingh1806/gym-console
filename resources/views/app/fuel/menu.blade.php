@@ -1,5 +1,5 @@
 <x-app-layout header="Fuel Bar">
-    <div class="max-w-xl mx-auto space-y-5 member-text-fg" x-data="fuelMenu(@js($items->map(fn($item)=>['id'=>$item->id,'name'=>$item->name,'category'=>$item->category,'price'=>$item->price_paise,'stock'=>filled($item->portion_label)?$item->stock:0,'portion'=>$item->portion_label,'weight'=>$item->serving_weight])->values()), @js(route('app.portal.fuel.checkout')), @js($pickupDates))">
+    <div class="m-shop max-w-xl mx-auto space-y-5 member-text-fg" x-data="fuelMenu(@js($items->map(fn($item)=>['id'=>$item->id,'name'=>$item->name,'category'=>$item->category,'price'=>$item->price_paise,'stock'=>filled($item->portion_label)?$item->stock:0,'portion'=>$item->portion_label,'weight'=>$item->serving_weight])->values()), @js(route('app.portal.fuel.checkout')), @js($pickupDates))">
         <div class="flex items-center justify-between gap-3">
             <a class="min-h-11 flex items-center member-text-accent" href="{{ route('app.portal') }}">← Home</a>
             <a class="min-h-11 flex items-center member-text-accent" href="{{ route('app.portal.fuel.orders') }}">My orders</a>

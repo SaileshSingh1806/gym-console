@@ -1,5 +1,4 @@
 <x-app-layout header="Supplements Store">
-    @include('app.portal.partials.member-theme')
     @php
         $brands = $items->pluck('brand')->filter()->unique()->sort()->values();
         $storeItems = $items->map(fn ($item) => [
@@ -53,7 +52,7 @@
                 return '₹' + Number(val || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
             }
         }">
-        <main class="max-w-5xl mx-auto px-4 py-5 pb-24 space-y-5">
+        <main class="m-shop max-w-5xl mx-auto px-4 py-5 pb-24 space-y-5">
             <!-- Top Store Bar -->
             <div class="flex items-center justify-between gap-3">
                 <a href="{{ route('app.portal') }}" class="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold member-text-accent">

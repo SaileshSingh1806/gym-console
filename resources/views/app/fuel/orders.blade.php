@@ -1,5 +1,5 @@
 <x-app-layout header="My food orders">
-    <div class="max-w-xl mx-auto member-text-fg space-y-4">
+    <div class="m-shop max-w-xl mx-auto member-text-fg space-y-4">
         <div class="flex items-center justify-between"><a href="{{ route('app.portal.fuel.index') }}" class="min-h-11 flex items-center member-text-accent">← Fuel Bar</a><a href="{{ route('app.portal.fuel.orders') }}" class="min-h-11 flex items-center member-text-accent">Refresh</a></div>
         <h1 class="text-2xl font-semibold">My food orders</h1>
         @if(session('success'))<p role="status" class="text-sm">{{ session('success') }}</p>@endif

@@ -162,10 +162,17 @@ class GeneralWorkoutPortalTest extends TestCase
     public function test_armour_member_palette_does_not_replace_other_gym_colours(): void
     {
         $url = route('app.portal', ['tab'=>'memberships']);
-        $this->actingAs($this->memberUserA)->get($url)->assertOk()->assertDontSee('--member-brand: 213 9 32', false);
+        $this->actingAs($this->memberUserA)->get($url)->assertOk()->assertDontSee('--member-brand: 255 121 0', false);
         $this->tenantA->update(['name'=>'ARMOUR 24-7 GYM']);
         $this->memberUserA->unsetRelation('tenant');
-        $this->get($url)->assertOk()->assertSee('--member-brand: 213 9 32', false);
+        $this->get($url)->assertOk()
+            ->assertSee('--member-brand: 255 121 0', false)
+            ->assertSee('const dark = preference.matches;', false);
+
+        $this->get(route('app.portal'))->assertOk()
+            ->assertSee('Weekly Attendance')
+            ->assertSee('this month')
+            ->assertSee('m-workout', false);
     }
 
     public function test_member_alerts_are_private_deduplicated_and_preference_aware(): void
