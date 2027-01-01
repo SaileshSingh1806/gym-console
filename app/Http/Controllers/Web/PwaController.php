@@ -32,6 +32,10 @@ class PwaController extends Controller
 
         return response()->json([
             'id' => '/pwa/tenant/'.$tenant->id.'/'.$role,
+            'related_applications' => [[
+                'platform' => 'webapp',
+                'url' => route('pwa.manifest', [$slug, $role, 'v' => $this->version($tenant)], false),
+            ]],
             'name' => $name.' '.ucfirst($role),
             'short_name' => Str::limit($short, 24, '').' '.ucfirst($role),
             'start_url' => route('pwa.launch', [$slug, $role], false),
