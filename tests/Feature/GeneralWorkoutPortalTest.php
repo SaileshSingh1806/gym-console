@@ -162,11 +162,11 @@ class GeneralWorkoutPortalTest extends TestCase
     public function test_armour_member_palette_does_not_replace_other_gym_colours(): void
     {
         $url = route('app.portal', ['tab'=>'memberships']);
-        $this->actingAs($this->memberUserA)->get($url)->assertOk()->assertDontSee('--member-brand: 255 121 0', false);
+        $this->actingAs($this->memberUserA)->get($url)->assertOk()->assertDontSee('--member-brand: 255 0 0', false);
         $this->tenantA->update(['name'=>'ARMOUR 24-7 GYM']);
         $this->memberUserA->unsetRelation('tenant');
         $this->get($url)->assertOk()
-            ->assertSee('--member-brand: 255 121 0', false)
+            ->assertSee('--member-brand: 255 0 0', false)
             ->assertSee('const dark = preference.matches;', false);
 
         $this->get(route('app.portal'))->assertOk()
@@ -179,17 +179,35 @@ class GeneralWorkoutPortalTest extends TestCase
     {
         $this->tenantA->update([
             'name' => 'ARMOUR 24-7 GYM',
-            'settings' => ['member_accent_color' => '#ff0000'],
+            'settings' => ['member_accent_color' => '#1256ab'],
         ]);
         $this->memberUserA->unsetRelation('tenant');
 
         $this->actingAs($this->memberUserA)->get(route('app.portal'))
             ->assertOk()
-            ->assertSee('--member-brand: 255 0 0', false)
-            ->assertDontSee('--member-brand: 255 121 0', false);
+            ->assertSee('--member-brand: 18 86 171', false)
+            ->assertDontSee('--member-brand: 255 0 0', false);
 
         $this->tenantA->settings = ['member_accent_color' => 'invalid'];
-        $this->assertSame('#FF7900', $this->tenantA->memberAccentColor());
+        $this->assertSame('#FF0000', $this->tenantA->memberAccentColor());
+    }
+
+    public function test_owner_can_save_member_font_colours_for_both_appearances(): void
+    {
+        $url = route('pwa.branding.save');
+        $this->actingAs($this->ownerA)->post($url, [
+            'member_accent_color' => '#ff0000',
+            'member_font_dark' => '#fafafa',
+            'member_font_light' => '#112233',
+        ])->assertSessionHasNoErrors();
+
+        $this->post($url, ['member_font_dark' => 'invalid'])->assertSessionHasErrors('member_font_dark');
+        $this->post($url, ['member_accent_color' => '#007788'])->assertSessionHasNoErrors();
+        $this->memberUserA->unsetRelation('tenant');
+        $this->actingAs($this->memberUserA)->get(route('app.portal'))->assertOk()
+            ->assertSee('--member-brand: 0 119 136', false)
+            ->assertSee('--member-fg: 250 250 250', false)
+            ->assertSee('--member-fg: 17 34 51', false);
     }
 
     public function test_member_alerts_are_private_deduplicated_and_preference_aware(): void

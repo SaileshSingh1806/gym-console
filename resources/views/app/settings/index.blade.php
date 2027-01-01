@@ -434,10 +434,97 @@
                             <input name="pwa_short_name" maxlength="24" value="{{ old('pwa_short_name', $tenantSettings['pwa_short_name'] ?? \Illuminate\Support\Str::limit($tenant->name, 24, '')) }}" class="mt-1 w-full px-3 py-2.5 rounded-lg bg-raised border border-line text-fg">
                         </label>
                     </div>
-                    <label class="block text-sm font-medium text-fg">Member app brand colour
-                        <input type="color" name="member_accent_color" value="{{ old('member_accent_color', $tenant->memberAccentColor()) }}" class="block mt-2 h-11 w-20 rounded-lg border border-line bg-raised">
-                        <span class="block mt-1 text-xs text-fg-muted">Used for member app actions and navigation. Light and dark mode follow the member's device.</span>
-                    </label>
+                    <fieldset id="member-palette" class="space-y-4 min-w-0">
+                        <legend class="font-semibold text-fg">Member app colours</legend>
+                        <div class="grid gap-4 sm:grid-cols-3">
+                            <label class="text-sm text-fg">Member app brand colour
+                                <span class="flex items-center gap-3 mt-2">
+                                    <input type="color" name="member_accent_color" value="{{ old('member_accent_color', $tenant->memberAccentColor()) }}" class="h-11 w-16 rounded-lg border border-line bg-raised cursor-pointer">
+                                    <output class="text-xs font-mono"></output>
+                                </span>
+                                @error('member_accent_color')<span class="text-sm text-red-500">{{ $message }}</span>@enderror
+                            </label>
+                            <label class="text-sm text-fg">Light mode font colour
+                                <span class="flex items-center gap-3 mt-2">
+                                    <input type="color" name="member_font_light" value="{{ old('member_font_light', $tenant->memberFontColor(false)) }}" class="h-11 w-16 rounded-lg border border-line bg-raised cursor-pointer">
+                                    <output class="text-xs font-mono"></output>
+                                </span>
+                                @error('member_font_light')<span class="text-sm text-red-500">{{ $message }}</span>@enderror
+                            </label>
+                            <label class="text-sm text-fg">Dark mode font colour
+                                <span class="flex items-center gap-3 mt-2">
+                                    <input type="color" name="member_font_dark" value="{{ old('member_font_dark', $tenant->memberFontColor(true)) }}" class="h-11 w-16 rounded-lg border border-line bg-raised cursor-pointer">
+                                    <output class="text-xs font-mono"></output>
+                                </span>
+                                @error('member_font_dark')<span class="text-sm text-red-500">{{ $message }}</span>@enderror
+                            </label>
+                        </div>
+                        <div class="flex items-center justify-between gap-3 flex-wrap">
+                            <h3 class="text-sm font-semibold text-fg">Live preview</h3>
+                            <button type="button" class="text-sm underline text-fg" data-red>Use red, black &amp; white</button>
+                        </div>
+                        <div class="grid gap-3 sm:grid-cols-2">
+                            <div data-preview="light" class="p-4 rounded-2xl border border-line" style="background:#fff;color:black">
+                                <p class="text-xs font-semibold mb-3">Light mode</p>
+                                <div class="flex items-center justify-between gap-2 p-4 rounded-xl" style="background:#f2f2f7">
+                                    <div><strong>Attendance</strong><p class="text-sm">18 visits this month</p></div>
+                                    <svg width="50" height="50" viewBox="0 0 50 50" class="shrink-0" aria-hidden="true">
+                                        <circle cx="25" cy="25" r="20" fill="none" stroke="currentColor" stroke-opacity=".15" stroke-width="6"/>
+                                        <circle cx="25" cy="25" r="20" fill="none" stroke="var(--preview-brand)" stroke-width="6" stroke-linecap="round" stroke-dasharray="92 126" transform="rotate(-90 25 25)"/>
+                                    </svg>
+                                </div>
+                                <div class="text-center font-semibold text-sm rounded-full py-2 mt-3" style="background:var(--preview-brand);color:var(--preview-ink)">Start workout</div>
+                            </div>
+                            <div data-preview="dark" class="p-4 rounded-2xl border border-line" style="background:#000;color:white">
+                                <p class="text-xs font-semibold mb-3">Dark mode</p>
+                                <div class="flex items-center justify-between gap-2 p-4 rounded-xl" style="background:#1c1c1e">
+                                    <div><strong>Attendance</strong><p class="text-sm">18 visits this month</p></div>
+                                    <svg width="50" height="50" viewBox="0 0 50 50" class="shrink-0" aria-hidden="true">
+                                        <circle cx="25" cy="25" r="20" fill="none" stroke="currentColor" stroke-opacity=".15" stroke-width="6"/>
+                                        <circle cx="25" cy="25" r="20" fill="none" stroke="var(--preview-brand)" stroke-width="6" stroke-linecap="round" stroke-dasharray="92 126" transform="rotate(-90 25 25)"/>
+                                    </svg>
+                                </div>
+                                <div class="text-center font-semibold text-sm rounded-full py-2 mt-3" style="background:var(--preview-brand);color:var(--preview-ink)">Start workout</div>
+                            </div>
+                        </div>
+                        <p class="text-xs text-fg-muted">The app follows the member’s device. Text colours adjust automatically for readability. Save app branding to apply changes.</p>
+                    </fieldset>
+                    <script>
+                    (() => {
+                        const panel = document.getElementById('member-palette');
+                        const inputs = [...panel.querySelectorAll('input[type=color]')];
+                        const rgb = hex => hex.slice(1).match(/../g).map(pair => parseInt(pair, 16));
+                        const luminance = channels => channels.reduce((total, channel, index) => {
+                            const v = channel / 255;
+                            return total + [0.2126, 0.7152, 0.0722][index] * (v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+                        }, 0);
+                        // Match the portal's five-percent contrast adjustments against raised cards.
+                        function readable(hex, dark) {
+                            const base = rgb(hex);
+                            const bg = luminance(dark ? [44,44,46] : [235,238,242]);
+                            for (let i = 0; i <= 20; i++) {
+                                const mix = base.map(v => Math.round(v + ((dark ? 255 : 0) - v) * i / 20));
+                                const lum = luminance(mix);
+                                if ((Math.max(lum, bg) + .05) / (Math.min(lum, bg) + .05) >= 4.5) return 'rgb(' + mix.join(',') + ')';
+                            }
+                            return dark ? 'white' : 'black';
+                        }
+                        function preview() {
+                            inputs.forEach(input => input.nextElementSibling.value = input.value.toUpperCase());
+                            const [brand, light, dark] = inputs.map(input => input.value);
+                            panel.style.setProperty('--preview-brand', brand);
+                            panel.style.setProperty('--preview-ink', luminance(rgb(brand)) > .179 ? 'black' : 'white');
+                            panel.querySelector('[data-preview=light]').style.color = readable(light, false);
+                            panel.querySelector('[data-preview=dark]').style.color = readable(dark, true);
+                        }
+                        panel.addEventListener('input', preview);
+                        panel.querySelector('[data-red]').addEventListener('click', () => {
+                            inputs.forEach((input, i) => input.value = ['#ff0000','#000000','#ffffff'][i]);
+                            preview();
+                        });
+                        preview();
+                    })();
+                    </script>
                     <div class="flex flex-wrap gap-5 items-start">
                         @foreach(['member', 'trainer'] as $brandRole)
                             <div class="text-center space-y-2">

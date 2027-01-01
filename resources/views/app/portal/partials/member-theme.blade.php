@@ -1,7 +1,10 @@
 @php
     $memberThemeTenant = $memberThemeTenant ?? ($tenant ?? \App\Services\TenantContext::getTenant() ?? auth()->user()?->tenant);
     $memberAccent = $memberThemeTenant?->memberAccentColor() ?? '#F5A524';
-    $memberRgb = [hexdec(substr($memberAccent,1,2)), hexdec(substr($memberAccent,3,2)), hexdec(substr($memberAccent,5,2))];
+    $toRgb = static fn ($hex) => array_map('hexdec', str_split(substr($hex, 1), 2));
+    $memberRgb = $toRgb($memberAccent);
+    $darkFont = $toRgb($memberThemeTenant?->memberFontColor(true) ?? '#FFFFFF');
+    $lightFont = $toRgb($memberThemeTenant?->memberFontColor(false) ?? '#000000');
     $linear = static fn ($v) => ($v / 255 <= 0.04045) ? $v / 255 / 12.92 : (($v / 255 + 0.055) / 1.055) ** 2.4;
     $luma = static fn ($rgb) => 0.2126 * $linear($rgb[0]) + 0.7152 * $linear($rgb[1]) + 0.0722 * $linear($rgb[2]);
     $memberOnAccent = $luma($memberRgb) > 0.179 ? '#000000' : '#FFFFFF';
@@ -14,7 +17,7 @@
         }
         return $target === 255 ? '255 255 255' : '0 0 0';
     };
-    $darkAccent = $contrastAccent($memberRgb, [38,40,45], 255);
+    $darkAccent = $contrastAccent($memberRgb, [44,44,46], 255);
     $lightAccent = $contrastAccent($memberRgb, [235,238,242], 0);
 @endphp
 <script>
@@ -47,7 +50,7 @@
         --member-surface: 28 28 30;
         --member-raised: 44 44 46;
         --member-line: 58 58 60;
-        --member-fg: 250 250 252;
+        --member-fg: {{ $contrastAccent($darkFont, [44,44,46], 255) }};
         --member-muted: 188 188 195;
         --c-accent: var(--member-brand);
         --c-accent-fg: var(--member-accent-fg);
@@ -58,7 +61,7 @@
         --member-surface: 242 242 247;
         --member-raised: 235 238 242;
         --member-line: 210 216 224;
-        --member-fg: 20 20 22;
+        --member-fg: {{ $contrastAccent($lightFont, [235,238,242], 0) }};
         --member-muted: 83 83 91;
     }
     .member-app-shell { background-color: rgb(var(--member-canvas)) !important; color: rgb(var(--member-fg)) !important; }

@@ -288,7 +288,17 @@ class Tenant extends Model
 
         $name = preg_replace('/[^a-z0-9]/', '', strtolower((string) $this->name));
 
-        return in_array($name, ['armour247gym', 'armourgym247'], true) ? '#FF7900' : '#F5A524';
+        return in_array($name, ['armour247gym', 'armourgym247'], true) ? '#FF0000' : '#F5A524';
+    }
+
+    public function memberFontColor(bool $dark): string
+    {
+        $key = $dark ? 'member_font_dark' : 'member_font_light';
+        $color = $this->settings[$key] ?? null;
+
+        return is_string($color) && preg_match('/^#[0-9a-fA-F]{6}$/D', $color)
+            ? $color
+            : ($dark ? '#FFFFFF' : '#000000');
     }
 
     public function hasFeature(string $featureCode): bool
