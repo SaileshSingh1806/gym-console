@@ -454,6 +454,40 @@ class GeneralWorkoutPortalTest extends TestCase
             ->assertSee('href="tel:9876543210"', false);
     }
 
+    public function test_coach_tab_distinguishes_an_unassigned_package_from_an_enquiry(): void
+    {
+        $this->actingAs($this->memberUserA);
+        $this->get(route('app.portal', ['tab' => 'pt']), ['X-Portal-Screen' => '1'])
+            ->assertOk()
+            ->assertSee('Enquire about personal training')
+            ->assertDontSee('Your personal training package is active.');
+
+        $data = [
+            'activePt' => (object) [
+                'trainer' => null, 'used_sessions' => 4, 'total_sessions' => 12,
+                'remaining_sessions' => 8, 'end_date' => null, 'package_name' => 'Strength',
+            ],
+            'member' => (object) ['assignedTrainer' => null],
+            'tenant' => $this->tenantA,
+            'user' => $this->memberUserA,
+            'canConfirmPt' => true,
+            'upcomingPtSessions' => collect(),
+            'ptSessionsHistory' => collect(),
+        ];
+        $this->view('app.portal.partials.coach', $data)
+            ->assertSee('Your gym will assign a trainer shortly.')
+            ->assertSee('Contact reception')
+            ->assertDontSee('Enquire about personal training');
+
+        $data['activePt']->trainer = (object) ['full_name' => 'Test Coach', 'photo_path' => null];
+        $this->view('app.portal.partials.coach', $data)
+            ->assertSee('Test Coach')
+            ->assertSee('4 of 12 used')
+            ->assertSee('No upcoming sessions')
+            ->assertSee('Verify session')
+            ->assertDontSee('Your gym will assign a trainer shortly.');
+    }
+
     public function test_every_portal_screen_renders_directly_and_as_a_private_fragment(): void
     {
         $this->actingAs($this->memberUserA);
