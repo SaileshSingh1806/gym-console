@@ -1,10 +1,10 @@
 <x-app-layout header="Book a Session">
     <div class="member-portal mx-auto max-w-2xl space-y-4 pb-24 member-text-fg">
-        <h1 class="text-2xl font-semibold">Train</h1><nav class="grid grid-cols-3 gap-1 rounded-xl member-bg-surface border member-border-line p-1"><a href="{{ route('app.portal',['tab'=>'workouts']) }}" class="min-h-11 flex items-center justify-center member-text-muted">Workout</a><a href="{{ route('app.portal',['tab'=>'diets']) }}" class="min-h-11 flex items-center justify-center member-text-muted">Diet</a><a href="{{ route('app.portal.sessions') }}" aria-current="page" class="min-h-11 flex items-center justify-center rounded-lg member-bg-raised member-text-accent">Classes</a></nav>
+        <h1 class="text-2xl font-semibold">Train</h1><nav class="member-segment grid grid-cols-3 gap-1 rounded-xl member-bg-surface border member-border-line p-1"><a href="{{ route('app.portal',['tab'=>'workouts']) }}" class="min-h-11 flex items-center justify-center member-text-muted">Workout</a><a href="{{ route('app.portal',['tab'=>'diets']) }}" class="min-h-11 flex items-center justify-center member-text-muted">Diet</a><a href="{{ route('app.portal.sessions') }}" aria-current="page" class="min-h-11 flex items-center justify-center rounded-lg member-bg-raised member-text-accent">Classes</a></nav>
         <h2 class="text-xl font-semibold">Classes</h2>
         @if(session('success'))<p role="status" class="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-300">{{ session('success') }}</p>@endif
         @if($errors->any())<div role="alert" class="rounded-lg border border-red-500/30 p-3 text-sm text-red-300">@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
-        <nav class="grid grid-cols-2 gap-1 rounded-xl border member-border-line member-bg-surface p-1">
+        <nav class="member-segment grid grid-cols-2 gap-1 rounded-xl border member-border-line member-bg-surface p-1">
             @foreach(['discover'=>'Schedule','bookings'=>'My Bookings'] as $key=>$label)
                 <a href="{{ route('app.portal.sessions',['view'=>$key]) }}" @if($sessionView===$key) aria-current="page" @endif class="rounded-lg p-3 text-center text-sm font-semibold {{ $sessionView===$key?'member-bg-brand member-text-on-brand':'member-text-muted' }}">{{ $label }}</a>
             @endforeach
