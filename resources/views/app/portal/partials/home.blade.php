@@ -1,16 +1,9 @@
 <div x-show="tab === 'overview'" x-cloak class="member-screen member-screen-home space-y-4">
-                <div class="flex items-center justify-between gap-3 px-0.5">
-                    <div class="flex items-center gap-3 min-w-0">
-                        @if($member->avatar_url)
-                            <img src="{{ $member->avatar_url }}" alt="" class="w-11 h-11 rounded-full object-cover border member-border-line shrink-0">
-                        @else
-                            <div class="w-11 h-11 rounded-full member-bg-raised border member-border-line flex items-center justify-center text-sm font-semibold member-text-accent shrink-0">{{ strtoupper(substr($member->first_name ?: 'M', 0, 1)) }}</div>
-                        @endif
-                        <div class="min-w-0">
-                            <p class="text-xs member-text-muted">Welcome back</p>
-                            <h1 class="text-xl sm:text-2xl font-semibold tracking-tight member-text-fg break-words">{{ $member->full_name }}</h1>
-                        </div>
-                    </div>
+    <div class="m-welcome">
+        <div class="min-w-0">
+            <h1>Hi, {{ $member->first_name ?: $member->full_name }}</h1>
+            <p class="member-text-muted">{{ now()->format('l, j F') }}</p>
+        </div>
                     @if(auth()->id() == $member->user_id)
                         @php
                             $alertCount = \App\Services\MemberAlerts::scoped('member_alerts',$tenant->id,auth()->id())
@@ -21,7 +14,70 @@
                             @if($alertCount)<span class="absolute top-0 right-0 member-bg-brand member-text-on-brand text-xs font-semibold px-1 rounded-full">{{ $alertCount > 99 ? '99+' : $alertCount }}</span>@endif
                         </a>
                     @endif
+    </div>
+    @php
+        $monthVisits = $attendanceStats['month'] ?? 0;
+        $visitDays = count($attendanceStats['month_dates'] ?? []);
+        $monthLength = now()->daysInMonth;
+        $dayPercent = min(100, round(100 * $visitDays / $monthLength));
+        $lastVisitRecord = $attendanceStats['last_visit'] ?? null;
+        $lastVisitDate = $lastVisitRecord?->date ?? $lastVisitRecord?->check_in;
+    @endphp
+    <section class="m-attendance member-bg-surface" aria-labelledby="weekly-attendance-heading">
+        <div class="m-summary">
+            <div>
+                <h2 id="weekly-attendance-heading">Attendance</h2>
+                <strong>{{ $monthVisits }}</strong>
+                <p class="member-text-muted">{{ $monthVisits === 1 ? 'visit' : 'visits' }} this month</p>
+            </div>
+            <button type="button" class="m-ring" @click="setPortalTab('attendance', 'attendance-history')"
+                    aria-label="Open calendar, attended {{ $visitDays }} of {{ $monthLength }} calendar days">
+                <svg viewBox="0 0 100 100" fill="none" stroke-width="11" aria-hidden="true">
+                    <circle cx="50" cy="50" r="43" stroke="currentColor" opacity=".12"/>
+                    @if($dayPercent)
+                        <circle cx="50" cy="50" r="43" pathLength="100" stroke-dasharray="{{ $dayPercent }} 100"
+                            stroke="rgb(var(--member-brand))" stroke-linecap="round" transform="rotate(-90 50 50)"/>
+                    @endif
+                    <path d="M36 39h28v26H36z M36 46h28 M43 35v8 M57 35v8 M42 52h3m4 0h3m4 0h3M42 58h3m4 0h3m4 0h3" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/>
+                </svg>
+            </button>
+        </div>
+        <div class="m-week" aria-label="Weekly Attendance">
+            @foreach($currentWeekDays as $day)
+                <div role="img" aria-label="{{ $day['day'].' '.$day['date'].($day['isToday'] ? ', today' : '').($day['attended'] ? ', attended' : '') }}">
+                    {{ substr($day['day'], 0, 1) }}
+                    <span @if($day['isToday']) aria-current="date" @endif>{{ $day['date'] }}</span>
+                    @if($day['attended'])<i aria-hidden="true"></i>@endif
                 </div>
+            @endforeach
+        </div>
+                    <div class="flex items-center justify-between gap-2 pt-1 border-t member-border-line">
+                        <p class="text-xs member-text-muted">{{ $lastVisitDate ? 'Last visit: '.($lastVisitDate->isToday() ? 'Today' : ($lastVisitDate->isYesterday() ? 'Yesterday' : $lastVisitDate->format('d M Y'))) : 'No visits yet' }}</p>
+                        <button type="button" @click="setPortalTab('attendance', 'attendance-history')" class="min-h-11 shrink-0 text-sm font-semibold member-text-accent">View history →</button>
+                    </div>
+    </section>
+    <section class="m-training">
+        <h2>Workout</h2>
+        <button type="button" class="m-workout" @click="setPortalTab('workouts')">
+            <img src="{{ asset('images/marketing/gym-invite-1086.webp') }}" alt="" decoding="async">
+            <span>
+                <strong>{{ $overviewWorkout?->title ?? 'Explore workouts' }}</strong>
+                <small>{{ $overviewWorkout ? 'View workout plan' : 'Open Train' }}</small>
+            </span>
+            <b aria-hidden="true">→</b>
+        </button>
+    </section>
+                @if(isset($upcomingPtSessions) && $upcomingPtSessions->isNotEmpty())
+                    @php $nextPt = $upcomingPtSessions->first(); @endphp
+                    <button type="button" @click="setPortalTab('pt')" class="m-next w-full text-left rounded-xl border member-border-line member-bg-surface p-4 flex items-center justify-between gap-3">
+                        <span class="min-w-0">
+                            <span class="block text-xs member-text-muted">Next PT session</span>
+                            <span class="block member-text-fg font-semibold">{{ $nextPt->session_date?->format('D, d M') }} · {{ \Carbon\Carbon::parse($nextPt->start_time)->format('g:i A') }}</span>
+                            <span class="block text-xs member-text-muted">{{ $nextPt->trainer?->full_name ?? 'Coach' }}</span>
+                        </span>
+                        <span class="text-xs member-text-accent font-semibold shrink-0">View <span aria-hidden="true">→</span></span>
+                    </button>
+                @endif
                 <section class="rounded-xl border member-border-line member-bg-surface p-4 space-y-3" aria-label="Membership overview">
                     <div class="flex items-start justify-between gap-3">
                         <div class="min-w-0">
@@ -46,40 +102,16 @@
                         <button type="button" @click="setPortalTab('memberships', 'member-contact')" class="min-h-11 w-full rounded-lg member-bg-brand member-text-on-brand font-semibold">{{ $remainingAmt > 0 ? 'Pay at desk' : 'Renew membership' }}</button>
                     @endif
                 </section>
-                <section class="rounded-xl border member-border-line member-bg-surface p-3 sm:p-4 space-y-3" aria-labelledby="weekly-attendance-heading">
-                    @php
-                        $weekEnd = $startOfWeek->copy()->addDays(6);
-                        $weeklyVisits = $attendanceStats['week'] ?? 0;
-                        $lastVisitRecord = $attendanceStats['last_visit'] ?? null;
-                        $lastVisitDate = $lastVisitRecord?->date ?? $lastVisitRecord?->check_in;
-                    @endphp
-                    <div class="flex items-center justify-between gap-2">
-                        <h2 id="weekly-attendance-heading" class="text-base font-semibold member-text-fg">Weekly Attendance</h2>
-                        <span class="text-xs member-text-muted shrink-0">{{ $startOfWeek->format('M') === $weekEnd->format('M') ? $startOfWeek->format('j').'–'.$weekEnd->format('j M') : $startOfWeek->format('j M').' – '.$weekEnd->format('j M') }}</span>
-                    </div>
-                    <div class="flex items-baseline gap-2">
-                        <p class="text-2xl font-semibold tabular-nums member-text-fg">{{ $weeklyVisits }}</p>
-                        <p class="text-sm member-text-muted">{{ $weeklyVisits === 1 ? 'visit' : 'visits' }} this week</p>
-                    </div>
-                    <div class="grid grid-cols-7 gap-1 text-center" aria-label="Attendance days">
-                        @foreach($currentWeekDays as $day)
-                            <div class="space-y-1.5" aria-label="{{ $day['day'].' '.$day['date'].($day['isToday'] ? ', today' : '').($day['attended'] ? ', attended' : ($day['isFuture'] ? ', upcoming' : ', no visit')) }}">
-                                <span class="block text-xs {{ $day['isToday'] ? 'font-semibold member-text-accent' : 'member-text-muted' }}">{{ $day['day'] }}</span>
-                                <span class="mx-auto flex items-center justify-center text-xs font-medium w-8 h-8 rounded-full border {{ $day['attended'] ? 'bg-emerald-700 border-emerald-700 text-white' : ($day['isToday'] ? 'member-border-brand-30 member-bg-brand-10 member-text-accent' : 'member-border-line member-bg-raised member-text-muted') }}">
-                                    @if($day['attended'])
-                                        <svg aria-hidden="true" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>
-                                    @else
-                                        {{ $day['date'] }}
-                                    @endif
-                                </span>
-                            </div>
-                        @endforeach
-                    </div>
-                    <div class="flex items-center justify-between gap-2 pt-1 border-t member-border-line">
-                        <p class="text-xs member-text-muted">{{ $lastVisitDate ? 'Last visit: '.($lastVisitDate->isToday() ? 'Today' : ($lastVisitDate->isYesterday() ? 'Yesterday' : $lastVisitDate->format('d M Y'))) : 'No visits yet' }}</p>
-                        <button type="button" @click="setPortalTab('attendance', 'attendance-history')" class="min-h-11 shrink-0 text-sm font-semibold member-text-accent">View history →</button>
-                    </div>
-                </section>
+                @if($activeDiet || $publishedDietDocuments->isNotEmpty())
+                    <section class="space-y-2">
+                        <h2 class="text-lg font-semibold member-text-fg">Nutrition</h2>
+                        <button type="button" @click="setPortalTab('diets')" class="w-full rounded-xl border member-border-line member-bg-surface p-3 text-left flex items-center gap-3">
+                            <svg aria-hidden="true" class="w-6 h-6 shrink-0 member-text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 12h18a9 9 0 0 1-18 0zm9-2V3m0 6 5-5M12 9 7 4"/></svg>
+                            <span class="flex-1 min-w-0"><span class="block text-sm font-semibold member-text-fg">Diet plan</span><span class="block text-xs member-text-muted">View diet plan</span></span>
+                            <svg aria-hidden="true" class="w-4 h-4 shrink-0 member-text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                        </button>
+                    </section>
+                @endif
                 @if($canBookSessions)
                     <section class="space-y-2" aria-labelledby="upcoming-sessions-heading">
                         <div class="flex items-center justify-between gap-2">
@@ -137,27 +169,6 @@
                             <p class="rounded-xl border member-border-line member-bg-surface p-3 text-sm member-text-muted">No upcoming sessions scheduled.</p>
                         @endif
                     </section>
-                @endif
-                @if($activeDiet || $publishedDietDocuments->isNotEmpty())
-                    <section class="space-y-2">
-                        <h2 class="text-lg font-semibold member-text-fg">Today's Plan</h2>
-                        <button type="button" @click="setPortalTab('diets')" class="w-full rounded-xl border member-border-line member-bg-surface p-3 text-left flex items-center gap-3">
-                            <svg aria-hidden="true" class="w-6 h-6 shrink-0 member-text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 12h18a9 9 0 0 1-18 0zm9-2V3m0 6 5-5M12 9 7 4"/></svg>
-                            <span class="flex-1 min-w-0"><span class="block text-sm font-semibold member-text-fg">Nutrition</span><span class="block text-xs member-text-muted">View diet plan</span></span>
-                            <svg aria-hidden="true" class="w-4 h-4 shrink-0 member-text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
-                        </button>
-                    </section>
-                @endif
-                @if(isset($upcomingPtSessions) && $upcomingPtSessions->isNotEmpty())
-                    @php $nextPt = $upcomingPtSessions->first(); @endphp
-                    <button type="button" @click="setPortalTab('pt')" class="w-full text-left rounded-xl border member-border-line member-bg-surface p-4 flex items-center justify-between gap-3">
-                        <span class="min-w-0">
-                            <span class="block text-xs member-text-muted">Next PT session</span>
-                            <span class="block member-text-fg font-semibold">{{ $nextPt->session_date?->format('D, d M') }} · {{ \Carbon\Carbon::parse($nextPt->start_time)->format('g:i A') }}</span>
-                            <span class="block text-xs member-text-muted">{{ $nextPt->trainer?->full_name ?? 'Coach' }}</span>
-                        </span>
-                        <span class="text-xs member-text-accent font-semibold shrink-0">View <span aria-hidden="true">→</span></span>
-                    </button>
                 @endif
                 @if(auth()->user()->role === 'member' && (int) $member->user_id === (int) auth()->id() && $member->branch_id)
                     <a href="{{ route('app.portal.fuel.index') }}" class="flex items-center gap-3 rounded-xl member-bg-surface border member-border-line p-4 min-h-20">
