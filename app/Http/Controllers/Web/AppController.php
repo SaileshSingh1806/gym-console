@@ -417,6 +417,15 @@ class AppController extends Controller
             && $user->status === 'ACTIVE' && (int) $member->user_id === (int) $user->id
             && (int) $user->tenant_id === (int) $tenant->id && $member->isMembershipActive();
 
+        // Home only needs the current title. Keep exercise and trainer details on Train.
+        $overviewWorkout = $showScreen && $tab === 'overview'
+            ? $member->workoutPlans()
+                ->where('is_template', false)
+                ->where(fn ($q) => $q->whereNull('start_date')->orWhereDate('start_date', '<=', today()))
+                ->where(fn ($q) => $q->whereNull('end_date')->orWhereDate('end_date', '>=', today()))
+                ->latest('id')->first(['id', 'title'])
+            : null;
+
         $view = $fragment ? 'app.portal.partials.screen' : 'app.portal.index';
         $response = response()->view($view, compact(
             'tenant',
@@ -437,6 +446,7 @@ class AppController extends Controller
             'canTrackWorkouts',
             'generalWorkoutPlans',
             'attendanceStats',
+            'overviewWorkout',
             'publishedDietDocuments',
             'generalDietPlans',
             'canConfirmPt',
