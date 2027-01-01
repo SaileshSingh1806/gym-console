@@ -4,7 +4,7 @@
         preg_replace('/[^a-z0-9]/', '', strtolower((string) $memberThemeTenant?->name)),
         ['armour247gym', 'armourgym247'], true
     );
-    $memberAccent = $armourMember ? '#D50920' : $memberThemeTenant?->settings['member_accent_color'] ?? '#F5A524';
+    $memberAccent = $armourMember ? '#FF7900' : $memberThemeTenant?->settings['member_accent_color'] ?? '#F5A524';
     if (!is_string($memberAccent) || !preg_match('/^#[0-9a-fA-F]{6}$/D', $memberAccent)) $memberAccent = '#F5A524';
     $memberRgb = [hexdec(substr($memberAccent,1,2)), hexdec(substr($memberAccent,3,2)), hexdec(substr($memberAccent,5,2))];
     $linear = static fn ($v) => ($v / 255 <= 0.04045) ? $v / 255 / 12.92 : (($v / 255 + 0.055) / 1.055) ** 2.4;
@@ -28,12 +28,12 @@
     (() => {
         const preference = window.matchMedia('(prefers-color-scheme: dark)');
         const apply = () => {
-            const dark = @js($armourMember) || preference.matches;
+            const dark = preference.matches;
             document.documentElement.classList.toggle('dark', dark);
             document.documentElement.classList.toggle('light', !dark);
             document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
             const meta = document.querySelector('meta[name="theme-color"]');
-            if (meta) meta.content = dark ? '#0D0E10' : '#F4F6F8';
+            if (meta) meta.content = dark ? '#000000' : '#FFFFFF';
         };
         apply();
         document.addEventListener('DOMContentLoaded', apply, {once:true});
@@ -42,29 +42,29 @@
     })();
 </script>
 <style>
-    html { background: #0D0E10; }
-    html.light { background: #F4F6F8; }
+    html { background: #000; }
+    html.light { background: #fff; }
     .member-app-shell {
         --member-brand: {{ implode(' ', $memberRgb) }};
-        --member-accent-fg: {{ $armourMember ? '255 63 78' : $darkAccent }};
+        --member-accent-fg: {{ $darkAccent }};
         --member-on-accent: {{ $memberOnAccent }};
-        --member-canvas: {{ $armourMember ? '6 6 7' : '13 14 16' }};
-        --member-surface: {{ $armourMember ? '27 27 29' : '20 21 24' }};
-        --member-raised: 27 29 33;
-        --member-line: 38 40 45;
-        --member-fg: 236 237 239;
-        --member-muted: 203 213 225;
+        --member-canvas: 0 0 0;
+        --member-surface: 28 28 30;
+        --member-raised: 44 44 46;
+        --member-line: 58 58 60;
+        --member-fg: 250 250 252;
+        --member-muted: 188 188 195;
         --c-accent: var(--member-brand);
         --c-accent-fg: var(--member-accent-fg);
     }
     html.light .member-app-shell {
         --member-accent-fg: {{ $lightAccent }};
-        --member-canvas: 244 246 248;
-        --member-surface: 255 255 255;
+        --member-canvas: 255 255 255;
+        --member-surface: 242 242 247;
         --member-raised: 235 238 242;
         --member-line: 210 216 224;
-        --member-fg: 23 30 43;
-        --member-muted: 71 85 105;
+        --member-fg: 20 20 22;
+        --member-muted: 83 83 91;
     }
     .member-app-shell { background-color: rgb(var(--member-canvas)) !important; color: rgb(var(--member-fg)) !important; }
 .member-app-shell [class~="bg-[#0D0E10]"] { background-color: rgb(var(--member-canvas)) !important; }
@@ -211,3 +211,5 @@ html.light .member-app-shell [class~="bg-slate-700/50"] { background-color: rgb(
 .member-app-shell :is(button,a,summary,input,select,textarea):focus-visible { outline: 2px solid rgb(var(--member-accent-fg)); outline-offset: 2px; }
 .member-app-shell [class~="member-border-top-brand"] { border-top-color: rgb(var(--member-brand)) !important; }
 </style>
+
+@include('app.portal.partials.member-interface')
