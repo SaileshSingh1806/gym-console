@@ -1020,7 +1020,11 @@
     @if(empty($hideBottomNav))
     <!-- Mobile Bottom Navigation Bar (Visible only on mobile/tablet) -->
     <nav x-data="{
-            activeTab: @js(request()->routeIs('app.portal.sessions*') ? 'classes' : request()->query('tab', 'overview')),
+            activeTab: @js(match (true) {
+            request()->routeIs('app.portal.sessions*') => 'classes',
+            request()->routeIs('app.portal.fuel.*', 'app.portal.supplements.*', 'member.alerts', 'app.feedback.index') => 'memberships',
+            default => request()->query('tab', 'overview'),
+        }),
             trainerTab: {{ \Illuminate\Support\Js::from(request()->routeIs('trainer.schedule-requests.*') ? 'attendance' : (request()->routeIs('trainer.payslips.*') ? 'profile' : (in_array(request()->query('tab'), ['today','members','sessions','attendance','profile'], true) ? request()->query('tab') : 'today'))) }},
             navigate(tabName, url) {
                 this.activeTab = tabName;
