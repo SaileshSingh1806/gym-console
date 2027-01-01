@@ -101,6 +101,11 @@
             @csrf
             <button class="min-h-11 member-text-accent font-semibold" type="submit">Log out</button>
         </form>
+        <a href="https://instagram.com/_ankushsingh18" target="_blank" rel="noopener noreferrer"
+           class="flex min-h-11 items-center justify-center text-center text-xs member-text-muted"
+           aria-label="Developed with love by Ankush Singh. Open Instagram profile">
+            <span>Developed with <span aria-hidden="true" style="color: #ff3b30">♥</span> by Ankush Singh</span>
+        </a>
     </section>
 
     <section x-show="panel === 'plan'" class="space-y-4">
