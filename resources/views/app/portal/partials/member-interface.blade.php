@@ -69,7 +69,7 @@ body.member-app-shell nav.fixed.bottom-0.inset-x-0 {
     max-width: 34rem;
     width: calc(100% - 24px);
     margin-inline: auto;
-    bottom: calc(8px + var(--m-safe)) !important;
+    margin-bottom: calc(8px + var(--m-safe));
     padding: 5px 4px;
     border-radius: 28px;
     border: 1px solid var(--m-separator) !important;
@@ -131,6 +131,7 @@ body.member-app-shell nav.fixed.bottom-0.inset-x-0 {
     text-align: left;
 }
 .m-workout img { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; filter: grayscale(1); opacity: .4; }
+.member-app-shell .m-workout { color: #fff !important; }
 .m-workout strong { display: block; font-size: 1.27rem; line-height: 1.18; overflow-wrap: anywhere; letter-spacing: -.03em; }
 .m-workout small { display: block; margin-top: 4px; font-size: .9rem; }
 .m-workout b { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 50%; background: white; color: black; }
