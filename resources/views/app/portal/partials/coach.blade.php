@@ -32,7 +32,7 @@
                                     $coachPhotoUrl = $coachPhotoRaw ? (\Illuminate\Support\Str::startsWith($coachPhotoRaw, ['https://', 'http://', '/']) ? $coachPhotoRaw : '/storage/' . ltrim($coachPhotoRaw, '/')) : null;
                                 @endphp
                                 <div class="relative shrink-0">
-                                    <div class="relative w-14 h-14 rounded-[10px] member-bg-brand member-text-on-brand font-semibold text-xl flex items-center justify-center shadow-none border member-border-line-10 overflow-hidden">
+                                    <div class="relative w-14 h-14 rounded-full member-bg-brand member-text-on-brand font-semibold text-xl flex items-center justify-center shadow-none border member-border-line-10 overflow-hidden">
                                         <span>{{ strtoupper(substr($coachName, 0, 1)) }}</span>
                                         @if($coachPhotoUrl)
                                             <img src="{{ $coachPhotoUrl }}" alt="{{ $coachName }}" loading="lazy" class="absolute inset-0 w-full h-full object-cover object-top" onerror="this.remove()">
@@ -61,7 +61,7 @@
                                 <span>{{ $ptPct }}%</span>
                             </div>
                             <div class="w-full member-bg-raised rounded-full h-2 overflow-hidden border member-border-line" role="progressbar" aria-label="PT sessions used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $ptPct }}">
-                                <div class="h-full rounded-full member-bg-brand" style="width: {{ $ptPct }}%"></div>
+                                <div class="h-full rounded-full member-bg-brand m-pt-meter" style="width: {{ $ptPct }}%"></div>
                             </div>
                         </div>
 
