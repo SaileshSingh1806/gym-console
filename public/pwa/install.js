@@ -9,14 +9,58 @@
     let waitingWorker = null;
     const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
     const showStatus = message => { status.textContent = message; status.hidden = !message; };
-    const refresh = () => { install.hidden = standalone(); connection.hidden = navigator.onLine; };
-    refresh();
+    const memberAndroid = root.dataset.role === 'member' && /Android/i.test(navigator.userAgent);
+    const manifest = document.querySelector('link[rel="manifest"]')?.href;
+    const label = install.textContent;
+    let installed = false;
+    let revision = 0;
+    const refresh = () => {
+        const confirmed = installed || standalone();
+        install.hidden = confirmed && !memberAndroid;
+        install.disabled = confirmed;
+        install.textContent = confirmed && memberAndroid ? 'Installed' : label;
+        connection.hidden = navigator.onLine;
+    };
+    const checkInstallation = async () => {
+        const current = ++revision;
+        refresh();
+        if (!memberAndroid || standalone() || !manifest || !navigator.getInstalledRelatedApps) return;
+        try {
+            const apps = await navigator.getInstalledRelatedApps();
+            if (current !== revision) return;
+            const expected = new URL(manifest);
+            installed = apps.some(app => {
+                if (app.platform !== 'webapp' || !app.url) return false;
+                const url = new URL(app.url, manifest);
+                // The query string only versions branding. The path identifies the gym and role.
+                return url.origin === expected.origin && url.pathname === expected.pathname;
+            });
+            if (installed) promptEvent = null;
+            refresh();
+        } catch {
+            // Keep the normal browser install flow when detection is unavailable.
+        }
+    };
+    checkInstallation();
+    window.addEventListener('pageshow', event => { if (event.persisted) checkInstallation(); });
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) checkInstallation();
+    });
     window.addEventListener('online', refresh);
     window.addEventListener('offline', refresh);
     window.addEventListener('beforeinstallprompt', event => {
-        event.preventDefault(); promptEvent = event; refresh();
+        event.preventDefault();
+        revision++;
+        installed = false;
+        promptEvent = event; refresh();
     });
-    window.addEventListener('appinstalled', () => { promptEvent = null; install.hidden = true; showStatus('App installed.'); });
+    window.addEventListener('appinstalled', () => {
+        revision++;
+        promptEvent = null;
+        installed = true;
+        refresh();
+        showStatus(memberAndroid ? '' : 'App installed.');
+    });
     install.addEventListener('click', async () => {
         if (promptEvent) {
             const event = promptEvent; promptEvent = null;

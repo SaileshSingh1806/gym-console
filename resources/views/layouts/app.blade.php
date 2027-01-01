@@ -834,7 +834,7 @@
                         </div>
 
                         @if($pwaRole)
-                            <div data-gdh-pwa class="p-2 space-y-1">
+                            <div data-gdh-pwa data-role="{{ $pwaRole }}" class="p-2 space-y-1">
                                 <button data-install type="button" hidden class="w-full min-h-11 px-3 text-left text-sm font-medium text-[#F5A524] hover:bg-neutral-800 rounded-lg">Install {{ ucfirst($pwaRole) }} App</button>
                                 <button data-update type="button" hidden class="w-full min-h-11 px-3 text-left text-sm font-medium text-[#F5A524] hover:bg-neutral-800 rounded-lg">Update app</button>
                                 <p data-status hidden role="status" class="px-3 py-2 text-xs leading-relaxed text-neutral-300"></p>
@@ -1345,7 +1345,7 @@
 
     @stack('scripts')
     @if($pwaRole)
-        <script defer src="{{ asset('pwa/install.js') }}?v=4"></script>
+        <script defer src="{{ asset('pwa/install.js') }}?v=5"></script>
         <style>[data-gdh-pwa] [hidden]{display:none!important}</style>
     @endif
 </body>
