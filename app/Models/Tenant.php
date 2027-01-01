@@ -279,6 +279,18 @@ class Tenant extends Model
         return ! $this->isSubscriptionActive();
     }
 
+    public function memberAccentColor(): string
+    {
+        $color = $this->settings['member_accent_color'] ?? null;
+        if (is_string($color) && preg_match('/^#[0-9a-fA-F]{6}$/D', $color)) {
+            return $color;
+        }
+
+        $name = preg_replace('/[^a-z0-9]/', '', strtolower((string) $this->name));
+
+        return in_array($name, ['armour247gym', 'armourgym247'], true) ? '#FF7900' : '#F5A524';
+    }
+
     public function hasFeature(string $featureCode): bool
     {
         $sub = $this->activeSubscription;

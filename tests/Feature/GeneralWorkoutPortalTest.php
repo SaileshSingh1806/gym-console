@@ -175,6 +175,23 @@ class GeneralWorkoutPortalTest extends TestCase
             ->assertSee('m-workout', false);
     }
 
+    public function test_saved_member_colour_overrides_armour_default(): void
+    {
+        $this->tenantA->update([
+            'name' => 'ARMOUR 24-7 GYM',
+            'settings' => ['member_accent_color' => '#ff0000'],
+        ]);
+        $this->memberUserA->unsetRelation('tenant');
+
+        $this->actingAs($this->memberUserA)->get(route('app.portal'))
+            ->assertOk()
+            ->assertSee('--member-brand: 255 0 0', false)
+            ->assertDontSee('--member-brand: 255 121 0', false);
+
+        $this->tenantA->settings = ['member_accent_color' => 'invalid'];
+        $this->assertSame('#FF7900', $this->tenantA->memberAccentColor());
+    }
+
     public function test_member_alerts_are_private_deduplicated_and_preference_aware(): void
     {
         $alerts = new \App\Services\MemberAlerts();
