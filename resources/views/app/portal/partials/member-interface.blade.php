@@ -202,6 +202,14 @@ body.member-app-shell nav.fixed.bottom-0.inset-x-0 {
     display:flex; align-items:center; justify-content:center; width:100%; text-align:center;
     padding:12px 15px; min-height:48px; margin-top:16px; font-size:1rem; line-height:1.3;
 }
+.member-screen-coach .pt-offer > img { height:auto; filter:none; }
+.member-screen-coach .pt-offer h2 { font-size:clamp(1.25rem,6vw,1.8rem); line-height:1.2; font-weight:750; }
+.pt-offer .pt-benefits { margin:0; padding:0; list-style:none; }
+.pt-benefits li { display:grid; grid-template-columns:26px 1fr; gap:14px; align-items:center; padding:13px 0; }
+.pt-benefits li + li { border-top:1px solid color-mix(in srgb,currentColor 16%,transparent); }
+.pt-benefits strong { font-size:1.05rem; letter-spacing:-.025em; }
+.pt-benefits p { margin:2px 0 0; font-size:.92rem; line-height:1.4; }
+.member-screen-coach .pt-offer .pt-primary { border-radius:999px; font-weight:650; }
 .pt-intro .pt-help { margin-top:20px; }
 .member-screen-coach .pt-help button,.pt-history button { display:block; min-height:44px; font-weight:650; }
 .pt-help p { margin-top:6px; }

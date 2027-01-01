@@ -459,7 +459,7 @@ class GeneralWorkoutPortalTest extends TestCase
         $this->actingAs($this->memberUserA);
         $this->get(route('app.portal', ['tab' => 'pt']), ['X-Portal-Screen' => '1'])
             ->assertOk()
-            ->assertSee('Enquire about personal training')
+            ->assertSeeInOrder(['Personalised workouts', 'Personalised diet plan', 'One-on-one coaching', 'Enquire now'])
             ->assertDontSee('Your personal training package is active.');
 
         $data = [
@@ -477,7 +477,9 @@ class GeneralWorkoutPortalTest extends TestCase
         $this->view('app.portal.partials.coach', $data)
             ->assertSee('Your gym will assign a trainer shortly.')
             ->assertSee('Contact reception')
-            ->assertDontSee('Enquire about personal training');
+            ->assertDontSee('Enquire about personal training')
+            ->assertDontSee('Enquire now')
+            ->assertDontSee('Personalised workouts');
 
         $data['activePt']->trainer = (object) ['full_name' => 'Test Coach', 'photo_path' => null];
         $this->view('app.portal.partials.coach', $data)
