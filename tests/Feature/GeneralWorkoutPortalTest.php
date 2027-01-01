@@ -159,6 +159,26 @@ class GeneralWorkoutPortalTest extends TestCase
             ->assertSee('View receipt')->assertSee(route('app.invoices.show', $payment->id), false);
     }
 
+    public function test_armour_palette_sets_white_button_text_and_preserves_other_settings(): void
+    {
+        $this->tenantA->update([
+            'settings' => ['member_accent_color' => '#ff0000', 'pwa_name' => 'My gym'],
+        ]);
+        $migration = require database_path('migrations/2027_01_01_153000_apply_armour_member_palette.php');
+        $migration->up();
+        $this->assertSame('#ff0000', $this->tenantA->fresh()->memberAccentColor());
+
+        $this->tenantA->update(['slug' => 'armour-24-7-gym']);
+        $migration->up();
+        $this->assertSame('My gym', $this->tenantA->fresh()->settings['pwa_name']);
+        $this->memberUserA->unsetRelation('tenant');
+        $this->actingAs($this->memberUserA)->get(route('app.portal'))->assertOk()
+            ->assertSee('--member-brand: 213 9 32', false)
+            ->assertSee('--member-on-accent: #FFFFFF', false)
+            ->assertSee('--member-fg: 255 255 255', false)
+            ->assertSee('--member-fg: 0 0 0', false);
+    }
+
     public function test_armour_member_palette_does_not_replace_other_gym_colours(): void
     {
         $url = route('app.portal', ['tab'=>'memberships']);
