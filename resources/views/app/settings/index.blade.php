@@ -435,7 +435,7 @@
                         </label>
                     </div>
                     <label class="block text-sm font-medium text-fg">Member app brand colour
-                        <input type="color" name="member_accent_color" value="{{ old('member_accent_color', $tenantSettings['member_accent_color'] ?? '#F5A524') }}" class="block mt-2 h-11 w-20 rounded-lg border border-line bg-raised">
+                        <input type="color" name="member_accent_color" value="{{ old('member_accent_color', $tenant->memberAccentColor()) }}" class="block mt-2 h-11 w-20 rounded-lg border border-line bg-raised">
                         <span class="block mt-1 text-xs text-fg-muted">Used for member app actions and navigation. Light and dark mode follow the member's device.</span>
                     </label>
                     <div class="flex flex-wrap gap-5 items-start">
