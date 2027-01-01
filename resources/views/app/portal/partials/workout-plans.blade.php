@@ -269,7 +269,7 @@
 
                             <header class="space-y-3">
                                 @if($isSingleGeneralWorkout || !$isGeneralWorkout || $portalWorkouts->where('goal', $plan->goal)->count() > 1)
-                                    <div><h2 class="text-xl font-semibold member-text-fg break-words">{{ $plan->title }}</h2>
+                                    <div class="m-plan-cover"><img src="{{ asset('images/marketing/gym-invite-1086.webp') }}" alt="" loading="lazy" decoding="async"><h2 class="text-xl font-semibold member-text-fg break-words">{{ $plan->title }}</h2>
                                         @if(!$isGeneralWorkout && $plan->trainer)<p class="text-xs member-text-muted">Trainer: {{ $plan->trainer->full_name ?? $plan->trainer->name }}</p>@endif
                                     </div>
                                 @endif
