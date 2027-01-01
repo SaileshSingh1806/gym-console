@@ -182,4 +182,48 @@ body.member-app-shell nav.fixed.bottom-0.inset-x-0 {
     .member-app-shell :is(.m-workout,.m-ring,.member-segment button,nav.fixed button) { transition: scale .16s ease; }
     .member-app-shell :is(.m-workout,.m-ring,.member-segment button,nav.fixed button):active { scale: .98; }
 }
+/* Member personal training */
+.member-screen-coach { overflow-wrap: anywhere; }
+.member-screen-coach h2 { font-size: 1.23rem; line-height: 1.2; font-weight: 700; }
+.member-screen-coach .pt-identity { display:flex; gap:15px; align-items:center; padding-block:4px; }
+.member-screen-coach .pt-portrait {
+    position:relative; flex:none; display:grid; place-items:center; width:72px; height:72px;
+    border-radius:50%; overflow:hidden; font-size:1.65rem; font-weight:700;
+}
+.pt-portrait img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:top; filter:grayscale(1); }
+.pt-identity p { margin-top:3px; }
+.member-screen-coach :is(.pt-balance,.pt-help,.pt-later) { border-radius:var(--m-radius); padding:18px; }
+.member-screen-coach .pt-intro > img {
+    width:100%; aspect-ratio:2/1; object-fit:cover; border-radius:var(--m-radius); filter:grayscale(1);
+}
+.member-screen-coach .pt-intro h2 { margin:20px 0 8px; font-size:clamp(1.45rem,5.6vw,2rem); letter-spacing:-.04em; }
+.member-screen-coach .pt-intro > p { line-height:1.5; }
+.member-screen-coach .pt-primary {
+    display:flex; align-items:center; justify-content:center; width:100%; text-align:center;
+    padding:12px 15px; min-height:48px; margin-top:16px; font-size:1rem; line-height:1.3;
+}
+.pt-intro .pt-help { margin-top:20px; }
+.member-screen-coach .pt-help button,.pt-history button { display:block; min-height:44px; font-weight:650; }
+.pt-help p { margin-top:6px; }
+.member-screen-coach .pt-next { padding:24px 20px; }
+.pt-next .pt-kicker { text-transform:uppercase; font-size:.76rem; font-weight:700; letter-spacing:.065em; margin-bottom:24px; }
+.member-screen-coach .pt-next h2 { font-size:clamp(1.8rem,7vw,2.4rem); letter-spacing:-.045em; }
+.pt-next .pt-time { font-size:1.1rem; font-weight:600; margin:3px 0 14px; }
+.pt-later .pt-time { font-weight:600; margin-block:4px; }
+.pt-count { display:flex; align-items:baseline; justify-content:space-between; gap:6px 12px; flex-wrap:wrap; }
+.pt-count strong { font-size:2.3rem; line-height:1; letter-spacing:-.045em; }
+.pt-count span,.pt-balance p,.pt-history details > div { font-size:.9rem; }
+.member-screen-coach .pt-track { margin:15px 0 12px; overflow:hidden; border-radius:8px; }
+.pt-track > div { height:100%; }
+@supports (mask-image: linear-gradient(black,black)) {
+    .pt-track { mask:linear-gradient(to right,black calc(100% - 2px),transparent 0) 0 0 / calc(100% / var(--pt-parts)) 100% repeat-x; }
+}
+.pt-history { padding-top:6px; }
+.pt-history .pt-count { margin-bottom:10px; }
+.pt-history details { border-top:1px solid var(--m-separator); }
+.pt-history summary { list-style:none; cursor:pointer; display:grid; align-items:center; grid-template-columns:4em 1fr auto; gap:10px; padding:15px 0; }
+.pt-history summary::-webkit-details-marker { display:none; }
+.pt-history details > div { padding-bottom:16px; line-height:1.6; }
+.pt-history .pt-check { display:grid; place-items:center; width:22px; height:22px; border:1.5px solid; border-radius:50%; }
+.pt-history details[open] .pt-check { color:rgb(var(--member-accent-fg)); }
 </style>
